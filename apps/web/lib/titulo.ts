@@ -16,6 +16,9 @@ const MARCAS: { patron: RegExp; token: string; texto: string }[] = [
   { patron: /\bigss\b/gu, token: "\uE008", texto: "IGSS" },
 ];
 
+/** Separa un código del resto del título. Las marcas usan U+E000…U+E008. */
+const HUECO = "\uE010";
+
 const VOCAL: Record<string, string> = {
   a: "[aá]",
   e: "[eé]",
@@ -44,7 +47,8 @@ export function aTitulo(texto: string | null | undefined): string {
   if (limpio === "") {
     return "";
   }
-  let actual = limpio.toLocaleLowerCase("es-GT");
+  const protegido = protegerCodigos(limpio);
+  let actual = protegido.texto.toLocaleLowerCase("es-GT");
   for (const marca of MARCAS) {
     actual = actual.replace(clonar(marca.patron), marca.token);
   }
@@ -53,7 +57,7 @@ export function aTitulo(texto: string | null | undefined): string {
     actual = actual.replaceAll(marca.token, marca.texto);
   }
   actual = aplicarFrases(actual);
-  return restaurarCodigos(limpio, actual);
+  return restaurarCodigos(actual, protegido.codigos);
 }
 
 /**
@@ -138,26 +142,46 @@ function regexFrase(plano: string): RegExp {
   return new RegExp(`(?<!\\p{L})${cuerpo}(?!\\p{L})`, "giu");
 }
 
-function restaurarCodigos(original: string, convertido: string): string {
-  const codigos = original.match(/\p{L}*\p{N}[\p{L}\p{N}]*/gu) ?? [];
-  let actual = convertido;
-  const usados = new Set<string>();
-  for (const codigo of codigos) {
-    const bajo = codigo.toLocaleLowerCase("es-GT");
-    if (bajo === codigo || usados.has(bajo) || esOrdinal(codigo)) {
-      continue;
-    }
-    usados.add(bajo);
-    actual = actual.replace(
-      new RegExp(`(?<!\\p{L})${escapar(bajo)}(?!\\p{L})`, "gu"),
-      codigo,
-    );
-  }
-  return actual;
+interface Proteccion {
+  texto: string;
+  codigos: string[];
 }
 
-function esOrdinal(codigo: string): boolean {
-  return /^\d+(er|do|to|ro|ra|da|ta|os|as)$/i.test(codigo);
+/** Aparta palabras con dígitos o «/» para devolverlas tal cual. */
+function protegerCodigos(texto: string): Proteccion {
+  const codigos: string[] = [];
+  const protegido = texto.replace(/\S+/gu, (token) => {
+    if (esOrdinalToken(token) || !/[\d/]/u.test(token)) {
+      return token;
+    }
+    const { nucleo, post } = separarCierre(token);
+    codigos.push(nucleo);
+    return `${HUECO}${codigos.length - 1}${HUECO}${post}`;
+  });
+  return { texto: protegido, codigos };
+}
+
+/** El punto, la interrogación y la exclamación siguen cortando la oración. */
+function separarCierre(token: string): { nucleo: string; post: string } {
+  const match = /^(.*?)([.!?]+)$/u.exec(token);
+  const nucleo = match?.[1];
+  const post = match?.[2];
+  if (nucleo === undefined || nucleo === "" || post === undefined) {
+    return { nucleo: token, post: "" };
+  }
+  return { nucleo, post };
+}
+
+function esOrdinalToken(token: string): boolean {
+  return /^\d+(?:er|do|to|ro|ra|da|ta|os|as)[.!?]*$/iu.test(token);
+}
+
+function restaurarCodigos(texto: string, codigos: readonly string[]): string {
+  const regex = new RegExp(`${HUECO}(\\d+)${HUECO}`, "gu");
+  return texto.replace(regex, (coincidencia, id: string) => {
+    const codigo = codigos[Number(id)];
+    return codigo ?? coincidencia;
+  });
 }
 
 function planoDe(texto: string): string {
@@ -178,8 +202,18 @@ function escapar(texto: string): string {
 
 function capitalizarOraciones(texto: string): string {
   let inicio = true;
+  let enCodigo = false;
   let salida = "";
   for (const char of texto) {
+    if (char === HUECO) {
+      enCodigo = !enCodigo;
+      salida += char;
+      continue;
+    }
+    if (enCodigo) {
+      salida += char;
+      continue;
+    }
     if (inicio && letra(char)) {
       salida += char.toLocaleUpperCase("es-GT");
       inicio = false;
