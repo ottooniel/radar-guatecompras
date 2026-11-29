@@ -8,6 +8,7 @@ export const TABLAS = [
   "awards",
   "bids",
   "parties",
+  "releases",
 ] as const;
 export type Tabla = (typeof TABLAS)[number];
 
@@ -17,6 +18,7 @@ export interface Filas {
   awards: number;
   bids: number;
   parties: number;
+  releases: number;
 }
 
 export interface DetalleFechas {
@@ -138,9 +140,12 @@ function sqlBase(jsonPath: string): string {
         ) AS BIGINT
       ) AS nog,
       json_extract_string(cr, '$.ocid') AS ocid,
-      cr
+      cr,
+      rels
     FROM (
-      SELECT json_extract(rec, '$.compiledRelease') AS cr
+      SELECT
+        json_extract(rec, '$.compiledRelease') AS cr,
+        COALESCE(TRY_CAST(json_extract(rec, '$.releases') AS JSON[]), ${VACIO}) AS rels
       FROM read_json(
         ${sqlLiteral(jsonPath)},
         columns = {records: 'JSON[]'},
@@ -266,6 +271,24 @@ function consultaTabla(tabla: Tabla, mes: string): string {
         UNNEST(${lista("$.parties")}) AS t(p)
         ORDER BY nog, party_id
       `;
+    case "releases":
+      // Versiones del proceso. El archivo mensual solo trae url, fecha y tag
+      // de cada una; el contenido de cada versión no viene aquí.
+      return `
+        SELECT
+          nog,
+          ocid,
+          ${mes} AS source_month,
+          regexp_extract(json_extract_string(r, '$.url'), '/release/([^/?#]+)$', 1) AS release_id,
+          TRY_CAST(json_extract_string(r, '$.date') AS TIMESTAMPTZ) AS release_date,
+          array_to_string(TRY_CAST(json_extract(r, '$.tag') AS VARCHAR[]), ',') AS tags,
+          CAST(n AS INTEGER) AS orden
+        FROM (
+          SELECT nog, ocid, unnest(rels) AS r, unnest(range(1, len(rels) + 1)) AS n
+          FROM base
+        )
+        ORDER BY nog, orden
+      `;
     default: {
       const agotado: never = tabla;
       throw new Error(`Tabla no contemplada: ${String(agotado)}`);
@@ -354,7 +377,8 @@ async function filasEscritas(
         (SELECT count(*) FROM ${tabla(salidaDir, "items")})::INTEGER AS items,
         (SELECT count(*) FROM ${tabla(salidaDir, "awards")})::INTEGER AS awards,
         (SELECT count(*) FROM ${tabla(salidaDir, "bids")})::INTEGER AS bids,
-        (SELECT count(*) FROM ${tabla(salidaDir, "parties")})::INTEGER AS parties
+        (SELECT count(*) FROM ${tabla(salidaDir, "parties")})::INTEGER AS parties,
+        (SELECT count(*) FROM ${tabla(salidaDir, "releases")})::INTEGER AS releases
     `,
   );
   return {
@@ -363,6 +387,7 @@ async function filasEscritas(
     awards: exigir(conteos, "awards"),
     bids: exigir(conteos, "bids"),
     parties: exigir(conteos, "parties"),
+    releases: exigir(conteos, "releases"),
   };
 }
 

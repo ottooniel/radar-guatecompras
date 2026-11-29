@@ -43,7 +43,9 @@ function argumento(nombre: string, porDefecto?: string): string {
   return valor;
 }
 
-async function bajarVersion(url: string): Promise<Record<string, unknown> | null> {
+async function bajarVersion(
+  url: string,
+): Promise<Record<string, unknown> | null> {
   for (let intento = 1; intento <= 3; intento += 1) {
     try {
       const r = await fetch(url, {

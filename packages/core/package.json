@@ -6,6 +6,7 @@
     "./busqueda-guardada": "./src/busqueda-guardada.ts",
     "./conexion": "./src/conexion.ts",
     "./consultas": "./src/consultas.ts",
+    "./estimacion": "./src/estimacion.ts",
     "./formato": "./src/formato.ts",
     "./indicadores": "./src/indicadores.ts",
     "./lugares": "./src/lugares.ts",

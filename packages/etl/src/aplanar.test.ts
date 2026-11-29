@@ -80,6 +80,7 @@ it("cuenta una fila de tender por record y reporta la calidad de la muestra", ()
     awards: 44,
     bids: 231,
     parties: 752,
+    releases: 486,
   });
   expect(metricas.nog_duplicados).toBe(0);
   expect(metricas.nog_nulos).toBe(0);

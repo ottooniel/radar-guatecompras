@@ -99,6 +99,111 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     return client;
   }
 
+  it("carga todas las ofertas y las versiones con fecha", async () => {
+    expect(await conteos(db())).toMatchObject({
+      bids: 231,
+      tender_events: 486,
+    });
+    const ofertas = await db().query<{
+      n: number;
+      minimo: string;
+      maximo: string;
+    }>(`
+      SELECT count(*)::int AS n, min(amount_gtq)::text AS minimo, max(amount_gtq)::text AS maximo
+      FROM bids WHERE nog = 31875637
+    `);
+    expect(ofertas.rows[0]).toEqual({
+      n: 2,
+      minimo: "866250.00",
+      maximo: "877500.00",
+    });
+    const versiones = await db().query<{ orden: number; tags: string[] }>(
+      "SELECT orden, tags FROM tender_events WHERE nog = 31875637 ORDER BY orden",
+    );
+    expect(versiones.rows.map((fila) => fila.orden)).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+    expect(versiones.rows[0]?.tags).toEqual(["tender"]);
+  });
+
+  it("deduce el cierre de la versión que sigue a la última oferta", async () => {
+    // NOG 29921414: ofertas hasta el 11 nov 22:20, versiones el 12 nov 09:19
+    // y después. tender_end trae otra cosa y no se usa.
+    const fila = await db().query<{
+      cierre: string;
+      regla: string;
+      dias_abierta: number;
+      dias_evaluacion: number;
+      n_ofertas: number;
+      minimo: string;
+      maximo: string;
+      categoria: string;
+    }>(`
+      SELECT
+        to_char(cierre_ofertas AT TIME ZONE 'America/Guatemala', 'YYYY-MM-DD HH24:MI') AS cierre,
+        cierre_regla AS regla,
+        dias_abierta,
+        dias_evaluacion,
+        n_ofertas,
+        oferta_min_gtq::text AS minimo,
+        oferta_max_gtq::text AS maximo,
+        categoria_aprox AS categoria
+      FROM tenders WHERE nog = 29921414
+    `);
+    expect(fila.rows[0]).toEqual({
+      cierre: "2026-11-12 09:19",
+      regla: "version_tras_ultima_oferta",
+      dias_abierta: 2,
+      dias_evaluacion: 5,
+      n_ofertas: 5,
+      minimo: "13200.00",
+      maximo: "84000.00",
+      categoria: "Salud e insumos hospitalarios",
+    });
+  });
+
+  it("no inventa cierre en vigentes ni en procesos sin ofertas", async () => {
+    const r = await db().query<{ status_detail: string; con_cierre: number }>(`
+      SELECT status_detail, count(cierre_ofertas)::int AS con_cierre
+      FROM tenders
+      WHERE status_detail = 'Vigente' OR n_ofertas = 0
+      GROUP BY status_detail
+    `);
+    expect(r.rows.length).toBeGreaterThan(0);
+    for (const fila of r.rows) {
+      expect(fila.con_cierre).toBe(0);
+    }
+    const negativos = await db().query(
+      "SELECT 1 FROM tenders WHERE dias_abierta < 0 OR dias_evaluacion < 0",
+    );
+    expect(negativos.rowCount).toBe(0);
+  });
+
+  it("calcula el plazo habitual por unidad y modalidad", async () => {
+    const plazo = await db().query<{
+      n: number;
+      mediana: string;
+      p25: string;
+      p75: string;
+    }>(`
+      SELECT n, mediana::text, p25::text, p75::text
+      FROM plazos_habituales
+      WHERE unit_gcuc = '52-154'
+        AND method_detail = 'Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)'
+        AND metrica = 'abierta'
+    `);
+    expect(plazo.rows[0]).toEqual({
+      n: 18,
+      mediana: "4.0",
+      p25: "4.0",
+      p75: "5.0",
+    });
+    const total = await db().query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM plazos_habituales",
+    );
+    expect(total.rows[0]?.n).toBeGreaterThan(0);
+  });
+
   it("ignora el Parquet basura de mes=11.tmp-x y mes=11.old-x", async () => {
     const conteo = await conteos(db());
     expect(conteo.tenders).toBe(200);
@@ -130,6 +235,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     expect(versiones.rows.map((fila) => fila.version)).toEqual([
       "0001_inicial.sql",
       "0002_unaccent.sql",
+      "0003_etl_v2.sql",
     ]);
   });
 
@@ -351,7 +457,7 @@ it("arma la ruta del manifest y no lista carpetas temporales", async () => {
   try {
     const mes = { anio: 2026, mes: 11, clave: "2026-11" };
     await mkdir(directorioOcds(raiz, mes), { recursive: true });
-    for (const tabla of ["tenders", "items", "awards"]) {
+    for (const tabla of ["tenders", "items", "awards", "bids", "releases"]) {
       await writeFile(
         join(directorioOcds(raiz, mes), `${tabla}.parquet`),
         "ok",
@@ -413,6 +519,8 @@ const TABLAS = [
   "tenders",
   "items",
   "awards",
+  "bids",
+  "tender_events",
   "buyers",
   "subscriptions",
   "alerts_sent",

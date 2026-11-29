@@ -9,10 +9,17 @@ import type { Client } from "pg";
 import { leerManifest, mesesPublicados } from "./manifest.js";
 import { mesesDelRango, type Mes } from "./meses.js";
 import { MESES_CONSERVADOS, podarYActualizarBuyers } from "./poda.js";
+import { derivarProcesos, recalcularPlazos } from "./derivar.js";
 import { conectar, enTransaccion } from "./postgres.js";
 import { directorioOcds, rutaManifest, rutaParquet } from "./rutas.js";
 
-const TABLAS_CARGA = ["tenders", "items", "awards"] as const;
+const TABLAS_CARGA = [
+  "tenders",
+  "items",
+  "awards",
+  "bids",
+  "releases",
+] as const;
 type TablaCarga = (typeof TABLAS_CARGA)[number];
 
 const LOTE = 2000;
@@ -31,12 +38,15 @@ export interface ResultadoMes {
   tenders: number;
   items: number;
   awards: number;
+  bids: number;
+  eventos: number;
 }
 
 export interface ResultadoCarga {
   meses: ResultadoMes[];
   mesesBorrados: string[];
   buyers: number;
+  plazos: number;
 }
 
 type Fila = Record<string, string | null>;
@@ -76,7 +86,7 @@ export async function cargarOcds(
         );
         resultados.push(resultado);
         log(
-          `${resultado.mes} cargado: tenders=${resultado.tenders} items=${resultado.items} awards=${resultado.awards}`,
+          `${resultado.mes} cargado: tenders=${resultado.tenders} items=${resultado.items} awards=${resultado.awards} bids=${resultado.bids} eventos=${resultado.eventos}`,
         );
       }
     } finally {
@@ -93,10 +103,13 @@ export async function cargarOcds(
         ? "ninguno"
         : poda.mesesBorrados.join(", ");
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
+    const plazos = await enTransaccion(client, () => recalcularPlazos(client));
+    log(`Plazos habituales: ${plazos} grupos`);
     return {
       meses: resultados,
       mesesBorrados: poda.mesesBorrados,
       buyers: poda.buyers,
+      plazos,
     };
   } finally {
     await client.end();
@@ -224,6 +237,12 @@ async function cargarMes(
     "awards",
     join(dir, "awards.parquet"),
   );
+  const bids = await leerTabla(connection, "bids", join(dir, "bids.parquet"));
+  const eventos = await leerTabla(
+    connection,
+    "releases",
+    join(dir, "releases.parquet"),
+  );
   await exigirNogsUnicos(connection, join(dir, "tenders.parquet"), mes.clave);
 
   const mesesDistintos = new Set(
@@ -243,6 +262,8 @@ async function cargarMes(
   const nogSet = new Set(tenders.map((fila) => fila.nog).filter(esTexto));
   exigirNogsConocidos(mes.clave, "items", items, nogSet);
   exigirNogsConocidos(mes.clave, "awards", awards, nogSet);
+  exigirNogsConocidos(mes.clave, "bids", bids, nogSet);
+  exigirNogsConocidos(mes.clave, "releases", eventos, nogSet);
 
   const lista = [...nogSet];
   await insertarLotes(client, SQL_UPSERT_TENDERS, tenders);
@@ -250,7 +271,12 @@ async function cargarMes(
   await insertarLotes(client, SQL_INSERT_ITEMS, items);
   await borrarPorNog(client, "awards", lista);
   await insertarLotes(client, SQL_INSERT_AWARDS, awards);
+  await borrarPorNog(client, "bids", lista);
+  await insertarLotes(client, SQL_INSERT_BIDS, bids);
+  await borrarPorNog(client, "tender_events", lista);
+  await insertarLotes(client, SQL_INSERT_EVENTOS, eventos);
   await actualizarBusqueda(client, lista);
+  await derivarProcesos(client, lista);
   await client.query(
     `
       DELETE FROM tenders
@@ -274,6 +300,8 @@ async function cargarMes(
     tenders: tenders.length,
     items: items.length,
     awards: awards.length,
+    bids: bids.length,
+    eventos: eventos.length,
   };
 }
 
@@ -317,19 +345,23 @@ function exigirNogsConocidos(
   }
 }
 
+const TABLAS_BORRABLES = ["items", "awards", "bids", "tender_events"] as const;
+
 async function borrarPorNog(
   client: Client,
-  tabla: "items" | "awards",
+  tabla: (typeof TABLAS_BORRABLES)[number],
   nogs: readonly string[],
 ): Promise<void> {
   if (nogs.length === 0) {
     return;
   }
-  const sql =
-    tabla === "items"
-      ? `DELETE FROM items WHERE nog IN (SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb))`
-      : `DELETE FROM awards WHERE nog IN (SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb))`;
-  await client.query(sql, [JSON.stringify(nogs)]);
+  if (!TABLAS_BORRABLES.includes(tabla)) {
+    throw new Error(`Tabla no borrable: ${String(tabla)}`);
+  }
+  await client.query(
+    `DELETE FROM ${tabla} WHERE nog IN (SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb))`,
+    [JSON.stringify(nogs)],
+  );
 }
 
 async function insertarLotes(
@@ -422,6 +454,32 @@ function consulta(tabla: TablaCarga, ruta: string): string {
           status_detail
         FROM read_parquet(${archivo})
         ORDER BY nog, award_id, supplier_id
+      `;
+    case "bids":
+      return `
+        SELECT
+          nog::VARCHAR AS nog,
+          bid_id,
+          status,
+          ${marcaTiempo("bid_date")} AS bid_date,
+          amount::VARCHAR AS amount_gtq,
+          currency,
+          tenderer_id,
+          tenderer_name
+        FROM read_parquet(${archivo})
+        ORDER BY nog, bid_id, tenderer_id
+      `;
+    case "releases":
+      return `
+        SELECT
+          nog::VARCHAR AS nog,
+          orden::VARCHAR AS orden,
+          release_id,
+          ${marcaTiempo("release_date")} AS release_date,
+          tags
+        FROM read_parquet(${archivo})
+        WHERE release_id IS NOT NULL AND release_id <> ''
+        ORDER BY nog, orden
       `;
     default: {
       const agotado: never = tabla;
@@ -535,5 +593,51 @@ const SQL_INSERT_AWARDS = `
     amount_gtq text,
     award_date text,
     status_detail text
+  )
+`;
+
+// Monto en quetzales: si la oferta viene en otra moneda, amount_gtq queda NULL
+// y la moneda se guarda para que nadie la sume como quetzales.
+const SQL_INSERT_BIDS = `
+  INSERT INTO bids (
+    nog, bid_id, status, bid_date, amount_gtq, currency, tenderer_id, tenderer_name
+  )
+  SELECT
+    nog::bigint,
+    bid_id,
+    status,
+    NULLIF(bid_date, '')::timestamptz,
+    CASE WHEN coalesce(currency, 'GTQ') = 'GTQ'
+      THEN NULLIF(amount_gtq, '')::numeric(14, 2)
+    END,
+    currency,
+    tenderer_id,
+    tenderer_name
+  FROM jsonb_to_recordset($1::jsonb) AS x(
+    nog text,
+    bid_id text,
+    status text,
+    bid_date text,
+    amount_gtq text,
+    currency text,
+    tenderer_id text,
+    tenderer_name text
+  )
+`;
+
+const SQL_INSERT_EVENTOS = `
+  INSERT INTO tender_events (nog, orden, release_id, release_date, tags)
+  SELECT
+    nog::bigint,
+    orden::integer,
+    release_id,
+    NULLIF(release_date, '')::timestamptz,
+    coalesce(string_to_array(NULLIF(tags, ''), ','), '{}')
+  FROM jsonb_to_recordset($1::jsonb) AS x(
+    nog text,
+    orden text,
+    release_id text,
+    release_date text,
+    tags text
   )
 `;
