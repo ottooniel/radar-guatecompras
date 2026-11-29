@@ -350,8 +350,15 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "SELECT 1 FROM pg_indexes WHERE tablename = 'tenders' AND indexdef ILIKE '%hnsw%'",
     );
     expect(hnsw.rowCount).toBe(0);
-    const bids = await db().query("SELECT to_regclass('public.bids') AS bids");
-    expect(bids.rows[0]?.bids).toBeNull();
+    // Desde la migración 0003 las ofertas sí van a Postgres; parties sigue
+    // solo en Parquet.
+    const tablas = await db().query<{
+      bids: string | null;
+      parties: string | null;
+    }>(
+      "SELECT to_regclass('public.bids')::text AS bids, to_regclass('public.parties')::text AS parties",
+    );
+    expect(tablas.rows[0]).toEqual({ bids: "bids", parties: null });
   });
 
   it("busca por el título y, con unaccent, por diésel acentuado", async () => {
