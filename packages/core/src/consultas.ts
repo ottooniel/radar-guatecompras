@@ -1,8 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
-import { cache } from "react";
 import { armarIndicadores, type ProporcionComprador } from "./indicadores";
 import type { BusquedaValida } from "./parametros";
-import { obtenerPool } from "./db";
 
 export interface ResultadoBusqueda {
   nog: string;
@@ -332,16 +330,6 @@ export async function obtenerFicha(
     }),
   };
 }
-
-export const leerActualizacionSegura = cache(
-  async (): Promise<string | null> => {
-    try {
-      return await leerActualizacion(obtenerPool());
-    } catch {
-      return null;
-    }
-  },
-);
 
 export async function leerActualizacion(db: Pool): Promise<string | null> {
   const resultado = await db.query<{ finished_at: Date | string | null }>(`

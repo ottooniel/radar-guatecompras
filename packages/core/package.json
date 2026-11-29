@@ -1,0 +1,25 @@
+{
+  "name": "@radar-guatecompras/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./busqueda-guardada": "./src/busqueda-guardada.ts",
+    "./conexion": "./src/conexion.ts",
+    "./consultas": "./src/consultas.ts",
+    "./formato": "./src/formato.ts",
+    "./indicadores": "./src/indicadores.ts",
+    "./lugares": "./src/lugares.ts",
+    "./parametros": "./src/parametros.ts",
+    "./titulo": "./src/titulo.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

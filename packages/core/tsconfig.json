@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Imports sin extensión: Next (Turbopack) compila este paquete desde el
+  // código fuente y no traduce "./x.js" a "./x.ts". tsx tampoco lo necesita.
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src/**/*.ts"]
+}

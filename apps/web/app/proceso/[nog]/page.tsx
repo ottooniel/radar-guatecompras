@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FichaProceso } from "@/components/FichaProceso";
-import { obtenerFicha } from "@/lib/consultas";
+import { obtenerFicha } from "@radar-guatecompras/core/consultas";
 import { obtenerPool } from "@/lib/db";
-import { leerNog } from "@/lib/parametros";
-import { aTitulo } from "@/lib/titulo";
+import { leerNog } from "@radar-guatecompras/core/parametros";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
 
 const fichaDe = cache(async (nog: string) => obtenerFicha(obtenerPool(), nog));
 

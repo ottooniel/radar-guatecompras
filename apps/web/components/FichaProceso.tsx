@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Ficha } from "@/lib/consultas";
+import type { Ficha } from "@radar-guatecompras/core/consultas";
 import {
   enUmbral,
   etiquetaCategoria,
@@ -8,8 +8,12 @@ import {
   formatoMonto,
   sumarMontos,
   urlGuatecompras,
-} from "@/lib/formato";
-import { aDepartamento, aProveedor, aTitulo } from "@/lib/titulo";
+} from "@radar-guatecompras/core/formato";
+import {
+  aDepartamento,
+  aProveedor,
+  aTitulo,
+} from "@radar-guatecompras/core/titulo";
 import { CopiarNog } from "./CopiarNog";
 import { PuntoEstado } from "./Estado";
 

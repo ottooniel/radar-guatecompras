@@ -7,8 +7,11 @@ import { expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
-import type { Ficha, ResultadoBusqueda } from "@/lib/consultas";
-import { armarIndicadores } from "@/lib/indicadores";
+import type {
+  Ficha,
+  ResultadoBusqueda,
+} from "@radar-guatecompras/core/consultas";
+import { armarIndicadores } from "@radar-guatecompras/core/indicadores";
 import { FichaProceso } from "./FichaProceso";
 import { Marco } from "./Marco";
 import { NoEncontrado } from "./NoEncontrado";

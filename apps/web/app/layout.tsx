@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { Marco } from "@/components/Marco";
-import { leerActualizacionSegura } from "@/lib/consultas";
+import { leerActualizacionSegura } from "@/lib/actualizacion";
 import "./globals.css";
 
 const titulo = Bricolage_Grotesque({

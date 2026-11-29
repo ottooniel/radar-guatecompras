@@ -1,14 +1,21 @@
 import Link from "next/link";
-import type { OpcionesFiltro, ResultadoBusqueda } from "@/lib/consultas";
+import type {
+  OpcionesFiltro,
+  ResultadoBusqueda,
+} from "@radar-guatecompras/core/consultas";
 import {
   enUmbral,
   etiquetaCategoria,
   formatoDia,
   formatoMonto,
   urlGuatecompras,
-} from "@/lib/formato";
-import type { FiltrosFormulario } from "@/lib/parametros";
-import { aDepartamento, aTitulo, conDepartamento } from "@/lib/titulo";
+} from "@radar-guatecompras/core/formato";
+import type { FiltrosFormulario } from "@radar-guatecompras/core/parametros";
+import {
+  aDepartamento,
+  aTitulo,
+  conDepartamento,
+} from "@radar-guatecompras/core/titulo";
 import { PuntoEstado } from "./Estado";
 import { CerrarConEscape, EnviarEnEscritorio } from "./HojaFiltros";
 

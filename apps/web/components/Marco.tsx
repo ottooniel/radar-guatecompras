@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { formatoDia } from "@/lib/formato";
+import { formatoDia } from "@radar-guatecompras/core/formato";
 import { MenuBuscar } from "./MenuBuscar";
 
 export function Marco({
