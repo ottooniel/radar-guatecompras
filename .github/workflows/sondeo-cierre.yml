@@ -12,7 +12,7 @@ on:
       muestra:
         description: "Procesos por mes"
         required: true
-        default: "150"
+        default: "60"
   push:
     branches: [feat/etl-v2]
     paths:
@@ -27,7 +27,7 @@ permissions:
 jobs:
   sondear:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -37,15 +37,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Sondear
+        timeout-minutes: 40
         env:
           MESES: ${{ inputs.meses || '2026-09 2026-11' }}
-          MUESTRA: ${{ inputs.muestra || '150' }}
+          MUESTRA: ${{ inputs.muestra || '60' }}
         run: |
           set -euo pipefail
           for m in $MESES; do
             pnpm exec tsx packages/etl/src/cli-sondeo-cierre.ts --mes "$m" --muestra "$MUESTRA" --salida "sondeo-cierre-$m.json"
           done
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sondeo-cierre
           path: sondeo-cierre-*.json

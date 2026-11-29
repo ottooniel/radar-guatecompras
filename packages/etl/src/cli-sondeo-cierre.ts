@@ -50,7 +50,7 @@ async function bajarVersion(
     try {
       const r = await fetch(url, {
         headers: { "user-agent": "radar-guatecompras-etl" },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(20_000),
       });
       if (!r.ok) {
         throw new Error(`HTTP ${r.status}`);
@@ -147,8 +147,12 @@ async function trabajador(): Promise<void> {
       versiones,
     });
     hechos += 1;
-    if (hechos % 25 === 0) {
-      console.log(`${hechos}/${elegidos.length}`);
+    if (hechos % 10 === 0) {
+      console.log(`${hechos}/${elegidos.length} ${new Date().toISOString()}`);
+      await writeFile(
+        salida,
+        JSON.stringify({ mes: mes.clave, parcial: true, resultado }),
+      );
     }
   }
 }

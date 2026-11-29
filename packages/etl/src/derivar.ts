@@ -40,7 +40,7 @@ export async function derivarProcesos(
       ofertas AS (
         SELECT
           b.nog,
-          count(*)::int AS n,
+          count(DISTINCT coalesce(b.bid_id, b.id::text))::int AS n,
           min(b.amount_gtq) AS minimo,
           max(b.amount_gtq) AS maximo,
           max(b.bid_date) AS ultima
