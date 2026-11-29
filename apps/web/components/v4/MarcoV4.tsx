@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+import { formatoDia } from "@radar-guatecompras/core/formato";
+import { Encabezado } from "./Encabezado";
+
+export type Modulo = "op" | "an";
+
+/**
+ * Marco de las vistas v4.1. `modulo` fija el color primario de la vista:
+ * jade en Oportunidades, añil en Análisis (tokens.css, [data-mod]).
+ */
+export function MarcoV4({
+  children,
+  modulo,
+  actualizacion,
+}: {
+  children: ReactNode;
+  modulo?: Modulo;
+  actualizacion: string | null;
+}) {
+  const fecha = actualizacion === null ? null : formatoDia(actualizacion);
+  return (
+    <div className="rg" data-mod={modulo}>
+      <a className="saltar" href="#contenido">
+        Saltar al contenido
+      </a>
+      <Encabezado />
+      <main className="page" id="contenido" tabIndex={-1}>
+        {children}
+      </main>
+      <footer className="foot">
+        <p>
+          Fuente: datos abiertos OCDS de{" "}
+          <a href="https://ocds.guatecompras.gt/descarga-datos">Guatecompras</a>
+          , licencia{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/deed.es">
+            CC BY 4.0
+          </a>
+          . Sitio independiente, no oficial.{" "}
+          {fecha === null
+            ? "Sin fecha de actualización."
+            : `Datos al ${fecha}.`}
+        </p>
+      </footer>
+    </div>
+  );
+}
