@@ -8,6 +8,10 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^server-only$/,
+        replacement: path.join(raiz, "test/server-only.ts"),
+      },
+      {
         find: /^@\//,
         replacement: `${path.join(raiz, "apps/web")}/`,
       },

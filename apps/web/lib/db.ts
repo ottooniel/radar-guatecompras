@@ -1,9 +1,11 @@
+import "server-only";
 import {
   MAX_CONEXIONES,
   maxConexionesDe,
   opcionesDeConexion as opcionesDelMotor,
 } from "@radar-guatecompras/core/conexion";
 import { Pool, type PoolConfig } from "pg";
+import { leerEntorno } from "./env";
 
 export { MAX_CONEXIONES, maxConexionesDe };
 
@@ -19,12 +21,7 @@ export function obtenerPool(): Pool {
   if (pool !== undefined) {
     return pool;
   }
-  const databaseUrl = process.env.DATABASE_URL?.trim();
-  if (databaseUrl === undefined || databaseUrl === "") {
-    throw new Error(
-      "Falta DATABASE_URL. En local, copia apps/web/.env.example a apps/web/.env.local.",
-    );
-  }
+  const { DATABASE_URL: databaseUrl } = leerEntorno();
   pool = new Pool(opcionesDeConexion(databaseUrl));
   pool.on("error", () => {
     console.error("Error en una conexión inactiva del pool de Postgres");

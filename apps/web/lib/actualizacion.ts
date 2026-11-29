@@ -1,3 +1,4 @@
+import "server-only";
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
 import { cache } from "react";
 import { obtenerPool } from "./db";
