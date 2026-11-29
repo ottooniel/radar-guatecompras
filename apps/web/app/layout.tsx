@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
 import type { ReactNode } from "react";
-import { Marco } from "@/components/Marco";
-import { leerActualizacionSegura } from "@/lib/actualizacion";
-import "./globals.css";
 
 const titulo = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -14,7 +11,7 @@ const titulo = Bricolage_Grotesque({
 
 const texto = Public_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   variable: "--fuente-texto",
   display: "swap",
 });
@@ -30,18 +27,14 @@ export const metadata: Metadata = {
     "Búsqueda de procesos de compra pública de Guatecompras. Datos abiertos OCDS, licencia CC BY 4.0.",
 };
 
-export default async function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+/**
+ * Solo fuentes y documento. Cada grupo de rutas trae su marco y sus estilos:
+ * (v3) la búsqueda actual con globals.css, (v4) las vistas nuevas con tokens.css.
+ */
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es" className={`${titulo.variable} ${texto.variable}`}>
-      <body>
-        <Marco actualizacion={await leerActualizacionSegura()}>
-          {children}
-        </Marco>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -1,0 +1,35 @@
+/* Complementos de la app para las vistas v4.1 que no están en tokens.css. */
+
+body {
+  margin: 0;
+}
+
+.rg .saltar {
+  position: absolute;
+  left: 16px;
+  top: -100px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rg .saltar:focus-visible {
+  top: 6px;
+}
+
+.rg main:focus {
+  outline: none;
+}
+
+.rg .esqueleto {
+  display: grid;
+  gap: 8px;
+  max-width: 64ch;
+}
