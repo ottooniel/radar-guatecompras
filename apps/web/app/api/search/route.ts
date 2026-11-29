@@ -2,10 +2,10 @@ import {
   buscarProcesos,
   busquedaAJson,
   mensajePalabrasVacias,
-} from "@/lib/consultas";
+} from "@radar-guatecompras/core/consultas";
 import { obtenerPool } from "@/lib/db";
 import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
-import { leerBusqueda } from "@/lib/parametros";
+import { leerBusqueda } from "@radar-guatecompras/core/parametros";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

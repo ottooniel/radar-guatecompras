@@ -10,9 +10,9 @@ import {
   buscarProcesos,
   leerActualizacion,
   obtenerFicha,
-} from "./consultas";
+} from "@radar-guatecompras/core/consultas";
 import { cerrarPool, obtenerPool } from "./db";
-import type { BusquedaValida } from "./parametros";
+import type { BusquedaValida } from "@radar-guatecompras/core/parametros";
 
 if (process.env.CI === "true" && (process.env.DATABASE_URL ?? "") === "") {
   throw new Error(

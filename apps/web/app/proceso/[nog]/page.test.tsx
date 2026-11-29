@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({
   obtenerPool: () => ({}),
 }));
 
-vi.mock("@/lib/consultas", () => ({
+vi.mock("@radar-guatecompras/core/consultas", () => ({
   obtenerFicha: async () => null,
 }));
 

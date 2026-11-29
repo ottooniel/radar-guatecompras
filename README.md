@@ -22,9 +22,13 @@ pnpm test
 pnpm build
 ```
 
+## Motor (`packages/core`)
+
+La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/busqueda-guardada` y `/conexion`.
+
 ## Web
 
-La búsqueda y la ficha están en `apps/web`. Next.js no lee el `.env` de la raíz: usa `apps/web/.env.local`.
+La interfaz está en `apps/web` y llama al motor de `packages/core`. Next.js no lee el `.env` de la raíz: usa `apps/web/.env.local`.
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local

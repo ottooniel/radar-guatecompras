@@ -1,7 +1,7 @@
-import { fichaAJson, obtenerFicha } from "@/lib/consultas";
+import { fichaAJson, obtenerFicha } from "@radar-guatecompras/core/consultas";
 import { obtenerPool } from "@/lib/db";
 import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
-import { leerNog } from "@/lib/parametros";
+import { leerNog } from "@radar-guatecompras/core/parametros";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

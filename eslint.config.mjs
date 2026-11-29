@@ -30,6 +30,103 @@ function soloEnWeb(configs) {
   });
 }
 
+/**
+ * Límites de import. La dirección es una sola:
+ * packages/core ← apps/web/app ← apps/web/components (solo presentación).
+ */
+const limitesDeImport = [
+  {
+    name: "radar/paquetes-sin-apps",
+    files: ["packages/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/*", "**/apps/**", "@radar-guatecompras/web"],
+              message:
+                "Un paquete no importa de apps/. Si la web y el paquete lo necesitan, va en packages/core.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: "radar/core-sin-framework",
+    files: ["packages/core/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/*",
+                "**/apps/**",
+                "@radar-guatecompras/web",
+                "next",
+                "next/*",
+                "react",
+                "react-dom",
+                "server-only",
+              ],
+              message:
+                "packages/core corre también fuera de Next (alertas, MCP): sin Next ni React.",
+            },
+            {
+              group: ["@radar-guatecompras/etl"],
+              message:
+                "El motor lee la base; no depende del ETL. Comparte el esquema por las migraciones.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: "radar/componentes-sin-base",
+    files: ["apps/web/components/**/*.{ts,tsx}"],
+    ignores: ["apps/web/components/**/*.test.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "pg",
+              message:
+                "Los componentes no hablan con la base: reciben datos por props.",
+            },
+            {
+              name: "@/lib/db",
+              message:
+                "Los componentes no hablan con la base: reciben datos por props.",
+            },
+            {
+              name: "@/lib/actualizacion",
+              message:
+                "Los componentes no hablan con la base: reciben datos por props.",
+            },
+            {
+              name: "@radar-guatecompras/core/consultas",
+              allowTypeImports: true,
+              message:
+                "Desde un componente, solo tipos de consultas. Las consultas van en app/.",
+            },
+            {
+              name: "@radar-guatecompras/core/conexion",
+              message:
+                "Los componentes no hablan con la base: reciben datos por props.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
+
 export default defineConfig([
   globalIgnores([
     "**/.next/**",
@@ -46,5 +143,6 @@ export default defineConfig([
   })),
   ...soloEnWeb(nextVitals),
   ...soloEnWeb(nextTs),
+  ...limitesDeImport,
   prettier,
 ]);

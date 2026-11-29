@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { PaginaBusqueda } from "@/components/PaginaBusqueda";
 import {
   buscarProcesos,
-  leerActualizacionSegura,
   listarOpciones,
   mensajePalabrasVacias,
-} from "@/lib/consultas";
+} from "@radar-guatecompras/core/consultas";
+import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { obtenerPool } from "@/lib/db";
 import {
   formularioDe,
   formularioDesde,
   leerBusqueda,
   TAMANO_PAGINA,
-} from "@/lib/parametros";
+} from "@radar-guatecompras/core/parametros";
 
 export const dynamic = "force-dynamic";
 
