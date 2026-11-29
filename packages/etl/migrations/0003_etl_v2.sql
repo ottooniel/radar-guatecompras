@@ -13,18 +13,11 @@ CREATE TABLE bids (
   tenderer_name text
 );
 CREATE INDEX bids_nog_idx ON bids (nog);
-CREATE INDEX bids_tenderer_idx ON bids (tenderer_id);
 
--- Una fila por versión (release) del proceso. El archivo mensual trae solo la
--- fecha y el tag de cada versión, no su contenido.
-CREATE TABLE tender_events (
-  nog bigint NOT NULL REFERENCES tenders(nog) ON DELETE CASCADE,
-  orden integer NOT NULL,
-  release_id text NOT NULL,
-  release_date timestamptz,
-  tags text[] NOT NULL DEFAULT '{}',
-  PRIMARY KEY (nog, orden)
-);
+-- Las versiones (releases) con su fecha se quedan en Parquet (releases.parquet)
+-- y en una tabla temporal durante la carga: con 5 meses serían ~800 mil filas,
+-- demasiado para el plan gratis de Supabase. En Postgres queda lo que se
+-- deduce de ellas (cierre_ofertas y los días).
 
 ALTER TABLE tenders
   -- 'NOG' o 'NPG', según el prefijo de tender.id.
@@ -32,7 +25,7 @@ ALTER TABLE tenders
   -- Rubro deducido de los códigos UNSPSC de los ítems. No es la categoría
   -- oficial de Guatecompras, que el OCDS no publica.
   ADD COLUMN categoria_aprox text,
-  -- Cierre de ofertas deducido de las versiones (ver cierre.ts). NULL si no
+  -- Cierre de ofertas deducido de las versiones (ver derivar.ts). NULL si no
   -- se puede deducir. tender_end NO es el cierre.
   ADD COLUMN cierre_ofertas timestamptz,
   ADD COLUMN cierre_regla text,

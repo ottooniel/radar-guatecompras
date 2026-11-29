@@ -9,11 +9,6 @@ on:
         description: "Meses separados por espacio (YYYY-MM)"
         required: true
         default: "2026-09 2026-11"
-  push:
-    branches: [feat/etl-v2]
-    paths:
-      - .github/workflows/verificar-cierre.yml
-      - packages/etl/src/cli-verificar-cierre.ts
 
 permissions:
   contents: read

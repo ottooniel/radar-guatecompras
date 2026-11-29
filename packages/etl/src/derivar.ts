@@ -2,21 +2,39 @@ import type { Client } from "pg";
 import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
 
 /**
- * Regla del cierre de ofertas, versión 1 (validada con el sondeo contra
- * versiones reales, ver README del ETL):
+ * Regla del cierre de ofertas, versión 1:
  *
  *   cierre = fecha de la primera versión publicada después de la última
- *            oferta recibida, si el proceso ya no está «Vigente».
+ *            oferta recibida, si el proceso ya no está «Vigente» y su
+ *            modalidad es de concurso (ver MODALIDADES_CON_CIERRE).
  *
  * Al llegar la hora de cierre, Guatecompras pasa el proceso a «Evaluación» y
  * publica una versión nueva. El archivo mensual no trae el contenido de cada
  * versión, solo su fecha; por eso se ubica con las ofertas. Sin ofertas no se
  * deduce (queda NULL). `tenderPeriod.endDate` no se usa: en procesos cerrados
- * trae la fecha de adjudicación, no la de cierre.
+ * suele traer la fecha de adjudicación.
+ *
+ * Verificada el 29 nov 2026 con los archivos completos de sep y nov 2026
+ * (`cli-verificar-cierre.ts`): el 94 % de los cierres deducidos cae entre el
+ * minuto :00 y :02 o en :30 y :31, que es como Guatecompras programa el cierre,
+ * y el NOG 32009046 da 25 sep 08:01 frente a las 08:00 de su ficha pública.
  */
 export const REGLA_CIERRE = "version_tras_ultima_oferta";
 
 const ZONA = "America/Guatemala";
+
+/**
+ * Modalidades con plazo de presentación de ofertas. En las demás (casos de
+ * excepción, arrendamientos, convenios, ausencia de oferta) la mitad de las
+ * adjudicaciones sale antes de la «versión tras la última oferta», así que la
+ * regla no aplica y el cierre queda NULL.
+ */
+export const MODALIDADES_CON_CIERRE = [
+  "%Oferta Electrónica (Art. 43 LCE Inciso b)%",
+  "Cotización%",
+  "%Licitación%",
+  "%Subasta%",
+] as const;
 
 /**
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
@@ -93,31 +111,39 @@ export async function derivarProcesos(
         ) AS c
         ORDER BY nog, n DESC, categoria
       )
+      , base AS (
+        SELECT
+          l.nog,
+          c.cierre,
+          t2.status_detail <> 'Vigente'
+            AND t2.method_detail ILIKE ANY ($5::text[])
+            AND c.cierre IS NOT NULL AS aplica
+        FROM lista AS l
+        JOIN tenders AS t2 ON t2.nog = l.nog
+        LEFT JOIN cierres AS c ON c.nog = l.nog
+      )
       UPDATE tenders AS t
       SET
         n_ofertas = coalesce(o.n, 0),
         oferta_min_gtq = o.minimo,
         oferta_max_gtq = o.maximo,
-        cierre_ofertas = CASE WHEN t.status_detail <> 'Vigente' THEN c.cierre END,
-        cierre_regla = CASE
-          WHEN t.status_detail <> 'Vigente' AND c.cierre IS NOT NULL THEN $4
-        END,
+        cierre_ofertas = CASE WHEN c.aplica THEN c.cierre END,
+        cierre_regla = CASE WHEN c.aplica THEN $4 END,
         fecha_adjudicacion = a.fecha,
         dias_abierta = CASE
-          WHEN t.status_detail <> 'Vigente' AND c.cierre IS NOT NULL
+          WHEN c.aplica
             THEN (c.cierre AT TIME ZONE '${ZONA}')::date
                - (t.date_published AT TIME ZONE '${ZONA}')::date
         END,
         dias_evaluacion = CASE
-          WHEN t.status_detail <> 'Vigente' AND c.cierre IS NOT NULL
-               AND a.fecha IS NOT NULL AND a.fecha >= c.cierre
+          WHEN c.aplica AND a.fecha IS NOT NULL AND a.fecha >= c.cierre
             THEN (a.fecha AT TIME ZONE '${ZONA}')::date
                - (c.cierre AT TIME ZONE '${ZONA}')::date
         END,
         categoria_aprox = r.categoria
       FROM lista AS l
       LEFT JOIN ofertas AS o ON o.nog = l.nog
-      LEFT JOIN cierres AS c ON c.nog = l.nog
+      LEFT JOIN base AS c ON c.nog = l.nog
       LEFT JOIN adjudicaciones AS a ON a.nog = l.nog
       LEFT JOIN rubros AS r ON r.nog = l.nog
       WHERE t.nog = l.nog
@@ -127,6 +153,7 @@ export async function derivarProcesos(
       JSON.stringify(prefijos),
       CATEGORIA_OTROS,
       REGLA_CIERRE,
+      [...MODALIDADES_CON_CIERRE],
     ],
   );
 }

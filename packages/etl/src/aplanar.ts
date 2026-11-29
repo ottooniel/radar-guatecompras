@@ -169,6 +169,7 @@ function consultaTabla(tabla: Tabla, mes: string): string {
         SELECT
           nog,
           ocid,
+          NULLIF(regexp_extract(json_extract_string(cr, '$.tender.id'), '^GT-(NOG|NPG)-', 1), '') AS tipo_numero,
           json_extract_string(cr, '$.tender.title') AS title,
           json_extract_string(cr, '$.tender.statusDetails') AS status_detail,
           json_extract_string(cr, '$.tender.procurementMethodDetails') AS method_detail,

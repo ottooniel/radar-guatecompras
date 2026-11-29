@@ -273,7 +273,7 @@ async function cargarMes(
   await insertarLotes(client, SQL_INSERT_AWARDS, awards);
   await borrarPorNog(client, "bids", lista);
   await insertarLotes(client, SQL_INSERT_BIDS, bids);
-  await borrarPorNog(client, "tender_events", lista);
+  await client.query(SQL_TEMP_EVENTOS);
   await insertarLotes(client, SQL_INSERT_EVENTOS, eventos);
   await actualizarBusqueda(client, lista);
   await derivarProcesos(client, lista);
@@ -345,7 +345,7 @@ function exigirNogsConocidos(
   }
 }
 
-const TABLAS_BORRABLES = ["items", "awards", "bids", "tender_events"] as const;
+const TABLAS_BORRABLES = ["items", "awards", "bids"] as const;
 
 async function borrarPorNog(
   client: Client,
@@ -414,6 +414,7 @@ function consulta(tabla: TablaCarga, ruta: string): string {
         SELECT
           nog::VARCHAR AS nog,
           ocid,
+          tipo_numero,
           title,
           status_detail,
           method_detail,
@@ -498,13 +499,14 @@ function sqlLiteral(valor: string): string {
 
 const SQL_UPSERT_TENDERS = `
   INSERT INTO tenders (
-    nog, ocid, title, status_detail, method_detail, category,
+    nog, ocid, tipo_numero, title, status_detail, method_detail, category,
     date_published, tender_end, buyer_nit, buyer_name,
     unit_gcuc, unit_name, department, n_tenderers, source_month, updated_at
   )
   SELECT
     nog::bigint,
     ocid,
+    tipo_numero,
     title,
     status_detail,
     method_detail,
@@ -522,6 +524,7 @@ const SQL_UPSERT_TENDERS = `
   FROM jsonb_to_recordset($1::jsonb) AS x(
     nog text,
     ocid text,
+    tipo_numero text,
     title text,
     status_detail text,
     method_detail text,
@@ -538,6 +541,7 @@ const SQL_UPSERT_TENDERS = `
   )
   ON CONFLICT (nog) DO UPDATE SET
     ocid = EXCLUDED.ocid,
+    tipo_numero = EXCLUDED.tipo_numero,
     title = EXCLUDED.title,
     status_detail = EXCLUDED.status_detail,
     method_detail = EXCLUDED.method_detail,
@@ -623,6 +627,18 @@ const SQL_INSERT_BIDS = `
     tenderer_id text,
     tenderer_name text
   )
+`;
+
+// Versiones del mes, solo mientras dura la transacción de la carga.
+const SQL_TEMP_EVENTOS = `
+  CREATE TEMP TABLE tender_events (
+    nog bigint NOT NULL,
+    orden integer NOT NULL,
+    release_id text NOT NULL,
+    release_date timestamptz,
+    tags text[] NOT NULL DEFAULT '{}',
+    PRIMARY KEY (nog, orden)
+  ) ON COMMIT DROP
 `;
 
 const SQL_INSERT_EVENTOS = `

@@ -99,11 +99,12 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     return client;
   }
 
-  it("carga todas las ofertas y las versiones con fecha", async () => {
-    expect(await conteos(db())).toMatchObject({
-      bids: 231,
-      tender_events: 486,
-    });
+  it("carga todas las ofertas y no guarda las versiones", async () => {
+    expect(await conteos(db())).toMatchObject({ bids: 231 });
+    const temporal = await db().query(
+      "SELECT to_regclass('public.tender_events') IS NULL AS sin_tabla",
+    );
+    expect(temporal.rows[0]).toEqual({ sin_tabla: true });
     const ofertas = await db().query<{
       n: number;
       minimo: string;
@@ -117,13 +118,6 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       minimo: "866250.00",
       maximo: "877500.00",
     });
-    const versiones = await db().query<{ orden: number; tags: string[] }>(
-      "SELECT orden, tags FROM tender_events WHERE nog = 31875637 ORDER BY orden",
-    );
-    expect(versiones.rows.map((fila) => fila.orden)).toEqual([
-      1, 2, 3, 4, 5, 6,
-    ]);
-    expect(versiones.rows[0]?.tags).toEqual(["tender"]);
   });
 
   it("deduce el cierre de la versión que sigue a la última oferta", async () => {
@@ -162,7 +156,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     });
   });
 
-  it("no inventa cierre en vigentes ni en procesos sin ofertas", async () => {
+  it("no inventa cierre en vigentes, sin ofertas ni fuera de concurso", async () => {
     const r = await db().query<{ status_detail: string; con_cierre: number }>(`
       SELECT status_detail, count(cierre_ofertas)::int AS con_cierre
       FROM tenders
@@ -173,6 +167,13 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     for (const fila of r.rows) {
       expect(fila.con_cierre).toBe(0);
     }
+    const excepcion = await db().query<{ n: number; con_cierre: number }>(`
+      SELECT count(*) FILTER (WHERE n_ofertas > 0)::int AS n,
+             count(cierre_ofertas)::int AS con_cierre
+      FROM tenders
+      WHERE method_detail = 'Procedimientos regulados por el artículo 54 LCE'
+    `);
+    expect(excepcion.rows[0]).toEqual({ n: 6, con_cierre: 0 });
     const negativos = await db().query(
       "SELECT 1 FROM tenders WHERE dias_abierta < 0 OR dias_evaluacion < 0",
     );
@@ -520,7 +521,6 @@ const TABLAS = [
   "items",
   "awards",
   "bids",
-  "tender_events",
   "buyers",
   "subscriptions",
   "alerts_sent",
