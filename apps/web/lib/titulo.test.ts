@@ -189,6 +189,17 @@ it("titula nombres reales de Guatecompras OCDS", () => {
       "2 BOLETOS AEREOS HACIA CIUDAD DEL ESTE, PARAGUAY Y RETORNO A GUATEMALA, PARA PERSONAL DE LA CONTRALORIA GENERAL DE CUENTAS\n",
     ),
   ).toBe(
-    "2 Boletos aereos hacia ciudad del este, paraguay y retorno a Guatemala, para personal de la Contraloría General de Cuentas",
+    "2 boletos aereos hacia ciudad del este, paraguay y retorno a Guatemala, para personal de la Contraloría General de Cuentas",
+  );
+});
+
+it("nunca pone mayúscula después de una cantidad o un código con coma", () => {
+  expect(aTitulo("2 BOLETOS AEREOS")).toBe("2 boletos aereos");
+  expect(aTitulo("200 SERVICIOS TÉCNICOS")).toBe("200 servicios técnicos");
+  expect(aTitulo("CD-579-2026, ADQUISICIÓN DE EQUIPO")).toBe(
+    "CD-579-2026, adquisición de equipo",
+  );
+  expect(aTitulo("COTIZACIÓN No. EC-013-2026, SERVICIO DE TELEFONÍA")).toBe(
+    "Cotización no. EC-013-2026, servicio de telefonía",
   );
 });

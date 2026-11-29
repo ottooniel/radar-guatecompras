@@ -151,7 +151,11 @@ interface Proteccion {
 function protegerCodigos(texto: string): Proteccion {
   const codigos: string[] = [];
   const protegido = texto.replace(/\S+/gu, (token) => {
-    if (esOrdinalToken(token) || !/[\d/]/u.test(token)) {
+    if (
+      esOrdinalToken(token) ||
+      !/[\d/]/u.test(token) ||
+      /^[\d.,]+$/u.test(token)
+    ) {
       return token;
     }
     const { nucleo, post } = separarCierre(token);
@@ -161,9 +165,9 @@ function protegerCodigos(texto: string): Proteccion {
   return { texto: protegido, codigos };
 }
 
-/** El punto, la interrogación y la exclamación siguen cortando la oración. */
+/** .!? abren la oración siguiente; ,;: solo salen del código. */
 function separarCierre(token: string): { nucleo: string; post: string } {
-  const match = /^(.*?)([.!?]+)$/u.exec(token);
+  const match = /^(.*?)([.!?,;:]+)$/u.exec(token);
   const nucleo = match?.[1];
   const post = match?.[2];
   if (nucleo === undefined || nucleo === "" || post === undefined) {
