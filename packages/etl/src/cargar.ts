@@ -82,6 +82,7 @@ export async function cargarOcds(
             mes,
             manifest.meses[mes.clave]?.sha256 ?? null,
             inicio,
+            log,
           ),
         );
         resultados.push(resultado);
@@ -220,7 +221,16 @@ async function cargarMes(
   mes: Mes,
   sha: string | null,
   inicio: Date,
+  log: (mensaje: string) => void,
 ): Promise<ResultadoMes> {
+  // Se registra al terminar cada paso: si la carga se atora, el último renglón
+  // dice cuál fue el último que sí terminó.
+  let marca = performance.now();
+  const paso = (nombre: string): void => {
+    const ahora = performance.now();
+    log(`${mes.clave} ${nombre}: ${((ahora - marca) / 1000).toFixed(1)} s`);
+    marca = ahora;
+  };
   const dir = directorioOcds(raiz, mes);
   const tenders = await leerTabla(
     connection,
@@ -266,6 +276,7 @@ async function cargarMes(
   exigirNogsConocidos(mes.clave, "releases", eventos, nogSet);
 
   const lista = [...nogSet];
+  paso("leer");
   await insertarLotes(client, SQL_UPSERT_TENDERS, tenders);
   await borrarPorNog(client, "items", lista);
   await insertarLotes(client, SQL_INSERT_ITEMS, items);
@@ -275,8 +286,15 @@ async function cargarMes(
   await insertarLotes(client, SQL_INSERT_BIDS, bids);
   await client.query(SQL_TEMP_EVENTOS);
   await insertarLotes(client, SQL_INSERT_EVENTOS, eventos);
+  paso("insertar");
+  // Las filas recién insertadas no tienen estadísticas: autovacuum no las ve
+  // hasta el COMMIT y nunca analiza las temporales.
+  await client.query("ANALYZE tenders, items, awards, bids, tender_events");
+  paso("analizar");
   await actualizarBusqueda(client, lista);
+  paso("búsqueda");
   await derivarProcesos(client, lista);
+  paso("derivar");
   await client.query(
     `
       DELETE FROM tenders
@@ -287,6 +305,7 @@ async function cargarMes(
     `,
     [mes.clave, JSON.stringify(lista)],
   );
+  paso("borrar ausentes");
   await client.query("DELETE FROM etl_runs WHERE month = $1", [mes.clave]);
   await client.query(
     `
