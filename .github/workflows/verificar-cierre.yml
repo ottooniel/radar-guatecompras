@@ -1,0 +1,36 @@
+name: Verificar cierre
+
+# Corre la regla del cierre de ofertas sobre archivos mensuales reales y
+# publica el reporte en el resumen del job. No toca Postgres ni R2.
+on:
+  workflow_dispatch:
+    inputs:
+      meses:
+        description: "Meses separados por espacio (YYYY-MM)"
+        required: true
+        default: "2026-09 2026-11"
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verificar
+        env:
+          MESES: ${{ inputs.meses || '2026-09 2026-11' }}
+        run: |
+          set -euo pipefail
+          for m in $MESES; do
+            pnpm exec tsx packages/etl/src/cli-verificar-cierre.ts --mes "$m" | tee -a reporte.txt
+          done
+          { echo '```'; cat reporte.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

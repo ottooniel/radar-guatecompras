@@ -64,9 +64,9 @@ El ETL, desde la raíz del repo. `--desde` y `--hasta` son inclusivos, con mes d
 pnpm etl --desde 2025-12 --hasta 2026-11
 ```
 
-Por cada mes baja el SHA publicado, lo compara con `data/manifest.json` y solo vuelve a bajar y aplanar si cambió. Las cinco tablas se escriben en `mes=MM.tmp-<id>`, al lado del directorio final. Cuando las cinco están listas, el directorio anterior pasa a `mes=MM.old-<id>`, el temporal lo reemplaza con un rename y el `.old` se borra. Si la escritura falla, el mes anterior queda como estaba y el temporal se limpia. `manifest.json` se actualiza después de ese reemplazo. La segunda corrida, con el mismo SHA, no reescribe Parquet. Salidas, ignoradas por git:
+Por cada mes baja el SHA publicado, lo compara con `data/manifest.json` y solo vuelve a bajar y aplanar si cambió. Las seis tablas se escriben en `mes=MM.tmp-<id>`, al lado del directorio final. Cuando las seis están listas, el directorio anterior pasa a `mes=MM.old-<id>`, el temporal lo reemplaza con un rename y el `.old` se borra. Si la escritura falla, el mes anterior queda como estaba y el temporal se limpia. `manifest.json` se actualiza después de ese reemplazo. La segunda corrida, con el mismo SHA, no reescribe Parquet. Salidas, ignoradas por git:
 
-- `data/ocds/anio=YYYY/mes=MM/{tenders,items,awards,bids,parties}.parquet`
+- `data/ocds/anio=YYYY/mes=MM/{tenders,items,awards,bids,parties,releases}.parquet`
 - `data/quality/YYYY-MM.json`
 - `data/manifest.json`
 
@@ -86,9 +86,9 @@ pnpm etl --desde 2026-11 --hasta 2026-11
 pnpm load --desde 2026-11 --hasta 2026-11
 ```
 
-`pnpm load` sin fechas carga los meses de `data/manifest.json`. La ruta es exacta: `data/ocds/anio=YYYY/mes=MM/{tenders,items,awards}.parquet`. No lista directorios. Si el ETL se interrumpe pueden quedar `mes=MM.tmp-*` y `mes=MM.old-*`; no se leen. Si falta un archivo del manifest, el comando falla y dice cuál.
+`pnpm load` sin fechas carga los meses de `data/manifest.json`. La ruta es exacta: `data/ocds/anio=YYYY/mes=MM/{tenders,items,awards,bids,releases}.parquet`. No lista directorios. Si el ETL se interrumpe pueden quedar `mes=MM.tmp-*` y `mes=MM.old-*`; no se leen. Si falta un archivo del manifest, el comando falla y dice cuál.
 
-Lee esas tres tablas con DuckDB. `bids` y `parties` se quedan en Parquet. Upsert de `tenders` por `nog`. Antes de reinsertar, borra los ítems y las adjudicaciones de ese NOG. `etl_runs` guarda una fila por mes (`rows` es la cantidad de tenders, `sha` sale del manifest) y la reemplaza en la siguiente carga.
+Lee esas cinco tablas con DuckDB. `parties` se queda en Parquet. Upsert de `tenders` por `nog`. Antes de reinsertar, borra los ítems, adjudicaciones y ofertas (`bids`) de ese NOG. Las versiones (`releases.parquet`) van a una tabla temporal `tender_events` que se borra al terminar el mes: con 5 meses serían ~800 mil filas, demasiado para el plan gratis de Supabase. Después llena las columnas derivadas de `tenders` y, al final de la carga, recalcula `plazos_habituales`. `etl_runs` guarda una fila por mes (`rows` es la cantidad de tenders, `sha` sale del manifest) y la reemplaza en la siguiente carga.
 
 `tenders.search` no es una columna generada: no puede armarse leyendo `items`. El cargador la llena después de insertar los ítems:
 
@@ -135,9 +135,41 @@ pnpm load --desde 2026-07 --hasta 2026-11
 
 El job diario solo refresca los últimos 3. Los anteriores se quedan hasta que haya más de 5 meses distintos.
 
+### Cierre de ofertas, días en evaluación y plazo habitual
+
+`tender_end` (`tenderPeriod.endDate`) **no es el cierre de ofertas**: en procesos cerrados suele traer la fecha de adjudicación, y los vigentes no lo traen. El archivo mensual tampoco trae el contenido de cada versión, solo su fecha (`releases[].date`), y la ruta `/release/...` de Guatecompras no responde a clientes automáticos, así que no se consulta.
+
+Regla (`packages/etl/src/derivar.ts`): `cierre_ofertas` es la fecha de la primera versión publicada después de la última oferta. Solo aplica si el proceso ya no está «Vigente», tiene al menos una oferta y su modalidad es de concurso (compra directa con oferta electrónica 43 b, cotización, licitación, subasta). En casos de excepción, arrendamientos o convenios la regla no sirve y queda `NULL`. `cierre_regla` dice qué regla se usó.
+
+Verificación con los archivos completos de septiembre y noviembre 2026 (`pnpm exec tsx packages/etl/src/cli-verificar-cierre.ts --mes YYYY-MM`, también como workflow manual «Verificar cierre»):
+
+- La regla da cierre al 92 a 99 % de los procesos con ofertas, según el estado.
+- El 94 % de los cierres deducidos cae en el minuto :00 a :02 o :30 a :31 (sobre todo 08:00 y 08:01), que es como se programan los cierres.
+- NOG 32009046: la regla da 25 sep 2026 08:01; la ficha pública dice 25 sep 08:00, y 48 días hasta la adjudicación, igual que la ficha.
+
+Columnas derivadas en `tenders` (días calendario en hora de Guatemala):
+
+| Columna              | Qué es                                                                 |
+| -------------------- | ---------------------------------------------------------------------- |
+| `tipo_numero`        | `NOG` o `NPG` según `tender.id`. Los archivos mensuales solo traen NOG |
+| `cierre_ofertas`     | cierre deducido, o `NULL`                                              |
+| `fecha_adjudicacion` | primera `awards.date`                                                  |
+| `dias_abierta`       | de la publicación al cierre                                            |
+| `dias_evaluacion`    | del cierre a la adjudicación («Días en evaluación» del diseño)         |
+| `n_ofertas`          | ofertas distintas en `bids.details`                                    |
+| `oferta_min_gtq`     | oferta menor, en quetzales                                             |
+| `oferta_max_gtq`     | oferta mayor, en quetzales                                             |
+| `categoria_aprox`    | rubro deducido de UNSPSC (ver abajo)                                   |
+
+Las ofertas son datos publicados, también las que no cumplieron requisitos. No son señal de nada.
+
+`plazos_habituales` agrupa por unidad compradora (`unit_gcuc`) y modalidad, con dos métricas: `abierta` (publicación → cierre) y `evaluacion` (cierre → adjudicación). Guarda `n`, `mediana`, `p25` y `p75` («la mitad, entre X y Y»), mínimo y máximo. Guarda todos los grupos; la regla de mostrar la mediana solo con 5 casos o más está en `packages/core/src/estimacion.ts`.
+
+`categoria_aprox` usa las 15 categorías de Guatecompras, que el OCDS no publica. Se deduce del segmento o la familia UNSPSC de cada ítem (`packages/etl/src/categorias.ts`) y gana la del mayor número de ítems. Es una aproximación («rubro deducido»): hay ítems mal clasificados en origen.
+
 ## Modelo tabular
 
-Solo se usa `compiledRelease`. `source_month` es el mes de publicación del archivo (`YYYY-MM`), en las cinco tablas. `nog` y `ocid` están en todas y sirven de llave.
+Se usa `compiledRelease`, salvo `releases`, que sale de la lista de versiones del record. `source_month` es el mes de publicación del archivo (`YYYY-MM`), en las seis tablas. `nog` y `ocid` están en todas y sirven de llave.
 
 Fechas en `TIMESTAMPTZ`. El texto trae offset `-06:00` y se guarda el instante, sin tratar la hora local como UTC. Para ver esa hora: `SET TimeZone = 'America/Guatemala'`. Montos en `DECIMAL(18,2)`, sin redondear más allá de los centavos que ya vienen. Cantidades en `DECIMAL(18,4)`.
 
@@ -154,7 +186,7 @@ Fechas en `TIMESTAMPTZ`. El texto trae offset `-06:00` y se guarda el instante, 
 | `method_detail`  | `tender.procurementMethodDetails`                         |
 | `category`       | `tender.mainProcurementCategory`                          |
 | `date_published` | `tender.datePublished`                                    |
-| `tender_end`     | `tender.tenderPeriod.endDate`                             |
+| `tender_end`     | `tender.tenderPeriod.endDate` (no es el cierre)           |
 | `buyer_nit`      | `buyer.id` sin `GT-NIT-`                                  |
 | `buyer_name`     | `buyer.name`                                              |
 | `unit_gcuc`      | id de la unidad `GT-GCUC-` con rol `buyer`, sin prefijo   |
@@ -174,6 +206,10 @@ Una fila por proveedor de cada elemento de `awards`. Si no hay proveedores, la f
 ### bids
 
 Una fila por oferente de cada elemento de `bids.details` (extensión de ofertas). Columnas: `nog`, `ocid`, `source_month`, `bid_id`, `status`, `bid_date`, `amount`, `currency`, `tenderer_id`, `tenderer_name`.
+
+### releases
+
+Una fila por versión de `records[].releases` (fuera de `compiledRelease`): `nog`, `ocid`, `source_month`, `release_id` (último tramo de la URL), `release_date`, `tags` (unidos por coma) y `orden`. En Postgres solo vive durante la carga.
 
 ### parties
 

@@ -25,7 +25,14 @@ it("solo apunta a los Parquet del manifest, no a tmp ni old", async () => {
     const mes = { anio: 2026, mes: 11, clave: "2026-11" };
     const dir = directorioOcds(raiz, mes);
     await mkdir(dir, { recursive: true });
-    for (const tabla of ["tenders", "items", "awards", "bids", "parties"]) {
+    for (const tabla of [
+      "tenders",
+      "items",
+      "awards",
+      "bids",
+      "parties",
+      "releases",
+    ]) {
       await writeFile(join(dir, `${tabla}.parquet`), "ok");
     }
     for (const nombre of ["mes=11.tmp-x", "mes=11.old-x"]) {
@@ -44,7 +51,7 @@ it("solo apunta a los Parquet del manifest, no a tmp ni old", async () => {
     });
 
     const rutas = await parquetDelManifest(raiz);
-    expect(rutas).toHaveLength(5);
+    expect(rutas).toHaveLength(6);
     expect(rutas.some((ruta) => ruta.includes(".tmp-"))).toBe(false);
     expect(rutas.some((ruta) => ruta.includes(".old-"))).toBe(false);
     expect(rutas.every((ruta) => ruta.includes(`${sep}mes=11${sep}`))).toBe(
