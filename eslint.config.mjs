@@ -9,6 +9,8 @@ const archivosPaquetes = [
   "packages/**/*.ts",
   "test/**/*.ts",
   "vitest.config.ts",
+  "playwright.config.ts",
+  "e2e/**/*.ts",
 ];
 
 function soloEnWeb(configs) {
@@ -143,6 +145,7 @@ export default defineConfig([
     "**/out/**",
     "**/dist/**",
     "**/coverage/**",
+    "e2e/resultados/**",
     "data/**",
     "docs/diseno-v4/**",
     "**/next-env.d.ts",

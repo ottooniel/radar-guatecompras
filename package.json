@@ -14,6 +14,7 @@
     "lint": "eslint . && prettier --check .",
     "typecheck": "tsc --noEmit && pnpm --filter \"./packages/**\" --filter \"./apps/**\" typecheck",
     "test": "vitest run",
+    "e2e": "tsx e2e/sembrar.ts && playwright test",
     "build": "pnpm --filter @radar-guatecompras/web build"
   },
   "pnpm": {
@@ -22,6 +23,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.20.5",
     "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",

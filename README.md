@@ -85,6 +85,10 @@ Por cada mes baja el SHA publicado, lo compara con `data/manifest.json` y solo v
 
 El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: están en `.env.example`. Los archivos `.env*` reales no se versionan. Las descargas (`data/`, `*.parquet`) tampoco. El fixture de 200 records en `packages/etl/test/fixtures/` sí va en el repo: es un extracto de los datos abiertos de noviembre 2026, bajo la misma licencia CC BY 4.0. El test que pega a la red (`RUN_LIVE=1`) no corre en `pnpm test`. Si `DATABASE_URL` apunta a Postgres, `pnpm test` también prueba la carga.
 
+### Pruebas de navegador (e2e)
+
+`pnpm e2e` crea la base `radar_e2e` en el Postgres local, le carga el fixture real y corre Playwright a 390, 768 y 1440 px contra `next dev` en el puerto 3100. «Hoy» se fija con `RADAR_AHORA`, que en producción se ignora. La primera vez: `pnpm exec playwright install chromium`. No corre en CI y no puede haber otro `next dev` de `apps/web` abierto.
+
 ## Postgres
 
 La base local es Postgres 16 con pgvector.

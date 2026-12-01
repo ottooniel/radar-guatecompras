@@ -3,6 +3,7 @@ dist/
 .next/
 out/
 coverage/
+e2e/resultados/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
