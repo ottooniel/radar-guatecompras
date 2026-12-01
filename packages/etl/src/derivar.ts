@@ -40,7 +40,8 @@ export const MODALIDADES_CON_CIERRE = [
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
  * ofertas, días abierta y en evaluación, conteo y rango de ofertas y rubro
  * aproximado. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
- * ya deben estar cargadas para esos NOG.
+ * ya deben estar cargadas y analizadas para esos NOG. Va dentro de una
+ * transacción (tablas temporales ON COMMIT DROP).
  */
 export async function derivarProcesos(
   client: Client,
@@ -50,12 +51,21 @@ export async function derivarProcesos(
     return;
   }
   const prefijos = prefijosCategoria();
+  // Tabla analizada y no jsonb_array_elements_text en la consulta: el
+  // planificador le supone 100 filas a la función y arma nested loops que con
+  // un mes completo (~30 mil NOG) son cuadráticos.
+  await client.query("DROP TABLE IF EXISTS pg_temp.lista");
+  await client.query(
+    "CREATE TEMP TABLE lista (nog bigint PRIMARY KEY) ON COMMIT DROP",
+  );
+  await client.query(
+    "INSERT INTO lista SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb) ON CONFLICT (nog) DO NOTHING",
+    [JSON.stringify(nogs)],
+  );
+  await client.query("ANALYZE lista");
   await client.query(
     `
-      WITH lista AS (
-        SELECT value::bigint AS nog FROM jsonb_array_elements_text($1::jsonb)
-      ),
-      ofertas AS (
+      WITH ofertas AS (
         SELECT
           b.nog,
           count(DISTINCT coalesce(b.bid_id, b.id::text))::int AS n,
@@ -67,14 +77,13 @@ export async function derivarProcesos(
         GROUP BY b.nog
       ),
       cierres AS (
-        SELECT
-          o.nog,
-          (
-            SELECT min(e.release_date)
-            FROM tender_events AS e
-            WHERE e.nog = o.nog AND e.release_date > o.ultima
-          ) AS cierre
+        -- Agrupado y no subconsulta correlacionada: se calcula una sola vez por
+        -- NOG aunque el planificador elija un nested loop arriba.
+        SELECT o.nog, min(e.release_date) AS cierre
         FROM ofertas AS o
+        LEFT JOIN tender_events AS e
+          ON e.nog = o.nog AND e.release_date > o.ultima
+        GROUP BY o.nog
       ),
       adjudicaciones AS (
         SELECT a.nog, min(a.award_date) AS fecha
@@ -83,7 +92,7 @@ export async function derivarProcesos(
         GROUP BY a.nog
       ),
       prefijos AS (
-        SELECT * FROM jsonb_to_recordset($2::jsonb) AS p(prefijo text, categoria text)
+        SELECT * FROM jsonb_to_recordset($1::jsonb) AS p(prefijo text, categoria text)
       ),
       rubros_item AS (
         SELECT
@@ -95,7 +104,7 @@ export async function derivarProcesos(
               ORDER BY length(p.prefijo) DESC
               LIMIT 1
             ),
-            $3
+            $2
           ) AS categoria
         FROM items AS i
         JOIN lista USING (nog)
@@ -116,7 +125,7 @@ export async function derivarProcesos(
           l.nog,
           c.cierre,
           t2.status_detail <> 'Vigente'
-            AND t2.method_detail ILIKE ANY ($5::text[])
+            AND t2.method_detail ILIKE ANY ($4::text[])
             AND c.cierre IS NOT NULL AS aplica
         FROM lista AS l
         JOIN tenders AS t2 ON t2.nog = l.nog
@@ -128,7 +137,7 @@ export async function derivarProcesos(
         oferta_min_gtq = o.minimo,
         oferta_max_gtq = o.maximo,
         cierre_ofertas = CASE WHEN c.aplica THEN c.cierre END,
-        cierre_regla = CASE WHEN c.aplica THEN $4 END,
+        cierre_regla = CASE WHEN c.aplica THEN $3 END,
         fecha_adjudicacion = a.fecha,
         dias_abierta = CASE
           WHEN c.aplica
@@ -149,7 +158,6 @@ export async function derivarProcesos(
       WHERE t.nog = l.nog
     `,
     [
-      JSON.stringify(nogs),
       JSON.stringify(prefijos),
       CATEGORIA_OTROS,
       REGLA_CIERRE,
