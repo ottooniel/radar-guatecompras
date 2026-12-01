@@ -6,6 +6,7 @@ import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aplanarOcds } from "./aplanar.js";
 import { actualizarBusqueda, cargarOcds, mesesParaCargar } from "./cargar.js";
+import { derivarProcesos } from "./derivar.js";
 import { guardarManifest } from "./manifest.js";
 import {
   aplicarMigraciones,
@@ -154,6 +155,52 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       maximo: "84000.00",
       categoria: "Salud e insumos hospitalarios",
     });
+  });
+
+  it("derivar tolera llamadas repetidas y NOG duplicados", async () => {
+    const nog = "29921414";
+    const leer = async (): Promise<unknown> => {
+      const fila = await db().query(
+        `SELECT cierre_ofertas, cierre_regla, fecha_adjudicacion, dias_abierta,
+                dias_evaluacion, n_ofertas, oferta_min_gtq, oferta_max_gtq,
+                categoria_aprox
+         FROM tenders WHERE nog = $1`,
+        [nog],
+      );
+      return fila.rows;
+    };
+    const esperado = await leer();
+    expect(esperado).toMatchObject([
+      { dias_abierta: 2, dias_evaluacion: 5, n_ofertas: 5 },
+    ]);
+
+    await db().query("BEGIN");
+    try {
+      await db().query(
+        "CREATE TEMP TABLE tender_events (nog bigint, release_date timestamptz) ON COMMIT DROP",
+      );
+      await db().query(
+        "INSERT INTO tender_events SELECT nog, cierre_ofertas FROM tenders WHERE nog = $1",
+        [nog],
+      );
+      for (let vez = 1; vez <= 2; vez += 1) {
+        // Se vacían para comprobar que cada llamada las vuelve a escribir.
+        await db().query(
+          `UPDATE tenders
+           SET cierre_ofertas = NULL, cierre_regla = NULL,
+               fecha_adjudicacion = NULL, dias_abierta = NULL,
+               dias_evaluacion = NULL, n_ofertas = NULL,
+               oferta_min_gtq = NULL, oferta_max_gtq = NULL,
+               categoria_aprox = NULL
+           WHERE nog = $1`,
+          [nog],
+        );
+        await derivarProcesos(db(), [nog, nog]);
+        expect(await leer()).toEqual(esperado);
+      }
+    } finally {
+      await db().query("ROLLBACK");
+    }
   });
 
   it("no inventa cierre en vigentes, sin ofertas ni fuera de concurso", async () => {

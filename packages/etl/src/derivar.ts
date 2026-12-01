@@ -41,7 +41,7 @@ export const MODALIDADES_CON_CIERRE = [
  * ofertas, días abierta y en evaluación, conteo y rango de ofertas y rubro
  * aproximado. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
  * ya deben estar cargadas y analizadas para esos NOG. Va dentro de una
- * transacción (tablas temporales ON COMMIT DROP), una vez por transacción.
+ * transacción (tablas temporales ON COMMIT DROP).
  */
 export async function derivarProcesos(
   client: Client,
@@ -54,11 +54,12 @@ export async function derivarProcesos(
   // Tabla analizada y no jsonb_array_elements_text en la consulta: el
   // planificador le supone 100 filas a la función y arma nested loops que con
   // un mes completo (~30 mil NOG) son cuadráticos.
+  await client.query("DROP TABLE IF EXISTS pg_temp.lista");
   await client.query(
     "CREATE TEMP TABLE lista (nog bigint PRIMARY KEY) ON COMMIT DROP",
   );
   await client.query(
-    "INSERT INTO lista SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb)",
+    "INSERT INTO lista SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb) ON CONFLICT (nog) DO NOTHING",
     [JSON.stringify(nogs)],
   );
   await client.query("ANALYZE lista");
