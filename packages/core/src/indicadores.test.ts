@@ -4,6 +4,7 @@ import {
   formatoCantidad,
   formatoFecha,
   formatoMonto,
+  formatoMontoRedondeado,
   sumarMontos,
 } from "./formato";
 import { armarIndicadores } from "./indicadores";
@@ -11,6 +12,10 @@ import { armarIndicadores } from "./indicadores";
 it("formatea quetzales, cantidades y la hora de Guatemala", () => {
   expect(formatoMonto("89000")).toBe("Q89,000.00");
   expect(formatoMonto("150.75")).toBe("Q150.75");
+  expect(formatoMontoRedondeado("78825.50")).toBe("Q78,826");
+  expect(formatoMontoRedondeado("78825.49")).toBe("Q78,825");
+  expect(formatoMontoRedondeado("999.99")).toBe("Q1,000");
+  expect(formatoMontoRedondeado(null)).toBeNull();
   expect(formatoCantidad("100.5000")).toBe("100.5");
   expect(formatoFecha("2026-11-10T18:00:00.000Z")).toMatch(
     /10 de noviembre de 2026/,

@@ -65,9 +65,11 @@ function textos(html: string): { w: string; n: string } {
   return { w: sin("n"), n: sin("w") };
 }
 
-function datos(plazo: Plazo | null, par: Parecidas | null) {
+function datos(plazo: Plazo | null, par: Parecidas | null, meses = 5) {
   return textos(
-    renderToStaticMarkup(<Datos compra={{ plazo, parecidas: par }} />),
+    renderToStaticMarkup(
+      <Datos compra={{ plazo, parecidas: par }} meses={meses} />,
+    ),
   );
 }
 
@@ -99,8 +101,8 @@ describe("compras parecidas aquí", () => {
   it.each([
     [0, "Ninguna en 5 meses|", "ninguna|"],
     [1, "1 en 5 meses|por Q2,480|", "1|por Q2,480|"],
-    [2, "2 en 5 meses|de Q2,480 a Q18,400.50|", "2|de Q2,480 a Q18,400.50|"],
-    [4, "4 en 5 meses|de Q2,480 a Q18,400.50|", "4|de Q2,480 a Q18,400.50|"],
+    [2, "2 en 5 meses|de Q2,480 a Q18,401|", "2|de Q2,480 a Q18,401|"],
+    [4, "4 en 5 meses|de Q2,480 a Q18,401|", "4|de Q2,480 a Q18,401|"],
     [
       5,
       "5 en 5 meses|mediana Q8,100 · la mitad, entre Q5,900 y Q11,700|",
@@ -112,6 +114,12 @@ describe("compras parecidas aquí", () => {
     expect(texto.n).toContain(`|Parecidas aquí|${celular}`);
   });
 
+  it("el periodo sale de los meses cargados", () => {
+    expect(datos(null, parecidas(0), 1).w).toContain("|Ninguna en 1 mes|");
+    expect(datos(null, parecidas(4), 3).w).toContain("|4 en 3 meses|");
+    expect(datos(null, parecidas(4), 0).w).toContain("|4|de ");
+  });
+
   it("sin unidad o rubro", () => {
     expect(datos(PLAZO, null).w).toContain("|Sin datos suficientes|");
   });
@@ -120,7 +128,7 @@ describe("compras parecidas aquí", () => {
 it("una compra: nueva, publicada, quién, modalidad corta y coincidencias", () => {
   const html = renderToStaticMarkup(
     <ol>
-      <FilaCompra compra={COMPRA} ahora={AHORA} />
+      <FilaCompra compra={COMPRA} meses={5} ahora={AHORA} />
     </ol>,
   );
   const { w, n } = textos(html);
@@ -143,6 +151,7 @@ describe("bandeja", () => {
     nuevas: 0,
     nuevasDiaAnterior: 4,
     consultaVacia: false,
+    meses: 5,
     compras: [],
   };
 
@@ -177,6 +186,8 @@ describe("bandeja", () => {
       "El cierre de ofertas no viene en los datos abiertos",
     );
     expect(html).toContain("misma unidad y el mismo rubro");
+    expect(html).toContain("adjudicadas en los últimos 5 meses cargados;");
+    expect(pintar("", { meses: 1 })).toContain("en el último mes cargado;");
   });
 
   it("con búsqueda dice qué se busca y la lleva en cada enlace", () => {

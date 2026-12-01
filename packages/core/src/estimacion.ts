@@ -1,4 +1,4 @@
-import { formatoMonto } from "./formato";
+import { formatoMontoRedondeado } from "./formato";
 
 /**
  * Regla única de estimaciones del diseño v4.1: con 5 casos o más se da la
@@ -102,20 +102,27 @@ export interface Parecidas {
 
 /**
  * Texto de «Compras parecidas aquí»: «4 en 5 meses» y «de Q5,900 a Q18,400».
- * `corto` quita «en 5 meses» (bandeja en celular). 5 = meses cargados.
+ * `corto` quita «en 5 meses» (bandeja en celular). `meses` = meses cargados.
  */
 export function textoParecidas(
   parecidas: Parecidas | null,
-  opciones: { corto?: boolean } = {},
+  opciones: { meses: number; corto?: boolean },
 ): { valor: string; detalle: string } {
+  const { meses } = opciones;
   const corto = opciones.corto === true;
   if (parecidas === null) {
     return { valor: "Sin datos suficientes", detalle: "" };
   }
+  const periodo =
+    corto || meses === 0
+      ? ""
+      : meses === 1
+        ? " en 1 mes"
+        : ` en ${meses} meses`;
   if (parecidas.n === 0) {
-    return { valor: corto ? "ninguna" : "Ninguna en 5 meses", detalle: "" };
+    return { valor: `${corto ? "ninguna" : "Ninguna"}${periodo}`, detalle: "" };
   }
-  const valor = corto ? String(parecidas.n) : `${parecidas.n} en 5 meses`;
+  const valor = `${parecidas.n}${periodo}`;
   if (parecidas.n >= MINIMO_PARA_MEDIANA) {
     return {
       valor,
@@ -131,7 +138,6 @@ export function textoParecidas(
   };
 }
 
-/** Como en el diseño: «Q5,900», con centavos solo si los hay. */
 function quetzales(valor: string | null): string {
-  return formatoMonto(valor)?.replace(/\.00$/, "") ?? "monto no publicado";
+  return formatoMontoRedondeado(valor) ?? "monto no publicado";
 }

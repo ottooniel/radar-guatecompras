@@ -16,9 +16,11 @@ import { Guardar } from "./Guardar";
 /** Una compra de la bandeja (O1). `w-only` y `n-only`: ancha y celular. */
 export function FilaCompra({
   compra,
+  meses,
   ahora,
 }: {
   compra: CompraAbierta;
+  meses: number;
   ahora: Date;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
@@ -60,21 +62,26 @@ export function FilaCompra({
           </p>
         )}
       </div>
-      <Datos compra={compra} />
+      <Datos compra={compra} meses={meses} />
     </li>
   );
 }
 
 export function Datos({
   compra,
+  meses,
 }: {
   compra: Pick<CompraAbierta, "plazo" | "parecidas">;
+  meses: number;
 }) {
   const estimacion = estimarPlazo(compra.plazo);
   const plazo = textoPlazo(estimacion);
   const plazoCorto = textoPlazo(estimacion, { corto: true });
-  const parecidas = textoParecidas(compra.parecidas);
-  const parecidasCorto = textoParecidas(compra.parecidas, { corto: true });
+  const parecidas = textoParecidas(compra.parecidas, { meses });
+  const parecidasCorto = textoParecidas(compra.parecidas, {
+    meses,
+    corto: true,
+  });
   return (
     <dl className="it-facts">
       <div>

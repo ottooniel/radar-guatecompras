@@ -82,7 +82,12 @@ export function Bandeja({
             {compras.length > 0 ? (
               <ol className="rows items">
                 {compras.map((compra) => (
-                  <FilaCompra key={compra.nog} compra={compra} ahora={ahora} />
+                  <FilaCompra
+                    key={compra.nog}
+                    compra={compra}
+                    meses={pagina.meses}
+                    ahora={ahora}
+                  />
                 ))}
               </ol>
             ) : total > 0 ? (
@@ -119,10 +124,10 @@ export function Bandeja({
             a evaluación en compras anteriores de la misma unidad y modalidad.
             Damos la mediana y el rango donde cae la mitad central de los casos,
             solo con 5 compras o más. «Compras parecidas aquí» son las de la
-            misma unidad y el mismo rubro adjudicadas en los últimos 5 meses;
-            con menos de 5 mostramos el monto menor y el mayor. El rubro lo
-            deducimos de los códigos de los productos: no es la categoría
-            oficial.
+            misma unidad y el mismo rubro adjudicadas{" "}
+            {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos el monto
+            menor y el mayor. El rubro lo deducimos de los códigos de los
+            productos: no es la categoría oficial.
           </p>
         </section>
       </div>
@@ -335,6 +340,14 @@ function enlace(
     search.set("pagina", String(pagina));
   }
   return `/oportunidades?${search.toString()}`;
+}
+
+function enUltimosMeses(meses: number): string {
+  return meses === 0
+    ? "en los datos cargados"
+    : meses === 1
+      ? "en el último mes cargado"
+      : `en los últimos ${meses} meses cargados`;
 }
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });

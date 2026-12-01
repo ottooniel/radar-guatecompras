@@ -190,6 +190,71 @@ describe.skipIf(databaseUrl === undefined)(
       );
     });
 
+    // Las 4 adjudicaciones Inhabilitado del fixture: la única de su compra.
+    it.each([
+      [32474237, 0],
+      [32504756, 1],
+      [32508158, 1],
+      [32571070, 0],
+    ])(
+      "parecidas no cuenta %i, con su adjudicación cancelada",
+      async (cancelada, n) => {
+        const { rows } = await pool.query<{ status_detail: string }>(
+          "SELECT status_detail FROM awards WHERE nog = $1",
+          [cancelada],
+        );
+        expect(rows).toEqual([{ status_detail: "Inhabilitado" }]);
+        await cambiando(
+          `UPDATE tenders AS t
+           SET unit_gcuc = o.unit_gcuc, categoria_aprox = o.categoria_aprox
+           FROM tenders AS o
+           WHERE t.nog = 32146396 AND o.nog = $1`,
+          [cancelada],
+          async (db) => {
+            const { compras } = await buscar({ nogs: ["32146396"] }, db);
+            expect(compras[0]?.parecidas?.n).toBe(n);
+          },
+        );
+      },
+    );
+
+    it("una compra con adjudicaciones mixtas suma solo las vigentes", async () => {
+      // 32555628 tiene 3 adjudicaciones; se cancela una.
+      const { rows } = await pool.query<{ id: string; resto: string }>(
+        `SELECT max(id)::text AS id,
+           (sum(amount_gtq) - (array_agg(amount_gtq ORDER BY id DESC))[1])::text AS resto
+         FROM awards WHERE nog = 32555628`,
+      );
+      await cambiando(
+        `WITH cancelada AS (
+           UPDATE awards SET status_detail = 'Inhabilitado' WHERE id = $1
+         )
+         UPDATE tenders AS t
+         SET unit_gcuc = o.unit_gcuc, categoria_aprox = o.categoria_aprox
+         FROM tenders AS o
+         WHERE t.nog = 32146396 AND o.nog = 32555628`,
+        [rows[0]?.id],
+        async (db) => {
+          const { compras } = await buscar({ nogs: ["32146396"] }, db);
+          expect(compras[0]?.parecidas).toMatchObject({
+            n: 1,
+            minimo: rows[0]?.resto,
+            maximo: rows[0]?.resto,
+          });
+        },
+      );
+    });
+
+    it("meses: los de etl_runs con carga correcta, sin repetir", async () => {
+      expect((await buscar()).meses).toBe(1);
+      await cambiando(
+        `INSERT INTO etl_runs (month, rows, status) VALUES
+           ('2026-10', 1, 'ok'), ('2026-11', 1, 'ok'), ('2026-09', 0, 'error')`,
+        [],
+        async (db) => expect((await buscar({}, db)).meses).toBe(2),
+      );
+    });
+
     it("sin unidad o sin rubro no hay con qué comparar", async () => {
       await cambiando(
         "UPDATE tenders SET unit_gcuc = NULL WHERE nog = 32146396",

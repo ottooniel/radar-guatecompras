@@ -43,6 +43,8 @@ export interface PaginaAbiertas {
   nuevasDiaAnterior: number;
   /** `q` solo trae palabras comunes (de, la, para): no se pueden buscar. */
   consultaVacia: boolean;
+  /** Meses cargados (etl_runs ok): el periodo que cubren las parecidas. */
+  meses: number;
   compras: CompraAbierta[];
 }
 
@@ -107,13 +109,15 @@ SELECT
   count(*) FILTER (WHERE nueva)::int AS nuevas,
   count(*) FILTER (WHERE dia_anterior)::int AS dia_anterior,
   cardinality($1::text[]) > 0
-    AND NOT EXISTS (SELECT 1 FROM palabras WHERE numnode(ts) > 0) AS vacia
+    AND NOT EXISTS (SELECT 1 FROM palabras WHERE numnode(ts) > 0) AS vacia,
+  (SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok') AS meses
 FROM abiertas
 `;
 
 /**
  * Parecidas: compras de la misma unidad y el mismo rubro (categoria_aprox) con
- * adjudicación, sin contar la propia. Monto = suma adjudicada por NOG.
+ * adjudicación vigente, sin contar la propia. Monto = suma adjudicada por NOG,
+ * sin las adjudicaciones canceladas («Inhabilitado»).
  */
 export const SQL_ABIERTAS = `
 ${BASE},
@@ -173,6 +177,7 @@ CROSS JOIN LATERAL (
     WHERE o.unit_gcuc = t.unit_gcuc
       AND o.categoria_aprox = t.categoria_aprox
       AND o.nog <> t.nog
+      AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
     GROUP BY o.nog
     HAVING sum(a.amount_gtq) IS NOT NULL
   ) AS m
@@ -204,6 +209,7 @@ export async function buscarAbiertas(
       nuevas: number;
       dia_anterior: number;
       vacia: boolean;
+      meses: number;
     }>(SQL_CONTEOS, filtro),
   ]);
   const conteo = conteos.rows[0];
@@ -215,6 +221,7 @@ export async function buscarAbiertas(
     nuevas: conteo.nuevas,
     nuevasDiaAnterior: conteo.dia_anterior,
     consultaVacia: conteo.vacia,
+    meses: conteo.meses,
     compras: filas.rows.map(mapear),
   };
 }
