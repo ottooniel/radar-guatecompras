@@ -138,6 +138,7 @@ export default defineConfig([
     "**/dist/**",
     "**/coverage/**",
     "data/**",
+    "docs/diseno-v4/**",
     "**/next-env.d.ts",
     "pnpm-lock.yaml",
   ]),
