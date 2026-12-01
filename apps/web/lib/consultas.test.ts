@@ -165,7 +165,7 @@ describe.skipIf(databaseUrl === undefined)(
 
     it("arma la ficha, el umbral y la proporción de compra directa", async () => {
       const ficha = await obtenerFicha(obtenerPool(), "900000001");
-      expect(ficha?.fechaCierre).toBeNull();
+      expect(ficha?.cierre).toEqual({ tipo: "vigente" });
       expect(ficha?.items[0]?.unspsc).toBe("15101505");
       expect(ficha?.adjudicaciones[0]?.proveedor).toBe("Proveedor Uno");
       expect(ficha?.indicadores[1]?.texto).toContain("2 de 3");
@@ -224,11 +224,14 @@ describe.skipIf(databaseUrl === undefined)(
       expect(ok.status).toBe(200);
       const detalle = (await ok.json()) as {
         nog: string;
-        fecha_cierre: string | null;
+        cierre_ofertas: string | null;
+        cierre_estado: string;
         indicadores: { aviso: string }[];
       };
       expect(detalle.nog).toBe("900000001");
-      expect(detalle.fecha_cierre).toBeNull();
+      expect(detalle.cierre_ofertas).toBeNull();
+      expect(detalle.cierre_estado).toBe("vigente");
+      expect(detalle).not.toHaveProperty("fecha_cierre");
       expect(detalle.indicadores[0]?.aviso).toContain("no una acusación");
     });
 
@@ -314,7 +317,6 @@ interface TenderSemilla {
   method: string;
   category: string;
   published: string;
-  end: string | null;
   nit: string;
   buyer: string;
   department: string | null;
@@ -329,7 +331,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
       category: "goods",
       published: "2026-11-10T18:00:00Z",
-      end: null,
       nit: "NIT-A",
       buyer: "Municipalidad de Ejemplo",
       department: "GUATEMALA",
@@ -341,7 +342,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Licitación Pública (Art. 17 LCE)",
       category: "goods",
       published: "2026-11-20T18:00:00Z",
-      end: null,
       nit: "NIT-A",
       buyer: "Municipalidad de Ejemplo",
       department: "GUATEMALA",
@@ -353,7 +353,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Cotización (Art. 38 LCE)",
       category: "services",
       published: "2026-11-05T18:00:00Z",
-      end: "2026-11-18T18:00:00Z",
       nit: "NIT-B",
       buyer: "Consejo de Ejemplo",
       department: "ESCUINTLA",
@@ -365,7 +364,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Compra directa",
       category: "goods",
       published: "2026-11-01T18:00:00Z",
-      end: null,
       nit: "NIT-A",
       buyer: "Municipalidad de Ejemplo",
       department: "GUATEMALA",
@@ -377,7 +375,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Compra directa",
       category: "goods",
       published: "2026-11-08T18:00:00Z",
-      end: null,
       nit: "NIT-B",
       buyer: "Consejo de Ejemplo",
       department: "ESCUINTLA",
@@ -389,7 +386,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Cotización (Art. 38 LCE)",
       category: "works",
       published: "2026-11-16T02:00:00Z",
-      end: null,
       nit: "NIT-C",
       buyer: "Entidad de Ejemplo",
       department: "PETEN",
@@ -401,7 +397,6 @@ async function sembrar(client: Client): Promise<void> {
       method: "Cotización (Art. 38 LCE)",
       category: "goods",
       published: "2026-11-11T18:00:00Z",
-      end: null,
       nit: "NIT-C",
       buyer: "Entidad de Ejemplo",
       department: "PETEN",
@@ -412,12 +407,12 @@ async function sembrar(client: Client): Promise<void> {
     await client.query(
       `INSERT INTO tenders (
         nog, ocid, title, status_detail, method_detail, category,
-        date_published, tender_end, buyer_nit, buyer_name,
+        date_published, buyer_nit, buyer_name,
         unit_gcuc, unit_name, department, n_tenderers, source_month, search
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10,
-        $11, $12, $13, $14, '2026-11',
+        $11, $12, $13, '2026-11',
         to_tsvector('spanish', unaccent($3))
       )`,
       [
@@ -428,7 +423,6 @@ async function sembrar(client: Client): Promise<void> {
         tender.method,
         tender.category,
         tender.published,
-        tender.end,
         tender.nit,
         tender.buyer,
         tender.nog === "900000001" ? "U-1" : null,

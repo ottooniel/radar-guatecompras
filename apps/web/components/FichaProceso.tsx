@@ -1,10 +1,11 @@
 import Link from "next/link";
-import type { Ficha } from "@radar-guatecompras/core/consultas";
+import type { CierreOfertas, Ficha } from "@radar-guatecompras/core/consultas";
 import {
   enUmbral,
   etiquetaCategoria,
   formatoCantidad,
   formatoDia,
+  formatoFecha,
   formatoMonto,
   sumarMontos,
   urlGuatecompras,
@@ -68,11 +69,10 @@ export function FichaProceso({ ficha }: { ficha: Ficha }) {
             </div>
             <div>
               <dt>Cierre de ofertas</dt>
-              <dd>
-                {ficha.fechaCierre === null
-                  ? "Sin fecha de cierre publicada"
-                  : formatoDia(ficha.fechaCierre)}
-              </dd>
+              <dd>{textoCierre(ficha.cierre)}</dd>
+              {ficha.cierre.tipo === "vigente" && (
+                <dd>Los datos abiertos no lo traen mientras está vigente.</dd>
+              )}
             </div>
             <div>
               <dt>Oferentes</dt>
@@ -199,6 +199,19 @@ export function FichaProceso({ ficha }: { ficha: Ficha }) {
       </article>
     </main>
   );
+}
+
+function textoCierre(cierre: CierreOfertas): string {
+  switch (cierre.tipo) {
+    case "vigente":
+      return "Consúltalo en Guatecompras";
+    case "deducido":
+      return formatoFecha(cierre.fecha);
+    case "no_aplica":
+      return "Esta modalidad no tiene plazo de ofertas";
+    case "sin_dato":
+      return "No se pudo deducir de los datos abiertos";
+  }
 }
 
 function porcentajeDe(
