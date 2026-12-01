@@ -6,7 +6,7 @@ import "./v4.css";
 
 export default async function PaginaNoEncontrada() {
   return (
-    <MarcoV4 actualizacion={await leerActualizacionSegura()}>
+    <MarcoV4 actualizacion={await leerActualizacionSegura()} atrasada={false}>
       <div className="esqueleto">
         <h1 className="t-page">Página no encontrada</h1>
         <p className="mut">Esa dirección no existe.</p>

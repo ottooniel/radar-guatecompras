@@ -33,3 +33,25 @@ body {
   gap: 8px;
   max-width: 64ch;
 }
+
+/* «La carga de hoy se atrasó»: franja fina gris, sin color de error. */
+.rg .strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.rg .estado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 56ch;
+}
