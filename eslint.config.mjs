@@ -5,7 +5,11 @@ import prettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
 const archivosWeb = ["apps/web/**/*.{js,jsx,mjs,ts,tsx,mts,cts}"];
-const archivosPaquetes = ["packages/**/*.ts", "vitest.config.ts"];
+const archivosPaquetes = [
+  "packages/**/*.ts",
+  "test/**/*.ts",
+  "vitest.config.ts",
+];
 
 function soloEnWeb(configs) {
   return configs.map((config) => {
@@ -134,6 +138,7 @@ export default defineConfig([
     "**/dist/**",
     "**/coverage/**",
     "data/**",
+    "docs/diseno-v4/**",
     "**/next-env.d.ts",
     "pnpm-lock.yaml",
   ]),

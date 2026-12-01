@@ -1,5 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { armarIndicadores, type ProporcionComprador } from "./indicadores";
+import { esModalidadAbierta } from "./modalidades";
 import type { BusquedaValida } from "./parametros";
 
 export interface ResultadoBusqueda {
@@ -44,6 +45,19 @@ export interface AdjudicacionFicha {
   estado: string | null;
 }
 
+/**
+ * Cierre de ofertas. Los datos abiertos no lo traen: en los procesos que ya no
+ * están vigentes lo deduce el ETL (tenders.cierre_ofertas).
+ */
+export type CierreOfertas =
+  /** Se consulta en Guatecompras. */
+  | { tipo: "vigente" }
+  | { tipo: "deducido"; fecha: string; regla: string }
+  /** La modalidad no tiene plazo de ofertas. */
+  | { tipo: "no_aplica" }
+  /** Debería tener cierre, pero no se pudo deducir. */
+  | { tipo: "sin_dato" };
+
 export interface Ficha {
   nog: string;
   ocid: string;
@@ -52,7 +66,15 @@ export interface Ficha {
   modalidad: string | null;
   categoria: string | null;
   fechaPublicacion: string | null;
-  fechaCierre: string | null;
+  cierre: CierreOfertas;
+  fechaAdjudicacion: string | null;
+  diasAbierta: number | null;
+  diasEvaluacion: number | null;
+  nOfertas: number | null;
+  ofertaMinGtq: string | null;
+  ofertaMaxGtq: string | null;
+  tipoNumero: string | null;
+  categoriaAprox: string | null;
   comprador: {
     nit: string | null;
     nombre: string | null;
@@ -163,7 +185,16 @@ SELECT
   t.method_detail,
   t.category,
   t.date_published,
-  t.tender_end,
+  t.cierre_ofertas,
+  t.cierre_regla,
+  t.fecha_adjudicacion,
+  t.dias_abierta,
+  t.dias_evaluacion,
+  t.n_ofertas,
+  t.oferta_min_gtq::text AS oferta_min_gtq,
+  t.oferta_max_gtq::text AS oferta_max_gtq,
+  t.tipo_numero,
+  t.categoria_aprox,
   t.buyer_nit,
   t.buyer_name,
   t.unit_gcuc,
@@ -308,7 +339,15 @@ export async function obtenerFicha(
     modalidad: fila.method_detail,
     categoria: fila.category,
     fechaPublicacion: instante(fila.date_published),
-    fechaCierre: instante(fila.tender_end),
+    cierre: cierreDe(fila),
+    fechaAdjudicacion: instante(fila.fecha_adjudicacion),
+    diasAbierta: fila.dias_abierta,
+    diasEvaluacion: fila.dias_evaluacion,
+    nOfertas: fila.n_ofertas,
+    ofertaMinGtq: fila.oferta_min_gtq,
+    ofertaMaxGtq: fila.oferta_max_gtq,
+    tipoNumero: fila.tipo_numero,
+    categoriaAprox: fila.categoria_aprox,
     comprador: {
       nit: fila.buyer_nit,
       nombre: fila.buyer_name,
@@ -392,8 +431,17 @@ export function fichaAJson(ficha: Ficha) {
     modalidad: ficha.modalidad,
     categoria: ficha.categoria,
     fecha_publicacion: ficha.fechaPublicacion,
-    fecha_cierre: ficha.fechaCierre,
-    fecha_cierre_publicada: ficha.fechaCierre !== null,
+    cierre_ofertas:
+      ficha.cierre.tipo === "deducido" ? ficha.cierre.fecha : null,
+    cierre_estado: ficha.cierre.tipo,
+    fecha_adjudicacion: ficha.fechaAdjudicacion,
+    dias_abierta: ficha.diasAbierta,
+    dias_evaluacion: ficha.diasEvaluacion,
+    n_ofertas: ficha.nOfertas,
+    oferta_min_gtq: ficha.ofertaMinGtq,
+    oferta_max_gtq: ficha.ofertaMaxGtq,
+    tipo_numero: ficha.tipoNumero,
+    categoria_aprox: ficha.categoriaAprox,
     comprador: {
       nit: ficha.comprador.nit,
       nombre: ficha.comprador.nombre,
@@ -484,6 +532,22 @@ function mapearResultado(fila: FilaBusqueda): ResultadoBusqueda {
     fechaPublicacion: instante(fila.date_published),
     montoAdjudicadoGtq: fila.monto,
   };
+}
+
+function cierreDe(fila: FilaFicha): CierreOfertas {
+  // Vigente va primero: nunca tiene cierre, sea cual sea su modalidad.
+  if (fila.status_detail === "Vigente") {
+    return { tipo: "vigente" };
+  }
+  const fecha = instante(fila.cierre_ofertas);
+  if (fecha !== null && fila.cierre_regla !== null) {
+    return { tipo: "deducido", fecha, regla: fila.cierre_regla };
+  }
+  // Sin modalidad publicada no se puede afirmar que no tenga plazo.
+  if (fila.method_detail === null || esModalidadAbierta(fila.method_detail)) {
+    return { tipo: "sin_dato" };
+  }
+  return { tipo: "no_aplica" };
 }
 
 function leerItems(valor: unknown): ItemFicha[] {
@@ -583,7 +647,16 @@ interface FilaFicha extends QueryResultRow {
   method_detail: string | null;
   category: string | null;
   date_published: Date | string | null;
-  tender_end: Date | string | null;
+  cierre_ofertas: Date | string | null;
+  cierre_regla: string | null;
+  fecha_adjudicacion: Date | string | null;
+  dias_abierta: number | null;
+  dias_evaluacion: number | null;
+  n_ofertas: number | null;
+  oferta_min_gtq: string | null;
+  oferta_max_gtq: string | null;
+  tipo_numero: string | null;
+  categoria_aprox: string | null;
   buyer_nit: string | null;
   buyer_name: string | null;
   unit_gcuc: string | null;

@@ -24,7 +24,7 @@ pnpm build
 
 ## Motor (`packages/core`)
 
-La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/busqueda-guardada` y `/conexion`.
+La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
 
 ## Web
 
@@ -52,11 +52,22 @@ La API JSON queda lista para el MCP de una fase posterior:
 - `GET /api/search` usa los mismos filtros que el formulario: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400. La página HTML ignora `limit` y muestra 20.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
 
-Los procesos sin `tender_end` dicen «Sin fecha de cierre publicada». No hay valor estimado: el monto de la lista es la suma de adjudicaciones en GTQ. Con texto y categoría a la vez, el texto no descarta filas (el UNSPSC a veces viene mal clasificado): ordena por `ts_rank` y la categoría solo desempata. Sin texto, la categoría filtra. Cada NOG se muestra como cita. El enlace externo solo lleva ese número: `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=`. No se raspa Guatecompras.
+El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
+
+| `cierre_estado` | Cuándo                                                                 | Qué dice la web                                                                        |
+| --------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `vigente`       | el proceso está «Vigente», sea cual sea su modalidad                   | «Consúltalo en Guatecompras» y «Los datos abiertos no lo traen mientras está vigente.» |
+| `deducido`      | ya no está vigente y el ETL dedujo el cierre                           | la fecha y la hora en Guatemala                                                        |
+| `no_aplica`     | modalidad sin plazo de ofertas (`packages/core/src/modalidades.ts`)    | «Esta modalidad no tiene plazo de ofertas»                                             |
+| `sin_dato`      | modalidad abierta o no publicada, ya no vigente y sin cierre deducible | «No se pudo deducir de los datos abiertos»                                             |
+
+Cambio de contrato (nov 2026): `cierre_ofertas` y `cierre_estado` reemplazan a `fecha_cierre` y `fecha_cierre_publicada`, que salían de `tender_end`. Se agregan `fecha_adjudicacion`, `dias_abierta`, `dias_evaluacion`, `n_ofertas`, `oferta_min_gtq`, `oferta_max_gtq`, `tipo_numero` y `categoria_aprox`.
+
+No hay valor estimado: el monto de la lista es la suma de adjudicaciones en GTQ. Con texto y categoría a la vez, el texto no descarta filas (el UNSPSC a veces viene mal clasificado): ordena por `ts_rank` y la categoría solo desempata. Sin texto, la categoría filtra. Cada NOG se muestra como cita. El enlace externo solo lleva ese número: `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=`. No se raspa Guatecompras.
 
 Los indicadores (modalidad, proporción de compra directa del mismo NIT en los meses cargados, monto adjudicado entre Q85,000 y Q90,000) describen los datos publicados. No son una acusación. «Compra directa» es la modalidad cuyo texto contiene esas palabras, por ejemplo «Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)».
 
-`pnpm test` cubre esas consultas si `DATABASE_URL` apunta a Postgres. Crean la base `radar_web_test` y la siembran con filas de ejemplo. No tocan la base `radar`.
+`pnpm test` cubre esas consultas si `DATABASE_URL` apunta a Postgres. Crean la base `radar_web_test` y la siembran con filas de ejemplo. Las de la ficha y su API cargan el fixture real con el cargador del ETL (`test/base-fixture.ts`) en `radar_core_test` y `radar_api_test`. No tocan la base `radar`.
 
 El ETL, desde la raíz del repo. `--desde` y `--hasta` son inclusivos, con mes de dos dígitos. La URL de Guatecompras usa el mes sin cero (`2026/9`); el comando no.
 

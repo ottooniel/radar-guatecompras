@@ -1,3 +1,4 @@
+import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import type { Client } from "pg";
 import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
 
@@ -6,7 +7,7 @@ import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
  *
  *   cierre = fecha de la primera versión publicada después de la última
  *            oferta recibida, si el proceso ya no está «Vigente» y su
- *            modalidad es de concurso (ver MODALIDADES_CON_CIERRE).
+ *            modalidad es de concurso (ver MODALIDADES_ABIERTAS en core).
  *
  * Al llegar la hora de cierre, Guatecompras pasa el proceso a «Evaluación» y
  * publica una versión nueva. El archivo mensual no trae el contenido de cada
@@ -22,19 +23,6 @@ import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
 export const REGLA_CIERRE = "version_tras_ultima_oferta";
 
 const ZONA = "America/Guatemala";
-
-/**
- * Modalidades con plazo de presentación de ofertas. En las demás (casos de
- * excepción, arrendamientos, convenios, ausencia de oferta) la mitad de las
- * adjudicaciones sale antes de la «versión tras la última oferta», así que la
- * regla no aplica y el cierre queda NULL.
- */
-export const MODALIDADES_CON_CIERRE = [
-  "%Oferta Electrónica (Art. 43 LCE Inciso b)%",
-  "Cotización%",
-  "%Licitación%",
-  "%Subasta%",
-] as const;
 
 /**
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
@@ -161,7 +149,7 @@ export async function derivarProcesos(
       JSON.stringify(prefijos),
       CATEGORIA_OTROS,
       REGLA_CIERRE,
-      [...MODALIDADES_CON_CIERRE],
+      [...MODALIDADES_ABIERTAS],
     ],
   );
 }

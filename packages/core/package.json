@@ -10,6 +10,7 @@
     "./formato": "./src/formato.ts",
     "./indicadores": "./src/indicadores.ts",
     "./lugares": "./src/lugares.ts",
+    "./modalidades": "./src/modalidades.ts",
     "./parametros": "./src/parametros.ts",
     "./titulo": "./src/titulo.ts"
   },

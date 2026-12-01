@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 import type {
+  CierreOfertas,
   Ficha,
   ResultadoBusqueda,
 } from "@radar-guatecompras/core/consultas";
@@ -146,9 +147,35 @@ it("sin resultados ofrece quitar cada filtro", () => {
   expect(html).toContain("Limpiar filtros");
 });
 
-it("la ficha muestra el monto, el cierre ausente y un solo aviso", () => {
-  const html = renderToStaticMarkup(<FichaProceso ficha={ficha(null)} />);
-  expect(html).toContain("Sin fecha de cierre publicada");
+it.each<[CierreOfertas, string[]]>([
+  [
+    { tipo: "vigente" },
+    [
+      "Consúltalo en Guatecompras",
+      "Los datos abiertos no lo traen mientras está vigente.",
+    ],
+  ],
+  [
+    {
+      tipo: "deducido",
+      fecha: "2026-09-25T14:01:00.000Z",
+      regla: "version_tras_ultima_oferta",
+    },
+    ["25 de septiembre de 2026 a las 8:01 a. m."],
+  ],
+  [{ tipo: "no_aplica" }, ["Esta modalidad no tiene plazo de ofertas"]],
+  [{ tipo: "sin_dato" }, ["No se pudo deducir de los datos abiertos"]],
+])("el cierre de ofertas %j dice exactamente su texto", (cierre, textos) => {
+  const html = renderToStaticMarkup(<FichaProceso ficha={ficha(cierre)} />);
+  const bloque = /<dt>Cierre de ofertas<\/dt>(.*?)<\/div>/s.exec(html)?.[1];
+  // ICU separa «a. m.» con espacios de no separación según la versión.
+  expect(bloque?.replace(/\s/g, " ")).toBe(
+    textos.map((texto) => `<dd>${texto}</dd>`).join(""),
+  );
+});
+
+it("la ficha muestra el monto, los datos y un solo aviso", () => {
+  const html = renderToStaticMarkup(<FichaProceso ficha={ficha()} />);
   expect(html).toContain("15101505");
   expect(html).toContain("Enfriador de combustible");
   expect(html).toContain("Proveedor uno");
@@ -164,7 +191,7 @@ it("la ficha muestra el monto, el cierre ausente y un solo aviso", () => {
 });
 
 it("marca el umbral sin coincidencia cuando el monto queda afuera", () => {
-  const base = ficha("2026-11-18T18:00:00.000Z");
+  const base = ficha();
   const html = renderToStaticMarkup(
     <FichaProceso
       ficha={{
@@ -173,9 +200,7 @@ it("marca el umbral sin coincidencia cuando el monto queda afuera", () => {
       }}
     />,
   );
-  expect(html).toContain("18 de noviembre");
   expect(html).toContain("Sin coincidencia");
-  expect(html).not.toContain("Sin fecha de cierre publicada");
 });
 
 it("una página fuera de rango enlaza a la última", () => {
@@ -204,7 +229,7 @@ it("una página fuera de rango enlaza a la última", () => {
 });
 
 it("si hay proveedor pero no monto, no dice que falta la adjudicación", () => {
-  const base = ficha(null);
+  const base = ficha();
   const html = renderToStaticMarkup(
     <FichaProceso
       ficha={{
@@ -256,7 +281,7 @@ it("el estilo es claro, con foco visible y corte para móvil", () => {
   expect(css).toContain("prefers-reduced-motion");
 });
 
-function ficha(fechaCierre: string | null): Ficha {
+function ficha(cierre: CierreOfertas = { tipo: "vigente" }): Ficha {
   return {
     nog: "900000001",
     ocid: "ocds-test-900000001",
@@ -265,7 +290,15 @@ function ficha(fechaCierre: string | null): Ficha {
     modalidad: "Compra directa",
     categoria: "goods",
     fechaPublicacion: "2026-11-10T18:00:00.000Z",
-    fechaCierre,
+    cierre,
+    fechaAdjudicacion: null,
+    diasAbierta: null,
+    diasEvaluacion: null,
+    nOfertas: 2,
+    ofertaMinGtq: "89000.00",
+    ofertaMaxGtq: "95000.00",
+    tipoNumero: "NOG",
+    categoriaAprox: null,
     comprador: {
       nit: "NIT-A",
       nombre: "MUNICIPALIDAD DE EJEMPLO",

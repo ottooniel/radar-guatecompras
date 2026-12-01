@@ -1,0 +1,104 @@
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { crearBaseConFixture } from "../../../test/base-fixture";
+import { fichaAJson, obtenerFicha, type Ficha } from "./consultas";
+import { MODALIDADES_ABIERTAS, esModalidadAbierta } from "./modalidades";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (process.env.CI === "true" && (databaseUrl ?? "") === "") {
+  throw new Error("En CI hace falta DATABASE_URL para probar la ficha");
+}
+
+describe.skipIf(databaseUrl === undefined)("ficha con el fixture real", () => {
+  let pool: Pool;
+
+  beforeAll(async () => {
+    const url = await crearBaseConFixture(databaseUrl!, "radar_core_test");
+    pool = new Pool({ connectionString: url });
+  }, 120_000);
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  async function ficha(nog: string): Promise<Ficha> {
+    const leida = await obtenerFicha(pool, nog);
+    if (leida === null) {
+      throw new Error(`El NOG ${nog} no está en el fixture`);
+    }
+    return leida;
+  }
+
+  it("NOG 29921414: cierre deducido el 12 nov 2026 a las 9:19", async () => {
+    const leida = await ficha("29921414");
+    expect(leida).toMatchObject({
+      cierre: { tipo: "deducido", regla: "version_tras_ultima_oferta" },
+      diasAbierta: 2,
+      diasEvaluacion: 5,
+      nOfertas: 5,
+      ofertaMinGtq: "13200.00",
+      ofertaMaxGtq: "84000.00",
+      tipoNumero: "NOG",
+      categoriaAprox: "Salud e insumos hospitalarios",
+    });
+    // 9:19 en Guatemala (UTC-6).
+    const json = fichaAJson(leida);
+    expect(json.cierre_ofertas).toMatch(/^2026-11-12T15:19:/);
+    expect(json.fecha_adjudicacion).toMatch(/^2026-11-17T/);
+    expect(json).toMatchObject({
+      cierre_estado: "deducido",
+      dias_abierta: 2,
+      dias_evaluacion: 5,
+      n_ofertas: 5,
+      oferta_min_gtq: "13200.00",
+      oferta_max_gtq: "84000.00",
+      tipo_numero: "NOG",
+      categoria_aprox: "Salud e insumos hospitalarios",
+    });
+    expect(json).not.toHaveProperty("fecha_cierre");
+    expect(json).not.toHaveProperty("fecha_cierre_publicada");
+  });
+
+  it.each([
+    ["25454005", "vigente", "cotización vigente"],
+    ["32557515", "vigente", "convenio vigente: vigente manda"],
+    ["32451350", "no_aplica", "artículo 54, adjudicado"],
+    ["32321368", "sin_dato", "43 b, desierto y sin ofertas"],
+  ])("NOG %s: %s (%s)", async (nog, tipo) => {
+    const leida = await ficha(nog);
+    expect(leida.cierre).toEqual({ tipo });
+    const json = fichaAJson(leida);
+    expect(json.cierre_ofertas).toBeNull();
+    expect(json.cierre_estado).toBe(tipo);
+  });
+
+  it("sin modalidad publicada no afirma que no haya plazo", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "UPDATE tenders SET method_detail = NULL WHERE nog = 32451350",
+      );
+      // obtenerFicha solo usa query(): basta la conexión de la transacción.
+      const leida = await obtenerFicha(client as unknown as Pool, "32451350");
+      expect(leida?.cierre).toEqual({ tipo: "sin_dato" });
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  it("esModalidadAbierta coincide con ILIKE en todas las modalidades", async () => {
+    const { rows } = await pool.query<{ texto: string; abierta: boolean }>(
+      `SELECT DISTINCT method_detail AS texto,
+              method_detail ILIKE ANY ($1::text[]) AS abierta
+       FROM tenders WHERE method_detail IS NOT NULL`,
+      [[...MODALIDADES_ABIERTAS]],
+    );
+    expect(rows.length).toBeGreaterThan(5);
+    for (const { texto, abierta } of rows) {
+      expect(esModalidadAbierta(texto), texto).toBe(abierta);
+    }
+  });
+});
