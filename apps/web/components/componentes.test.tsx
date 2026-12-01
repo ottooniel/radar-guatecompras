@@ -161,7 +161,7 @@ it.each<[CierreOfertas, string[]]>([
       fecha: "2026-09-25T14:01:00.000Z",
       regla: "version_tras_ultima_oferta",
     },
-    ["25 de septiembre de 2026, 8:01 a. m."],
+    ["25 de septiembre de 2026 a las 8:01 a. m."],
   ],
   [{ tipo: "no_aplica" }, ["Esta modalidad no tiene plazo de ofertas"]],
   [{ tipo: "sin_dato" }, ["No se pudo deducir de los datos abiertos"]],

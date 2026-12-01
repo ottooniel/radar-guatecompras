@@ -82,6 +82,10 @@ export function formatoCantidad(valor: string | null): string {
 
 const FECHA = new Intl.DateTimeFormat("es-GT", {
   dateStyle: "long",
+  timeZone: "America/Guatemala",
+});
+
+const HORA = new Intl.DateTimeFormat("es-GT", {
   timeStyle: "short",
   timeZone: "America/Guatemala",
 });
@@ -111,7 +115,11 @@ export function formatoFecha(iso: string | null): string {
   if (Number.isNaN(fecha.getTime())) {
     return "Sin fecha publicada";
   }
-  return FECHA.format(fecha);
+  // Fecha y hora por separado: ICU las une con coma o con «a las» según la
+  // versión de Node.
+  const hora = HORA.format(fecha);
+  const union = hora.startsWith("1:") ? "a la" : "a las";
+  return `${FECHA.format(fecha)} ${union} ${hora}`;
 }
 
 const CATEGORIAS: Record<string, string> = {
