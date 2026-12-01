@@ -1,0 +1,53 @@
+import { formatoDia, formatoHora } from "@radar-guatecompras/core/formato";
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+/** La carga corre a las 3:30 a. m.; a las 5:30 ya debería estar. */
+const LIMITE_CARGA = "05:30";
+
+const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+
+/** Día y hora en Guatemala (UTC-6 todo el año): «2026-11-28» y «03:30». */
+function enGuatemala(fecha: Date): { dia: string; hora: string } {
+  const iso = new Date(fecha.getTime() - 6 * 60 * 60 * 1000).toISOString();
+  return { dia: iso.slice(0, 10), hora: iso.slice(11, 16) };
+}
+
+/** «Publicada hoy, 8:12 a. m.», «Publicada ayer», «Publicada el 25 nov». */
+export function textoPublicada(iso: string | null, ahora: Date): string {
+  if (iso === null) {
+    return "Fecha de publicación no disponible";
+  }
+  const { dia } = enGuatemala(new Date(iso));
+  if (dia === enGuatemala(ahora).dia) {
+    return `Publicada hoy, ${formatoHora(iso)}`;
+  }
+  if (dia === enGuatemala(new Date(ahora.getTime() - DIA_MS)).dia) {
+    return "Publicada ayer";
+  }
+  return `Publicada el ${Number(dia.slice(8))} ${MESES[Number(dia.slice(5, 7)) - 1]}`;
+}
+
+/** «Actualizado hoy, 28 de noviembre, a las 3:30 a. m.» o «Datos al …». */
+export function textoActualizado(iso: string | null, ahora: Date): string {
+  if (iso === null) {
+    return "Sin fecha de actualización.";
+  }
+  if (enGuatemala(new Date(iso)).dia !== enGuatemala(ahora).dia) {
+    return `Datos al ${formatoDia(iso)}.`;
+  }
+  const hora = formatoHora(iso);
+  const union = hora.startsWith("1:") ? "a la" : "a las";
+  // La hora ya termina en punto: «3:30 a. m.».
+  return `Actualizado hoy, ${formatoDia(iso)}, ${union} ${hora}`;
+}
+
+/** La última carga correcta es de otro día y ya pasaron las 5:30 a. m. */
+export function cargaAtrasada(iso: string | null, ahora: Date): boolean {
+  if (iso === null) {
+    return false;
+  }
+  const actual = enGuatemala(ahora);
+  return (
+    enGuatemala(new Date(iso)).dia < actual.dia && actual.hora >= LIMITE_CARGA
+  );
+}

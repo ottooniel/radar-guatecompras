@@ -1,25 +1,70 @@
+import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
+import {
+  leerBandeja,
+  MAX_GUARDADAS,
+  TAMANO_PAGINA,
+} from "@radar-guatecompras/core/parametros";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Bandeja, BandejaInvalida } from "@/components/v4/Bandeja";
+import { leerActualizacionSegura } from "@/lib/actualizacion";
+import { leerAhora } from "@/lib/ahora";
+import { obtenerPool } from "@/lib/db";
+import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
+import "./bandeja.css";
 
 export const metadata: Metadata = {
   title: "Oportunidades",
   robots: { index: false },
 };
 
-/** Esqueleto: la bandeja, el detalle y la alerta llegan en los siguientes PR. */
-export default function PaginaOportunidades() {
+export default async function PaginaOportunidades({
+  searchParams,
+}: {
+  searchParams: ParametrosPagina;
+}) {
+  const ahora = leerAhora();
+  const leido = leerBandeja(await aSearchParams(searchParams));
+  if (!leido.ok) {
+    return (
+      <BandejaInvalida
+        error={leido.error}
+        actualizacion={await leerActualizacionSegura()}
+        ahora={ahora}
+      />
+    );
+  }
+  const { busqueda } = leido;
+  const pool = obtenerPool();
+  const enGuardadas = busqueda.vista === "guardadas";
+  const [pagina, guardadas, actualizacion] = await Promise.all([
+    buscarAbiertas(pool, {
+      q: busqueda.q,
+      departamentos: busqueda.departamentos,
+      excluir: busqueda.excluir,
+      soloNuevas: busqueda.vista === "nuevas",
+      pagina: busqueda.pagina,
+      // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
+      limit: enGuardadas ? 0 : TAMANO_PAGINA,
+      ahora,
+    }),
+    enGuardadas
+      ? buscarAbiertas(pool, {
+          nogs: busqueda.nogs,
+          pagina: 1,
+          limit: MAX_GUARDADAS,
+          ahora,
+        })
+      : null,
+    leerActualizacionSegura(),
+  ]);
   return (
-    <div className="esqueleto">
-      <h1 className="t-page">Oportunidades</h1>
-      <p className="mut">
-        Aquí vas a ver cada mañana las compras abiertas de tu rubro en las que
-        todavía puedes ofertar. Esta vista está en construcción.
-      </p>
-      <p>
-        <Link className="lnk" href="/">
-          Mientras tanto, busca procesos
-        </Link>
-      </p>
-    </div>
+    <Bandeja
+      busqueda={busqueda}
+      pagina={pagina}
+      guardadas={guardadas}
+      tamano={TAMANO_PAGINA}
+      actualizacion={actualizacion}
+      ahora={ahora}
+    />
   );
 }

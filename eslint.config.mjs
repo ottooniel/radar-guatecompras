@@ -120,6 +120,12 @@ const limitesDeImport = [
                 "Desde un componente, solo tipos de consultas. Las consultas van en app/.",
             },
             {
+              name: "@radar-guatecompras/core/oportunidades",
+              allowTypeImports: true,
+              message:
+                "Desde un componente, solo tipos de oportunidades. Las consultas van en app/.",
+            },
+            {
               name: "@radar-guatecompras/core/conexion",
               message:
                 "Los componentes no hablan con la base: reciben datos por props.",

@@ -107,6 +107,11 @@ export function formatoDia(iso: string | null): string {
   return DIA.format(fecha);
 }
 
+/** «8:12 a. m.» en Guatemala. */
+export function formatoHora(iso: string): string {
+  return HORA.format(new Date(iso));
+}
+
 export function formatoFecha(iso: string | null): string {
   if (iso === null) {
     return "Sin fecha publicada";
