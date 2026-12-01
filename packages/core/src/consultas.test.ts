@@ -73,12 +73,17 @@ describe.skipIf(databaseUrl === undefined)("ficha con el fixture real", () => {
     expect(json.cierre_estado).toBe(tipo);
   });
 
-  it("sin modalidad publicada no afirma que no haya plazo", async () => {
+  it.each([
+    ["null", null],
+    ["vacía", ""],
+    ["solo espacios", " \t\n "],
+  ])("modalidad %s: no afirma que no haya plazo", async (_caso, modalidad) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(
-        "UPDATE tenders SET method_detail = NULL WHERE nog = 32451350",
+        "UPDATE tenders SET method_detail = $1 WHERE nog = 32451350",
+        [modalidad],
       );
       // obtenerFicha solo usa query(): basta la conexión de la transacción.
       const leida = await obtenerFicha(client as unknown as Pool, "32451350");

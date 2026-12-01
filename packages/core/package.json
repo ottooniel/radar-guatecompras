@@ -11,6 +11,7 @@
     "./indicadores": "./src/indicadores.ts",
     "./lugares": "./src/lugares.ts",
     "./modalidades": "./src/modalidades.ts",
+    "./oportunidades": "./src/oportunidades.ts",
     "./parametros": "./src/parametros.ts",
     "./titulo": "./src/titulo.ts"
   },

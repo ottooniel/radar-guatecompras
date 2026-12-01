@@ -24,7 +24,7 @@ pnpm build
 
 ## Motor (`packages/core`)
 
-La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
+La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
 
 ## Web
 

@@ -1,3 +1,5 @@
+import { formatoMonto } from "./formato";
+
 /**
  * Regla única de estimaciones del diseño v4.1: con 5 casos o más se da la
  * mediana y «la mitad, entre X y Y» (percentiles 25 y 75); con menos, «sin
@@ -86,4 +88,50 @@ export function textoPlazo(
       throw new Error(`Estimación no contemplada: ${String(agotado)}`);
     }
   }
+}
+
+/** Compras parecidas: cuántas y sus montos adjudicados en quetzales. */
+export interface Parecidas {
+  n: number;
+  mediana: string | null;
+  p25: string | null;
+  p75: string | null;
+  minimo: string | null;
+  maximo: string | null;
+}
+
+/**
+ * Texto de «Compras parecidas aquí»: «4 en 5 meses» y «de Q5,900 a Q18,400».
+ * `corto` quita «en 5 meses» (bandeja en celular). 5 = meses cargados.
+ */
+export function textoParecidas(
+  parecidas: Parecidas | null,
+  opciones: { corto?: boolean } = {},
+): { valor: string; detalle: string } {
+  const corto = opciones.corto === true;
+  if (parecidas === null) {
+    return { valor: "Sin datos suficientes", detalle: "" };
+  }
+  if (parecidas.n === 0) {
+    return { valor: corto ? "ninguna" : "Ninguna en 5 meses", detalle: "" };
+  }
+  const valor = corto ? String(parecidas.n) : `${parecidas.n} en 5 meses`;
+  if (parecidas.n >= MINIMO_PARA_MEDIANA) {
+    return {
+      valor,
+      detalle: `mediana ${quetzales(parecidas.mediana)} · la mitad, entre ${quetzales(parecidas.p25)} y ${quetzales(parecidas.p75)}`,
+    };
+  }
+  return {
+    valor,
+    detalle:
+      parecidas.n === 1
+        ? `por ${quetzales(parecidas.minimo)}`
+        : `de ${quetzales(parecidas.minimo)} a ${quetzales(parecidas.maximo)}`,
+  };
+}
+
+/** Como en el diseño: «Q5,900», con centavos solo si los hay. */
+function quetzales(valor: string | null): string {
+  return formatoMonto(valor)?.replace(/\.00$/, "") ?? "monto no publicado";
 }

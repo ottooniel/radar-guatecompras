@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEPARTAMENTOS } from "./lugares";
 
 export const TAMANO_PAGINA = 20;
 export const LIMITE_API_MAX = 50;
@@ -240,4 +241,114 @@ function fechaValida(valor: string): boolean {
     fecha.getUTCMonth() === mes - 1 &&
     fecha.getUTCDate() === dia
   );
+}
+
+export const VISTAS_BANDEJA = ["nuevas", "todas", "guardadas"] as const;
+
+export type VistaBandeja = (typeof VISTAS_BANDEJA)[number];
+
+export interface BusquedaBandeja {
+  q: string | null;
+  /** Nombres oficiales, sin repetir. */
+  departamentos: string[];
+  excluir: string | null;
+  vista: VistaBandeja;
+  /** NOG guardados en el navegador; solo con vista=guardadas. */
+  nogs: string[];
+  pagina: number;
+}
+
+export type ResultadoBandeja =
+  { ok: true; busqueda: BusquedaBandeja } | { ok: false; error: string };
+
+/** Cuántas compras se pueden guardar: caben en la URL de «Guardadas». */
+export const MAX_GUARDADAS = 100;
+
+function palabrasDe(campo: string) {
+  return (
+    z
+      .string()
+      .max(200, `${campo} admite hasta 200 caracteres`)
+      // Postgres no acepta el carácter nulo en texto.
+      .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
+      .nullable()
+  );
+}
+
+const PAGINA_INVALIDA = "pagina debe ser un entero entre 1 y 1000";
+
+const esquemaBandeja = z.object({
+  q: palabrasDe("q"),
+  excluir: palabrasDe("excluir"),
+  departamentos: z.array(
+    z.string().transform((valor, ctx) => {
+      const oficial = DEPARTAMENTOS.find((d) => plano(d) === plano(valor));
+      if (oficial === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Revisa el departamento: no es uno de los 22",
+        });
+        return z.NEVER;
+      }
+      return oficial;
+    }),
+  ),
+  vista: z.enum(VISTAS_BANDEJA, {
+    errorMap: () => ({ message: "vista debe ser nuevas, todas o guardadas" }),
+  }),
+  nogs: z
+    .array(z.string().regex(/^[1-9]\d{0,17}$/, "Revisa los NOG guardados"))
+    .max(MAX_GUARDADAS, `Se pueden ver hasta ${MAX_GUARDADAS} guardadas`),
+  pagina: z.coerce
+    .number({ invalid_type_error: PAGINA_INVALIDA })
+    .int(PAGINA_INVALIDA)
+    .min(1, PAGINA_INVALIDA)
+    .max(1000, PAGINA_INVALIDA),
+});
+
+/**
+ * Parámetros de /oportunidades. `departamento` se puede repetir. Sin búsqueda,
+ * la vista por defecto es «todas»; con búsqueda, «nuevas».
+ */
+export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
+  for (const clave of ["q", "excluir", "vista", "nog", "pagina"]) {
+    if (search.getAll(clave).length > 1) {
+      return { ok: false, error: `El parámetro ${clave} va una sola vez` };
+    }
+  }
+  const uno = (clave: string) => search.get(clave)?.trim() || null;
+  const q = uno("q");
+  const excluir = uno("excluir");
+  const departamentos = search
+    .getAll("departamento")
+    .map((valor) => valor.trim())
+    .filter((valor) => valor !== "");
+  const conBusqueda =
+    q !== null || excluir !== null || departamentos.length > 0;
+  const parsed = esquemaBandeja.safeParse({
+    q,
+    excluir,
+    departamentos,
+    vista: uno("vista") ?? (conBusqueda ? "nuevas" : "todas"),
+    nogs: uno("nog")?.split(",") ?? [],
+    pagina: uno("pagina") ?? "1",
+  });
+  if (!parsed.success) {
+    const mensajes = parsed.error.issues.map((issue) => issue.message);
+    return { ok: false, error: [...new Set(mensajes)].join(". ") };
+  }
+  return {
+    ok: true,
+    busqueda: {
+      ...parsed.data,
+      departamentos: [...new Set(parsed.data.departamentos)],
+    },
+  };
+}
+
+function plano(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("es-GT");
 }
