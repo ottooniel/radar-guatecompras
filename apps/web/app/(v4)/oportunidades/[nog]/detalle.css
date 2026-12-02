@@ -1,0 +1,271 @@
+/* Detalle v4.1: estilos de O2-Detalle.dc.html, sin «Por qué te llegó». */
+/* Detalle: móvil primero */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 14.5px;
+  font-weight: 500;
+  margin: -8px 0 4px;
+}
+.rg a.back {
+  color: var(--ink-2);
+}
+.rg a.back:hover {
+  color: var(--ink);
+}
+.hd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 20px;
+}
+.hd-st {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.hd h1 {
+  max-width: 38ch;
+}
+.hd-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+}
+.facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  font-size: 13px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.facts dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.facts dd a {
+  font-weight: 500;
+}
+.sub {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: 13.5px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 28px;
+}
+.sec-col {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
+}
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sec > p.mut {
+  max-width: 64ch;
+}
+.prod td:nth-child(2) {
+  text-align: right;
+}
+.figs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 4px 0;
+}
+.figs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.figs .t-fig {
+  font-size: 24px;
+}
+.rec td[data-l]::before {
+  content: attr(data-l);
+  display: block;
+  font-size: 13px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.aside .kv {
+  font-size: 14.5px;
+}
+.aside .kv dd {
+  text-align: left;
+}
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: #ffffff;
+  border-top: 1px solid var(--line-2);
+}
+.bar .btn-pri {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+.bar .btn-sec {
+  padding: 0 12px;
+}
+.only-l {
+  display: none;
+}
+/* Tabla de compras parecidas como registros en móvil */
+.rec thead {
+  display: none;
+}
+.rec tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rec td {
+  padding: 0;
+  border: 0;
+}
+.rec td.what {
+  grid-column: 1 / -1;
+  order: 0;
+  font-weight: 600;
+}
+.rec td.d {
+  order: 1;
+}
+.rec td.m {
+  order: 2;
+}
+.rec td.p {
+  order: 3;
+}
+.rec td.o {
+  order: 4;
+}
+.rec td.e {
+  order: 5;
+}
+.rec td.e {
+  grid-column: 1;
+  text-align: left;
+}
+.rec tbody tr:hover td {
+  background: none;
+}
+/* Refinamiento v4.1: en celular no se repiten los valores (rango arriba y tabla) */
+.obs {
+  display: none;
+}
+@container (min-width:620px) {
+  .obs {
+    display: block;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .facts > div + div {
+    border-top: 0;
+  }
+  .facts > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .figs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rec thead {
+    display: table-header-group;
+  }
+  .rec tr {
+    display: table-row;
+    padding: 0;
+  }
+  .rec td {
+    display: table-cell;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rec td.what {
+    font-weight: 400;
+  }
+  .rec td.e {
+    text-align: right;
+  }
+  .rec th.w2 {
+    white-space: normal;
+    width: 84px;
+  }
+  .rec td.d {
+    white-space: nowrap;
+  }
+  .rec td:first-child {
+    padding-left: 0;
+  }
+  .rec td:last-child {
+    padding-right: 0;
+  }
+  .rec td[data-l]::before {
+    display: none;
+  }
+  .rec tbody tr:hover td {
+    background: var(--hover);
+  }
+}
+@container (min-width:1000px) {
+  .only-s {
+    display: none;
+  }
+  .only-l {
+    display: inline-flex;
+  }
+  .facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .facts > div:nth-child(n + 3) {
+    border-top: 0;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 56px;
+    align-items: start;
+  }
+  .aside {
+    padding-top: 4px;
+  }
+}

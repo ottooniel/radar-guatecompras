@@ -1,3 +1,4 @@
+import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { PaginaAbiertas } from "@radar-guatecompras/core/oportunidades";
 import {
   VISTAS_BANDEJA,
@@ -87,6 +88,7 @@ export function Bandeja({
                     compra={compra}
                     meses={pagina.meses}
                     ahora={ahora}
+                    volver={consulta(busqueda)}
                   />
                 ))}
               </ol>
@@ -117,17 +119,18 @@ export function Bandeja({
             <span className="n-only">
               Las compras van de la más reciente a la más antigua.{" "}
             </span>
-            El cierre de ofertas no viene en los datos abiertos mientras la
-            compra está vigente: consúltalo en la ficha de Guatecompras, que se
-            abre desde el detalle de cada compra. El plazo habitual es una
-            estimación, no la fecha oficial: días entre la publicación y el paso
-            a evaluación en compras anteriores de la misma unidad y modalidad.
-            Damos la mediana y el rango donde cae la mitad central de los casos,
-            solo con 5 compras o más. «Compras parecidas aquí» son las de la
-            misma unidad y el mismo rubro adjudicadas{" "}
-            {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos el monto
-            menor y el mayor. El rubro lo deducimos de los códigos de los
-            productos: no es la categoría oficial.
+            Se muestran las compras publicadas en los últimos{" "}
+            {DIAS_PUBLICACION_ABIERTA} días. El cierre de ofertas no viene en
+            los datos abiertos mientras la compra está vigente: consúltalo en la
+            ficha de Guatecompras, que se abre desde el detalle de cada compra.
+            El plazo habitual es una estimación, no la fecha oficial: días entre
+            la publicación y el paso a evaluación en compras anteriores de la
+            misma unidad y modalidad. Damos la mediana y el rango donde cae la
+            mitad central de los casos, solo con 5 compras o más. «Compras
+            parecidas aquí» son las de la misma unidad y el mismo rubro
+            adjudicadas {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos
+            el monto menor y el mayor. El rubro lo deducimos de los códigos de
+            los productos: no es la categoría oficial.
           </p>
         </section>
       </div>
@@ -318,6 +321,11 @@ function hayBusqueda(busqueda: BusquedaBandeja): boolean {
     busqueda.excluir !== null ||
     busqueda.departamentos.length > 0
   );
+}
+
+/** La búsqueda de esta página, sin los NOG guardados (van en el navegador). */
+function consulta(busqueda: BusquedaBandeja): string {
+  return enlace(busqueda, busqueda.vista, busqueda.pagina).split("?")[1] ?? "";
 }
 
 function enlace(

@@ -1,0 +1,229 @@
+import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
+import {
+  formatoMonto,
+  formatoMontoRedondeado,
+} from "@radar-guatecompras/core/formato";
+import type {
+  Cifra,
+  ResumenParecidas,
+} from "@radar-guatecompras/core/oportunidades";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import Link from "next/link";
+import { fechaCorta } from "@/lib/fechas";
+
+const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
+
+const quetzales = (valor: string) =>
+  formatoMontoRedondeado(valor) ?? "monto no publicado";
+const entero = (valor: number) => Math.round(valor).toLocaleString("en-US");
+const dias = (valor: number) => {
+  const n = Math.round(valor);
+  return n === 1 ? "1 día" : `${entero(n)} días`;
+};
+
+/** «en los últimos 5 meses», según los meses cargados. */
+export function enPeriodo(meses: number): string {
+  return meses === 0
+    ? "en los datos cargados"
+    : meses === 1
+      ? "en el último mes"
+      : `en los últimos ${meses} meses`;
+}
+
+/**
+ * «Para decidir si ofertas» (O2-Detalle): resumen de las compras parecidas
+ * con la regla única de estimaciones y la tabla. En celular no se repiten los
+ * valores: van el rango y la tabla; la lista de observados (`.obs`) solo en
+ * anchos mayores.
+ */
+export function Parecidas({
+  parecidas,
+  meses,
+  analisis,
+}: {
+  parecidas: ResumenParecidas | null;
+  meses: number;
+  /** Enlace a Análisis con la unidad y el rubro; `null` sin con qué comparar. */
+  analisis: { href: string; texto: string } | null;
+}) {
+  return (
+    <section className="sec" aria-labelledby="h-dec">
+      <h2 className="t-sec" id="h-dec">
+        Para decidir si ofertas
+      </h2>
+      <p className="t-sm mut">{introduccion(parecidas, meses)}</p>
+      {parecidas !== null && parecidas.n > 0 && (
+        <>
+          <div className="figs">
+            <Figura
+              etiqueta="Montos adjudicados"
+              clase="m-monto"
+              cifra={parecidas.montos}
+              formato={quetzales}
+              unidad={quetzales}
+            />
+            <Figura
+              etiqueta="Ofertas recibidas"
+              clase="c-ofertas"
+              cifra={parecidas.ofertas}
+              formato={entero}
+              unidad={entero}
+            />
+            <Figura
+              etiqueta="Días en evaluación"
+              clase="c-dias"
+              cifra={parecidas.diasEvaluacion}
+              formato={entero}
+              unidad={dias}
+              cola=", del cierre a la adjudicación"
+            />
+          </div>
+          <Tabla parecidas={parecidas} />
+        </>
+      )}
+      {analisis !== null && (
+        <p>
+          <Link className="hit" href={analisis.href} prefetch={false}>
+            {analisis.texto}
+          </Link>
+        </p>
+      )}
+      {parecidas !== null && (
+        <p className="note">
+          Parecidas: compras de la misma unidad y el mismo rubro, ya
+          adjudicadas. El rubro lo deducimos de los códigos de los productos: no
+          es la categoría oficial.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function introduccion(
+  parecidas: ResumenParecidas | null,
+  meses: number,
+): string {
+  if (parecidas === null) {
+    return "Sin datos suficientes: la compra no publica su unidad o su rubro, así que no hay con qué compararla.";
+  }
+  const periodo = enPeriodo(meses);
+  const { n } = parecidas;
+  if (n === 0) {
+    return `Ninguna compra parecida de esta misma unidad ${periodo}, ya adjudicada.`;
+  }
+  if (n === 1) {
+    return `1 compra parecida de esta misma unidad ${periodo}, ya adjudicada. Es menos de ${MINIMO_PARA_MEDIANA}: sin datos suficientes para una mediana. Abajo, el valor observado.`;
+  }
+  const base = `${entero(n)} compras parecidas de esta misma unidad ${periodo}, ya adjudicadas.`;
+  if (n < MINIMO_PARA_MEDIANA) {
+    return `${base} Son menos de ${MINIMO_PARA_MEDIANA}: sin datos suficientes para una mediana. Abajo, los valores observados.`;
+  }
+  return parecidas.lista.length < n
+    ? `${base} Abajo, las ${parecidas.lista.length} más recientes.`
+    : base;
+}
+
+/**
+ * Una de las tres cifras. Con 5 o más: mediana y «la mitad, entre X y Y».
+ * Con menos: el rango observado y, en anchos mayores, cada valor.
+ */
+function Figura<T extends string | number>({
+  etiqueta,
+  clase,
+  cifra,
+  formato,
+  unidad,
+  cola = "",
+}: {
+  etiqueta: string;
+  clase: string;
+  cifra: Cifra<T>;
+  /** Valor suelto: «3», «Q5,900». */
+  formato: (valor: T) => string;
+  /** Valor con su unidad: «41 días». */
+  unidad: (valor: T) => string;
+  cola?: string;
+}) {
+  let valor: string;
+  let detalle: string | null = null;
+  let observados: string | null = null;
+  if (cifra.n === 0) {
+    valor = "No publicado";
+  } else if (cifra.n >= MINIMO_PARA_MEDIANA && cifra.mediana !== null) {
+    valor = unidad(cifra.mediana);
+    detalle = `mediana · la mitad, entre ${formato(cifra.p25 ?? cifra.mediana)} y ${formato(cifra.p75 ?? cifra.mediana)} · ${entero(cifra.n)} compras`;
+  } else {
+    const menor = cifra.observados[0];
+    const mayor = cifra.observados.at(-1);
+    valor =
+      menor === undefined || mayor === undefined
+        ? "No publicado"
+        : formato(menor) === formato(mayor)
+          ? unidad(menor)
+          : `${formato(menor)} a ${unidad(mayor)}`;
+    if (cifra.observados.length > 1) {
+      observados = `${LISTA.format(cifra.observados.map(formato))}${cola}`;
+    }
+  }
+  return (
+    <div>
+      <span className="t-lbl">{etiqueta}</span>
+      <span className={cifra.n === 0 ? "strong" : `t-fig ${clase}`}>
+        {valor}
+      </span>
+      {detalle !== null && <span className="t-sm mut num">{detalle}</span>}
+      {observados !== null && (
+        <span className="t-sm mut num obs">{observados}</span>
+      )}
+    </div>
+  );
+}
+
+function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
+  return (
+    <table className="tbl rec">
+      <thead>
+        <tr>
+          <th>Adjudicada</th>
+          <th>Qué se compró</th>
+          <th>Proveedor</th>
+          <th className="r w2">Días en evaluación</th>
+          <th className="r">Ofertas</th>
+          <th className="r">Monto</th>
+        </tr>
+      </thead>
+      <tbody>
+        {parecidas.lista.map((compra) => (
+          <tr key={compra.nog}>
+            <td className="d" data-l="Adjudicada">
+              {compra.adjudicada === null
+                ? "Sin fecha"
+                : fechaCorta(compra.adjudicada)}
+            </td>
+            <td className="what">
+              {aTitulo(compra.titulo) || "Título no publicado"}
+            </td>
+            <td className="p" data-l="Proveedor">
+              {compra.proveedores.length === 0
+                ? "No publicado"
+                : compra.proveedores.join(" · ")}
+            </td>
+            <td className="r e num" data-l="Días en evaluación">
+              {compra.diasEvaluacion === null
+                ? "No publicado"
+                : entero(compra.diasEvaluacion)}
+            </td>
+            <td className="r o num" data-l="Ofertas">
+              {compra.ofertas === null
+                ? "No publicado"
+                : entero(compra.ofertas)}
+            </td>
+            <td className="r m num" data-l="Monto">
+              {formatoMonto(compra.montoGtq)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
