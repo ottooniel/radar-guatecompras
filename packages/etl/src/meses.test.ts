@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { mesesDelRango, parsearMes, ultimosMeses } from "./meses.js";
+import {
+  esMesActualOPosterior,
+  mesesDelRango,
+  parsearMes,
+  ultimosMeses,
+} from "./meses.js";
 import { directorioOcds } from "./rutas.js";
 
 it("enumera los doce meses del rango pedido", () => {
@@ -45,4 +50,18 @@ it("rechaza un mes fuera de rango o un desde posterior", () => {
   expect(() => parsearMes("2026-13")).toThrow(/Mes inválido/);
   expect(() => parsearMes("2026-9")).toThrow(/Mes inválido/);
   expect(() => mesesDelRango("2026-11", "2026-10")).toThrow(/posterior/);
+});
+
+it("distingue el mes en curso o posterior de uno vencido, en UTC", () => {
+  const hoy = new Date("2026-12-02T07:06:00Z");
+  expect(esMesActualOPosterior(parsearMes("2026-12"), hoy)).toBe(true);
+  expect(esMesActualOPosterior(parsearMes("2027-01"), hoy)).toBe(true);
+  expect(esMesActualOPosterior(parsearMes("2026-11"), hoy)).toBe(false);
+  // 31 dic 23:00 en Guatemala ya es 1 ene en UTC.
+  expect(
+    esMesActualOPosterior(
+      parsearMes("2026-12"),
+      new Date("2027-01-01T05:00:00Z"),
+    ),
+  ).toBe(false);
 });
