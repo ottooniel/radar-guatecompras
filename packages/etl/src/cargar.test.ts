@@ -271,6 +271,29 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     });
   });
 
+  it("no carga si falta una migración y pide pnpm migrate", async () => {
+    await db().query(
+      "DELETE FROM schema_migrations WHERE version = '0007_analisis_proceso.sql'",
+    );
+    try {
+      await expect(
+        cargarOcds({
+          raiz,
+          databaseUrl: url,
+          desde: "2026-11",
+          hasta: "2026-11",
+          log: () => undefined,
+        }),
+      ).rejects.toThrow(
+        "Faltan migraciones: 0007_analisis_proceso.sql. Corre pnpm migrate.",
+      );
+    } finally {
+      await db().query(
+        "INSERT INTO schema_migrations (version) VALUES ('0007_analisis_proceso.sql')",
+      );
+    }
+  });
+
   it("aplica cada migración una sola vez", async () => {
     const segunda = await aplicarMigraciones({
       databaseUrl: url,

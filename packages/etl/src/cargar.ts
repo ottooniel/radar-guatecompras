@@ -10,6 +10,10 @@ import { leerManifest, mesesPublicados } from "./manifest.js";
 import { esMesActualOPosterior, mesesDelRango, type Mes } from "./meses.js";
 import { MESES_CONSERVADOS, podarYActualizarBuyers } from "./poda.js";
 import { derivarProcesos, recalcularPlazos } from "./derivar.js";
+import {
+  archivosDeMigracion,
+  directorioMigracionesPorDefecto,
+} from "./migrar.js";
 import { conectar, enTransaccion } from "./postgres.js";
 import { directorioOcds, rutaManifest, rutaParquet } from "./rutas.js";
 
@@ -233,6 +237,20 @@ async function exigirEsquema(client: Client): Promise<void> {
   }
   if (fila.unaccent === null) {
     throw new Error("Falta la extensión unaccent. Corre pnpm migrate.");
+  }
+  // El código de la carga da por hechas todas las migraciones del repo (por
+  // ejemplo, columnas nuevas). Mejor este aviso que un error de columna.
+  const hechas = await client.query<{ version: string }>(
+    "SELECT version FROM schema_migrations",
+  );
+  const aplicadas = new Set(hechas.rows.map((f) => f.version));
+  const pendientes = (
+    await archivosDeMigracion(directorioMigracionesPorDefecto())
+  ).filter((archivo) => !aplicadas.has(archivo));
+  if (pendientes.length > 0) {
+    throw new Error(
+      `Faltan migraciones: ${pendientes.join(", ")}. Corre pnpm migrate.`,
+    );
   }
 }
 
