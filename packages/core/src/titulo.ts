@@ -43,7 +43,11 @@ export function aTitulo(texto: string | null | undefined): string {
   if (texto === null || texto === undefined) {
     return "";
   }
-  const limpio = texto.trim().replace(/\s+/g, " ");
+  // Algunos títulos traen «<br />» del HTML de Guatecompras.
+  const limpio = texto
+    .replace(/<br\s*\/?>/gi, " ")
+    .trim()
+    .replace(/\s+/g, " ");
   if (limpio === "") {
     return "";
   }

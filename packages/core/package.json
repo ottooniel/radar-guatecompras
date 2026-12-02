@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./analisis": "./src/analisis.ts",
     "./busqueda-guardada": "./src/busqueda-guardada.ts",
     "./conexion": "./src/conexion.ts",
     "./consultas": "./src/consultas.ts",

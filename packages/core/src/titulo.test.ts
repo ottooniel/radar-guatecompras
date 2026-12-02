@@ -203,3 +203,12 @@ it("nunca pone mayúscula después de una cantidad o un código con coma", () =>
     "Cotización no. EC-013-2026, servicio de telefonía",
   );
 });
+
+it("quita los <br /> que trae el título", () => {
+  // NOG 32021216 del fixture.
+  expect(
+    aTitulo(
+      "INSULINA NPH HUMANA SOLUCIÓN O SUSPENSIÓN INYECTABLE 100 U/ML VIAL <br />10 ML",
+    ),
+  ).not.toMatch(/<br/i);
+});

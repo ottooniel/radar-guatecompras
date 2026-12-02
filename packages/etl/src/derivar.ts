@@ -28,7 +28,7 @@ const ZONA = "America/Guatemala";
 /**
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
  * ofertas, días abierta y en evaluación, conteo y rango de ofertas, rubro
- * aproximado y código IGSS del título. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
+ * aproximado, código IGSS del título y adjudicación vigente con su monto. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
  * ya deben estar cargadas y analizadas para esos NOG. Va dentro de una
  * transacción (tablas temporales ON COMMIT DROP).
  */
@@ -75,7 +75,15 @@ export async function derivarProcesos(
         GROUP BY o.nog
       ),
       adjudicaciones AS (
-        SELECT a.nog, min(a.award_date) AS fecha
+        -- fecha: la primera publicada, también si luego se canceló. vigente y
+        -- monto: sin las canceladas («Inhabilitado»), como en 0008.
+        SELECT
+          a.nog,
+          min(a.award_date) AS fecha,
+          bool_or(a.status_detail IS DISTINCT FROM 'Inhabilitado') AS vigente,
+          sum(a.amount_gtq) FILTER (
+            WHERE a.status_detail IS DISTINCT FROM 'Inhabilitado'
+          ) AS monto
         FROM awards AS a
         JOIN lista USING (nog)
         GROUP BY a.nog
@@ -128,6 +136,8 @@ export async function derivarProcesos(
         cierre_ofertas = CASE WHEN c.aplica THEN c.cierre END,
         cierre_regla = CASE WHEN c.aplica THEN $3 END,
         fecha_adjudicacion = a.fecha,
+        adjudicado = coalesce(a.vigente, false),
+        monto_adjudicado_gtq = a.monto,
         dias_abierta = CASE
           WHEN c.aplica
             THEN (c.cierre AT TIME ZONE '${ZONA}')::date
