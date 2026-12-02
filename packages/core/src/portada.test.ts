@@ -85,13 +85,19 @@ describe.skipIf(databaseUrl === undefined)("portada sin filtros", () => {
       await client.query("SET LOCAL enable_seqscan = off");
       await client.query("SET LOCAL enable_bitmapscan = off");
       const plan = await client.query<{ "QUERY PLAN": string }>(
-        `EXPLAIN ${SQL_FICHA}`,
+        `EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) ${SQL_FICHA}`,
         [nog],
       );
       const texto = plan.rows.map((fila) => fila["QUERY PLAN"]).join("\n");
       expect(texto).toMatch(
         /Index Only Scan using tenders_buyer_modalidad_idx on tenders b/,
       );
+      // La carga deja la tabla pasada por vacuum: el conteo no vuelve a la
+      // tabla aunque las filas se acaben de escribir.
+      const nodo = texto.split(
+        "Index Only Scan using tenders_buyer_modalidad_idx on tenders b",
+      )[1];
+      expect(nodo).toMatch(/^[^\n]*\n\s+Index Cond:[^\n]*\n\s+Heap Fetches: 0/);
     } finally {
       await client.query("ROLLBACK");
       client.release();
