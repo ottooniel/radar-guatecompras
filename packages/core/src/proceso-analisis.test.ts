@@ -1,6 +1,7 @@
 import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
+import { enSerie } from "../../../test/en-serie";
 import { readFileSync } from "node:fs";
 import { MAX_MISMO_PRODUCTO, obtenerProcesoAnalisis } from "./proceso-analisis";
 import { codigoIgss } from "./producto-igss";
@@ -45,7 +46,7 @@ describe.skipIf(databaseUrl === undefined)(
       try {
         await client.query("BEGIN");
         await client.query(sql);
-        await prueba(client as unknown as Pool);
+        await prueba(enSerie<Pool>(client));
       } finally {
         await client.query("ROLLBACK");
         client.release();

@@ -1,6 +1,7 @@
 import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
+import { enSerie } from "../../../test/en-serie";
 import { estimarPlazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
@@ -60,8 +61,7 @@ describe.skipIf(databaseUrl === undefined)(
       try {
         await client.query("BEGIN");
         await client.query(sql, valores);
-        // buscarAbiertas solo usa query(): basta la conexión.
-        await prueba(client as unknown as Pool);
+        await prueba(enSerie<Pool>(client));
       } finally {
         await client.query("ROLLBACK");
         client.release();

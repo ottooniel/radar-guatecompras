@@ -3,7 +3,7 @@ import { obtenerFicha, type Ficha } from "./consultas";
 import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
-  esModalidadAbierta,
+  esCompraAbierta,
   MODALIDADES_ABIERTAS,
   publicadaReciente,
 } from "./modalidades";
@@ -470,11 +470,7 @@ export async function obtenerDetalleOportunidad(
   const reciente = publicadaReciente(ficha.fechaPublicacion, opciones.ahora);
   return {
     ficha,
-    abierta:
-      vigente &&
-      reciente &&
-      ficha.tipoNumero === "NOG" &&
-      esModalidadAbierta(ficha.modalidad),
+    abierta: esCompraAbierta(ficha, opciones.ahora),
     vigenteVieja: vigente && ficha.fechaPublicacion !== null && !reciente,
     plazo:
       fila.plazo_n === null

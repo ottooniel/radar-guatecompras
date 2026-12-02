@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { esModalidadAbierta } from "./modalidades";
+import { esCompraAbierta, esModalidadAbierta } from "./modalidades";
 
 const fixture = JSON.parse(
   readFileSync(
@@ -50,4 +50,23 @@ it("se comporta como ILIKE: sin mayúsculas, anclado y sin modalidad", () => {
   );
   expect(esModalidadAbierta("")).toBe(false);
   expect(esModalidadAbierta(null)).toBe(false);
+});
+
+it("compra abierta: vigente, NOG, modalidad con plazo y reciente", () => {
+  const ahora = new Date("2026-11-24T12:00:00-06:00");
+  const base = {
+    estado: "Vigente",
+    tipoNumero: "NOG",
+    modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+    fechaPublicacion: "2026-11-20T10:00:00-06:00",
+  };
+  expect(esCompraAbierta(base, ahora)).toBe(true);
+  expect(esCompraAbierta({ ...base, tipoNumero: "NPG" }, ahora)).toBe(false);
+  expect(esCompraAbierta({ ...base, estado: "Adjudicado" }, ahora)).toBe(false);
+  expect(
+    esCompraAbierta(
+      { ...base, fechaPublicacion: "2026-08-01T10:00:00Z" },
+      ahora,
+    ),
+  ).toBe(false);
 });

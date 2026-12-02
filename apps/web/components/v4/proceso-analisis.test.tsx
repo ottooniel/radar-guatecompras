@@ -217,4 +217,46 @@ describe("ficha de proceso en análisis", () => {
     expect(html).toContain("En USD: monto en Guatecompras");
     expect(html).toContain("1 oferta en quetzales");
   });
+  it("rango: una sola oferta por cuántas hay en quetzales; iguales, «todas por»", () => {
+    const una = pintar({
+      ofertas: [oferta(1, "84000.00", "Adjudicada")],
+    });
+    expect(una).toContain("una sola oferta en quetzales");
+    const iguales = pintar({
+      ofertas: [
+        oferta(1, "10000.00", "No adjudicada"),
+        oferta(1, "10000.40", "Adjudicada"),
+      ],
+    });
+    expect(iguales).toContain("todas por Q10,000");
+    expect(iguales).not.toContain("Q10,000 a Q10,000");
+    expect(iguales).not.toContain("una sola oferta");
+    expect(iguales).toContain("2 ofertas en quetzales, todas por Q10,000.");
+  });
+
+  it("adjudicada en otra moneda: lo dice en vez de «no aparece»", () => {
+    const html = pintar({
+      ofertas: [
+        oferta(1, "13200.00", "No adjudicada"),
+        {
+          posicion: null,
+          oferentes: ["OFERENTE USD"],
+          montoGtq: null,
+          moneda: "USD",
+          resultado: "Adjudicada",
+        },
+      ],
+    });
+    expect(html).toContain(
+      "La adjudicada está en otra moneda, fuera del rango en quetzales.",
+    );
+    expect(html).not.toContain("no aparece");
+  });
+
+  it("rotula NOG o NPG según el número", () => {
+    expect(pintar({})).toMatch(/<b class="num">NOG.29921414<\/b>/);
+    expect(pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } })).toMatch(
+      /<b class="num">NPG.29921414<\/b>/,
+    );
+  });
 });
