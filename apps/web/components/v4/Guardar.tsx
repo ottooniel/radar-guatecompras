@@ -2,13 +2,21 @@
 
 import { alternarGuardada, useGuardadas } from "./guardadas";
 
-export function Guardar({ nog, titulo }: { nog: string; titulo: string }) {
+export function Guardar({
+  nog,
+  titulo,
+  clase = "btn btn-gh",
+}: {
+  nog: string;
+  titulo: string;
+  clase?: string;
+}) {
   const guardada = useGuardadas()?.includes(nog) ?? false;
   const texto = guardada ? "Guardada" : "Guardar";
   return (
     <button
       type="button"
-      className="btn btn-gh"
+      className={clase}
       aria-pressed={guardada}
       aria-label={`${texto}: ${titulo}`}
       onClick={() => alternarGuardada(nog)}

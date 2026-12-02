@@ -51,3 +51,14 @@ export function cargaAtrasada(iso: string | null, ahora: Date): boolean {
     enGuatemala(new Date(iso)).dia < actual.dia && actual.hora >= LIMITE_CARGA
   );
 }
+
+/** «4 nov 2026», día en Guatemala. */
+export function fechaCorta(iso: string): string {
+  const { dia } = enGuatemala(new Date(iso));
+  return `${Number(dia.slice(8))} ${MESES[Number(dia.slice(5, 7)) - 1]} ${dia.slice(0, 4)}`;
+}
+
+/** «28 nov 2026, 8:12 a. m.» en Guatemala. */
+export function fechaHoraCorta(iso: string): string {
+  return `${fechaCorta(iso)}, ${formatoHora(iso)}`;
+}

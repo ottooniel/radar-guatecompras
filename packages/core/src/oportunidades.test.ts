@@ -2,9 +2,14 @@ import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { estimarPlazo } from "./estimacion";
-import { esModalidadAbierta } from "./modalidades";
+import {
+  DIAS_PUBLICACION_ABIERTA,
+  esModalidadAbierta,
+  publicadaReciente,
+} from "./modalidades";
 import {
   buscarAbiertas,
+  obtenerDetalleOportunidad,
   separarPalabras,
   type OpcionesAbiertas,
 } from "./oportunidades";
@@ -310,6 +315,252 @@ describe.skipIf(databaseUrl === undefined)(
       expect((await buscar({ excluir: "de la" })).total).toBe(
         (await buscar()).total,
       );
+    });
+
+    describe("corte de 60 días por fecha de publicación", () => {
+      const NOG = "29870968";
+      const haceDias = (dias: number) =>
+        new Date(AHORA.getTime() - dias * 24 * 60 * 60 * 1000);
+
+      it.each([
+        [59, true],
+        [60, true],
+        [61, false],
+      ])(
+        "publicada hace %i días: lista, conteos y búsqueda dicen %s",
+        async (dias, entra) => {
+          expect(DIAS_PUBLICACION_ABIERTA).toBe(60);
+          const total = (await buscar()).total;
+          await cambiando(
+            "UPDATE tenders SET date_published = $1 WHERE nog = $2",
+            [haceDias(dias), NOG],
+            async (db) => {
+              const lista = await buscar({}, db);
+              expect(lista.compras.some((c) => c.nog === NOG)).toBe(entra);
+              expect(lista.total).toBe(entra ? total : total - 1);
+              const guardada = await buscar({ nogs: [NOG] }, db);
+              expect(guardada.total).toBe(entra ? 1 : 0);
+              const busqueda = await buscar({ q: "camino" }, db);
+              expect(busqueda.compras.some((c) => c.nog === NOG)).toBe(entra);
+              const detalle = await obtenerDetalleOportunidad(db, NOG, {
+                ahora: AHORA,
+              });
+              expect(detalle?.abierta).toBe(entra);
+              expect(detalle?.vigenteVieja).toBe(!entra);
+            },
+          );
+          expect(publicadaReciente(haceDias(dias).toISOString(), AHORA)).toBe(
+            entra,
+          );
+        },
+      );
+
+      it("sin fecha de publicación no es compra abierta", async () => {
+        await cambiando(
+          "UPDATE tenders SET date_published = NULL WHERE nog = $1",
+          [NOG],
+          async (db) => {
+            expect((await buscar({ nogs: [NOG] }, db)).total).toBe(0);
+            const detalle = await obtenerDetalleOportunidad(db, NOG, {
+              ahora: AHORA,
+            });
+            expect(detalle).toMatchObject({
+              abierta: false,
+              vigenteVieja: false,
+            });
+          },
+        );
+        expect(publicadaReciente(null, AHORA)).toBe(false);
+      });
+    });
+
+    describe("detalle de oportunidad", () => {
+      const detalle = (nog: string, db = pool) =>
+        obtenerDetalleOportunidad(db, nog, { ahora: AHORA });
+
+      it("un NOG que no existe devuelve null", async () => {
+        expect(await detalle("1")).toBeNull();
+      });
+
+      it("vigente: cierre «vigente», plazo y 5 o más parecidas con mediana", async () => {
+        // Como arriba: en el fixture ninguna vigente tiene plazo ni parecidas.
+        // Se reabre 31947042 (real, en Evaluación) dentro de la transacción.
+        await cambiando(
+          "UPDATE tenders SET status_detail = 'Vigente' WHERE nog = 31947042",
+          [],
+          async (db) => {
+            const d = await detalle("31947042", db);
+            expect(d?.ficha.cierre).toEqual({ tipo: "vigente" });
+            expect(d?.abierta).toBe(true);
+            expect(d?.plazo).toMatchObject({ n: 18, mediana: 4 });
+            expect(d?.meses).toBe(1);
+            // Las 6 de la 52-154 con el mismo rubro: el mismo n que la bandeja.
+            const enBandeja = await buscarAbiertas(db, {
+              nogs: ["31947042"],
+              pagina: 1,
+              limit: 1,
+              ahora: AHORA,
+            });
+            expect(d?.parecidas?.n).toBe(enBandeja.compras[0]?.parecidas?.n);
+            expect(d?.parecidas).toMatchObject({
+              n: 6,
+              montos: {
+                n: 6,
+                minimo: "88972.80",
+                maximo: "88972.80",
+                mediana: "88972.80",
+                p25: "88972.80",
+                p75: "88972.80",
+                observados: [],
+              },
+              ofertas: { n: 6, mediana: 1, observados: [] },
+              diasEvaluacion: { n: 6, mediana: 2, observados: [] },
+            });
+            const lista = d?.parecidas?.lista ?? [];
+            expect(lista).toHaveLength(6);
+            const fechas = lista.map((c) => c.adjudicada ?? "");
+            expect(fechas).toEqual([...fechas].sort().reverse());
+            expect(lista[0]).toMatchObject({
+              montoGtq: "88972.80",
+              ofertas: 1,
+              diasEvaluacion: 2,
+            });
+            expect(lista[0]?.titulo).toMatch(/^CÓDIGO IGSS 10,578 LIRAGLUTIDE/);
+            expect(lista[0]?.proveedores.length).toBeGreaterThan(0);
+          },
+        );
+      });
+
+      it("hasta 10 parecidas en la lista; el resumen cuenta todas", async () => {
+        // Copias de una parecida real (mismas columnas y valores; cambian el
+        // NOG y la fecha) para pasar de 10: el fixture tiene a lo sumo 6.
+        await cambiando(
+          `WITH copias AS (
+             INSERT INTO tenders (nog, ocid, title, status_detail, method_detail,
+               category, date_published, unit_gcuc, unit_name, buyer_nit,
+               buyer_name, department, source_month, tipo_numero,
+               categoria_aprox, dias_evaluacion, n_ofertas)
+             SELECT 900000000 + g, ocid || '-' || g, title, status_detail,
+               method_detail, category, date_published - g * interval '1 day',
+               unit_gcuc, unit_name, buyer_nit, buyer_name, department,
+               source_month, tipo_numero, categoria_aprox, dias_evaluacion,
+               n_ofertas
+             FROM tenders, generate_series(1, 6) AS g
+             WHERE nog = 32132468
+             RETURNING nog
+           )
+           INSERT INTO awards (nog, award_id, supplier_id, supplier_name,
+             amount_gtq, award_date, status_detail)
+           SELECT c.nog, a.award_id, a.supplier_id, a.supplier_name,
+             a.amount_gtq, a.award_date - (c.nog - 900000000) * interval '1 day',
+             a.status_detail
+           FROM copias AS c, awards AS a
+           WHERE a.nog = 32132468`,
+          [],
+          async (db) => {
+            const d = await detalle("31947042", db);
+            expect(d?.parecidas?.n).toBe(12);
+            expect(d?.parecidas?.lista).toHaveLength(10);
+            expect(d?.parecidas?.montos.n).toBe(12);
+          },
+        );
+      });
+
+      const VACIA = {
+        n: 0,
+        mediana: null,
+        p25: null,
+        p75: null,
+        minimo: null,
+        maximo: null,
+        observados: [],
+      };
+
+      it("0 parecidas: resumen vacío sin errores", async () => {
+        const d = await detalle("25454005");
+        expect(d?.ficha.estado).toBe("Vigente");
+        expect(d?.parecidas).toEqual({
+          n: 0,
+          montos: VACIA,
+          ofertas: VACIA,
+          diasEvaluacion: VACIA,
+          lista: [],
+        });
+      });
+
+      it("1 a 4 parecidas: valores observados de menor a mayor", async () => {
+        // 29921414 y 29921422 son las dos de la 6-1 con ese rubro: cada una
+        // tiene 1 parecida. 25454005 (vigente) se pasa a esa unidad y rubro.
+        const una = await detalle("29921414");
+        expect(una?.abierta).toBe(false);
+        expect(una?.parecidas).toMatchObject({
+          n: 1,
+          montos: { n: 1, observados: ["80700.00"] },
+          ofertas: { n: 1, observados: [5] },
+          diasEvaluacion: { n: 1, observados: [4] },
+        });
+        await cambiando(
+          `UPDATE tenders SET unit_gcuc = '6-1',
+             categoria_aprox = 'Salud e insumos hospitalarios'
+           WHERE nog = 25454005`,
+          [],
+          async (db) => {
+            const d = await detalle("25454005", db);
+            expect(d?.parecidas).toMatchObject({
+              n: 2,
+              montos: { n: 2, observados: ["80700.00", "84000.00"] },
+              ofertas: { n: 2, observados: [5, 5] },
+              diasEvaluacion: { n: 2, observados: [4, 5] },
+            });
+            expect(d?.parecidas?.lista.map((c) => c.montoGtq)).toEqual([
+              "84000.00",
+              "80700.00",
+            ]);
+            expect(d?.parecidas?.lista[0]?.proveedores).toEqual([
+              "PREMIUM GLOBAL SALES, SOCIEDAD ANONIMA",
+            ]);
+          },
+        );
+      });
+
+      it("0 ofertas en una parecida cuenta como sin dato", async () => {
+        // En el fixture ninguna parecida adjudicada trae 0 ofertas: se pone 0
+        // a 29921422 (real, la parecida de 29921414) en la transacción.
+        await cambiando(
+          "UPDATE tenders SET n_ofertas = 0 WHERE nog = 29921422",
+          [],
+          async (db) => {
+            const d = await detalle("29921414", db);
+            expect(d?.parecidas?.n).toBe(1);
+            expect(d?.parecidas?.ofertas).toEqual(VACIA);
+            expect(d?.parecidas?.lista[0]?.ofertas).toBeNull();
+            expect(d?.parecidas?.montos.n).toBe(1);
+          },
+        );
+      });
+
+      it("sin unidad o rubro: parecidas null", async () => {
+        await cambiando(
+          "UPDATE tenders SET categoria_aprox = NULL WHERE nog = 25454005",
+          [],
+          async (db) => {
+            expect((await detalle("25454005", db))?.parecidas).toBeNull();
+          },
+        );
+      });
+
+      it("un NPG vigente no es oportunidad", async () => {
+        expect((await detalle("25454005"))?.abierta).toBe(true);
+        await cambiando(
+          "UPDATE tenders SET tipo_numero = 'NPG' WHERE nog = 25454005",
+          [],
+          async (db) => {
+            const d = await detalle("25454005", db);
+            expect(d?.ficha.estado).toBe("Vigente");
+            expect(d?.abierta).toBe(false);
+          },
+        );
+      });
     });
 
     it("departamentos: uno o varios, sin importar tildes ni mayúsculas", async () => {

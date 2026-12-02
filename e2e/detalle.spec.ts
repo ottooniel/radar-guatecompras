@@ -1,0 +1,179 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** Vigente y abierta, con 2 parecidas (ver sembrar.ts). */
+const ABIERTA = "25454005";
+/** En Evaluación, con 6 parecidas: no es oportunidad. */
+const EVALUACION = "31947042";
+const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
+
+const visible = (page: Page, nombre: RegExp) =>
+  page.getByRole("link", { name: nombre }).filter({ visible: true });
+
+for (const [nombre, nog] of [
+  ["abierta", ABIERTA],
+  ["evaluacion", EVALUACION],
+] as const) {
+  test(`detalle ${nombre}: sin desplazamiento horizontal`, async ({
+    page,
+  }, info) => {
+    await page.goto(`/oportunidades/${nog}`);
+    await expect(page.locator("h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const { scroll, cliente } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      cliente: document.documentElement.clientWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(cliente);
+    await page.screenshot({
+      path: `e2e/resultados/capturas/detalle-${nombre}-${info.project.name}.png`,
+      fullPage: true,
+      style: "nextjs-portal { display: none }",
+    });
+  });
+}
+
+test("valores observados solo en anchos mayores; rango y tabla siempre", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  const ancho = page.viewportSize()?.width ?? 0;
+  await expect(page.locator(".figs .t-fig").first()).toBeVisible();
+  await expect(page.locator(".figs .t-fig").first()).toHaveText(
+    "Q80,700 a Q84,000",
+  );
+  await expect(page.locator("table.rec")).toBeVisible();
+  await expect(page.locator("table.rec tbody tr")).toHaveCount(2);
+  const observados = page.locator(".obs");
+  await expect(observados).toHaveCount(3);
+  for (const lista of await observados.all()) {
+    if (ancho < 620) {
+      await expect(lista).toBeHidden();
+    } else {
+      await expect(lista).toBeVisible();
+    }
+  }
+});
+
+test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://www.guatecompras.gt/**", (ruta) =>
+    ruta.fulfill({ body: "Guatecompras" }),
+  );
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await expect(page.getByText("Vigente, puedes ofertar")).toBeVisible();
+  const ofertar = visible(page, /^Ofertar en Guatecompras/);
+  await expect(ofertar).toHaveCount(1);
+  const [ventana] = await Promise.all([
+    page.waitForEvent("popup"),
+    ofertar.click(),
+  ]);
+  expect(ventana.url()).toBe(
+    `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${ABIERTA}`,
+  );
+});
+
+test("WhatsApp lleva el NOG y la URL de la página", async ({ page }) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  const enlace = visible(page, /WhatsApp/);
+  await expect(enlace).toHaveCount(1);
+  const href = (await enlace.getAttribute("href")) ?? "";
+  expect(href.startsWith("https://wa.me/?text=")).toBe(true);
+  const mensaje = new URL(href).searchParams.get("text") ?? "";
+  expect(mensaje).toContain(`NOG ${ABIERTA}`);
+  expect(mensaje).toContain(`http://localhost:3100/oportunidades/${ABIERTA}`);
+});
+
+test("una compra que no es oportunidad: su estado, sin ofertar", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${EVALUACION}`);
+  await expect(page.locator(".hd .st")).toHaveText("Evaluación");
+  await expect(page.getByText("puedes ofertar")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Ofertar/ })).toHaveCount(0);
+  await expect(page.locator("table.rec tbody tr")).toHaveCount(6);
+});
+
+for (const ruta of ["/oportunidades/1", "/oportunidades/abc"]) {
+  test(`${ruta}: 404 de v4`, async ({ page }) => {
+    const respuesta = await page.goto(ruta);
+    expect(respuesta?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "Página no encontrada" }),
+    ).toBeVisible();
+    await expect(page.locator(".rg .top")).toHaveCount(1);
+  });
+}
+
+test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
+  page,
+}) => {
+  const volver = page.locator("a.back");
+  for (const vista of ["nuevas", "todas"]) {
+    const desde = `${BUSQUEDA}&vista=${vista}`;
+    await page.goto(desde);
+    await page.locator(".it-t a").first().click();
+    await expect(page).toHaveURL(/\/oportunidades\/\d+\?/);
+    await expect(volver).toHaveText("Volver a tu búsqueda");
+    await volver.click();
+    await expect(page).toHaveURL(desde);
+  }
+  // Guardadas: se guarda una y se abre desde esa pestaña.
+  await page.goto(`${BUSQUEDA}&vista=todas`);
+  await page
+    .getByRole("button", { name: /^Guardar:/ })
+    .first()
+    .click();
+  await page.getByRole("tab", { name: /^Guardadas/ }).click();
+  await expect(page.locator(".it-t a")).toHaveCount(1);
+  await page.locator(".it-t a").first().click();
+  await expect(volver).toHaveText("Volver a Guardadas");
+  await volver.click();
+  await expect(page).toHaveURL(/vista=guardadas/);
+  await expect(page.locator(".it-t a")).toHaveCount(1);
+});
+
+test("sin búsqueda, volver lleva a la bandeja", async ({ page }) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await expect(page.locator("a.back")).toHaveText("Volver a compras abiertas");
+  await expect(page.locator("a.back")).toHaveAttribute(
+    "href",
+    "/oportunidades",
+  );
+});
+
+test("al final del scroll, la barra fija no tapa el último contenido", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  const barra = page.locator(".bar");
+  const ancho = page.viewportSize()?.width ?? 0;
+  if (ancho >= 1000) {
+    await expect(barra).toBeHidden();
+    return;
+  }
+  await expect(barra).toBeVisible();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  const ultimo = page.locator(".aside .mut3");
+  await expect(ultimo).toBeInViewport({ ratio: 1 });
+  const [caja, tapa] = await Promise.all([
+    ultimo.boundingBox(),
+    barra.boundingBox(),
+  ]);
+  expect(caja!.y + caja!.height).toBeLessThanOrEqual(tapa!.y);
+  // Y nada queda debajo de la barra salvo el pie.
+  const debajo = await page.evaluate(() => {
+    const barra = document.querySelector(".bar")!.getBoundingClientRect();
+    const x = barra.left + 4;
+    return Array.from(document.querySelectorAll("main .sec, main dl")).some(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > barra.top + 1 && r.top < barra.bottom && r.right > x;
+      },
+    );
+  });
+  expect(debajo).toBe(false);
+});

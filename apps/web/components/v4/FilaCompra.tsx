@@ -18,10 +18,13 @@ export function FilaCompra({
   compra,
   meses,
   ahora,
+  volver = "",
 }: {
   compra: CompraAbierta;
   meses: number;
   ahora: Date;
+  /** Búsqueda de la bandeja, para que el detalle vuelva a ella. */
+  volver?: string;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
   const modalidad = modalidadSinArticulo(compra.modalidad);
@@ -45,7 +48,10 @@ export function FilaCompra({
           <Guardar nog={compra.nog} titulo={titulo} />
         </div>
         <h3 className="t-row it-t">
-          <Link href={`/oportunidades/${compra.nog}`} prefetch={false}>
+          <Link
+            href={`/oportunidades/${compra.nog}${volver === "" ? "" : `?${volver}`}`}
+            prefetch={false}
+          >
             {titulo}
           </Link>
         </h3>
@@ -108,13 +114,15 @@ export function Datos({
 }
 
 /** «Compra directa con oferta electrónica», sin el artículo de la ley. */
-function modalidadSinArticulo(modalidad: string | null): string {
+export function modalidadSinArticulo(modalidad: string | null): string {
   return (
     aTitulo(modalidad?.replace(/\s*\(.*$/su, "")) || "Modalidad no publicada"
   );
 }
 
-function quien(compra: CompraAbierta): string {
+export function quien(
+  compra: Pick<CompraAbierta, "entidad" | "unidad" | "departamento">,
+): string {
   const partes = [aTitulo(compra.entidad), aTitulo(compra.unidad)].filter(
     (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
   );
