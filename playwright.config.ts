@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { AHORA, urlBase } from "./e2e/entorno";
 
 const PUERTO = 3100;
-const ANCHOS = [390, 768, 1440];
+const ANCHOS = [390, 768, 1000, 1440];
 
 export default defineConfig({
   testDir: "e2e",
@@ -15,6 +15,9 @@ export default defineConfig({
   projects: ANCHOS.map((ancho) => ({
     name: String(ancho),
     use: { viewport: { width: ancho, height: 900 } },
+    // ponytail: el diseño solo trae captura a 1000 de Explorar; las demás
+    // vistas se suman a 1000 cuando tengan referencia.
+    ...(ancho === 1000 ? { testMatch: "explorar.spec.ts" } : {}),
   })),
   webServer: {
     // Desarrollo y no `next start`: en producción se ignora RADAR_AHORA.

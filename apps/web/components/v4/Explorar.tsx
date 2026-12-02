@@ -1,0 +1,851 @@
+import {
+  CLAVES_FILTRO,
+  consultaAnalisis,
+  MAX_PAGINA,
+  tramoDe,
+  valorFiltro,
+  type Agrupados,
+  type CifraAnalisis,
+  type ClaveFiltro,
+  type FiltrosAnalisis,
+  type OpcionesAnalisis,
+  type ProcesoFila,
+  type ResumenAnalisis,
+  type Tramo,
+} from "@radar-guatecompras/core/analisis";
+import {
+  formatoMonto,
+  formatoMontoRedondeado,
+} from "@radar-guatecompras/core/formato";
+import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { fechaCorta } from "@/lib/fechas";
+import {
+  Acciones,
+  AgregarFiltro,
+  Histograma,
+  Pregunta,
+  PestanasAnalisis,
+} from "./ExplorarCliente";
+import { modalidadSinArticulo } from "./FilaCompra";
+import { Icono } from "./iconos";
+
+export type TablaAnalisis =
+  | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }
+  | { tipo: "grupos"; agrupados: Agrupados; limite: number };
+
+const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+const numero = (n: number) => n.toLocaleString("en-US");
+const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
+const quetzales = (n: number) => redondo(String(Math.round(n)));
+const SIN = "Sin datos suficientes";
+
+/** «jul 2026» */
+function mesCorto(mes: string): string {
+  return `${MESES[Number(mes.slice(5, 7)) - 1] ?? mes} ${mes.slice(0, 4)}`;
+}
+
+/** «jul a nov 2026», «desde jul 2026», «hasta nov 2026». */
+export function textoPeriodo(
+  desde: string | null,
+  hasta: string | null,
+): string {
+  if (desde !== null && hasta !== null) {
+    if (desde === hasta) {
+      return mesCorto(desde);
+    }
+    return desde.slice(0, 4) === hasta.slice(0, 4)
+      ? `${mesCorto(desde).slice(0, 3)} a ${mesCorto(hasta)}`
+      : `${mesCorto(desde)} a ${mesCorto(hasta)}`;
+  }
+  return desde !== null
+    ? `desde ${mesCorto(desde)}`
+    : `hasta ${mesCorto(hasta ?? "")}`;
+}
+
+/** «8 a 14», «64 o más». */
+export function textoTramo(tramo: Tramo): string {
+  return tramo.hasta === null
+    ? `${tramo.desde} o más`
+    : `${tramo.desde} a ${tramo.hasta}`;
+}
+
+export interface FichaFiltro {
+  /** Parámetros que quita su ×. */
+  claves: ClaveFiltro[];
+  k: string;
+  v: string;
+}
+
+/** Fichas de «Así lo entendimos», con nombres en vez de claves. */
+export function fichasDe(
+  filtros: FiltrosAnalisis,
+  opciones: OpcionesAnalisis,
+): FichaFiltro[] {
+  const nombre = (lista: { valor: string; nombre: string }[], valor: string) =>
+    lista.find((o) => o.valor === valor)?.nombre;
+  const fichas: FichaFiltro[] = [];
+  const poner = (clave: ClaveFiltro, k: string, v: (x: string) => string) => {
+    const valor = valorFiltro(filtros, clave);
+    if (valor !== null) {
+      fichas.push({ claves: [clave], k, v: v(valor) });
+    }
+  };
+  poner("q", "Palabras", (x) => `«${x}»`);
+  poner(
+    "entidad",
+    "Entidad",
+    (x) => aTitulo(nombre(opciones.entidades, x)) || `NIT ${x}`,
+  );
+  poner(
+    "unidad",
+    "Unidad",
+    (x) => aTitulo(nombre(opciones.unidades, x)) || `GCUC ${x}`,
+  );
+  poner("modalidad", "Modalidad", (x) => modalidadSinArticulo(x));
+  poner("rubro", "Rubro", (x) => x);
+  poner("departamento", "Departamento", (x) => aTitulo(x));
+  poner(
+    "proveedor",
+    "Proveedor",
+    (x) => aProveedor(nombre(opciones.proveedores, x)) || x,
+  );
+  poner("codigo_igss", "Producto", (x) => `código IGSS ${x}`);
+  if (filtros.desde !== null || filtros.hasta !== null) {
+    fichas.push({
+      claves: ["desde", "hasta"],
+      k: "Periodo",
+      v: textoPeriodo(filtros.desde, filtros.hasta),
+    });
+  }
+  return fichas;
+}
+
+/** Meses cargados dentro del periodo filtrado. */
+function mesesEn(filtros: FiltrosAnalisis, meses: string[]): number {
+  return meses.filter(
+    (m) =>
+      (filtros.desde === null || m >= filtros.desde) &&
+      (filtros.hasta === null || m <= filtros.hasta),
+  ).length;
+}
+
+function enMeses(n: number): string {
+  return n === 1 ? "en 1 mes" : `en ${n} meses`;
+}
+
+/** Explorar en Análisis (A1-Explorar.dc.html), sin el resumen de IA (V4). */
+export function Explorar({
+  filtros,
+  opciones,
+  resumen,
+  histograma,
+  tabla,
+  corte,
+}: {
+  filtros: FiltrosAnalisis;
+  opciones: OpcionesAnalisis;
+  resumen: ResumenAnalisis;
+  histograma: { tramo: Tramo; n: number }[];
+  tabla: TablaAnalisis;
+  /** Fecha de los datos («24 de noviembre»), o null. */
+  corte: string | null;
+}) {
+  const fichas = fichasDe(filtros, opciones);
+  const base = consultaAnalisis(filtros, { pagina: null, dias: null });
+  const enlace = (cambios: Parameters<typeof consultaAnalisis>[1]) => {
+    const c = consultaAnalisis(filtros, cambios);
+    return c === "" ? "/analisis" : `/analisis?${c}`;
+  };
+  const meses = mesesEn(filtros, opciones.meses);
+  const primerMes = opciones.meses[0];
+  const fuera =
+    filtros.desde !== null &&
+    primerMes !== undefined &&
+    filtros.desde < primerMes;
+  const conPeriodo = filtros.desde !== null || filtros.hasta !== null;
+  const titulo =
+    filtros.q ??
+    (fichas.length === 0
+      ? "Todos los procesos adjudicados"
+      : fichas.map((f) => `${f.k}: ${f.v}`).join(" · "));
+  const consultaCsv = consultaAnalisis(filtros, {
+    pagina: null,
+    pestana: null,
+  });
+
+  return (
+    <div className="exp">
+      <section className="qh" aria-label="Pregunta">
+        <div className="tw">
+          <h1 className="t-page">Analiza compras públicas</h1>
+          <Circuito />
+        </div>
+        <Pregunta
+          q={filtros.q ?? ""}
+          ocultos={CLAVES_FILTRO.filter((c) => c !== "q").flatMap((c) => {
+            const v = valorFiltro(filtros, c);
+            return v === null ? [] : [[c, v] as [string, string]];
+          })}
+        />
+        <p className="t-sm mut" id="q-n">
+          Por ahora no interpretamos la pregunta: buscamos procesos cuyo título
+          o productos tengan todas tus palabras. Para entidad, unidad, periodo y
+          lo demás, usa «Filtro».
+        </p>
+        <div className="und">
+          <span className="t-lbl">Así lo entendimos:</span>
+          {fichas.length === 0 && (
+            <span className="t-sm mut">todos los procesos adjudicados</span>
+          )}
+          {fichas.map((f) => (
+            <span className="flt" key={f.k}>
+              <span className="k">{f.k}</span>
+              {f.v}
+              <Link
+                href={enlace(
+                  Object.fromEntries([
+                    ...f.claves.map((c) => [c, null]),
+                    ["pagina", null],
+                  ]),
+                )}
+                scroll={false}
+                aria-label={`Quitar filtro ${f.k}`}
+              >
+                <Icono nombre="x" />
+              </Link>
+            </span>
+          ))}
+          <AgregarFiltro
+            consulta={base}
+            listas={{
+              modalidad: opciones.modalidades.map((m) => ({
+                valor: m,
+                nombre: modalidadSinArticulo(m),
+              })),
+              rubro: opciones.rubros.map((r) => ({ valor: r, nombre: r })),
+              departamento: opciones.departamentos.map((d) => ({
+                valor: d,
+                nombre: aTitulo(d),
+              })),
+              meses: opciones.meses.map((m) => ({
+                valor: m,
+                nombre: mesCorto(m),
+              })),
+            }}
+          />
+        </div>
+      </section>
+
+      {fuera && primerMes !== undefined && (
+        <div className="aviso" role="status">
+          <p>
+            Radar guarda los últimos {opciones.meses.length}{" "}
+            {opciones.meses.length === 1 ? "mes" : "meses"}, desde{" "}
+            {mesCorto(primerMes)}. Para antes, descarga los archivos del OCDS de{" "}
+            <a href="https://ocds.guatecompras.gt/descarga-datos">
+              Guatecompras
+            </a>
+            .
+          </p>
+        </div>
+      )}
+
+      {resumen.consultaVacia ? (
+        <div className="aviso" role="status">
+          <p>
+            «{filtros.q}» son palabras comunes que no se pueden buscar. Escribe
+            un producto o servicio, por ejemplo «medicamentos».
+          </p>
+        </div>
+      ) : resumen.n === 0 ? (
+        <div className="aviso" role="status">
+          <p className="strong">
+            No encontramos procesos con estos filtros.{" "}
+            {conPeriodo
+              ? "Quita el periodo o usa una palabra más general."
+              : "Quita un filtro o usa una palabra más general."}
+          </p>
+          {conPeriodo && (
+            <p>
+              <Link
+                className="btn btn-sec"
+                href={enlace({
+                  desde: null,
+                  hasta: null,
+                  pagina: null,
+                  dias: null,
+                })}
+              >
+                Quitar periodo
+              </Link>
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="res">
+          <section className="acts" aria-label="Acciones con estos resultados">
+            <Acciones
+              csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
+              consulta={base}
+              titulo={titulo}
+              corte={corte}
+            />
+            <p className="t-sm mut">
+              {corte === null
+                ? ""
+                : `Datos al ${corte}${corte.endsWith(".") ? "" : "."} `}
+              El CSV incluye la fecha de corte y los filtros, para que el
+              reporte se pueda repetir.
+            </p>
+          </section>
+
+          {resumen.n < 5 && (
+            <p className="aviso strong" role="status">
+              Solo hay {resumen.n === 1 ? "1 proceso" : `${resumen.n} procesos`}{" "}
+              con estos filtros. Mostramos cada uno; la mediana aparece desde 5.
+            </p>
+          )}
+
+          <section className="kpis" aria-label="Cifras principales">
+            <div className="kpi">
+              <span className="t-lbl">Procesos</span>
+              <span className="t-fig">{numero(resumen.n)}</span>
+              <span className="t-sm mut">adjudicados {enMeses(meses)}</span>
+            </div>
+            <Cifra
+              etiqueta="Días en evaluación, mediana"
+              cifra={resumen.dias}
+              clase="c-dias"
+              valor={(n) => String(Math.round(n))}
+            />
+            <Cifra
+              etiqueta="Ofertas por proceso, mediana"
+              cifra={resumen.ofertas}
+              clase="c-ofertas"
+              valor={(n) => String(Math.round(n))}
+            />
+            <Cifra
+              etiqueta="Monto adjudicado, mediana"
+              cifra={resumen.monto}
+              clase="m-monto"
+              valor={quetzales}
+            />
+          </section>
+
+          <SeccionHistograma
+            filtros={filtros}
+            histograma={histograma}
+            mediana={resumen.dias.mediana}
+            enlace={enlace}
+          />
+
+          <section aria-label="Tabla de resultados">
+            <PestanasAnalisis
+              pestanas={[
+                ["procesos", "Procesos", "Procesos", resumen.n],
+                ["unidad", "Unidad", "Por unidad", resumen.grupos.unidad],
+                [
+                  "proveedor",
+                  "Proveedor",
+                  "Por proveedor",
+                  resumen.grupos.proveedor,
+                ],
+                [
+                  "producto",
+                  "Producto",
+                  "Por producto (código IGSS)",
+                  resumen.grupos.producto,
+                ],
+              ].map(([id, corta, larga, n]) => ({
+                id: String(id),
+                corta: String(corta),
+                larga: String(larga),
+                n: Number(n),
+                activa: filtros.pestana === id,
+                href: enlace({
+                  pestana: id === "procesos" ? null : String(id),
+                  pagina: null,
+                }),
+              }))}
+            />
+            <div
+              id="panel-analisis"
+              role="tabpanel"
+              aria-labelledby={`pestana-${filtros.pestana}`}
+            >
+              {tabla.tipo === "procesos" ? (
+                <TablaProcesos
+                  filtros={filtros}
+                  tabla={tabla}
+                  enlace={enlace}
+                />
+              ) : (
+                <TablaGrupos filtros={filtros} tabla={tabla} enlace={enlace} />
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      <section className="calc" id="calc" aria-labelledby="h-calc">
+        <h2 className="t-sec" id="h-calc">
+          Cómo se calcula
+        </h2>
+        <p>
+          Las cifras, el histograma y las tablas usan solo procesos adjudicados
+          con cierre de ofertas deducido, publicados en los meses cargados (
+          {opciones.meses.length === 1
+            ? "1 mes"
+            : `${opciones.meses.length} meses`}
+          ). No cuentan las adjudicaciones canceladas.
+        </p>
+        <p>
+          El cierre de ofertas se toma de la versión del proceso que lo pasa a
+          evaluación, porque el campo de fecha de cierre del OCDS no es
+          confiable. «Días en evaluación» va de ese momento a la primera
+          adjudicación. El monto es la suma adjudicada de cada NOG, en
+          quetzales. El rango de ofertas usa todas las ofertas publicadas en
+          quetzales, también las que no cumplieron requisitos.
+        </p>
+        <p>
+          Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75) solo
+          con 5 procesos o más que publican el dato. El rubro se deduce de los
+          códigos UNSPSC de los productos: no es la categoría oficial. El
+          periodo filtra por mes de publicación. Tu pregunta se busca como
+          palabras en el título y los productos de cada proceso.
+        </p>
+        <p className="mut">
+          Los indicadores describen datos publicados. No prueban irregularidades
+          ni califican a nadie.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/** Filtros que no se pudieron leer: el error, legible, y una salida. */
+export function ExplorarInvalido({ error }: { error: string }) {
+  return (
+    <div className="exp">
+      <section className="qh" aria-label="Pregunta">
+        <h1 className="t-page">Analiza compras públicas</h1>
+        <div className="aviso">
+          <p className="strong" role="alert">
+            {error}.
+          </p>
+          <p>
+            <Link className="lnk" href="/analisis">
+              Empezar sin filtros
+            </Link>
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Circuito() {
+  return (
+    <svg
+      className="circ"
+      viewBox="0 0 520 84"
+      aria-hidden="true"
+      fill="none"
+      stroke="#DCE3F0"
+      strokeWidth="1.5"
+    >
+      <path d="M0 64h150l24-24h120l20-20h206" />
+      <path d="M170 84l30-30h130l18 18h172" />
+      <path d="M300 0v14l16 16h110l22-22h72" />
+      <circle cx="150" cy="64" r="3" fill="#DCE3F0" />
+      <circle cx="294" cy="40" r="3" fill="#DCE3F0" />
+      <circle cx="348" cy="72" r="3" fill="#DCE3F0" />
+      <circle cx="426" cy="30" r="3" fill="#DCE3F0" />
+    </svg>
+  );
+}
+
+function Cifra({
+  etiqueta,
+  cifra,
+  clase,
+  valor,
+}: {
+  etiqueta: string;
+  cifra: CifraAnalisis;
+  clase: string;
+  valor: (n: number) => string;
+}) {
+  let principal: ReactNode;
+  let detalle: string;
+  if (cifra.mediana !== null && cifra.p25 !== null && cifra.p75 !== null) {
+    principal = (
+      <span className={`t-fig ${clase}`}>{valor(cifra.mediana)}</span>
+    );
+    detalle = `la mitad, entre ${valor(cifra.p25)} y ${valor(cifra.p75)}`;
+  } else {
+    principal = (
+      <span className="sin">Sin datos suficientes para una mediana</span>
+    );
+    detalle =
+      cifra.minimo === null || cifra.maximo === null
+        ? "ningún proceso publica el dato"
+        : cifra.minimo === cifra.maximo
+          ? `${valor(cifra.minimo)} en ${cifra.n === 1 ? "1 proceso" : `${cifra.n} procesos`}`
+          : `de ${valor(cifra.minimo)} a ${valor(cifra.maximo)} en ${cifra.n} procesos`;
+  }
+  return (
+    <div className="kpi">
+      <span className="t-lbl">{etiqueta}</span>
+      {principal}
+      <span className="t-sm mut">{detalle}</span>
+    </div>
+  );
+}
+
+function SeccionHistograma({
+  filtros,
+  histograma,
+  mediana,
+  enlace,
+}: {
+  filtros: FiltrosAnalisis;
+  histograma: { tramo: Tramo; n: number }[];
+  mediana: number | null;
+  enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+}) {
+  const maximo = Math.max(1, ...histograma.map((b) => b.n));
+  const redonda = mediana === null ? null : Math.round(mediana);
+  const conMediana = (t: Tramo) =>
+    redonda !== null &&
+    redonda >= t.desde &&
+    (t.hasta === null || redonda <= t.hasta);
+  const elegido = tramoDe(filtros.dias);
+  return (
+    <section className="sh" aria-labelledby="h-hist">
+      <div className="sh-r">
+        <h2 className="t-sec" id="h-hist">
+          Días en evaluación
+        </h2>
+        <p className="t-sm mut">
+          Del cierre de ofertas a la adjudicación, por semana de espera. Toca
+          una barra para filtrar la tabla.
+        </p>
+      </div>
+      <Histograma
+        barras={histograma.map(({ tramo, n }) => {
+          const seleccionada = tramo.clave === filtros.dias;
+          const med = conMediana(tramo);
+          return {
+            href: enlace({
+              dias: seleccionada ? null : tramo.clave,
+              pestana: null,
+              pagina: null,
+            }),
+            seleccionada,
+            mediana: med,
+            etiqueta:
+              tramo.hasta === null
+                ? `${tramo.desde} o más`
+                : `${tramo.desde}–${tramo.hasta}`,
+            n,
+            v: n / maximo,
+            aria: `${textoTramo(tramo)} días: ${n === 1 ? "1 proceso" : `${numero(n)} procesos`}${med ? ", incluye la mediana" : ""}. ${seleccionada ? "Quitar el filtro de la tabla" : "Filtrar la tabla"}`,
+          };
+        })}
+      />
+      {elegido !== null && (
+        <p className="selrow" role="status">
+          <span>
+            La tabla muestra solo procesos con{" "}
+            <b className="strong">{textoTramo(elegido)} días</b>.
+          </span>
+          <Link
+            className="lnk"
+            href={enlace({ dias: null, pagina: null })}
+            scroll={false}
+          >
+            Quitar este filtro
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** «Q2,940 a Q12,600», «Q18,300 (una oferta)», «todas por Q10,000». */
+export function textoRango(fila: ProcesoFila): string {
+  const { ofertaMinGtq: min, ofertaMaxGtq: max, ofertasGtq } = fila;
+  if (min === null || max === null || ofertasGtq === 0) {
+    return "Sin ofertas en quetzales";
+  }
+  if (ofertasGtq === 1) {
+    return `${redondo(min)} (una oferta)`;
+  }
+  if (redondo(min) === redondo(max)) {
+    return `todas por ${redondo(min)}`;
+  }
+  return `${redondo(min)} a ${redondo(max)}`;
+}
+
+function TablaProcesos({
+  filtros,
+  tabla,
+  enlace,
+}: {
+  filtros: FiltrosAnalisis;
+  tabla: Extract<TablaAnalisis, { tipo: "procesos" }>;
+  enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+}) {
+  const volver = consultaAnalisis(filtros);
+  const tramo = tramoDe(filtros.dias);
+  const mas = tabla.total > tabla.filas.length && filtros.pagina < MAX_PAGINA;
+  return (
+    <>
+      <div className="scroll tw2">
+        <table className="tbl recs">
+          <thead>
+            <tr>
+              <th>NOG</th>
+              <th>Qué se compró</th>
+              <th>Unidad</th>
+              <th>Cierre</th>
+              <th className="r">Días en evaluación</th>
+              <th className="r">Ofertas</th>
+              <th className="r">Rango de ofertas</th>
+              <th className="r">Adjudicado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tabla.filas.map((f) => (
+              <tr key={f.nog}>
+                <td>
+                  <Link
+                    className="hit"
+                    href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
+                    aria-label={`${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
+                  >
+                    {f.nog}
+                  </Link>
+                </td>
+                <td className="t">
+                  {aTitulo(f.titulo) || "Título no publicado"}
+                </td>
+                <td className="u" data-l="Unidad">
+                  {aTitulo(f.unidad) || "No publicada"}
+                </td>
+                <td className="nw" data-l="Cierre">
+                  {fechaCorta(f.cierre)}
+                </td>
+                <td className="r num" data-l="Días en evaluación">
+                  {f.diasEvaluacion}
+                </td>
+                <td className="r num" data-l="Ofertas">
+                  {f.ofertas ?? "No publicadas"}
+                </td>
+                <td className="r num" data-l="Rango de ofertas">
+                  {textoRango(f)}
+                </td>
+                <td className="r num" data-l="Adjudicado">
+                  {formatoMonto(f.montoGtq) ?? "Monto no publicado"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="cap">
+        <span>
+          Mostrando {numero(tabla.filas.length)} de {numero(tabla.total)}
+          {tramo === null
+            ? ", ordenados por fecha de cierre, del más reciente al más antiguo."
+            : ` procesos con ${textoTramo(tramo)} días, ordenados por fecha de cierre.`}
+        </span>
+        {mas && (
+          <Link
+            className="lnk"
+            href={enlace({ pagina: String(filtros.pagina + 1) })}
+            scroll={false}
+          >
+            Ver más
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+const GRUPO = {
+  unidad: {
+    clave: "unidad",
+    uno: "unidad",
+    varios: "unidades",
+    orden: "ordenadas por número de procesos",
+    sin: "sin unidad publicada",
+  },
+  proveedor: {
+    clave: "proveedor",
+    uno: "proveedor",
+    varios: "proveedores",
+    orden: "ordenados por procesos adjudicados",
+    sin: "sin proveedor publicado",
+  },
+  producto: {
+    clave: "codigo_igss",
+    uno: "producto",
+    varios: "productos",
+    orden:
+      "ordenados por número de procesos. La mediana aparece desde 5 procesos",
+    sin: "sin código IGSS en el título",
+  },
+} as const;
+
+function TablaGrupos({
+  filtros,
+  tabla,
+  enlace,
+}: {
+  filtros: FiltrosAnalisis;
+  tabla: Extract<TablaAnalisis, { tipo: "grupos" }>;
+  enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+}) {
+  const por = filtros.pestana as keyof typeof GRUPO;
+  const g = GRUPO[por];
+  const { agrupados } = tabla;
+  const mas =
+    agrupados.total > agrupados.grupos.length && filtros.pagina < MAX_PAGINA;
+  const filtrar = (clave: string) =>
+    enlace({
+      [g.clave]: clave,
+      pestana: null,
+      pagina: null,
+      dias: null,
+    } as Parameters<typeof consultaAnalisis>[1]);
+  const dato = (n: number | null) => (n === null ? SIN : String(Math.round(n)));
+  if (agrupados.total === 0) {
+    return (
+      <p className="cap">
+        Ningún proceso de estos filtros tiene{" "}
+        {g.uno === "producto" ? "código IGSS" : g.uno} publicado.
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="scroll tw2">
+        <table className="tbl recs">
+          <thead>
+            {por === "unidad" ? (
+              <tr>
+                <th>Unidad</th>
+                <th className="r">Procesos</th>
+                <th className="r">Días en evaluación, mediana</th>
+                <th className="r">Ofertas, mediana</th>
+                <th className="r">Monto adjudicado, mediana</th>
+              </tr>
+            ) : por === "proveedor" ? (
+              <tr>
+                <th>Proveedor</th>
+                <th className="r">Procesos adjudicados</th>
+                <th className="r">Ofertas presentadas</th>
+                <th className="r">Monto adjudicado, total</th>
+              </tr>
+            ) : (
+              <tr>
+                <th>Código IGSS</th>
+                <th>Producto</th>
+                <th className="r">Procesos</th>
+                <th className="r">Días en evaluación, mediana</th>
+                <th className="r">Ofertas, mediana</th>
+              </tr>
+            )}
+          </thead>
+          <tbody>
+            {agrupados.grupos.map((x) =>
+              por === "unidad" ? (
+                <tr key={x.clave}>
+                  <td className="t">
+                    <Link href={filtrar(x.clave)}>
+                      {aTitulo(x.nombre) || `GCUC ${x.clave}`}
+                    </Link>
+                  </td>
+                  <td className="r num" data-l="Procesos">
+                    {numero(x.n)}
+                  </td>
+                  <td className="r num" data-l="Días, mediana">
+                    {dato(x.dias)}
+                  </td>
+                  <td className="r num" data-l="Ofertas, mediana">
+                    {dato(x.ofertas)}
+                  </td>
+                  <td className="r num" data-l="Monto, mediana">
+                    {x.monto === null ? SIN : redondo(x.monto)}
+                  </td>
+                </tr>
+              ) : por === "proveedor" ? (
+                <tr key={x.clave}>
+                  <td className="t">
+                    <Link href={filtrar(x.clave)}>
+                      {aProveedor(x.nombre) || x.clave}
+                    </Link>
+                  </td>
+                  <td className="r num" data-l="Adjudicados">
+                    {numero(x.n)}
+                  </td>
+                  <td className="r num" data-l="Ofertas presentadas">
+                    {x.ofertasPresentadas === null || x.ofertasPresentadas === 0
+                      ? "No publicadas"
+                      : numero(x.ofertasPresentadas)}
+                  </td>
+                  <td className="r num" data-l="Monto adjudicado">
+                    {formatoMonto(x.monto) ?? "Monto no publicado"}
+                  </td>
+                </tr>
+              ) : (
+                <tr key={x.clave}>
+                  <td>
+                    <Link href={filtrar(x.clave)}>{x.clave}</Link>
+                  </td>
+                  <td className="t">
+                    {aTitulo(x.nombre) || "Título no publicado"}
+                  </td>
+                  <td className="r num" data-l="Procesos">
+                    {numero(x.n)}
+                  </td>
+                  <td className="r num" data-l="Días, mediana">
+                    {dato(x.dias)}
+                  </td>
+                  <td className="r num" data-l="Ofertas, mediana">
+                    {dato(x.ofertas)}
+                  </td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="cap">
+        <span>
+          Mostrando {numero(agrupados.grupos.length)} de{" "}
+          {numero(agrupados.total)} {agrupados.total === 1 ? g.uno : g.varios},{" "}
+          {g.orden}.
+          {agrupados.sinGrupo > 0 &&
+            ` ${agrupados.sinGrupo === 1 ? "1 proceso" : `${numero(agrupados.sinGrupo)} procesos`} ${g.sin}.`}
+          {por === "producto" &&
+            " El nombre es el título de su proceso más reciente."}
+        </span>
+        {mas && (
+          <Link
+            className="lnk"
+            href={enlace({ pagina: String(filtros.pagina + 1) })}
+            scroll={false}
+          >
+            Ver más
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}

@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useBusquedas } from "./busquedas-analisis";
+import { Icono } from "./iconos";
 
 export const VISTAS = [
   { href: "/oportunidades", texto: "Oportunidades" },
@@ -12,9 +15,14 @@ function enVista(ruta: string, href: string): boolean {
   return ruta === href || ruta.startsWith(`${href}/`);
 }
 
-/** Encabezado del diseño v4.1: marca a la izquierda y las dos vistas. */
+/**
+ * Encabezado del diseño v4.1: marca a la izquierda y las dos vistas. En
+ * Análisis suma «Búsquedas guardadas» y «Cómo se calcula» (bajo «Más» en
+ * pantallas angostas).
+ */
 export function Encabezado() {
   const ruta = usePathname();
+  const analisis = enVista(ruta, "/analisis");
   return (
     <header className="top">
       <Link className="brand" href="/">
@@ -33,9 +41,124 @@ export function Encabezado() {
             {vista.texto}
           </Link>
         ))}
+        {analisis && <MenuAnalisis />}
       </nav>
     </header>
   );
+}
+
+function MenuAnalisis() {
+  const [abierto, setAbierto] = useState(false);
+  const busquedas = useBusquedas();
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) {
+      return;
+    }
+    const cerrar = (evento: KeyboardEvent | MouseEvent) => {
+      if (
+        (evento instanceof KeyboardEvent && evento.key === "Escape") ||
+        (evento instanceof MouseEvent &&
+          !menu.current?.parentElement?.contains(evento.target as Node))
+      ) {
+        setAbierto(false);
+      }
+    };
+    document.addEventListener("keydown", cerrar);
+    document.addEventListener("click", cerrar);
+    return () => {
+      document.removeEventListener("keydown", cerrar);
+      document.removeEventListener("click", cerrar);
+    };
+  }, [abierto]);
+  const alternar = () => setAbierto(!abierto);
+  return (
+    <>
+      <button
+        type="button"
+        className="extra"
+        aria-expanded={abierto}
+        aria-controls="menu-busquedas"
+        onClick={alternar}
+      >
+        Búsquedas guardadas
+      </button>
+      <Link className="extra" href="/analisis#calc">
+        Cómo se calcula
+      </Link>
+      <button
+        type="button"
+        className="more-b"
+        aria-expanded={abierto}
+        aria-controls="menu-busquedas"
+        aria-label="Más opciones"
+        onClick={alternar}
+      >
+        Más
+        <Icono nombre="down" />
+      </button>
+      {abierto && (
+        <div
+          className="pop"
+          id="menu-busquedas"
+          role="dialog"
+          aria-label="Búsquedas guardadas"
+          ref={menu}
+        >
+          <Link
+            className="more-only"
+            href="/analisis#calc"
+            onClick={() => setAbierto(false)}
+          >
+            Cómo se calcula
+          </Link>
+          <div className="sv">
+            <p className="strong">Búsquedas guardadas</p>
+            {busquedas === null || busquedas.length === 0 ? (
+              <p className="mut">
+                Todavía no guardas búsquedas. Usa «Guardar búsqueda» en una
+                consulta.
+              </p>
+            ) : (
+              <ul>
+                {busquedas.map((b) => (
+                  <li key={b.consulta}>
+                    <Link
+                      className="it"
+                      href={
+                        b.consulta === ""
+                          ? "/analisis"
+                          : `/analisis?${b.consulta}`
+                      }
+                      onClick={() => setAbierto(false)}
+                    >
+                      {b.titulo}
+                    </Link>
+                    <p className="mut3">
+                      Guardada el {fechaGuardada(b.guardada)}
+                      {b.corte === null ? "" : ` · datos al ${b.corte}`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function fechaGuardada(iso: string): string {
+  const fecha = new Date(iso);
+  return Number.isNaN(fecha.getTime())
+    ? "día no registrado"
+    : fecha.toLocaleDateString("es-GT", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "America/Guatemala",
+      });
 }
 
 function Logo() {
