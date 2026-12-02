@@ -142,3 +142,38 @@ test("sin búsqueda, volver lleva a la bandeja", async ({ page }) => {
     "/oportunidades",
   );
 });
+
+test("al final del scroll, la barra fija no tapa el último contenido", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  const barra = page.locator(".bar");
+  const ancho = page.viewportSize()?.width ?? 0;
+  if (ancho >= 1000) {
+    await expect(barra).toBeHidden();
+    return;
+  }
+  await expect(barra).toBeVisible();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  const ultimo = page.locator(".aside .mut3");
+  await expect(ultimo).toBeInViewport({ ratio: 1 });
+  const [caja, tapa] = await Promise.all([
+    ultimo.boundingBox(),
+    barra.boundingBox(),
+  ]);
+  expect(caja!.y + caja!.height).toBeLessThanOrEqual(tapa!.y);
+  // Y nada queda debajo de la barra salvo el pie.
+  const debajo = await page.evaluate(() => {
+    const barra = document.querySelector(".bar")!.getBoundingClientRect();
+    const x = barra.left + 4;
+    return Array.from(document.querySelectorAll("main .sec, main dl")).some(
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > barra.top + 1 && r.top < barra.bottom && r.right > x;
+      },
+    );
+  });
+  expect(debajo).toBe(false);
+});

@@ -2,7 +2,6 @@ import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
 import { estimarPlazo, textoPlazo } from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
-  formatoFecha,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
@@ -255,7 +254,7 @@ function Cierre({ cierre, href }: { cierre: CierreOfertas; href: string }) {
         </>
       );
     case "deducido":
-      return formatoFecha(cierre.fecha);
+      return fechaHoraCorta(cierre.fecha);
     case "no_aplica":
       return "Esta modalidad no tiene plazo de ofertas";
     case "sin_dato":
@@ -272,7 +271,7 @@ function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
   const { valor, detalle: sub } = textoPlazo(estimacion);
   const texto =
     estimacion.tipo === "mediana"
-      ? `La mitad, entre ${estimacion.desde} y ${estimacion.hasta}. Estimado con ${estimacion.n} ${anteriores(detalle.ficha.modalidad)}.`
+      ? `${reparto(detalle.plazo, estimacion)}. Estimado con ${estimacion.n} ${anteriores(detalle.ficha.modalidad)}.`
       : estimacion.tipo === "insuficiente"
         ? `${sub.charAt(0).toLocaleUpperCase("es")}${sub.slice(1)}.`
         : "Esta unidad no tiene compras anteriores de esta modalidad en los datos cargados.";
@@ -282,6 +281,20 @@ function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
       <span className="sub">{texto}</span>
     </>
   );
+}
+
+/** Sin «entre 4 y 4»: «Todas en 4 días» o «La mitad, en 4 días». */
+function reparto(
+  plazo: DetalleOportunidad["plazo"],
+  estimacion: { desde: number; hasta: number },
+): string {
+  const dias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+  if (plazo !== null && plazo.minimo === plazo.maximo) {
+    return `Todas en ${dias(plazo.minimo)}`;
+  }
+  return estimacion.desde === estimacion.hasta
+    ? `La mitad, en ${dias(estimacion.desde)}`
+    : `La mitad, entre ${estimacion.desde} y ${estimacion.hasta}`;
 }
 
 /** «compras directas anteriores», «cotizaciones anteriores»… */

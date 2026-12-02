@@ -61,6 +61,7 @@ export function Parecidas({
               cifra={parecidas.montos}
               formato={quetzales}
               unidad={quetzales}
+              por={(v) => `por ${quetzales(v)}`}
             />
             <Figura
               etiqueta="Ofertas recibidas"
@@ -68,6 +69,11 @@ export function Parecidas({
               cifra={parecidas.ofertas}
               formato={entero}
               unidad={entero}
+              por={(v) =>
+                Math.round(v) === 1
+                  ? "con 1 oferta"
+                  : `con ${entero(v)} ofertas`
+              }
             />
             <Figura
               etiqueta="Días en evaluación"
@@ -75,6 +81,7 @@ export function Parecidas({
               cifra={parecidas.diasEvaluacion}
               formato={entero}
               unidad={dias}
+              por={(v) => `en ${dias(v)}`}
               cola=", del cierre a la adjudicación"
             />
           </div>
@@ -133,6 +140,7 @@ function Figura<T extends string | number>({
   cifra,
   formato,
   unidad,
+  por,
   cola = "",
 }: {
   etiqueta: string;
@@ -142,6 +150,8 @@ function Figura<T extends string | number>({
   formato: (valor: T) => string;
   /** Valor con su unidad: «41 días». */
   unidad: (valor: T) => string;
+  /** Tras «todas» o «la mitad,»: «por Q5,900», «en 4 días», «con 1 oferta». */
+  por: (valor: T) => string;
   cola?: string;
 }) {
   let valor: string;
@@ -151,7 +161,19 @@ function Figura<T extends string | number>({
     valor = "No publicado";
   } else if (cifra.n >= MINIMO_PARA_MEDIANA && cifra.mediana !== null) {
     valor = unidad(cifra.mediana);
-    detalle = `mediana · la mitad, entre ${formato(cifra.p25 ?? cifra.mediana)} y ${formato(cifra.p75 ?? cifra.mediana)} · ${entero(cifra.n)} compras`;
+    const desde = formato(cifra.p25 ?? cifra.mediana);
+    const hasta = formato(cifra.p75 ?? cifra.mediana);
+    // Sin «entre X y X»: si todas valen lo mismo se dice; si solo la mitad
+    // central, también, sin afirmar que son todas.
+    const reparto =
+      cifra.minimo !== null &&
+      cifra.maximo !== null &&
+      formato(cifra.minimo) === formato(cifra.maximo)
+        ? `todas ${por(cifra.minimo)}`
+        : desde === hasta
+          ? `la mitad, ${por(cifra.p25 ?? cifra.mediana)}`
+          : `la mitad, entre ${desde} y ${hasta}`;
+    detalle = `mediana · ${reparto} · ${entero(cifra.n)} compras`;
   } else {
     const menor = cifra.observados[0];
     const mayor = cifra.observados.at(-1);
@@ -214,9 +236,7 @@ function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
                 : entero(compra.diasEvaluacion)}
             </td>
             <td className="r o num" data-l="Ofertas">
-              {compra.ofertas === null
-                ? "No publicado"
-                : entero(compra.ofertas)}
+              {compra.ofertas === null ? "Sin dato" : entero(compra.ofertas)}
             </td>
             <td className="r m num" data-l="Monto">
               {formatoMonto(compra.montoGtq)}

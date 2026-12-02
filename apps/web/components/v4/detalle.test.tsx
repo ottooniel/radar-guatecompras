@@ -10,7 +10,15 @@ import { describe, expect, it } from "vitest";
 import { Detalle } from "./Detalle";
 import { Parecidas } from "./Parecidas";
 
-const VACIA = { n: 0, mediana: null, p25: null, p75: null, observados: [] };
+const VACIA = {
+  n: 0,
+  mediana: null,
+  p25: null,
+  p75: null,
+  minimo: null,
+  maximo: null,
+  observados: [],
+};
 
 function compra(i: number): CompraParecida {
   return {
@@ -32,6 +40,8 @@ function pocas(n: number): ResumenParecidas {
     mediana: null,
     p25: null,
     p75: null,
+    minimo: valores[0] ?? null,
+    maximo: valores.at(-1) ?? null,
     observados: valores,
   });
   return {
@@ -127,10 +137,28 @@ describe("bloque de parecidas", () => {
         mediana: "12750.40",
         p25: "7320.00",
         p75: "18400.60",
+        minimo: "5900.00",
+        maximo: "30000.00",
         observados: [],
       },
-      ofertas: { n: 30, mediana: 6, p25: 3, p75: 9, observados: [] },
-      diasEvaluacion: { n: 31, mediana: 19, p25: 12, p75: 41, observados: [] },
+      ofertas: {
+        n: 30,
+        mediana: 6,
+        p25: 3,
+        p75: 9,
+        minimo: 1,
+        maximo: 12,
+        observados: [],
+      },
+      diasEvaluacion: {
+        n: 31,
+        mediana: 19,
+        p25: 12,
+        p75: 41,
+        minimo: 3,
+        maximo: 60,
+        observados: [],
+      },
       lista,
     });
     const t = texto(html);
@@ -148,6 +176,61 @@ describe("bloque de parecidas", () => {
       "Días en evaluación 19 días mediana · la mitad, entre 12 y 41 · 31 compras",
     );
     expect(observados(html)).toEqual([]);
+  });
+
+  it("5 o más iguales: «todas por X», no «entre X y X»", () => {
+    const igual = <T,>(v: T, n = 6) => ({
+      n,
+      mediana: v,
+      p25: v,
+      p75: v,
+      minimo: v,
+      maximo: v,
+      observados: [],
+    });
+    const t = texto(
+      pintar({
+        n: 6,
+        montos: igual("88972.80"),
+        ofertas: igual(1),
+        diasEvaluacion: igual(2),
+        lista: [compra(0)],
+      }),
+    );
+    expect(t).toContain("Q88,973 mediana · todas por Q88,973 · 6 compras");
+    expect(t).toContain("1 mediana · todas con 1 oferta · 6 compras");
+    expect(t).toContain("2 días mediana · todas en 2 días · 6 compras");
+    expect(t).not.toContain("entre Q88,973 y Q88,973");
+  });
+
+  it("5 o más con la mitad central igual pero no todas: «la mitad, en X»", () => {
+    const t = texto(
+      pintar({
+        n: 8,
+        montos: VACIA,
+        ofertas: VACIA,
+        diasEvaluacion: {
+          n: 8,
+          mediana: 4,
+          p25: 4,
+          p75: 4,
+          minimo: 2,
+          maximo: 9,
+          observados: [],
+        },
+        lista: [compra(0)],
+      }),
+    );
+    expect(t).toContain("4 días mediana · la mitad, en 4 días · 8 compras");
+  });
+
+  it("0 ofertas (sin dato) en la tabla dice «Sin dato»", () => {
+    const resumen = pocas(1);
+    resumen.lista = [{ ...compra(0), ofertas: null }];
+    resumen.ofertas = VACIA;
+    const html = pintar(resumen);
+    expect(html).toContain('data-l="Ofertas">Sin dato<');
+    expect(texto(html)).toContain("Ofertas recibidas No publicado");
   });
 
   it("una cifra que nadie publicó lo dice con palabras", () => {
@@ -257,6 +340,35 @@ describe("detalle", () => {
     expect(t).not.toContain("Ofertar en Guatecompras");
     expect(t).toContain("Esta modalidad no tiene plazo de ofertas");
     expect(t).not.toContain("Publicada hace más de 60 días");
+  });
+
+  it("publicada y cierre con el mismo formato de fecha y hora", () => {
+    const t = texto(
+      detalle({
+        abierta: false,
+        ficha: {
+          ...FICHA,
+          estado: "Evaluación",
+          cierre: {
+            tipo: "deducido",
+            fecha: "2026-11-23T14:00:00.000Z",
+            regla: "x",
+          },
+        },
+      }),
+    );
+    expect(t).toContain("Publicada 19 nov 2026, 4:25 p. m.");
+    expect(t).toContain("Cierre de ofertas 23 nov 2026, 8:00 a. m.");
+  });
+
+  it("plazo: «Todas en X días» o «La mitad, en X días»", () => {
+    const plazo = { n: 6, mediana: 4, p25: 4, p75: 4, minimo: 4, maximo: 4 };
+    expect(texto(detalle({ plazo }))).toContain(
+      "4 días (mediana) Todas en 4 días. Estimado con 6 cotizaciones anteriores.",
+    );
+    expect(texto(detalle({ plazo: { ...plazo, minimo: 2 } }))).toContain(
+      "La mitad, en 4 días.",
+    );
   });
 
   it("vigente de hace más de 60 días: la nota y sin ofertar", () => {

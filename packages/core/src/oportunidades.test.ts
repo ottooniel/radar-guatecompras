@@ -406,6 +406,8 @@ describe.skipIf(databaseUrl === undefined)(
               n: 6,
               montos: {
                 n: 6,
+                minimo: "88972.80",
+                maximo: "88972.80",
                 mediana: "88972.80",
                 p25: "88972.80",
                 p75: "88972.80",
@@ -464,26 +466,24 @@ describe.skipIf(databaseUrl === undefined)(
         );
       });
 
+      const VACIA = {
+        n: 0,
+        mediana: null,
+        p25: null,
+        p75: null,
+        minimo: null,
+        maximo: null,
+        observados: [],
+      };
+
       it("0 parecidas: resumen vacío sin errores", async () => {
         const d = await detalle("25454005");
         expect(d?.ficha.estado).toBe("Vigente");
         expect(d?.parecidas).toEqual({
           n: 0,
-          montos: { n: 0, mediana: null, p25: null, p75: null, observados: [] },
-          ofertas: {
-            n: 0,
-            mediana: null,
-            p25: null,
-            p75: null,
-            observados: [],
-          },
-          diasEvaluacion: {
-            n: 0,
-            mediana: null,
-            p25: null,
-            p75: null,
-            observados: [],
-          },
+          montos: VACIA,
+          ofertas: VACIA,
+          diasEvaluacion: VACIA,
           lista: [],
         });
       });
@@ -519,6 +519,22 @@ describe.skipIf(databaseUrl === undefined)(
             expect(d?.parecidas?.lista[0]?.proveedores).toEqual([
               "PREMIUM GLOBAL SALES, SOCIEDAD ANONIMA",
             ]);
+          },
+        );
+      });
+
+      it("0 ofertas en una parecida cuenta como sin dato", async () => {
+        // En el fixture ninguna parecida adjudicada trae 0 ofertas: se pone 0
+        // a 29921422 (real, la parecida de 29921414) en la transacción.
+        await cambiando(
+          "UPDATE tenders SET n_ofertas = 0 WHERE nog = 29921422",
+          [],
+          async (db) => {
+            const d = await detalle("29921414", db);
+            expect(d?.parecidas?.n).toBe(1);
+            expect(d?.parecidas?.ofertas).toEqual(VACIA);
+            expect(d?.parecidas?.lista[0]?.ofertas).toBeNull();
+            expect(d?.parecidas?.montos.n).toBe(1);
           },
         );
       });

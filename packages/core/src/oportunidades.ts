@@ -335,6 +335,8 @@ export interface Cifra<T> {
   mediana: T | null;
   p25: T | null;
   p75: T | null;
+  minimo: T | null;
+  maximo: T | null;
   observados: T[];
 }
 
@@ -384,6 +386,8 @@ function cifra(col: string, valor: (expr: string) => string): string {
       'mediana', ${percentil(0.5)},
       'p25', ${percentil(0.25)},
       'p75', ${percentil(0.75)},
+      'minimo', ${valor(`min(${col})`)},
+      'maximo', ${valor(`max(${col})`)},
       'observados', CASE WHEN count(${col}) < ${MINIMO_PARA_MEDIANA}
         THEN coalesce(
           array_agg(${valor(col)} ORDER BY ${col}) FILTER (WHERE ${col} IS NOT NULL),
@@ -404,7 +408,8 @@ WITH t AS (
   SELECT * FROM tenders WHERE nog = $1::bigint
 ),
 par AS (
-  SELECT m.*, o.title, o.dias_evaluacion, o.n_ofertas
+  -- 0 ofertas en una compra adjudicada no es un dato: es que no se publicó.
+  SELECT m.*, o.title, o.dias_evaluacion, nullif(o.n_ofertas, 0) AS n_ofertas
   FROM t
   CROSS JOIN LATERAL (${PARECIDAS}) AS m
   JOIN tenders AS o ON o.nog = m.nog
