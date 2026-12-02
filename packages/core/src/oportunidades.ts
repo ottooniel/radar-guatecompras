@@ -111,7 +111,7 @@ abiertas AS (
 `;
 
 /** Meses con carga correcta: el periodo que cubren las parecidas. */
-const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
+export const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
 
 const SQL_CONTEOS = `
 ${BASE}

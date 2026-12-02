@@ -1,0 +1,220 @@
+import type {
+  AdjudicacionFicha,
+  Ficha,
+} from "@radar-guatecompras/core/consultas";
+import type {
+  OfertaProceso,
+  ProcesoAnalisis as Proceso,
+} from "@radar-guatecompras/core/proceso-analisis";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ProcesoAnalisis } from "./ProcesoAnalisis";
+
+const FICHA = {
+  nog: "29921414",
+  ocid: "ocds-xqjsxa-29921414",
+  titulo: "COMPRA DE INSUMOS",
+  estado: "Adjudicado",
+  modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+  fechaPublicacion: "2026-11-10T15:00:00Z",
+  cierre: {
+    tipo: "deducido",
+    fecha: "2026-11-12T15:19:00Z",
+    regla: "version_tras_ultima_oferta",
+  },
+  fechaAdjudicacion: "2026-11-17T16:00:00Z",
+  diasAbierta: 2,
+  diasEvaluacion: 5,
+  nOfertas: 2,
+  tipoNumero: "NOG",
+  ofertaMinGtq: "13200.00",
+  ofertaMaxGtq: "84000.00",
+  categoriaAprox: "Salud e insumos hospitalarios",
+  comprador: {
+    nit: "1",
+    nombre: "MINISTERIO DE SALUD",
+    unidadGcuc: "1",
+    unidadNombre: "HOSPITAL",
+    departamento: "GUATEMALA",
+  },
+  items: [],
+} as unknown as Ficha;
+
+const adjudicacion = (id: string, monto: string): AdjudicacionFicha => ({
+  id,
+  proveedorId: id,
+  proveedor: `PROVEEDOR ${id}`,
+  montoGtq: monto,
+  fecha: "2026-11-17T16:00:00Z",
+  estado: "Habilitado",
+});
+
+const oferta = (
+  posicion: number,
+  monto: string,
+  resultado: OfertaProceso["resultado"],
+): OfertaProceso => ({
+  posicion,
+  oferentes: [`OFERENTE ${posicion}`],
+  montoGtq: monto,
+  moneda: "GTQ",
+  resultado,
+});
+
+const BASE: Proceso = {
+  ficha: FICHA,
+  codigoIgss: null,
+  solicitud: null,
+  adjudicaciones: [adjudicacion("A", "84000.00")],
+  lotes: false,
+  montoAdjudicadoGtq: "84000.00",
+  ofertas: [
+    oferta(1, "13200.00", "No adjudicada"),
+    oferta(2, "84000.00", "Adjudicada"),
+  ],
+  parecidos: null,
+  mismoProducto: null,
+  meses: 1,
+};
+
+/** Mediodía del 24 nov 2026 en Guatemala, como en las otras pruebas. */
+const AHORA = new Date("2026-11-24T12:00:00-06:00");
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+const pintar = (proceso: Partial<Proceso>) =>
+  renderToStaticMarkup(
+    <ProcesoAnalisis
+      proceso={{ ...BASE, ...proceso }}
+      volver="/analisis"
+      ahora={AHORA}
+    />,
+  );
+
+/** Vigente, sin cierre ni adjudicación, publicado hace `dias` días. */
+const vigente = (dias: number, cambios: Partial<Ficha> = {}) =>
+  pintar({
+    ficha: {
+      ...FICHA,
+      estado: "Vigente",
+      cierre: { tipo: "vigente" },
+      fechaPublicacion: new Date(AHORA.getTime() - dias * DIA_MS).toISOString(),
+      diasAbierta: null,
+      diasEvaluacion: null,
+      fechaAdjudicacion: null,
+      ...cambios,
+    },
+    adjudicaciones: [],
+    montoAdjudicadoGtq: null,
+    ofertas: [],
+  });
+
+const OPORTUNIDAD = 'href="/oportunidades/29921414"';
+
+const filas = (html: string) =>
+  [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1] ?? "");
+
+describe("ficha de proceso en análisis", () => {
+  it("la línea de tiempo no tiene fila del acta con fecha", () => {
+    const html = pintar({});
+    const actas = filas(html).filter((fila) => fila.includes("Acta"));
+    expect(actas).toHaveLength(1);
+    expect(actas[0]).not.toContain("<time");
+    expect(html).toContain("Abierta a ofertas: <b>2 días</b>");
+    expect(html).toContain("En evaluación hasta adjudicar: <b>5 días</b>");
+    expect(html).toContain("2.ª de 2 ofertas por precio");
+    expect(html).toContain('class="pt win"');
+    expect(html).toContain("Q84,000.00");
+    expect(html).not.toContain("datos de ejemplo");
+  });
+
+  it("con lotes no da posición ni marca una sola adjudicada", () => {
+    const html = pintar({
+      lotes: true,
+      adjudicaciones: [
+        adjudicacion("A", "13200.00"),
+        adjudicacion("B", "84000.00"),
+      ],
+      ofertas: [
+        oferta(1, "13200.00", "Adjudicada"),
+        oferta(2, "84000.00", "Adjudicada"),
+      ],
+    });
+    expect(html).toContain(
+      "Este proceso tiene 2 adjudicaciones; la posición por precio no aplica.",
+    );
+    expect(html).not.toMatch(/\.ª de \d+ ofertas/);
+    expect(html).not.toContain("pt win");
+  });
+
+  it("sin ofertas: lo dice y no dibuja la gráfica", () => {
+    const html = pintar({ ofertas: [] });
+    expect(html).toContain(
+      "Guatecompras no publicó ofertas para este proceso.",
+    );
+    expect(html).not.toContain('class="puntos"');
+  });
+
+  it("vigente: sin tramos que no se calculan ni fila del acta", () => {
+    const html = vigente(5);
+    expect(html).not.toContain('class="tl"');
+    expect(html).not.toContain("Acta");
+    expect(html).toContain("Consúltalo en Guatecompras");
+  });
+
+  it("«Ver como oportunidad» solo en una compra abierta, como en la bandeja", () => {
+    expect(vigente(59)).toContain(OPORTUNIDAD);
+    expect(vigente(61)).not.toContain(OPORTUNIDAD);
+    expect(vigente(5, { tipoNumero: "NPG" })).not.toContain(OPORTUNIDAD);
+    expect(
+      vigente(5, { modalidad: "Casos de Excepción (Art. 44 LCE)" }),
+    ).not.toContain(OPORTUNIDAD);
+    // Adjudicado: no es compra abierta.
+    expect(pintar({})).not.toContain(OPORTUNIDAD);
+  });
+
+  it("mismo producto: con más de las que se listan dice «y N más»", () => {
+    const fila = (i: number) => ({
+      nog: String(32000000 + i),
+      unidad: `HOSPITAL ${i}`,
+      ofertas: 2,
+      montoGtq: "1000.00",
+    });
+    const html = pintar({
+      codigoIgss: "10578",
+      mismoProducto: {
+        total: 12,
+        lista: Array.from({ length: 10 }, (_, i) => fila(i)),
+      },
+    });
+    expect(html).toContain("y 2 más · </span>");
+    expect(html).toContain("Analizar el código 10578");
+    const sinMas = pintar({
+      codigoIgss: "10578",
+      mismoProducto: { total: 1, lista: [fila(1)] },
+    });
+    expect(sinMas).not.toContain("más · ");
+    const ninguna = pintar({
+      codigoIgss: "10578",
+      mismoProducto: { total: 0, lista: [] },
+    });
+    expect(ninguna).toContain("Ninguna otra unidad tiene un proceso");
+  });
+
+  it("oferta en otra moneda: con su moneda y sin posición", () => {
+    const html = pintar({
+      ofertas: [
+        oferta(1, "84000.00", "Adjudicada"),
+        {
+          posicion: null,
+          oferentes: ["OFERENTE USD"],
+          montoGtq: null,
+          moneda: "USD",
+          resultado: "No adjudicada",
+        },
+      ],
+    });
+    expect(html).toContain("Otra moneda");
+    expect(html).toContain("En USD: monto en Guatecompras");
+    expect(html).toContain("1 oferta en quetzales");
+  });
+});
