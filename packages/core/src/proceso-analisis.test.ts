@@ -1,7 +1,7 @@
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
-import { obtenerProcesoAnalisis } from "./proceso-analisis";
+import { MAX_MISMO_PRODUCTO, obtenerProcesoAnalisis } from "./proceso-analisis";
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -33,6 +33,22 @@ describe.skipIf(databaseUrl === undefined)(
       }
       return proceso;
     };
+
+    /** Cambios dentro de una transacción que se deshace. */
+    async function cambiando(
+      sql: string,
+      prueba: (db: Pool) => Promise<void>,
+    ): Promise<void> {
+      const client: PoolClient = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(sql);
+        await prueba(client as unknown as Pool);
+      } finally {
+        await client.query("ROLLBACK");
+        client.release();
+      }
+    }
 
     it("NOG inexistente: null", async () => {
       expect(await obtenerProcesoAnalisis(pool, "1")).toBeNull();
@@ -109,15 +125,8 @@ describe.skipIf(databaseUrl === undefined)(
       const proceso = await obtener("32132468");
       expect(proceso.codigoIgss).toBe("10578");
       expect(proceso.meses).toBe(1);
-      expect(proceso.mismoProducto).toHaveLength(5);
-      expect(proceso.mismoProducto?.map((m) => m.nog)).not.toContain(
-        "32132468",
-      );
-      expect(proceso.mismoProducto?.[0]).toMatchObject({
-        unidad: expect.stringContaining("CAMIP 3 ZUNIL"),
-        ofertas: 1,
-        montoGtq: expect.stringMatching(/^\d+\.\d{2}$/),
-      });
+      // Los otros 5 NOG del código son de la misma unidad: no cuentan.
+      expect(proceso.mismoProducto).toEqual({ total: 0, lista: [] });
       const { rows } = await pool.query<{ n: number }>(`
         SELECT count(*)::int AS n FROM tenders AS o
         WHERE o.buyer_nit = '2342855'
@@ -133,6 +142,53 @@ describe.skipIf(databaseUrl === undefined)(
       });
       expect(proceso.parecidos?.n).toBeGreaterThanOrEqual(5);
       expect(proceso.parecidos?.medianaOfertas).toEqual(expect.any(Number));
+    });
+
+    it("mismo producto en otra unidad: sale con unidad, ofertas y monto", async () => {
+      // Los otros 5 NOG del código 10578 pasan a otra unidad.
+      await cambiando(
+        `UPDATE tenders SET unit_gcuc = 'OTRA'
+         WHERE title ILIKE '%10,578%' AND nog <> 32132468`,
+        async (db) => {
+          const proceso = await obtenerProcesoAnalisis(db, "32132468");
+          expect(proceso?.mismoProducto?.total).toBe(5);
+          expect(proceso?.mismoProducto?.lista).toHaveLength(5);
+          expect(proceso?.mismoProducto?.lista[0]).toMatchObject({
+            unidad: expect.stringContaining("CAMIP 3 ZUNIL"),
+            ofertas: 1,
+            montoGtq: expect.stringMatching(/^\d+\.\d{2}$/),
+          });
+        },
+      );
+    });
+
+    it("mismo producto: tope de 10, la más reciente primero, y el total", async () => {
+      // Única prueba con copias: el fixture no tiene más de 10 NOG con un
+      // mismo código. 12 copias de 32132794 (mismas columnas; cambian el NOG,
+      // la unidad y la hora de adjudicación).
+      await cambiando(
+        `CREATE TEMP TABLE c ON COMMIT DROP AS
+           SELECT t.*, g FROM tenders AS t, generate_series(1, 12) AS g
+           WHERE t.nog = 32132794;
+         UPDATE c SET nog = 99000000 + g, unit_gcuc = 'OTRA-' || g;
+         ALTER TABLE c DROP COLUMN g;
+         INSERT INTO tenders SELECT * FROM c;
+         INSERT INTO awards (nog, award_id, supplier_id, supplier_name,
+                             amount_gtq, award_date, status_detail)
+           SELECT c.nog, a.award_id, a.supplier_id, a.supplier_name,
+                  a.amount_gtq,
+                  a.award_date + (c.nog - 99000000) * interval '1 hour',
+                  a.status_detail
+           FROM c JOIN awards AS a ON a.nog = 32132794;`,
+        async (db) => {
+          const proceso = await obtenerProcesoAnalisis(db, "32132468");
+          expect(proceso?.mismoProducto?.total).toBe(12);
+          expect(proceso?.mismoProducto?.lista).toHaveLength(
+            MAX_MISMO_PRODUCTO,
+          );
+          expect(proceso?.mismoProducto?.lista[0]?.nog).toBe("99000012");
+        },
+      );
     });
   },
 );

@@ -4,6 +4,10 @@ import {
   formatoMontoRedondeado,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
+import {
+  esModalidadAbierta,
+  publicadaReciente,
+} from "@radar-guatecompras/core/modalidades";
 import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
@@ -30,11 +34,23 @@ function periodo(meses: number): string {
 export function ProcesoAnalisis({
   proceso,
   volver,
+  ahora,
 }: {
   proceso: Proceso;
   volver: string;
+  /** Para «Ver como oportunidad»: la misma regla de la bandeja. */
+  ahora: Date;
 }) {
-  const { ficha, ofertas, parecidos, lotes } = proceso;
+  const { ficha, ofertas, parecidos, lotes, mismoProducto } = proceso;
+  const abierta =
+    ficha.estado === "Vigente" &&
+    ficha.tipoNumero === "NOG" &&
+    esModalidadAbierta(ficha.modalidad) &&
+    publicadaReciente(ficha.fechaPublicacion, ahora);
+  const masProductos =
+    mismoProducto === null
+      ? 0
+      : mismoProducto.total - mismoProducto.lista.length;
   const { comprador } = ficha;
   const titulo = aTitulo(ficha.titulo) || "Título no publicado";
   const adjudicado = proceso.adjudicaciones.length > 0;
@@ -97,7 +113,7 @@ export function ProcesoAnalisis({
             Ver en OCDS
             <Icono nombre="external" />
           </a>
-          {ficha.estado === "Vigente" && (
+          {abierta && (
             <Link className="btn btn-sec" href={`/oportunidades/${ficha.nog}`}>
               Ver como oportunidad
             </Link>
@@ -281,15 +297,15 @@ export function ProcesoAnalisis({
               </dd>
             </dl>
           </section>
-          {proceso.codigoIgss !== null && proceso.mismoProducto !== null && (
+          {proceso.codigoIgss !== null && mismoProducto !== null && (
             <section className="sec" aria-labelledby="h-mp">
               <h2 className="t-sec" id="h-mp">
                 Mismo producto en otras unidades
               </h2>
-              {proceso.mismoProducto.length === 0 ? (
+              {mismoProducto.total === 0 ? (
                 <p className="t-sm mut">
-                  Ningún otro proceso con el código IGSS {proceso.codigoIgss}{" "}
-                  salió adjudicado en {periodo(proceso.meses)}.
+                  Ninguna otra unidad tiene un proceso con el código IGSS{" "}
+                  {proceso.codigoIgss} adjudicado en {periodo(proceso.meses)}.
                 </p>
               ) : (
                 <>
@@ -306,7 +322,7 @@ export function ProcesoAnalisis({
                       </tr>
                     </thead>
                     <tbody>
-                      {proceso.mismoProducto.map((m) => (
+                      {mismoProducto.lista.map((m) => (
                         <tr key={m.nog}>
                           <td>
                             <Link href={`/analisis/proceso/${m.nog}`}>
@@ -331,6 +347,9 @@ export function ProcesoAnalisis({
                 </>
               )}
               <p>
+                {masProductos > 0 && (
+                  <span className="mut">y {masProductos} más · </span>
+                )}
                 <Link
                   className="hit"
                   href={`/analisis?codigo_igss=${proceso.codigoIgss}`}

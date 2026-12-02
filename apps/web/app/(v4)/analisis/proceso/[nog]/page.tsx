@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { ProcesoAnalisis } from "@/components/v4/ProcesoAnalisis";
+import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./proceso.css";
@@ -43,6 +44,7 @@ export default async function PaginaProceso({ params, searchParams }: Props) {
   return (
     <ProcesoAnalisis
       proceso={proceso}
+      ahora={leerAhora()}
       volver={
         search.size === 0 ? "/analisis" : `/analisis?${search.toString()}`
       }

@@ -54,7 +54,11 @@ export interface ProcesoAnalisis {
   /** null si el proceso no trae entidad, modalidad o rubro. */
   parecidos: ProcesosParecidos | null;
   /** null si el título no trae código IGSS. */
-  mismoProducto: MismoProducto[] | null;
+  /**
+   * null si el título no trae código IGSS. `lista` trae hasta
+   * MAX_MISMO_PRODUCTO, la adjudicada más reciente primero; `total`, todas.
+   */
+  mismoProducto: { total: number; lista: MismoProducto[] } | null;
   /** Meses cargados: el periodo de parecidos y mismo producto. */
   meses: number;
 }
@@ -123,8 +127,12 @@ FROM par
 
 // ponytail: expresión sobre el título en cada fila IGSS; si con 5 meses se
 // vuelve lenta, un índice de expresión con codigoIgssSql('title').
+export const MAX_MISMO_PRODUCTO = 10;
+
+/** Otras unidades: la misma unidad no cuenta aunque sea otro NOG. */
 const SQL_MISMO_PRODUCTO = `
 SELECT
+  count(*) OVER ()::int AS total,
   o.nog::text AS nog,
   o.unit_name AS unidad,
   nullif(o.n_ofertas, 0) AS ofertas,
@@ -134,9 +142,11 @@ JOIN awards AS a ON a.nog = o.nog AND a.${VIGENTE}
 WHERE o.title ILIKE '%igss%'
   AND ${codigoIgssSql("o.title")} = $2
   AND o.nog <> $1::bigint
+  AND o.unit_gcuc IS DISTINCT FROM $3::text
 GROUP BY o.nog
 HAVING sum(a.amount_gtq) IS NOT NULL
 ORDER BY max(a.award_date) DESC NULLS LAST, o.nog DESC
+LIMIT ${MAX_MISMO_PRODUCTO}
 `;
 
 /**
@@ -169,7 +179,11 @@ export async function obtenerProcesoAnalisis(
     }>(SQL_PARECIDOS, [nog]),
     codigo === null
       ? null
-      : db.query<MismoProducto>(SQL_MISMO_PRODUCTO, [nog, codigo]),
+      : db.query<MismoProducto & { total: number }>(SQL_MISMO_PRODUCTO, [
+          nog,
+          codigo,
+          ficha.comprador.unidadGcuc,
+        ]),
   ]);
   const adjudicaciones = ficha.adjudicaciones.filter(
     (a) => a.estado !== "Inhabilitado",
@@ -214,7 +228,18 @@ export async function obtenerProcesoAnalisis(
               rubro: categoriaAprox,
             },
           },
-    mismoProducto: mismo?.rows ?? null,
+    mismoProducto:
+      mismo === null
+        ? null
+        : {
+            total: mismo.rows[0]?.total ?? 0,
+            lista: mismo.rows.map((fila) => ({
+              nog: fila.nog,
+              unidad: fila.unidad,
+              ofertas: fila.ofertas,
+              montoGtq: fila.montoGtq,
+            })),
+          },
     meses: par.meses,
   };
 }

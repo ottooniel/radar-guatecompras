@@ -26,6 +26,7 @@ const FICHA = {
   diasAbierta: 2,
   diasEvaluacion: 5,
   nOfertas: 2,
+  tipoNumero: "NOG",
   ofertaMinGtq: "13200.00",
   ofertaMaxGtq: "84000.00",
   categoriaAprox: "Salud e insumos hospitalarios",
@@ -76,10 +77,38 @@ const BASE: Proceso = {
   meses: 1,
 };
 
+/** Mediodía del 24 nov 2026 en Guatemala, como en las otras pruebas. */
+const AHORA = new Date("2026-11-24T12:00:00-06:00");
+const DIA_MS = 24 * 60 * 60 * 1000;
+
 const pintar = (proceso: Partial<Proceso>) =>
   renderToStaticMarkup(
-    <ProcesoAnalisis proceso={{ ...BASE, ...proceso }} volver="/analisis" />,
+    <ProcesoAnalisis
+      proceso={{ ...BASE, ...proceso }}
+      volver="/analisis"
+      ahora={AHORA}
+    />,
   );
+
+/** Vigente, sin cierre ni adjudicación, publicado hace `dias` días. */
+const vigente = (dias: number, cambios: Partial<Ficha> = {}) =>
+  pintar({
+    ficha: {
+      ...FICHA,
+      estado: "Vigente",
+      cierre: { tipo: "vigente" },
+      fechaPublicacion: new Date(AHORA.getTime() - dias * DIA_MS).toISOString(),
+      diasAbierta: null,
+      diasEvaluacion: null,
+      fechaAdjudicacion: null,
+      ...cambios,
+    },
+    adjudicaciones: [],
+    montoAdjudicadoGtq: null,
+    ofertas: [],
+  });
+
+const OPORTUNIDAD = 'href="/oportunidades/29921414"';
 
 const filas = (html: string) =>
   [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1] ?? "");
@@ -125,24 +154,50 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain('class="puntos"');
   });
 
-  it("vigente: sin tramos que no se calculan, con enlace a oportunidad", () => {
-    const html = pintar({
-      ficha: {
-        ...FICHA,
-        estado: "Vigente",
-        cierre: { tipo: "vigente" },
-        diasAbierta: null,
-        diasEvaluacion: null,
-        fechaAdjudicacion: null,
-      },
-      adjudicaciones: [],
-      montoAdjudicadoGtq: null,
-      ofertas: [],
-    });
+  it("vigente: sin tramos que no se calculan ni fila del acta", () => {
+    const html = vigente(5);
     expect(html).not.toContain('class="tl"');
     expect(html).not.toContain("Acta");
     expect(html).toContain("Consúltalo en Guatecompras");
-    expect(html).toContain('href="/oportunidades/29921414"');
+  });
+
+  it("«Ver como oportunidad» solo en una compra abierta, como en la bandeja", () => {
+    expect(vigente(59)).toContain(OPORTUNIDAD);
+    expect(vigente(61)).not.toContain(OPORTUNIDAD);
+    expect(vigente(5, { tipoNumero: "NPG" })).not.toContain(OPORTUNIDAD);
+    expect(
+      vigente(5, { modalidad: "Casos de Excepción (Art. 44 LCE)" }),
+    ).not.toContain(OPORTUNIDAD);
+    // Adjudicado: no es compra abierta.
+    expect(pintar({})).not.toContain(OPORTUNIDAD);
+  });
+
+  it("mismo producto: con más de las que se listan dice «y N más»", () => {
+    const fila = (i: number) => ({
+      nog: String(32000000 + i),
+      unidad: `HOSPITAL ${i}`,
+      ofertas: 2,
+      montoGtq: "1000.00",
+    });
+    const html = pintar({
+      codigoIgss: "10578",
+      mismoProducto: {
+        total: 12,
+        lista: Array.from({ length: 10 }, (_, i) => fila(i)),
+      },
+    });
+    expect(html).toContain("y 2 más · </span>");
+    expect(html).toContain("Analizar el código 10578");
+    const sinMas = pintar({
+      codigoIgss: "10578",
+      mismoProducto: { total: 1, lista: [fila(1)] },
+    });
+    expect(sinMas).not.toContain("más · ");
+    const ninguna = pintar({
+      codigoIgss: "10578",
+      mismoProducto: { total: 0, lista: [] },
+    });
+    expect(ninguna).toContain("Ninguna otra unidad tiene un proceso");
   });
 
   it("oferta en otra moneda: con su moneda y sin posición", () => {
