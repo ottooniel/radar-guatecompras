@@ -488,28 +488,34 @@ async function distintos(db: Pool, columna: ColumnaFiltro): Promise<string[]> {
   return resultado.rows.map((fila) => fila.valor);
 }
 
+/**
+ * Valores distintos de una columna sin recorrer toda la tabla: salta de un
+ * valor al siguiente por el índice de la columna (migración 0005). Con
+ * `SELECT DISTINCT` cada lista leía la tabla completa, y en producción las
+ * cuatro listas de la portada tardaban más que el tope de espera del pool.
+ */
 function sqlDistintos(columna: ColumnaFiltro): string {
+  const col = identificadorDe(columna);
+  return `WITH RECURSIVE valores AS (
+      SELECT min(${col}) AS valor FROM tenders
+      UNION ALL
+      SELECT (SELECT min(t.${col}) FROM tenders AS t WHERE t.${col} > v.valor)
+      FROM valores AS v
+      WHERE v.valor IS NOT NULL
+    )
+    SELECT valor
+    FROM valores
+    WHERE valor IS NOT NULL AND btrim(valor) <> ''
+    ORDER BY 1`;
+}
+
+function identificadorDe(columna: ColumnaFiltro): ColumnaFiltro {
   switch (columna) {
     case "department":
-      return `SELECT DISTINCT department AS valor
-        FROM tenders
-        WHERE department IS NOT NULL AND btrim(department) <> ''
-        ORDER BY 1`;
     case "status_detail":
-      return `SELECT DISTINCT status_detail AS valor
-        FROM tenders
-        WHERE status_detail IS NOT NULL AND btrim(status_detail) <> ''
-        ORDER BY 1`;
     case "method_detail":
-      return `SELECT DISTINCT method_detail AS valor
-        FROM tenders
-        WHERE method_detail IS NOT NULL AND btrim(method_detail) <> ''
-        ORDER BY 1`;
     case "category":
-      return `SELECT DISTINCT category AS valor
-        FROM tenders
-        WHERE category IS NOT NULL AND btrim(category) <> ''
-        ORDER BY 1`;
+      return columna;
     default: {
       const agotado: never = columna;
       throw new Error(`Columna no contemplada: ${String(agotado)}`);
