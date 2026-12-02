@@ -176,7 +176,7 @@ SELECT
 ${FILTROS}
 `;
 
-const SQL_FICHA = `
+export const SQL_FICHA = `
 SELECT
   t.nog::text AS nog,
   t.ocid,
