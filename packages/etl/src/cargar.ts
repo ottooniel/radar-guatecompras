@@ -107,6 +107,11 @@ export async function cargarOcds(
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
     const plazos = await enTransaccion(client, () => recalcularPlazos(client));
     log(`Plazos habituales: ${plazos} grupos`);
+    // La carga reescribe las filas de los meses cargados. Sin vacuum, los
+    // conteos por índice (la proporción del comprador en la ficha) vuelven a
+    // leer la tabla hasta que pase el autovacuum. Va fuera de transacción.
+    await client.query("VACUUM (ANALYZE) tenders");
+    log("Vacuum: tenders");
     return {
       meses: resultados,
       mesesBorrados: poda.mesesBorrados,
