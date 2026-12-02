@@ -26,3 +26,27 @@ export function esModalidadAbierta(texto: string | null): boolean {
     texto !== null && EXPRESIONES.some((expresion) => expresion.test(texto))
   );
 }
+
+/**
+ * Guatecompras deja «Vigente» compras de hace meses en las que ya no se puede
+ * ofertar, y la carga diaria solo refresca los últimos meses. Una compra
+ * abierta debe haberse publicado en estos días contados hacia atrás desde
+ * `ahora` (el día exacto entra). Sin fecha de publicación no entra.
+ */
+export const DIAS_PUBLICACION_ABIERTA = 60;
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Lo mismo que el corte de `buscarAbiertas` (oportunidades.ts), sin ir a la base. */
+export function publicadaReciente(
+  fechaPublicacion: string | null,
+  ahora: Date,
+): boolean {
+  if (fechaPublicacion === null) {
+    return false;
+  }
+  return (
+    new Date(fechaPublicacion).getTime() >=
+    ahora.getTime() - DIAS_PUBLICACION_ABIERTA * DIA_MS
+  );
+}

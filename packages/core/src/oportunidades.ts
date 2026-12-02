@@ -1,6 +1,12 @@
 import type { Pool, QueryResultRow } from "pg";
-import type { Parecidas, Plazo } from "./estimacion";
-import { MODALIDADES_ABIERTAS } from "./modalidades";
+import { obtenerFicha, type Ficha } from "./consultas";
+import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
+import {
+  DIAS_PUBLICACION_ABIERTA,
+  esModalidadAbierta,
+  MODALIDADES_ABIERTAS,
+  publicadaReciente,
+} from "./modalidades";
 
 export interface OpcionesAbiertas {
   /** Basta con que el proceso contenga una de las palabras. */
@@ -49,8 +55,8 @@ export interface PaginaAbiertas {
 }
 
 /**
- * Compra abierta: vigente, NOG (nunca NPG) y de modalidad con plazo de
- * ofertas. Nueva: publicada desde las 7:00 a. m. de Guatemala del día anterior
+ * Compra abierta: vigente, NOG (nunca NPG), de modalidad con plazo de ofertas
+ * y publicada en los últimos DIAS_PUBLICACION_ABIERTA días. Nueva: publicada desde las 7:00 a. m. de Guatemala del día anterior
  * a `ahora`, la misma ventana del correo diario.
  *
  * $1 palabras, $2 palabras excluidas, $3 departamentos, $4 NOG, $5 modalidades,
@@ -87,6 +93,8 @@ abiertas AS (
   WHERE t.status_detail = 'Vigente'
     AND t.tipo_numero = 'NOG'
     AND t.method_detail ILIKE ANY ($5::text[])
+    AND t.date_published
+      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'
     AND (
       cardinality($1::text[]) = 0
       OR EXISTS (SELECT 1 FROM palabras AS p WHERE t.search @@ p.ts)
@@ -102,6 +110,9 @@ abiertas AS (
 )
 `;
 
+/** Meses con carga correcta: el periodo que cubren las parecidas. */
+const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
+
 const SQL_CONTEOS = `
 ${BASE}
 SELECT
@@ -110,15 +121,41 @@ SELECT
   count(*) FILTER (WHERE dia_anterior)::int AS dia_anterior,
   cardinality($1::text[]) > 0
     AND NOT EXISTS (SELECT 1 FROM palabras WHERE numnode(ts) > 0) AS vacia,
-  (SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok') AS meses
+  ${MESES_CARGADOS} AS meses
 FROM abiertas
 `;
 
 /**
- * Parecidas: compras de la misma unidad y el mismo rubro (categoria_aprox) con
- * adjudicación vigente, sin contar la propia. Monto = suma adjudicada por NOG,
- * sin las adjudicaciones canceladas («Inhabilitado»).
+ * Parecidas de la compra `t`: compras de la misma unidad y el mismo rubro
+ * (categoria_aprox) con adjudicación vigente, sin contar la propia. Una fila
+ * por compra; monto = suma adjudicada, sin las adjudicaciones canceladas
+ * («Inhabilitado»). Única definición: la usan la bandeja y el detalle.
  */
+const PARECIDAS = `
+  SELECT
+    o.nog,
+    sum(a.amount_gtq) AS monto,
+    min(a.award_date) AS adjudicada,
+    array_agg(DISTINCT a.supplier_name)
+      FILTER (WHERE a.supplier_name IS NOT NULL) AS proveedores
+  FROM tenders AS o
+  JOIN awards AS a ON a.nog = o.nog
+  WHERE o.unit_gcuc = t.unit_gcuc
+    AND o.categoria_aprox = t.categoria_aprox
+    AND o.nog <> t.nog
+    AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
+  GROUP BY o.nog
+  HAVING sum(a.amount_gtq) IS NOT NULL
+`;
+
+/** Plazo habitual (publicación → cierre) de la unidad y modalidad de `t`. */
+const JOIN_PLAZO = `
+LEFT JOIN plazos_habituales AS ph
+  ON ph.unit_gcuc = t.unit_gcuc
+  AND ph.method_detail = t.method_detail
+  AND ph.metrica = 'abierta'
+`;
+
 export const SQL_ABIERTAS = `
 ${BASE},
 pagina AS (
@@ -158,11 +195,7 @@ SELECT
   par.minimo AS par_minimo,
   par.maximo AS par_maximo
 FROM pagina AS t
-LEFT JOIN plazos_habituales AS ph
-  ON ph.unit_gcuc = t.unit_gcuc
-  AND ph.method_detail = t.method_detail
-  AND ph.metrica = 'abierta'
-CROSS JOIN LATERAL (
+${JOIN_PLAZO}CROSS JOIN LATERAL (
   SELECT
     count(*)::int AS n,
     round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
@@ -170,17 +203,7 @@ CROSS JOIN LATERAL (
     round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
     min(m.monto)::text AS minimo,
     max(m.monto)::text AS maximo
-  FROM (
-    SELECT sum(a.amount_gtq) AS monto
-    FROM tenders AS o
-    JOIN awards AS a ON a.nog = o.nog
-    WHERE o.unit_gcuc = t.unit_gcuc
-      AND o.categoria_aprox = t.categoria_aprox
-      AND o.nog <> t.nog
-      AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
-    GROUP BY o.nog
-    HAVING sum(a.amount_gtq) IS NOT NULL
-  ) AS m
+  FROM (${PARECIDAS}) AS m
 ) AS par
 ORDER BY t.date_published DESC NULLS LAST, t.nog DESC
 `;
@@ -299,4 +322,197 @@ interface FilaAbierta extends QueryResultRow {
   par_p75: string | null;
   par_minimo: string | null;
   par_maximo: string | null;
+}
+
+/**
+ * Una cifra de las parecidas (montos, ofertas o días en evaluación). `n`
+ * cuenta las compras que publican el dato. Con MINIMO_PARA_MEDIANA o más hay
+ * mediana y percentiles; con menos, `observados` trae los valores de menor a
+ * mayor.
+ */
+export interface Cifra<T> {
+  n: number;
+  mediana: T | null;
+  p25: T | null;
+  p75: T | null;
+  observados: T[];
+}
+
+export interface CompraParecida {
+  nog: string;
+  titulo: string | null;
+  /** Primera adjudicación vigente. */
+  adjudicada: string | null;
+  proveedores: string[];
+  diasEvaluacion: number | null;
+  ofertas: number | null;
+  /** Suma adjudicada exacta, con centavos. */
+  montoGtq: string;
+}
+
+export interface ResumenParecidas {
+  n: number;
+  /** Montos en quetzales, como texto para no perder centavos. */
+  montos: Cifra<string>;
+  ofertas: Cifra<number>;
+  diasEvaluacion: Cifra<number>;
+  /** Hasta MAX_PARECIDAS, la adjudicada más reciente primero. */
+  lista: CompraParecida[];
+}
+
+export interface DetalleOportunidad {
+  ficha: Ficha;
+  /** Se puede ofertar: lo mismo que pide la bandeja. */
+  abierta: boolean;
+  /** Vigente, pero publicada hace más de DIAS_PUBLICACION_ABIERTA días. */
+  vigenteVieja: boolean;
+  plazo: Plazo | null;
+  meses: number;
+  /** `null` si la compra no trae unidad o rubro: no hay con qué comparar. */
+  parecidas: ResumenParecidas | null;
+}
+
+export const MAX_PARECIDAS = 10;
+
+/** Resumen de la columna `col` de `par`; `valor` la convierte para el JSON. */
+function cifra(col: string, valor: (expr: string) => string): string {
+  const percentil = (p: number) =>
+    valor(`percentile_cont(${p}) WITHIN GROUP (ORDER BY ${col})`);
+  return `(
+    SELECT json_build_object(
+      'n', count(${col}),
+      'mediana', ${percentil(0.5)},
+      'p25', ${percentil(0.25)},
+      'p75', ${percentil(0.75)},
+      'observados', CASE WHEN count(${col}) < ${MINIMO_PARA_MEDIANA}
+        THEN coalesce(
+          array_agg(${valor(col)} ORDER BY ${col}) FILTER (WHERE ${col} IS NOT NULL),
+          '{}'
+        )
+        ELSE '{}'
+      END
+    )
+    FROM par
+  )`;
+}
+
+const monto = (expr: string) => `round((${expr})::numeric, 2)::text`;
+const numero = (expr: string) => `(${expr})::float8`;
+
+export const SQL_DETALLE = `
+WITH t AS (
+  SELECT * FROM tenders WHERE nog = $1::bigint
+),
+par AS (
+  SELECT m.*, o.title, o.dias_evaluacion, o.n_ofertas
+  FROM t
+  CROSS JOIN LATERAL (${PARECIDAS}) AS m
+  JOIN tenders AS o ON o.nog = m.nog
+)
+SELECT
+  t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL AS comparable,
+  ${MESES_CARGADOS} AS meses,
+  ph.n AS plazo_n,
+  ph.mediana::float8 AS plazo_mediana,
+  ph.p25::float8 AS plazo_p25,
+  ph.p75::float8 AS plazo_p75,
+  ph.minimo AS plazo_minimo,
+  ph.maximo AS plazo_maximo,
+  (SELECT count(*)::int FROM par) AS n,
+  ${cifra("monto", monto)} AS montos,
+  ${cifra("n_ofertas", numero)} AS ofertas,
+  ${cifra("dias_evaluacion", numero)} AS dias,
+  coalesce((
+    SELECT json_agg(r)
+    FROM (
+      SELECT
+        nog::text AS nog,
+        title AS titulo,
+        adjudicada,
+        coalesce(proveedores, '{}') AS proveedores,
+        dias_evaluacion AS "diasEvaluacion",
+        n_ofertas AS ofertas,
+        monto::text AS "montoGtq"
+      FROM par
+      ORDER BY adjudicada DESC NULLS LAST, nog DESC
+      LIMIT ${MAX_PARECIDAS}
+    ) AS r
+  ), '[]'::json) AS lista
+FROM t
+${JOIN_PLAZO}
+`;
+
+/**
+ * Detalle de una compra para decidir si se oferta: la ficha (con el cierre por
+ * estado), el plazo habitual y las compras parecidas. `null` si el NOG no
+ * existe. Una compra que no es oportunidad se devuelve igual, con
+ * `abierta: false`.
+ */
+export async function obtenerDetalleOportunidad(
+  db: Pool,
+  nog: string,
+  opciones: { ahora: Date },
+): Promise<DetalleOportunidad | null> {
+  const [ficha, extra] = await Promise.all([
+    obtenerFicha(db, nog),
+    db.query<FilaDetalle>(SQL_DETALLE, [nog]),
+  ]);
+  const fila = extra.rows[0];
+  if (ficha === null || fila === undefined) {
+    return null;
+  }
+  const vigente = ficha.estado === "Vigente";
+  const reciente = publicadaReciente(ficha.fechaPublicacion, opciones.ahora);
+  return {
+    ficha,
+    abierta:
+      vigente &&
+      reciente &&
+      ficha.tipoNumero === "NOG" &&
+      esModalidadAbierta(ficha.modalidad),
+    vigenteVieja: vigente && ficha.fechaPublicacion !== null && !reciente,
+    plazo:
+      fila.plazo_n === null
+        ? null
+        : {
+            n: fila.plazo_n,
+            mediana: fila.plazo_mediana,
+            p25: fila.plazo_p25,
+            p75: fila.plazo_p75,
+            minimo: fila.plazo_minimo,
+            maximo: fila.plazo_maximo,
+          },
+    meses: fila.meses,
+    parecidas: fila.comparable
+      ? {
+          n: fila.n,
+          montos: fila.montos,
+          ofertas: fila.ofertas,
+          diasEvaluacion: fila.dias,
+          lista: fila.lista.map((compra) => ({
+            ...compra,
+            adjudicada:
+              compra.adjudicada === null
+                ? null
+                : new Date(compra.adjudicada).toISOString(),
+          })),
+        }
+      : null,
+  };
+}
+
+interface FilaDetalle extends QueryResultRow {
+  comparable: boolean;
+  meses: number;
+  plazo_n: number | null;
+  plazo_mediana: number;
+  plazo_p25: number;
+  plazo_p75: number;
+  plazo_minimo: number;
+  plazo_maximo: number;
+  n: number;
+  montos: Cifra<string>;
+  ofertas: Cifra<number>;
+  dias: Cifra<number>;
+  lista: CompraParecida[];
 }
