@@ -15,7 +15,7 @@ import {
   sha256Archivo,
 } from "./descarga.js";
 import { guardarManifest, leerManifest } from "./manifest.js";
-import { mesesDelRango, type Mes } from "./meses.js";
+import { esMesActualOPosterior, mesesDelRango, type Mes } from "./meses.js";
 import { directorioOcds, rutaCalidad, rutaManifest } from "./rutas.js";
 
 export interface FuenteOcds {
@@ -197,13 +197,6 @@ function dejarPendiente(
   omitidos.push(mes.clave);
   log(`Aviso: ${mes.clave} aún no publicado, se omite`);
   return true;
-}
-
-function esMesActualOPosterior(mes: Mes): boolean {
-  const hoy = new Date();
-  const indiceMes = mes.anio * 12 + mes.mes;
-  const indiceHoy = hoy.getUTCFullYear() * 12 + hoy.getUTCMonth() + 1;
-  return indiceMes >= indiceHoy;
 }
 
 function reporteDe(

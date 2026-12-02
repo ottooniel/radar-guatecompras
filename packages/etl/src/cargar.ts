@@ -7,7 +7,7 @@ import {
 } from "@duckdb/node-api";
 import type { Client } from "pg";
 import { leerManifest, mesesPublicados } from "./manifest.js";
-import { mesesDelRango, type Mes } from "./meses.js";
+import { esMesActualOPosterior, mesesDelRango, type Mes } from "./meses.js";
 import { MESES_CONSERVADOS, podarYActualizarBuyers } from "./poda.js";
 import { derivarProcesos, recalcularPlazos } from "./derivar.js";
 import { conectar, enTransaccion } from "./postgres.js";
@@ -62,6 +62,7 @@ export async function cargarOcds(
     opciones.raiz,
     opciones.desde,
     opciones.hasta,
+    { log },
   );
   const client = await conectar(opciones.databaseUrl);
   try {
@@ -155,12 +156,19 @@ export async function actualizarBusqueda(
  * Los meses salen de `data/manifest.json`. La ruta es
  * `data/ocds/anio=YYYY/mes=MM/<tabla>.parquet`. No se listan directorios:
  * un ETL interrumpido puede dejar `mes=MM.tmp-*` y `mes=MM.old-*`.
+ *
+ * Con rango, el mes en curso (o uno posterior) que no está en el manifest se
+ * omite con aviso: es el mismo que el ETL omite porque Guatecompras aún no lo
+ * publica. Un mes vencido que falta sigue siendo un error.
  */
 export async function mesesParaCargar(
   raiz: string,
   desde?: string,
   hasta?: string,
+  opciones: { hoy?: Date; log?: (mensaje: string) => void } = {},
 ): Promise<Mes[]> {
+  const log = opciones.log ?? ((mensaje: string) => console.log(mensaje));
+  const hoy = opciones.hoy ?? new Date();
   if ((desde === undefined) !== (hasta === undefined)) {
     throw new Error("desde y hasta van juntos");
   }
@@ -171,13 +179,22 @@ export async function mesesParaCargar(
   const manifest = await leerManifest(ruta);
   const publicados = mesesPublicados(manifest);
   const presentes = new Set(publicados.map((mes) => mes.clave));
-  const meses =
+  const pedidos =
     desde !== undefined && hasta !== undefined
       ? mesesDelRango(desde, hasta)
       : publicados;
+  const meses = pedidos.filter((mes) => {
+    if (presentes.has(mes.clave) || !esMesActualOPosterior(mes, hoy)) {
+      return true;
+    }
+    log(
+      `Aviso: ${mes.clave} no está en data/manifest.json (aún no publicado), se omite`,
+    );
+    return false;
+  });
   if (meses.length === 0) {
     throw new Error(
-      "data/manifest.json no tiene meses. Corre pnpm etl primero.",
+      "data/manifest.json no tiene meses para cargar. Corre pnpm etl primero.",
     );
   }
   for (const mes of meses) {
