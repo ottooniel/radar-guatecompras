@@ -179,6 +179,39 @@ describe("CSV", () => {
     expect(lineas.at(-1)).toBe("");
   });
 
+  it("texto que parece fórmula lleva apóstrofo; los números no", () => {
+    const csv = aCsv(
+      [
+        { ...fila, titulo: '=HYPERLINK("http://x","clic")' },
+        { ...fila, titulo: "-cloro", unidad: "@unidad", estado: "+Adjudicado" },
+        { ...fila, titulo: "TAB", estado: "\tVigente", unidad: "\rRETORNO" },
+      ],
+      { corte: "hoy", filtros: "ninguno", total: 3 },
+    );
+    const filas = csv.slice(1).split("\r\n").slice(3);
+    expect(filas[0]).toBe(
+      `31219187,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00`,
+    );
+    expect(filas[1]).toBe(
+      "31219187,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+    );
+    // El título se recorta (limpiarTitulo); estado y unidad conservan el
+    // carácter y llevan apóstrofo.
+    expect(filas[2]).toBe(
+      "31219187,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\",2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+    );
+  });
+
+  it("quita los <br /> del título sin cambiar mayúsculas", () => {
+    const csv = aCsv(
+      [{ ...fila, titulo: "INSULINA 100 U/ML VIAL <br />10 ML" }],
+      { corte: "hoy", filtros: "ninguno", total: 1 },
+    );
+    expect(csv.split("\r\n")[3]?.split(",")[2]).toBe(
+      "INSULINA 100 U/ML VIAL 10 ML",
+    );
+  });
+
   it("si se corta, lo dice en la primera línea", () => {
     const csv = aCsv([fila], {
       corte: "hoy",

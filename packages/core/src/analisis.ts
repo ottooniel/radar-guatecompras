@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { z } from "zod";
 import { MINIMO_PARA_MEDIANA } from "./estimacion";
+import { limpiarTitulo } from "./titulo";
 
 /**
  * Explorar en Análisis, sobre los NOG cargados. Cifras, histograma, tabla y
@@ -845,6 +846,14 @@ function celda(valor: string | number | null): string {
     : textoCelda;
 }
 
+/**
+ * Texto que Excel tomaría como fórmula (empieza con =, +, -, @, tabulador o
+ * retorno de carro): un apóstrofo delante lo deja como texto.
+ */
+function textoCsv(valor: string | null): string | null {
+  return valor !== null && /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
+}
+
 /** «2026-09-25 08:01», en Guatemala (UTC-6 todo el año). */
 function fechaCsv(iso: string | null): string | null {
   if (iso === null) {
@@ -879,9 +888,9 @@ export function aCsv(
       [
         f.nog,
         f.ocid,
-        f.titulo,
-        f.estado,
-        f.unidad,
+        textoCsv(f.titulo === null ? null : limpiarTitulo(f.titulo)),
+        textoCsv(f.estado),
+        textoCsv(f.unidad),
         fechaCsv(f.cierre),
         fechaCsv(f.adjudicacion),
         f.diasEvaluacion,
