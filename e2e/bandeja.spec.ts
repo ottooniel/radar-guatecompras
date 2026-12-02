@@ -1,0 +1,163 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
+
+const titulos = (page: Page) => page.locator(".it-t a");
+const pestana = (page: Page, nombre: RegExp) =>
+  page.getByRole("tab", { name: nombre });
+
+/** Las cuentas de «Guardadas» salen al hidratar: ya se puede interactuar. */
+async function abrir(page: Page, ruta: string): Promise<void> {
+  await page.goto(ruta);
+  await expect(pestana(page, /Guardadas\s*\d+/)).toBeVisible();
+}
+
+for (const [nombre, ruta] of [
+  ["inicio", "/oportunidades"],
+  ["busqueda", BUSQUEDA],
+  ["guardadas", "/oportunidades?vista=guardadas"],
+  ["error", "/oportunidades?vista=otra"],
+] as const) {
+  test(`${nombre}: sin desplazamiento horizontal`, async ({ page }, info) => {
+    await page.goto(ruta);
+    await expect(page.locator("h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const { scroll, cliente } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      cliente: document.documentElement.clientWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(cliente);
+    await page.screenshot({
+      path: `e2e/resultados/capturas/${nombre}-${info.project.name}.png`,
+      fullPage: true,
+      // El indicador de `next dev` no es parte de la página.
+      style: "nextjs-portal { display: none }",
+    });
+  });
+}
+
+test("cada título, pestaña y Guardar mide 44 px o más de alto", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  await expect(titulos(page)).toHaveCount(20);
+  for (const objetivo of await page
+    .locator(".it-t a, .tab, .it .btn, .more .lnk")
+    .all()) {
+    const caja = await objetivo.boundingBox();
+    expect(caja?.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("con búsqueda: nuevas, qué se busca y coincidencias", async ({ page }) => {
+  await abrir(page, BUSQUEDA);
+  await expect(
+    page.getByRole("complementary", { name: "Tu búsqueda" }),
+  ).toContainText("Todo el país");
+  await expect(titulos(page)).toHaveCount(4);
+  await expect(page.locator(".new")).toHaveCount(4);
+  await expect(page.locator(".it-match")).toHaveCount(4);
+  await expect(page.getByText("coincide por significado")).toHaveCount(0);
+  await expect(
+    page.getByText(/Actualizado hoy, 24 de noviembre/),
+  ).toBeVisible();
+  await expect(page.locator(".strip")).toHaveCount(0);
+});
+
+test("las pestañas cambian con flechas y el foco se ve", async ({ page }) => {
+  await abrir(page, BUSQUEDA);
+  const nuevas = pestana(page, /^Nuevas/);
+  const todas = pestana(page, /^Todas/);
+  const guardadas = pestana(page, /^Guardadas/);
+  await expect(nuevas).toHaveAttribute("aria-selected", "true");
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await nuevas.evaluate((el) => el === document.activeElement)) {
+      break;
+    }
+  }
+  await expect(nuevas).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(todas).toBeFocused();
+  await expect(todas).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/q=mejoramiento.*vista=todas/);
+  await expect(todas).toBeFocused();
+  for (const [propiedad, valor] of [
+    ["outline-style", "solid"],
+    ["outline-width", "3px"],
+    ["outline-color", "rgb(29, 95, 214)"],
+  ] as const) {
+    await expect(todas).toHaveCSS(propiedad, valor);
+  }
+  await page.keyboard.press("ArrowLeft");
+  await expect(nuevas).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(guardadas).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Todavía no guardas compras.")).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(nuevas).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("End");
+  await expect(guardadas).toBeFocused();
+  await page.keyboard.press("Tab");
+  // El foco también se ve fuera de las pestañas.
+  const siguiente = page.locator(":focus");
+  await expect(siguiente).toHaveCSS("outline-width", "3px");
+});
+
+test("plazo y parecidas: cada uno en su línea y con su etiqueta", async ({
+  page,
+}) => {
+  await abrir(page, BUSQUEDA);
+  const datos = page.locator(".it-facts").first();
+  const [plazo, parecidas] = await Promise.all([
+    datos.locator("dt").nth(0).boundingBox(),
+    datos.locator("dt").nth(1).boundingBox(),
+  ]);
+  const ancho = page.viewportSize()?.width ?? 0;
+  if (ancho === 768) {
+    // Dos columnas, como en la captura del diseño.
+    expect(parecidas?.y).toBe(plazo?.y);
+  } else {
+    expect(parecidas?.y).toBeGreaterThan(plazo?.y ?? Infinity);
+    expect(Math.round(parecidas?.x ?? 0)).toBe(Math.round(plazo?.x ?? -1));
+  }
+});
+
+test("guardar una compra la deja en Guardadas, también al recargar", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  const titulo = await titulos(page).first().innerText();
+  await page
+    .getByRole("button", { name: `Guardar: ${titulo}`, exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: `Guardada: ${titulo}`, exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await pestana(page, /^Guardadas/).click();
+  await expect(titulos(page)).toHaveText([titulo]);
+  await abrir(page, "/oportunidades?vista=guardadas");
+  await expect(titulos(page)).toHaveText([titulo]);
+  await page.getByRole("button", { name: /^Guardada:/ }).click();
+  await expect(page.getByText("Todavía no guardas compras.")).toBeVisible();
+});
+
+test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
+  const errores: Error[] = [];
+  page.on("pageerror", (error) => errores.push(error));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("bloqueado", "SecurityError");
+      },
+    });
+  });
+  await abrir(page, "/oportunidades");
+  await page
+    .getByRole("button", { name: /^Guardar:/ })
+    .first()
+    .click();
+  await expect(pestana(page, /Guardadas\s*1/)).toBeVisible();
+  await expect(titulos(page)).toHaveCount(20);
+  expect(errores).toEqual([]);
+});

@@ -544,7 +544,8 @@ function cierreDe(fila: FilaFicha): CierreOfertas {
     return { tipo: "deducido", fecha, regla: fila.cierre_regla };
   }
   // Sin modalidad publicada no se puede afirmar que no tenga plazo.
-  if (fila.method_detail === null || esModalidadAbierta(fila.method_detail)) {
+  const modalidad = fila.method_detail?.trim() ?? "";
+  if (modalidad === "" || esModalidadAbierta(modalidad)) {
     return { tipo: "sin_dato" };
   }
   return { tipo: "no_aplica" };

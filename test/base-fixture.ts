@@ -26,7 +26,7 @@ const FIXTURE = fileURLToPath(
  */
 export async function crearBaseConFixture(
   databaseUrl: string,
-  nombre: `radar_${string}_test`,
+  nombre: `radar_${string}_test` | "radar_e2e",
 ): Promise<string> {
   const admin = new URL(databaseUrl);
   admin.pathname = "/postgres";

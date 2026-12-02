@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { leerBusqueda, leerNog } from "./parametros";
+import { leerBandeja, leerBusqueda, leerNog } from "./parametros";
 
 it("la página fija 20 resultados e ignora limit", () => {
   const leido = leerBusqueda(
@@ -72,4 +72,51 @@ it("solo cuenta adjudicacion=1 y exige un NOG entero", () => {
   expect(leerNog("900000001")).toEqual({ ok: true, nog: "900000001" });
   expect(leerNog("0").ok).toBe(false);
   expect(leerNog("12a").ok).toBe(false);
+});
+
+it("bandeja: departamento repetible y con nombre oficial", () => {
+  expect(
+    leerBandeja(
+      new URLSearchParams(
+        "q= cloro detergente &departamento=guatemala&departamento=SACATEPEQUEZ&departamento=Guatemala&excluir=",
+      ),
+    ),
+  ).toEqual({
+    ok: true,
+    busqueda: {
+      q: "cloro detergente",
+      departamentos: ["Guatemala", "Sacatepéquez"],
+      excluir: null,
+      vista: "nuevas",
+      nogs: [],
+      pagina: 1,
+    },
+  });
+});
+
+it("bandeja: sin búsqueda abre en todas", () => {
+  expect(leerBandeja(new URLSearchParams("q=%20"))).toMatchObject({
+    ok: true,
+    busqueda: { q: null, vista: "todas" },
+  });
+  expect(
+    leerBandeja(new URLSearchParams("vista=guardadas&nog=1,22")),
+  ).toMatchObject({ ok: true, busqueda: { nogs: ["1", "22"] } });
+});
+
+it.each([
+  `q=${"x".repeat(201)}`,
+  "q=%00",
+  "q=a&q=b",
+  "departamento=Chiapas",
+  "vista=otra",
+  "pagina=0",
+  "pagina=1.5",
+  "pagina=x",
+  "nog=1,a",
+  "nog=9999999999999999999",
+])("bandeja: rechaza %s", (consulta) => {
+  expect(leerBandeja(new URLSearchParams(consulta))).toMatchObject({
+    ok: false,
+  });
 });

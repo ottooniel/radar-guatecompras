@@ -4,6 +4,7 @@ pnpm-lock.yaml
 **/out
 **/dist
 **/coverage
+e2e/resultados
 data
 packages/etl/test/fixtures
 packages/etl/migrations/0001_inicial.sql

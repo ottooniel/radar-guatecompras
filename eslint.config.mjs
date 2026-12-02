@@ -9,6 +9,8 @@ const archivosPaquetes = [
   "packages/**/*.ts",
   "test/**/*.ts",
   "vitest.config.ts",
+  "playwright.config.ts",
+  "e2e/**/*.ts",
 ];
 
 function soloEnWeb(configs) {
@@ -120,6 +122,12 @@ const limitesDeImport = [
                 "Desde un componente, solo tipos de consultas. Las consultas van en app/.",
             },
             {
+              name: "@radar-guatecompras/core/oportunidades",
+              allowTypeImports: true,
+              message:
+                "Desde un componente, solo tipos de oportunidades. Las consultas van en app/.",
+            },
+            {
               name: "@radar-guatecompras/core/conexion",
               message:
                 "Los componentes no hablan con la base: reciben datos por props.",
@@ -137,6 +145,7 @@ export default defineConfig([
     "**/out/**",
     "**/dist/**",
     "**/coverage/**",
+    "e2e/resultados/**",
     "data/**",
     "docs/diseno-v4/**",
     "**/next-env.d.ts",

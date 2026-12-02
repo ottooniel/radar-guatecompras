@@ -38,6 +38,16 @@ export function formatoMonto(valor: string | null): string | null {
   return `${negativo ? "-" : ""}Q${conMiles}.${fraccion}`;
 }
 
+/** Para estimaciones: «Q78,826», sin centavos. Los montos exactos los llevan. */
+export function formatoMontoRedondeado(valor: string | null): string | null {
+  const monto = valor === null ? null : centavos(valor);
+  if (monto === null) {
+    return null;
+  }
+  const quetzales = (monto + (monto < 0n ? -50n : 50n)) / 100n;
+  return formatoMonto(quetzales.toString())?.replace(/\.00$/, "") ?? null;
+}
+
 export function sumarMontos(
   valores: readonly (string | null)[],
 ): string | null {
@@ -105,6 +115,11 @@ export function formatoDia(iso: string | null): string {
     return "No publicado";
   }
   return DIA.format(fecha);
+}
+
+/** «8:12 a. m.» en Guatemala. */
+export function formatoHora(iso: string): string {
+  return HORA.format(new Date(iso));
 }
 
 export function formatoFecha(iso: string | null): string {

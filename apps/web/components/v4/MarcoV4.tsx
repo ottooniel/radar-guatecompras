@@ -12,10 +12,13 @@ export function MarcoV4({
   children,
   modulo,
   actualizacion,
+  atrasada,
 }: {
   children: ReactNode;
   modulo?: Modulo;
   actualizacion: string | null;
+  /** La carga de hoy no llegó a tiempo (cargaAtrasada en lib/fechas). */
+  atrasada: boolean;
 }) {
   const fecha = actualizacion === null ? null : formatoDia(actualizacion);
   return (
@@ -25,6 +28,12 @@ export function MarcoV4({
       </a>
       <Encabezado />
       <main className="page" id="contenido" tabIndex={-1}>
+        {atrasada && fecha !== null && (
+          <p className="strip">
+            Datos al {fecha}. La actualización de hoy se atrasó; lo que ves
+            puede no incluir compras de esta mañana.
+          </p>
+        )}
         {children}
       </main>
       <footer className="foot">

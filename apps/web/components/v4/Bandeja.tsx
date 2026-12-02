@@ -1,0 +1,357 @@
+import type { PaginaAbiertas } from "@radar-guatecompras/core/oportunidades";
+import {
+  VISTAS_BANDEJA,
+  type BusquedaBandeja,
+  type VistaBandeja,
+} from "@radar-guatecompras/core/parametros";
+import Link from "next/link";
+import { textoActualizado } from "@/lib/fechas";
+import { FilaCompra } from "./FilaCompra";
+import { Pestanas } from "./Pestanas";
+
+/** Bandeja de oportunidades (O1-Bandeja.dc.html). */
+export function Bandeja({
+  busqueda,
+  pagina,
+  guardadas,
+  tamano,
+  actualizacion,
+  ahora,
+}: {
+  busqueda: BusquedaBandeja;
+  /** Conteos y filas de la búsqueda. */
+  pagina: PaginaAbiertas;
+  /** Compras guardadas que siguen abiertas, sin filtros; solo en esa pestaña. */
+  guardadas: PaginaAbiertas | null;
+  tamano: number;
+  actualizacion: string | null;
+  ahora: Date;
+}) {
+  const { vista } = busqueda;
+  const conBusqueda = hayBusqueda(busqueda);
+  const { compras } = guardadas ?? pagina;
+  const total =
+    guardadas !== null
+      ? guardadas.total
+      : vista === "nuevas"
+        ? pagina.nuevas
+        : pagina.total;
+  const cerradas =
+    guardadas === null ? 0 : busqueda.nogs.length - guardadas.total;
+  return (
+    <>
+      <Titulo actualizacion={actualizacion} ahora={ahora} />
+      {!conBusqueda && (
+        <div className="empty invitacion">
+          <h2 className="t-sec">Todavía no tienes alertas</h2>
+          <p>Dinos qué vendes y te avisamos cada mañana.</p>
+          <p className="t-sm mut">
+            Mientras tanto, estas son las compras abiertas más recientes de todo
+            el país.
+          </p>
+        </div>
+      )}
+      <div className={conBusqueda ? "bd" : "bd sola"}>
+        {conBusqueda && <Buscando busqueda={busqueda} pagina={pagina} />}
+        <section className="list" aria-labelledby="titulo-lista">
+          <h2 className="sr" id="titulo-lista">
+            {conBusqueda ? "Compras de la búsqueda" : "Compras abiertas"}
+          </h2>
+          <div className="lh">
+            <Pestanas
+              activa={vista}
+              nogs={busqueda.nogs}
+              pestanas={VISTAS_BANDEJA.map((otra) => ({
+                vista: otra,
+                href: enlace(busqueda, otra),
+                n:
+                  otra === "nuevas"
+                    ? pagina.nuevas
+                    : otra === "todas"
+                      ? pagina.total
+                      : null,
+              }))}
+            />
+            <p className="sort t-sm mut3">Más recientes primero</p>
+          </div>
+          <div
+            id="panel-compras"
+            role="tabpanel"
+            aria-labelledby={`pestana-${vista}`}
+          >
+            {compras.length > 0 ? (
+              <ol className="rows items">
+                {compras.map((compra) => (
+                  <FilaCompra
+                    key={compra.nog}
+                    compra={compra}
+                    meses={pagina.meses}
+                    ahora={ahora}
+                  />
+                ))}
+              </ol>
+            ) : total > 0 ? (
+              <div className="empty">
+                <p className="strong">Esta página no existe.</p>
+                <p>
+                  <Link className="lnk" href={enlace(busqueda, vista)}>
+                    Ir a la primera página
+                  </Link>
+                </p>
+              </div>
+            ) : cerradas > 0 ? null : (
+              <Vacio busqueda={busqueda} pagina={pagina} />
+            )}
+            {cerradas > 0 && (
+              <p className="more t-sm mut">
+                {cerradas === 1
+                  ? "1 compra guardada ya no está abierta."
+                  : `${numero(cerradas)} compras guardadas ya no están abiertas.`}
+              </p>
+            )}
+            {guardadas === null && compras.length > 0 && (
+              <Paginas busqueda={busqueda} total={total} tamano={tamano} />
+            )}
+          </div>
+          <p className="note">
+            <span className="n-only">
+              Las compras van de la más reciente a la más antigua.{" "}
+            </span>
+            El cierre de ofertas no viene en los datos abiertos mientras la
+            compra está vigente: consúltalo en la ficha de Guatecompras, que se
+            abre desde el detalle de cada compra. El plazo habitual es una
+            estimación, no la fecha oficial: días entre la publicación y el paso
+            a evaluación en compras anteriores de la misma unidad y modalidad.
+            Damos la mediana y el rango donde cae la mitad central de los casos,
+            solo con 5 compras o más. «Compras parecidas aquí» son las de la
+            misma unidad y el mismo rubro adjudicadas{" "}
+            {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos el monto
+            menor y el mayor. El rubro lo deducimos de los códigos de los
+            productos: no es la categoría oficial.
+          </p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export function BandejaInvalida({
+  error,
+  actualizacion,
+  ahora,
+}: {
+  error: string;
+  actualizacion: string | null;
+  ahora: Date;
+}) {
+  return (
+    <>
+      <Titulo actualizacion={actualizacion} ahora={ahora} />
+      <div className="empty">
+        <p className="strong" role="alert">
+          {error}.
+        </p>
+        <p>
+          <Link className="lnk" href="/oportunidades">
+            Ver todas las compras abiertas
+          </Link>
+        </p>
+      </div>
+    </>
+  );
+}
+
+function Titulo({
+  actualizacion,
+  ahora,
+}: {
+  actualizacion: string | null;
+  ahora: Date;
+}) {
+  return (
+    <div className="ph">
+      <h1 className="t-page">Compras abiertas para tu negocio</h1>
+      <p className="t-sm mut">
+        Solo concursos donde todavía puedes ofertar.{" "}
+        {textoActualizado(actualizacion, ahora)}
+      </p>
+    </div>
+  );
+}
+
+/** Ocupa el lugar de «Tus alertas» mientras no hay alertas. */
+function Buscando({
+  busqueda,
+  pagina,
+}: {
+  busqueda: BusquedaBandeja;
+  pagina: PaginaAbiertas;
+}) {
+  return (
+    <aside className="side" aria-labelledby="titulo-busqueda">
+      <h2 className="t-sec" id="titulo-busqueda">
+        Tu búsqueda
+      </h2>
+      <div className="al">
+        <div className="al-b">
+          <span className="al-n">{busqueda.q ?? "Cualquier producto"}</span>
+          <span className="al-z">
+            {busqueda.departamentos.length === 0
+              ? "Todo el país"
+              : LISTA.format(busqueda.departamentos)}
+          </span>
+          {busqueda.excluir !== null && (
+            <span className="al-z">Sin: {busqueda.excluir}</span>
+          )}
+          <span className="al-c num">
+            {pagina.nuevas === 0
+              ? "Ninguna nueva"
+              : pagina.nuevas === 1
+                ? "1 nueva"
+                : `${numero(pagina.nuevas)} nuevas`}
+          </span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function Vacio({
+  busqueda,
+  pagina,
+}: {
+  busqueda: BusquedaBandeja;
+  pagina: PaginaAbiertas;
+}) {
+  if (busqueda.vista === "guardadas") {
+    return (
+      <div className="empty">
+        <p className="strong">Todavía no guardas compras.</p>
+        <p className="t-sm mut">
+          Usa «Guardar» en una compra para tenerla a mano aquí.
+        </p>
+      </div>
+    );
+  }
+  if (pagina.consultaVacia) {
+    return (
+      <div className="empty">
+        <p className="strong">
+          «{busqueda.q}» no tiene palabras que se puedan buscar.
+        </p>
+        <p className="t-sm mut">
+          Usa el nombre de un producto o servicio, por ejemplo «escritorios».
+        </p>
+      </div>
+    );
+  }
+  if (busqueda.vista === "todas") {
+    return (
+      <div className="empty">
+        <p className="strong">
+          {hayBusqueda(busqueda)
+            ? "No hay compras abiertas con esta búsqueda."
+            : "No hay compras abiertas en los datos cargados."}
+        </p>
+      </div>
+    );
+  }
+  const de = busqueda.q === null ? "" : ` de ${busqueda.q}`;
+  return (
+    <div className="empty">
+      <p className="strong">
+        No hubo compras nuevas{de} desde ayer a las 7:00&nbsp;a.&nbsp;m.{" "}
+        {pagina.nuevasDiaAnterior === 0
+          ? "El día anterior tampoco llegaron."
+          : pagina.nuevasDiaAnterior === 1
+            ? "El día anterior llegó 1."
+            : `El día anterior llegaron ${numero(pagina.nuevasDiaAnterior)}.`}
+      </p>
+      {pagina.total > 0 && (
+        <p>
+          <Link className="lnk" href={enlace(busqueda, "todas")} scroll={false}>
+            Ver todas las abiertas
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Paginas({
+  busqueda,
+  total,
+  tamano,
+}: {
+  busqueda: BusquedaBandeja;
+  total: number;
+  tamano: number;
+}) {
+  if (total <= tamano) {
+    return null;
+  }
+  const { vista, pagina } = busqueda;
+  const desde = (pagina - 1) * tamano + 1;
+  const hasta = Math.min(pagina * tamano, total);
+  return (
+    <nav className="more t-sm" aria-label="Páginas">
+      <span className="mut num">
+        De la {numero(desde)} a la {numero(hasta)} de {numero(total)}.
+      </span>
+      {pagina > 1 && (
+        <Link className="lnk" href={enlace(busqueda, vista, pagina - 1)}>
+          Ver las anteriores
+        </Link>
+      )}
+      {hasta < total && (
+        <Link className="lnk" href={enlace(busqueda, vista, pagina + 1)}>
+          Ver las siguientes
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+function hayBusqueda(busqueda: BusquedaBandeja): boolean {
+  return (
+    busqueda.q !== null ||
+    busqueda.excluir !== null ||
+    busqueda.departamentos.length > 0
+  );
+}
+
+function enlace(
+  busqueda: BusquedaBandeja,
+  vista: VistaBandeja,
+  pagina = 1,
+): string {
+  const search = new URLSearchParams();
+  if (busqueda.q !== null) {
+    search.set("q", busqueda.q);
+  }
+  for (const departamento of busqueda.departamentos) {
+    search.append("departamento", departamento);
+  }
+  if (busqueda.excluir !== null) {
+    search.set("excluir", busqueda.excluir);
+  }
+  search.set("vista", vista);
+  if (pagina > 1) {
+    search.set("pagina", String(pagina));
+  }
+  return `/oportunidades?${search.toString()}`;
+}
+
+function enUltimosMeses(meses: number): string {
+  return meses === 0
+    ? "en los datos cargados"
+    : meses === 1
+      ? "en el último mes cargado"
+      : `en los últimos ${meses} meses cargados`;
+}
+
+const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
+
+function numero(valor: number): string {
+  return valor.toLocaleString("en-US");
+}

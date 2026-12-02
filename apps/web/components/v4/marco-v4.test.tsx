@@ -6,6 +6,7 @@ const ruta = vi.hoisted(() => ({ actual: "/" }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => ruta.actual,
+  useRouter: () => ({ refresh: () => undefined }),
 }));
 
 vi.mock("next/link", () => ({
@@ -23,6 +24,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import ErrorConsulta from "@/app/(v4)/error";
 import { Encabezado } from "./Encabezado";
 import { MarcoV4 } from "./MarcoV4";
 
@@ -63,7 +65,11 @@ describe("Encabezado", () => {
 describe("MarcoV4", () => {
   it("fija el módulo y muestra la fecha de los datos", () => {
     const html = renderToStaticMarkup(
-      <MarcoV4 modulo="an" actualizacion="2026-11-28T09:30:00Z">
+      <MarcoV4
+        modulo="an"
+        actualizacion="2026-11-28T09:30:00Z"
+        atrasada={false}
+      >
         <h1>Hola</h1>
       </MarcoV4>,
     );
@@ -71,16 +77,42 @@ describe("MarcoV4", () => {
     expect(html).toContain('<main class="page" id="contenido" tabindex="-1">');
     expect(html).toContain('href="#contenido"');
     expect(html).toContain("Datos al 28 de noviembre.");
+    expect(html).not.toContain("se atrasó");
     expect(html).toContain("Sitio independiente, no oficial.");
   });
 
   it("dice cuando no hay fecha de actualización", () => {
     const html = renderToStaticMarkup(
-      <MarcoV4 actualizacion={null}>
+      <MarcoV4 actualizacion={null} atrasada={false}>
         <p>x</p>
       </MarcoV4>,
     );
     expect(html).toContain("Sin fecha de actualización.");
     expect(html).not.toContain("data-mod");
+  });
+});
+
+describe("estados compartidos", () => {
+  it("la carga de hoy se atrasó", () => {
+    const html = renderToStaticMarkup(
+      <MarcoV4 modulo="op" actualizacion="2026-11-27T09:30:00Z" atrasada>
+        <p>x</p>
+      </MarcoV4>,
+    );
+    expect(html).toContain(
+      '<p class="strip">Datos al 27 de noviembre. La actualización de hoy se atrasó; lo que ves puede no incluir compras de esta mañana.</p>',
+    );
+  });
+
+  it("no se pudo consultar, con el color de la vista", () => {
+    ruta.actual = "/analisis";
+    const html = renderToStaticMarkup(
+      <ErrorConsulta reset={() => undefined} />,
+    );
+    expect(html).toContain('data-mod="an"');
+    expect(html).toContain(
+      "No pudimos conectar con la base de datos. Tus filtros se conservan.",
+    );
+    expect(html).toContain("Reintentar");
   });
 });
