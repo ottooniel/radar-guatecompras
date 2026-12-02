@@ -3,12 +3,7 @@ import { obtenerFicha, type AdjudicacionFicha, type Ficha } from "./consultas";
 import { MINIMO_PARA_MEDIANA } from "./estimacion";
 import { sumarMontos } from "./formato";
 import { MESES_CARGADOS } from "./oportunidades";
-import {
-  codigoIgss,
-  codigoIgssSql,
-  solicitudIgss,
-  type SolicitudIgss,
-} from "./producto-igss";
+import { codigoIgss, solicitudIgss, type SolicitudIgss } from "./producto-igss";
 
 export type ResultadoOferta = "Adjudicada" | "No adjudicada" | "Sin adjudicar";
 
@@ -104,7 +99,7 @@ const mediana = (
 ) => `CASE WHEN count(${col}) >= ${MINIMO_PARA_MEDIANA}
     THEN percentile_cont(0.5) WITHIN GROUP (ORDER BY ${col})::float8 END`;
 
-const SQL_PARECIDOS = `
+export const SQL_PARECIDOS = `
 WITH t AS (SELECT * FROM tenders WHERE nog = $1::bigint),
 par AS (
   -- 0 ofertas en un proceso adjudicado no es un dato: es que no se publicó.
@@ -125,12 +120,11 @@ SELECT
 FROM par
 `;
 
-// ponytail: expresión sobre el título en cada fila IGSS; si con 5 meses se
-// vuelve lenta, un índice de expresión con codigoIgssSql('title').
+// `codigo_igss` lo llena la carga con codigoIgssSql (derivar.ts, 0007).
 export const MAX_MISMO_PRODUCTO = 10;
 
 /** Otras unidades: la misma unidad no cuenta aunque sea otro NOG. */
-const SQL_MISMO_PRODUCTO = `
+export const SQL_MISMO_PRODUCTO = `
 SELECT
   count(*) OVER ()::int AS total,
   o.nog::text AS nog,
@@ -139,8 +133,7 @@ SELECT
   sum(a.amount_gtq)::text AS "montoGtq"
 FROM tenders AS o
 JOIN awards AS a ON a.nog = o.nog AND a.${VIGENTE}
-WHERE o.title ILIKE '%igss%'
-  AND ${codigoIgssSql("o.title")} = $2
+WHERE o.codigo_igss = $2
   AND o.nog <> $1::bigint
   AND o.unit_gcuc IS DISTINCT FROM $3::text
 GROUP BY o.nog
