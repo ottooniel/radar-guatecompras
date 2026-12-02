@@ -13,6 +13,7 @@
     "./modalidades": "./src/modalidades.ts",
     "./oportunidades": "./src/oportunidades.ts",
     "./parametros": "./src/parametros.ts",
+    "./producto-igss": "./src/producto-igss.ts",
     "./titulo": "./src/titulo.ts"
   },
   "scripts": {
