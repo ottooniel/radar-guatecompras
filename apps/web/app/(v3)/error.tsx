@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { startTransition } from "react";
+
 export default function ErrorConsulta({
   error,
   reset,
@@ -7,6 +10,7 @@ export default function ErrorConsulta({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
   void error.digest;
   return (
     <main className="pagina contenedor error-pagina">
@@ -14,7 +18,16 @@ export default function ErrorConsulta({
       <p>
         No pudimos consultar los datos. Revisa la conexión e inténtalo de nuevo.
       </p>
-      <button type="button" onClick={() => reset()}>
+      <button
+        type="button"
+        onClick={() =>
+          // reset() solo vuelve a pintar; refresh() repite la consulta.
+          startTransition(() => {
+            router.refresh();
+            reset();
+          })
+        }
+      >
         Reintentar
       </button>
     </main>

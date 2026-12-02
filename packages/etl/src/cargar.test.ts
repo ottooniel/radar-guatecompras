@@ -285,6 +285,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0002_unaccent.sql",
       "0003_etl_v2.sql",
       "0004_parecidas_idx.sql",
+      "0005_portada_idx.sql",
     ]);
   });
 
