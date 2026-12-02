@@ -90,12 +90,12 @@ describe.skipIf(databaseUrl === undefined)("portada sin filtros", () => {
       );
       const texto = plan.rows.map((fila) => fila["QUERY PLAN"]).join("\n");
       expect(texto).toMatch(
-        /Index Only Scan using tenders_buyer_modalidad_idx on tenders b/,
+        /Index Only Scan using tenders_parecidos_idx on tenders b/,
       );
       // La carga deja la tabla pasada por vacuum: el conteo no vuelve a la
       // tabla aunque las filas se acaben de escribir.
       const nodo = texto.split(
-        "Index Only Scan using tenders_buyer_modalidad_idx on tenders b",
+        "Index Only Scan using tenders_parecidos_idx on tenders b",
       )[1];
       expect(nodo).toMatch(/^[^\n]*\n\s+Index Cond:[^\n]*\n\s+Heap Fetches: 0/);
     } finally {

@@ -1,4 +1,5 @@
 import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import { codigoIgssSql } from "@radar-guatecompras/core/producto-igss";
 import type { Client } from "pg";
 import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
 
@@ -26,8 +27,8 @@ const ZONA = "America/Guatemala";
 
 /**
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
- * ofertas, días abierta y en evaluación, conteo y rango de ofertas y rubro
- * aproximado. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
+ * ofertas, días abierta y en evaluación, conteo y rango de ofertas, rubro
+ * aproximado y código IGSS del título. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
  * ya deben estar cargadas y analizadas para esos NOG. Va dentro de una
  * transacción (tablas temporales ON COMMIT DROP).
  */
@@ -137,7 +138,10 @@ export async function derivarProcesos(
             THEN (a.fecha AT TIME ZONE '${ZONA}')::date
                - (c.cierre AT TIME ZONE '${ZONA}')::date
         END,
-        categoria_aprox = r.categoria
+        categoria_aprox = r.categoria,
+        codigo_igss = CASE
+          WHEN t.title ILIKE '%igss%' THEN ${codigoIgssSql("t.title")}
+        END
       FROM lista AS l
       LEFT JOIN ofertas AS o ON o.nog = l.nog
       LEFT JOIN base AS c ON c.nog = l.nog

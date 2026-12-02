@@ -7,6 +7,15 @@ export function directorioMigracionesPorDefecto(): string {
   return fileURLToPath(new URL("../migrations", import.meta.url));
 }
 
+/** Archivos .sql del directorio, en el orden en que se aplican. */
+export async function archivosDeMigracion(
+  directorio: string,
+): Promise<string[]> {
+  return (await readdir(directorio))
+    .filter((nombre) => nombre.endsWith(".sql"))
+    .sort();
+}
+
 export async function aplicarMigraciones(opciones: {
   databaseUrl: string;
   directorio: string;
@@ -23,9 +32,7 @@ export async function aplicarMigraciones(opciones: {
       "SELECT version FROM schema_migrations",
     );
     const aplicadas = new Set(hechas.rows.map((fila) => fila.version));
-    const archivos = (await readdir(opciones.directorio))
-      .filter((nombre) => nombre.endsWith(".sql"))
-      .sort();
+    const archivos = await archivosDeMigracion(opciones.directorio);
     const nuevas: string[] = [];
     for (const archivo of archivos) {
       if (aplicadas.has(archivo)) {

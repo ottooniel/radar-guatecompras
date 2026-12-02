@@ -1,7 +1,9 @@
 import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
+import { readFileSync } from "node:fs";
 import { MAX_MISMO_PRODUCTO, obtenerProcesoAnalisis } from "./proceso-analisis";
+import { codigoIgss } from "./producto-igss";
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -189,6 +191,35 @@ describe.skipIf(databaseUrl === undefined)(
           expect(proceso?.mismoProducto?.lista[0]?.nog).toBe("99000012");
         },
       );
+    });
+    it("codigo_igss de la carga y de la 0007 coincide con codigoIgss de JS", async () => {
+      const { rows } = await pool.query<{
+        title: string | null;
+        codigo_igss: string | null;
+      }>("SELECT title, codigo_igss FROM tenders");
+      const conCodigo = rows.filter((fila) => fila.codigo_igss !== null);
+      expect(conCodigo.length).toBeGreaterThan(5);
+      for (const fila of rows) {
+        expect(fila.codigo_igss).toBe(codigoIgss(fila.title));
+      }
+      // El relleno de la migración (para filas ya cargadas) da lo mismo.
+      const migracion = readFileSync(
+        new URL(
+          "../../etl/migrations/0007_analisis_proceso.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      const expresion = /SET codigo_igss = ([\s\S]*?)\nWHERE/.exec(
+        migracion,
+      )?.[1];
+      expect(expresion).toBeDefined();
+      const relleno = await pool.query<{ iguales: boolean }>(
+        `SELECT bool_and(codigo_igss IS NOT DISTINCT FROM
+           CASE WHEN title ILIKE '%igss%' THEN ${expresion} END) AS iguales
+         FROM tenders`,
+      );
+      expect(relleno.rows[0]?.iguales).toBe(true);
     });
   },
 );
