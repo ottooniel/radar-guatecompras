@@ -45,6 +45,17 @@ export function mesesDelRango(desde: string, hasta: string): Mes[] {
   return meses;
 }
 
+/**
+ * El mes UTC de `hoy` o uno posterior. Guatecompras a veces aún no publica
+ * ese mes; un mes ya vencido sin publicar sí es un error.
+ */
+export function esMesActualOPosterior(
+  mes: Mes,
+  hoy: Date = new Date(),
+): boolean {
+  return indice(mes) >= hoy.getUTCFullYear() * 12 + hoy.getUTCMonth() + 1;
+}
+
 function indice(mes: Mes): number {
   return mes.anio * 12 + mes.mes;
 }

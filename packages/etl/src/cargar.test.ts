@@ -540,6 +540,73 @@ it("arma la ruta del manifest y no lista carpetas temporales", async () => {
   }
 });
 
+it("omite con aviso el mes en curso que el ETL no publicó y falla con uno vencido", async () => {
+  const raiz = await mkdtemp(join(tmpdir(), "radar-omitido-"));
+  try {
+    for (const clave of ["2026-10", "2026-11"]) {
+      const mes = { anio: 2026, mes: Number(clave.slice(5)), clave };
+      await mkdir(directorioOcds(raiz, mes), { recursive: true });
+      for (const tabla of ["tenders", "items", "awards", "bids", "releases"]) {
+        await writeFile(
+          join(directorioOcds(raiz, mes), `${tabla}.parquet`),
+          "ok",
+        );
+      }
+    }
+    const entrada = {
+      sha256: "ab".repeat(32),
+      records: 1,
+      procesado_en: "2026-12-02T07:06:00.000Z",
+    };
+    await guardarManifest(rutaManifest(raiz), {
+      meses: { "2026-10": entrada, "2026-11": entrada },
+    });
+
+    // La corrida del 2 dic 2026: rango 2026-10..2026-12, diciembre sin publicar.
+    const avisos: string[] = [];
+    const meses = await mesesParaCargar(raiz, "2026-10", "2026-12", {
+      hoy: new Date("2026-12-02T07:06:00Z"),
+      log: (mensaje) => avisos.push(mensaje),
+    });
+    expect(meses.map((mes) => mes.clave)).toEqual(["2026-10", "2026-11"]);
+    expect(avisos).toEqual([
+      "Aviso: 2026-12 no está en data/manifest.json (aún no publicado), se omite",
+    ]);
+
+    // Ya en enero, diciembre vencido sin cargar es un error real.
+    await expect(
+      mesesParaCargar(raiz, "2026-11", "2027-01", {
+        hoy: new Date("2027-01-02T07:06:00Z"),
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/2026-12: no está en data\/manifest.json/);
+
+    // Si no queda ningún mes para cargar, también falla.
+    await expect(
+      mesesParaCargar(raiz, "2026-12", "2026-12", {
+        hoy: new Date("2026-12-02T07:06:00Z"),
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/no tiene meses para cargar/);
+
+    // Un mes en el manifest sin su Parquet sigue fallando aunque sea el actual.
+    await rm(
+      join(
+        directorioOcds(raiz, { anio: 2026, mes: 11, clave: "2026-11" }),
+        "bids.parquet",
+      ),
+    );
+    await expect(
+      mesesParaCargar(raiz, "2026-10", "2026-12", {
+        hoy: new Date("2026-11-15T00:00:00Z"),
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/2026-11: falta .*bids.parquet/);
+  } finally {
+    await rm(raiz, { recursive: true, force: true });
+  }
+});
+
 async function escribirParquetBasura(raiz: string): Promise<void> {
   const anio = join(raiz, "data", "ocds", "anio=2026");
   for (const nombre of ["mes=11.tmp-x", "mes=11.old-x"]) {
