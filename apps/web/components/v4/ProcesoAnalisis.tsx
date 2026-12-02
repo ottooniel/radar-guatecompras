@@ -1,0 +1,570 @@
+import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
+import {
+  formatoMonto,
+  formatoMontoRedondeado,
+  urlGuatecompras,
+} from "@radar-guatecompras/core/formato";
+import type {
+  OfertaProceso,
+  ProcesoAnalisis as Proceso,
+} from "@radar-guatecompras/core/proceso-analisis";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import Link from "next/link";
+import { fechaHoraCorta } from "@/lib/fechas";
+import { CopiarNog } from "./CopiarNog";
+import { modalidadSinArticulo, quien } from "./FilaCompra";
+import { Icono } from "./iconos";
+
+const dias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
+const exacto = (monto: string) => formatoMonto(monto) ?? monto;
+
+/** «el último mes cargado», «los últimos 5 meses cargados». */
+function periodo(meses: number): string {
+  return meses <= 1
+    ? "el último mes cargado"
+    : `los últimos ${meses} meses cargados`;
+}
+
+/** Ficha de proceso en Análisis (A2-Proceso.dc.html). */
+export function ProcesoAnalisis({
+  proceso,
+  volver,
+}: {
+  proceso: Proceso;
+  volver: string;
+}) {
+  const { ficha, ofertas, parecidos, lotes } = proceso;
+  const { comprador } = ficha;
+  const titulo = aTitulo(ficha.titulo) || "Título no publicado";
+  const adjudicado = proceso.adjudicaciones.length > 0;
+  const enGtq = ofertas.filter(
+    (o): o is OfertaProceso & { montoGtq: string } => o.montoGtq !== null,
+  );
+  const ganadora = lotes
+    ? undefined
+    : enGtq.find((o) => o.resultado === "Adjudicada");
+  const proveedores = new Set(
+    proceso.adjudicaciones.map((a, i) => a.proveedorId ?? i),
+  ).size;
+  return (
+    <div className="proc">
+      <Link className="back" href={volver}>
+        <Icono nombre="back" />
+        Volver al análisis
+      </Link>
+
+      <div className="hd">
+        <div className="meta">
+          <span className={ficha.estado === "Adjudicado" ? "st st-adj" : "st"}>
+            {ficha.estado ?? "Estado no publicado"}
+          </span>
+          <span>{modalidadSinArticulo(ficha.modalidad)}</span>
+          {proceso.solicitud !== null && (
+            <span>
+              {proceso.solicitud.palabra} {proceso.solicitud.numero}
+            </span>
+          )}
+          {proceso.codigoIgss !== null && (
+            <span>Código IGSS {proceso.codigoIgss}</span>
+          )}
+        </div>
+        <h1 className="t-page">{titulo}</h1>
+        <p className="who mut">
+          {quien({
+            entidad: comprador.nombre,
+            unidad: comprador.unidadNombre,
+            departamento: comprador.departamento,
+          })}{" "}
+          · <b className="num">NOG&nbsp;{ficha.nog}</b>
+        </p>
+        <div className="acts">
+          <a
+            className="btn btn-pri"
+            href={urlGuatecompras(ficha.nog)}
+            target="_blank"
+            rel="noopener"
+          >
+            Ver ficha en Guatecompras
+            <Icono nombre="external" />
+          </a>
+          <a
+            className="btn btn-sec"
+            href={`https://ocds.guatecompras.gt/record/${encodeURIComponent(ficha.ocid)}`}
+            target="_blank"
+            rel="noopener"
+          >
+            Ver en OCDS
+            <Icono nombre="external" />
+          </a>
+          {ficha.estado === "Vigente" && (
+            <Link className="btn btn-sec" href={`/oportunidades/${ficha.nog}`}>
+              Ver como oportunidad
+            </Link>
+          )}
+          <CopiarNog nog={ficha.nog} />
+        </div>
+      </div>
+
+      <section aria-label="Indicadores del proceso">
+        <div className="kpis">
+          <div className="kpi">
+            <span className="t-lbl">Días en evaluación</span>
+            {ficha.diasEvaluacion === null ? (
+              <span className="sin">
+                {sinEvaluacion(ficha.cierre, adjudicado)}
+              </span>
+            ) : (
+              <span className="t-fig c-dias">{ficha.diasEvaluacion}</span>
+            )}
+            <span className="t-sm mut">
+              {comparar(parecidos?.medianaDiasEvaluacion)}
+            </span>
+          </div>
+          <div className="kpi">
+            <span className="t-lbl">Ofertas recibidas</span>
+            {ficha.nOfertas === null || ficha.nOfertas === 0 ? (
+              <span className="sin">No publicadas</span>
+            ) : (
+              <span className="t-fig c-ofertas">{ficha.nOfertas}</span>
+            )}
+            <span className="t-sm mut">
+              {comparar(parecidos?.medianaOfertas)}
+            </span>
+          </div>
+          <div className="kpi">
+            <span className="t-lbl">Rango de ofertas</span>
+            {ficha.ofertaMinGtq === null || ficha.ofertaMaxGtq === null ? (
+              <span className="sin">Sin ofertas en quetzales</span>
+            ) : ficha.ofertaMinGtq === ficha.ofertaMaxGtq ? (
+              <>
+                <span className="t-fig rng">{redondo(ficha.ofertaMinGtq)}</span>
+                <span className="t-sm mut">una sola oferta en quetzales</span>
+              </>
+            ) : (
+              <>
+                <span className="t-fig rng">
+                  {redondo(ficha.ofertaMinGtq)} a {redondo(ficha.ofertaMaxGtq)}
+                </span>
+                <span className="t-sm mut">de la más baja a la más alta</span>
+              </>
+            )}
+          </div>
+          <div className="kpi">
+            <span className="t-lbl">Monto adjudicado</span>
+            {proceso.montoAdjudicadoGtq === null ? (
+              <span className="sin">
+                {adjudicado ? "Monto no publicado" : "Sin adjudicación"}
+              </span>
+            ) : (
+              <span className="t-fig m-monto">
+                {exacto(proceso.montoAdjudicadoGtq)}
+              </span>
+            )}
+            {adjudicado && (
+              <span className="t-sm mut">
+                {lotes
+                  ? `Este proceso tiene ${new Set(proceso.adjudicaciones.map((a, i) => a.id ?? i)).size} adjudicaciones; la posición por precio no aplica.`
+                  : ganadora?.posicion != null
+                    ? `${ganadora.posicion}.ª de ${enGtq.length} ${enGtq.length === 1 ? "oferta" : "ofertas"} por precio`
+                    : "El adjudicatario no aparece entre las ofertas publicadas."}
+              </span>
+            )}
+          </div>
+        </div>
+        <p className="cmp">
+          {parecidos === null
+            ? "«Procesos parecidos» no se pueden armar: el proceso no trae entidad, modalidad o rubro."
+            : `«Procesos parecidos»: ${parecidos.n === 1 ? "1 proceso" : `${parecidos.n} procesos`} de ${aTitulo(parecidos.grupo.entidad) || "la misma entidad"}, ${modalidadSinArticulo(parecidos.grupo.modalidad).toLocaleLowerCase("es")}, rubro «${parecidos.grupo.rubro}», adjudicados en ${periodo(proceso.meses)}. El rubro se deduce de los códigos UNSPSC; no es la categoría oficial de Guatecompras.`}{" "}
+          «Días en evaluación» va del cierre de ofertas a la adjudicación.
+        </p>
+      </section>
+
+      <div className="grid">
+        <div className="col">
+          <LineaDeTiempo proceso={proceso} proveedores={proveedores} />
+
+          <section className="sec" aria-labelledby="h-of">
+            <h2 className="t-sec" id="h-of">
+              Ofertas
+            </h2>
+            {ofertas.length === 0 ? (
+              <p className="mut">
+                Guatecompras no publicó ofertas para este proceso.
+              </p>
+            ) : (
+              <>
+                {enGtq.length > 0 && (
+                  <Puntos
+                    ofertas={enGtq}
+                    ganadora={ganadora}
+                    resumen={resumenOfertas(enGtq, ganadora, proceso)}
+                  />
+                )}
+                <table className="tbl bids">
+                  <thead>
+                    <tr>
+                      <th>Por precio</th>
+                      <th>Oferente</th>
+                      <th className="r">Monto ofertado</th>
+                      <th>Resultado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ofertas.map((o, i) => (
+                      <tr
+                        key={i}
+                        className={
+                          o.resultado === "Adjudicada" ? "w" : undefined
+                        }
+                      >
+                        <td>
+                          {o.posicion !== null
+                            ? `${o.posicion}.ª`
+                            : o.moneda !== "GTQ"
+                              ? "Otra moneda"
+                              : "Sin monto"}
+                        </td>
+                        <td>
+                          {o.oferentes.length === 0
+                            ? "Oferente no publicado"
+                            : o.oferentes.join(" y ")}
+                        </td>
+                        <td className="num">
+                          {o.montoGtq !== null
+                            ? exacto(o.montoGtq)
+                            : o.moneda !== "GTQ"
+                              ? `En ${o.moneda}: monto en Guatecompras`
+                              : "Monto no publicado"}
+                        </td>
+                        <td
+                          className={
+                            o.resultado === "Adjudicada" ? undefined : "mut"
+                          }
+                        >
+                          {o.resultado === "Adjudicada" ? (
+                            <span className="st st-adj">Adjudicada</span>
+                          ) : (
+                            o.resultado
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="note mut">
+                  Una oferta más baja puede quedar fuera por requisitos, por
+                  cotizar otra presentación o por cantidad. El criterio de
+                  adjudicación está en el acta, en Guatecompras. Radar muestra
+                  las ofertas como dato, sin calificarlas.
+                </p>
+              </>
+            )}
+          </section>
+        </div>
+
+        <aside className="aside" aria-label="Contexto del proceso">
+          <section className="sec" aria-labelledby="h-q">
+            <h2 className="t-sec" id="h-q">
+              Quién compra
+            </h2>
+            <dl className="kv">
+              <dt>Entidad</dt>
+              <dd>{aTitulo(comprador.nombre) || "No publicada"}</dd>
+              <dt>Unidad</dt>
+              <dd>{aTitulo(comprador.unidadNombre) || "No publicada"}</dd>
+              <dt>Producto</dt>
+              <dd>
+                {ficha.items[0]?.unspsc
+                  ? `UNSPSC ${ficha.items[0].unspsc}`
+                  : "No publicado"}
+              </dd>
+            </dl>
+          </section>
+          {proceso.codigoIgss !== null && proceso.mismoProducto !== null && (
+            <section className="sec" aria-labelledby="h-mp">
+              <h2 className="t-sec" id="h-mp">
+                Mismo producto en otras unidades
+              </h2>
+              {proceso.mismoProducto.length === 0 ? (
+                <p className="t-sm mut">
+                  Ningún otro proceso con el código IGSS {proceso.codigoIgss}{" "}
+                  salió adjudicado en {periodo(proceso.meses)}.
+                </p>
+              ) : (
+                <>
+                  <p className="t-sm mut">
+                    Código IGSS {proceso.codigoIgss}, adjudicado en{" "}
+                    {periodo(proceso.meses)}.
+                  </p>
+                  <table className="tbl mini">
+                    <thead>
+                      <tr>
+                        <th>Unidad</th>
+                        <th>Ofertas</th>
+                        <th>Adjudicado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {proceso.mismoProducto.map((m) => (
+                        <tr key={m.nog}>
+                          <td>
+                            <Link href={`/analisis/proceso/${m.nog}`}>
+                              {aTitulo(m.unidad) || `NOG ${m.nog}`}
+                            </Link>
+                            <span className="t-sm mut num nog">
+                              NOG&nbsp;{m.nog}
+                            </span>
+                          </td>
+                          <td className="num">
+                            {m.ofertas ?? "No publicadas"}
+                          </td>
+                          <td className="num">{exacto(m.montoGtq)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="t-sm mut">
+                    Las cantidades pueden ser distintas: compara el precio por
+                    unidad en la ficha de cada proceso.
+                  </p>
+                </>
+              )}
+              <p>
+                <Link
+                  className="hit"
+                  href={`/analisis?codigo_igss=${proceso.codigoIgss}`}
+                >
+                  Analizar el código {proceso.codigoIgss}
+                </Link>
+              </p>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      <p className="endnote">
+        Radar no muestra nombres de funcionarios ni de la junta. Los indicadores
+        describen datos publicados y no son una acusación.
+      </p>
+    </div>
+  );
+}
+
+function comparar(mediana: number | null | undefined): string {
+  return mediana === null || mediana === undefined
+    ? "Sin datos suficientes"
+    : `Mediana de procesos parecidos: ${Math.round(mediana)}`;
+}
+
+function sinEvaluacion(cierre: CierreOfertas, adjudicado: boolean): string {
+  switch (cierre.tipo) {
+    case "vigente":
+      return "Sigue vigente";
+    case "no_aplica":
+      return "Esta modalidad no tiene plazo de ofertas";
+    case "sin_dato":
+      return "No se pudo deducir el cierre";
+    case "deducido":
+      return adjudicado ? "No se pudo calcular" : "Sin adjudicación";
+    default: {
+      const agotado: never = cierre;
+      throw new Error(`Cierre no contemplado: ${String(agotado)}`);
+    }
+  }
+}
+
+export function LineaDeTiempo({
+  proceso,
+  proveedores,
+}: {
+  proceso: Proceso;
+  proveedores: number;
+}) {
+  const { ficha } = proceso;
+  const { cierre, diasAbierta, diasEvaluacion } = ficha;
+  const tramos = [
+    diasAbierta === null
+      ? null
+      : { clase: "a", texto: "Abierta a ofertas", n: diasAbierta },
+    diasEvaluacion === null
+      ? null
+      : {
+          clase: "b",
+          texto: "En evaluación hasta adjudicar",
+          n: diasEvaluacion,
+        },
+  ].filter((t) => t !== null);
+  const adjudicado = proceso.adjudicaciones.length > 0;
+  return (
+    <section className="sec" aria-labelledby="h-tl">
+      <h2 className="t-sec" id="h-tl">
+        Línea de tiempo
+      </h2>
+      {tramos.length > 0 && (
+        <>
+          <div
+            className="tl"
+            role="img"
+            aria-label={tramos
+              .map((t) => `${t.texto}: ${dias(t.n)}`)
+              .join(", ")}
+          >
+            {tramos.map((t) => (
+              <i
+                key={t.clase}
+                className={t.clase}
+                style={{ flex: Math.max(t.n, 0.5) }}
+              />
+            ))}
+          </div>
+          <p className="tl-k">
+            {tramos.map((t) => (
+              <span key={t.clase} className={t.clase}>
+                {t.texto}: <b>{dias(t.n)}</b>
+              </span>
+            ))}
+          </p>
+        </>
+      )}
+      <ol className="ev">
+        <li>
+          {ficha.fechaPublicacion === null ? (
+            <span className="sf">Fecha no publicada</span>
+          ) : (
+            <time dateTime={ficha.fechaPublicacion}>
+              {fechaHoraCorta(ficha.fechaPublicacion)}
+            </time>
+          )}
+          <p>
+            <b>Publicación.</b>
+            {cierre.tipo === "no_aplica" ? "" : " Vigente, recibe ofertas."}
+          </p>
+        </li>
+        <li>
+          {cierre.tipo === "deducido" ? (
+            <time dateTime={cierre.fecha}>{fechaHoraCorta(cierre.fecha)}</time>
+          ) : (
+            <span className="sf">Sin fecha</span>
+          )}
+          <p>
+            <b>Cierre de ofertas.</b>{" "}
+            {cierre.tipo === "deducido"
+              ? "Pasa a evaluación de forma automática. Fecha tomada del cambio de estado."
+              : cierre.tipo === "vigente"
+                ? "Consúltalo en Guatecompras: los datos abiertos no lo traen mientras está vigente."
+                : cierre.tipo === "no_aplica"
+                  ? "Esta modalidad no tiene plazo de ofertas."
+                  : "No se pudo deducir de los datos abiertos."}
+          </p>
+        </li>
+        {cierre.tipo !== "vigente" && (
+          <li className="acta">
+            <span className="sf">En Guatecompras</span>
+            <p>
+              <b>Acta.</b> El acta y sus fechas están en Guatecompras; los datos
+              abiertos no las traen.
+            </p>
+          </li>
+        )}
+        {adjudicado && (
+          <li>
+            {ficha.fechaAdjudicacion === null ? (
+              <span className="sf">Fecha no publicada</span>
+            ) : (
+              <time dateTime={ficha.fechaAdjudicacion}>
+                {fechaHoraCorta(ficha.fechaAdjudicacion)}
+              </time>
+            )}
+            <p>
+              <b>Adjudicación.</b>{" "}
+              {proveedores === 1
+                ? "Un proveedor"
+                : `${proveedores} proveedores`}
+              {proceso.montoAdjudicadoGtq === null
+                ? ", monto no publicado."
+                : `, ${exacto(proceso.montoAdjudicadoGtq)}.`}
+            </p>
+          </li>
+        )}
+      </ol>
+    </section>
+  );
+}
+
+/** «Q85,000» con dos cifras: tope de la escala de la gráfica. */
+function tope(maximo: number): number {
+  if (maximo <= 0) {
+    return 1;
+  }
+  const paso = 10 ** Math.floor(Math.log10(maximo));
+  return (Math.ceil((maximo / paso) * 2) / 2) * paso;
+}
+
+function resumenOfertas(
+  enGtq: (OfertaProceso & { montoGtq: string })[],
+  ganadora: OfertaProceso | undefined,
+  proceso: Proceso,
+): string {
+  const primera = enGtq[0]?.montoGtq ?? "0";
+  const ultima = enGtq.at(-1)?.montoGtq ?? "0";
+  const cuantas =
+    enGtq.length === 1
+      ? `1 oferta en quetzales, de ${redondo(primera)}.`
+      : `${enGtq.length} ofertas en quetzales entre ${redondo(primera)} y ${redondo(ultima)}.`;
+  if (proceso.lotes) {
+    return `${cuantas} Este proceso tiene varias adjudicaciones; la posición por precio no aplica.`;
+  }
+  if (ganadora?.montoGtq != null && ganadora.posicion !== null) {
+    return `${cuantas} La adjudicada, ${redondo(ganadora.montoGtq)}, es la ${ganadora.posicion}.ª por precio.`;
+  }
+  return proceso.adjudicaciones.length > 0
+    ? `${cuantas} El adjudicatario no aparece entre estas ofertas.`
+    : `${cuantas} Sin adjudicación.`;
+}
+
+/** Gráfica de puntos por monto (`.puntos`: `.strip` ya es otra cosa en v4). */
+function Puntos({
+  ofertas,
+  ganadora,
+  resumen,
+}: {
+  ofertas: (OfertaProceso & { montoGtq: string })[];
+  ganadora: OfertaProceso | undefined;
+  resumen: string;
+}) {
+  const escala = tope(Number(ofertas.at(-1)?.montoGtq ?? 0));
+  const en = (monto: string) => (Number(monto) / escala) * 100;
+  const gana = ganadora?.montoGtq == null ? null : en(ganadora.montoGtq);
+  return (
+    <div className="puntos" role="img" aria-label={resumen}>
+      <span className="ax" />
+      {gana !== null && ganadora?.montoGtq != null && (
+        <>
+          {/* La etiqueta no se sale por los lados; la marca sí va en el punto. */}
+          <span
+            className="lbl"
+            style={{ left: `${Math.min(Math.max(gana, 16), 84)}%` }}
+          >
+            Adjudicada, {redondo(ganadora.montoGtq)}
+          </span>
+          <span className="mk" style={{ left: `${gana}%` }} />
+        </>
+      )}
+      {ofertas.map((o, i) => (
+        <i
+          key={i}
+          className={o === ganadora ? "pt win" : "pt"}
+          style={{ left: `${en(o.montoGtq)}%` }}
+        />
+      ))}
+      <span className="tk" style={{ left: 0 }}>
+        Q0
+      </span>
+      <span className="tk mid">{redondo(String(escala / 2))}</span>
+      <span className="tk" style={{ right: 0 }}>
+        {redondo(String(escala))}
+      </span>
+    </div>
+  );
+}

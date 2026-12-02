@@ -1,0 +1,351 @@
+/* Proceso en Análisis v4.1: estilos de A2-Proceso.dc.html bajo .proc */
+.proc .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 14.5px;
+  font-weight: 500;
+  margin: -8px 0 4px;
+}
+.rg .proc a.back {
+  color: var(--ink-2);
+}
+.rg .proc a.back:hover {
+  color: var(--ink);
+}
+.proc .hd {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 20px;
+}
+.proc .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.proc .st-adj {
+  --dot: var(--ink);
+}
+.proc .hd h1 {
+  max-width: 40ch;
+}
+.proc .hd .who b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.proc .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.proc .kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+  border-top: 2px solid var(--ink);
+  padding-top: 16px;
+}
+.proc .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.proc .kpi .t-fig {
+  font-size: 26px;
+}
+.proc .kpi .t-fig.rng {
+  font-size: 20px;
+  line-height: 1.25;
+}
+/* Lo que falta, con palabras y sin cifra grande. */
+.proc .kpi .sin {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  padding: 4px 0;
+}
+.proc .cmp {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin-top: 14px;
+  max-width: 80ch;
+}
+.proc .grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  margin-top: 36px;
+}
+.proc .col {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+}
+.proc .sec {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+/* Línea de tiempo */
+.proc .tl {
+  display: flex;
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  gap: 2px;
+}
+.proc .tl i {
+  display: block;
+  height: 100%;
+}
+.proc .a {
+  --sw: #c9d1e0;
+}
+.proc .b {
+  --sw: var(--anil);
+}
+.proc .tl i {
+  background: var(--sw);
+}
+.proc .tl-k {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.proc .tl-k span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.proc .tl-k span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--sw);
+}
+.proc .tl-k b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.proc .ev {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.proc .ev li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.proc .ev time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-size: 14.5px;
+}
+.proc .ev .sf {
+  font-size: 14.5px;
+  color: var(--ink-3);
+}
+.proc .ev p {
+  font-size: 14.5px;
+  color: var(--ink-2);
+}
+.proc .ev p b {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* Ofertas */
+.proc .puntos {
+  position: relative;
+  height: 84px;
+  margin: 8px 6px 0;
+}
+.proc .puntos .ax {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50px;
+  height: 1px;
+  background: var(--line-2);
+}
+.proc .puntos .pt {
+  position: absolute;
+  top: 44px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--cochinilla);
+  box-shadow: 0 0 0 2px #ffffff;
+}
+.proc .puntos .pt.win {
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  top: 42px;
+  background: var(--ink);
+}
+.proc .puntos .lbl {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.proc .puntos .mk {
+  position: absolute;
+  top: 30px;
+  width: 1px;
+  height: 12px;
+  background: var(--ink);
+}
+.proc .puntos .tk {
+  position: absolute;
+  top: 60px;
+  font-size: 13px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.proc .puntos .tk.mid {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.proc .bids td:nth-child(3) {
+  text-align: right;
+}
+.proc .bids thead {
+  display: none;
+}
+.proc .bids tr {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.proc .bids td {
+  padding: 0;
+  border: 0;
+}
+.proc .bids td:nth-child(1) {
+  grid-row: 1 / span 2;
+}
+.proc .bids td:nth-child(3) {
+  grid-column: 3;
+  grid-row: 1;
+}
+.proc .bids td:nth-child(4) {
+  grid-column: 2 / span 2;
+  font-size: 13.5px;
+}
+.proc .bids tbody tr:hover td {
+  background: none;
+}
+.proc .bids tr.w td {
+  font-weight: 600;
+}
+.proc .note {
+  font-size: 14px;
+}
+.proc .aside {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.proc .aside .kv {
+  font-size: 14.5px;
+}
+.proc .aside .kv dd {
+  text-align: left;
+}
+.proc .mini td:nth-child(2),
+.proc .mini td:nth-child(3),
+.proc .mini th:nth-child(2),
+.proc .mini th:nth-child(3) {
+  text-align: right;
+}
+.proc .mini {
+  font-size: 14px;
+}
+.proc .endnote {
+  font-size: 13.5px;
+  color: var(--ink-3);
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 40px;
+  max-width: 90ch;
+}
+@container (min-width:620px) {
+  .proc .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+  }
+  .proc .kpi {
+    padding: 0 20px;
+    border-left: 1px solid var(--line);
+  }
+  .proc .kpi:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .proc .kpi .t-fig {
+    font-size: 30px;
+  }
+  .proc .kpi .t-fig.rng {
+    font-size: 22px;
+  }
+  .proc .ev li {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .proc .bids thead {
+    display: table-header-group;
+  }
+  .proc .bids tr {
+    display: table-row;
+    padding: 0;
+  }
+  .proc .bids td {
+    display: table-cell;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: inherit;
+  }
+  .proc .bids td:first-child,
+  .proc .bids th:first-child {
+    padding-left: 0;
+  }
+  .proc .bids tbody tr:hover td {
+    background: var(--hover);
+  }
+}
+@container (min-width:1000px) {
+  .proc .grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 56px;
+    align-items: start;
+  }
+}
+.proc .mini .nog {
+  display: block;
+}
