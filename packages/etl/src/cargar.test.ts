@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -99,6 +99,79 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     }
     return client;
   }
+
+  it("la segunda carga del mismo mes no reescribe filas y un NOG cambiado sí", async () => {
+    const cargar = (desde: string): Promise<unknown> =>
+      cargarOcds({
+        raiz: desde,
+        databaseUrl: url,
+        desde: "2026-11",
+        hasta: "2026-11",
+        log: () => undefined,
+      });
+    const antes = await versionesFilas(db());
+    const contenido = await huellaContenido(db());
+    await cargar(raiz);
+    // Misma versión (xmin) de cada fila de tenders y mismo id y xmin de cada
+    // hija: nada se borró, insertó ni actualizó.
+    expect(await versionesFilas(db())).toEqual(antes);
+    expect(await huellaContenido(db())).toBe(contenido);
+
+    // Copia del fixture con el NOG 29921414 cambiado: título y cantidad.
+    const nog = "29921414";
+    const json = JSON.parse(await readFile(fixture, "utf8")) as {
+      records: { compiledRelease: Record<string, unknown> }[];
+    };
+    const record = json.records.find((r) =>
+      JSON.stringify(r.compiledRelease).includes(nog),
+    );
+    const tender = record?.compiledRelease.tender as
+      { title: string; items: { quantity: number }[] } | undefined;
+    if (tender?.items[0] === undefined) {
+      throw new Error(`El fixture no trae el NOG ${nog} con ítems`);
+    }
+    tender.title += " (cambiado)";
+    tender.items[0].quantity += 1;
+    const otra = await mkdtemp(join(tmpdir(), "radar-cambiado-"));
+    try {
+      const jsonPath = join(otra, "cambiado.json");
+      await writeFile(jsonPath, JSON.stringify(json));
+      await aplanarOcds({
+        jsonPath,
+        salidaDir: directorioOcds(otra, {
+          anio: 2026,
+          mes: 11,
+          clave: "2026-11",
+        }),
+        sourceMonth: "2026-11",
+      });
+      await guardarManifest(rutaManifest(otra), {
+        meses: {
+          "2026-11": {
+            sha256: "cd".repeat(32),
+            records: 200,
+            procesado_en: "2026-11-24T00:00:00.000Z",
+          },
+        },
+      });
+      await cargar(otra);
+    } finally {
+      await rm(otra, { recursive: true, force: true });
+    }
+    const despues = await versionesFilas(db());
+    const nuevas = despues.filter((v) => !antes.includes(v));
+    const idas = antes.filter((v) => !despues.includes(v));
+    expect(new Set([...nuevas, ...idas].map((v) => v.split(":")[1]))).toEqual(
+      new Set([nog]),
+    );
+    expect(nuevas.some((v) => v.startsWith("tenders:"))).toBe(true);
+    expect(nuevas.some((v) => v.startsWith("items:"))).toBe(true);
+    expect(nuevas.some((v) => v.startsWith("bids:"))).toBe(true);
+
+    // De vuelta al fixture original, el contenido queda como antes.
+    await cargar(raiz);
+    expect(await huellaContenido(db())).toBe(contenido);
+  }, 60_000);
 
   it("carga todas las ofertas y no guarda las versiones", async () => {
     expect(await conteos(db())).toMatchObject({ bids: 231 });
@@ -689,4 +762,29 @@ async function conteos(client: Client): Promise<Record<string, number>> {
     salida[tabla] = n;
   }
   return salida;
+}
+
+/** «tabla:nog:versión» de cada fila; la versión cambia si la fila se reescribe. */
+async function versionesFilas(client: Client): Promise<string[]> {
+  const r = await client.query<{ v: string }>(`
+    SELECT 'tenders:' || nog || ':' || xmin AS v FROM tenders
+    UNION ALL SELECT 'items:' || nog || ':' || id || '/' || xmin FROM items
+    UNION ALL SELECT 'awards:' || nog || ':' || id || '/' || xmin FROM awards
+    UNION ALL SELECT 'bids:' || nog || ':' || id || '/' || xmin FROM bids
+    ORDER BY 1
+  `);
+  return r.rows.map((fila) => fila.v);
+}
+
+/** md5 de tenders (con derivados y búsqueda) y de las hijas sin su id. */
+async function huellaContenido(client: Client): Promise<string> {
+  const r = await client.query<{ h: string }>(`
+    SELECT md5(concat_ws('|',
+      (SELECT string_agg((to_jsonb(t) - 'updated_at')::text, ',' ORDER BY nog) FROM tenders AS t),
+      (SELECT string_agg(x::text, ',' ORDER BY x::text) FROM (SELECT nog, item_id, description, unspsc, quantity, unit_name FROM items) AS x),
+      (SELECT string_agg(x::text, ',' ORDER BY x::text) FROM (SELECT nog, award_id, supplier_id, supplier_name, amount_gtq, award_date, status_detail FROM awards) AS x),
+      (SELECT string_agg(x::text, ',' ORDER BY x::text) FROM (SELECT nog, bid_id, status, bid_date, amount_gtq, currency, tenderer_id, tenderer_name FROM bids) AS x)
+    )) AS h
+  `);
+  return r.rows[0]?.h ?? "";
 }

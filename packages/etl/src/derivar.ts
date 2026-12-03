@@ -28,7 +28,8 @@ const ZONA = "America/Guatemala";
 /**
  * Llena las columnas derivadas de `tenders` para los NOG dados: cierre de
  * ofertas, días abierta y en evaluación, conteo y rango de ofertas, rubro
- * aproximado, código IGSS del título y adjudicación vigente con su monto. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
+ * aproximado, código IGSS del título y adjudicación vigente con su monto. Solo
+ * escribe las filas en las que algún valor cambia. Usa las tablas `bids`, `tender_events`, `awards` e `items`, que
  * ya deben estar cargadas y analizadas para esos NOG. Va dentro de una
  * transacción (tablas temporales ON COMMIT DROP).
  */
@@ -128,36 +129,63 @@ export async function derivarProcesos(
         JOIN tenders AS t2 ON t2.nog = l.nog
         LEFT JOIN cierres AS c ON c.nog = l.nog
       )
+      , nuevos AS (
+        SELECT
+          l.nog,
+          coalesce(o.n, 0) AS n_ofertas,
+          o.minimo AS oferta_min_gtq,
+          o.maximo AS oferta_max_gtq,
+          CASE WHEN c.aplica THEN c.cierre END AS cierre_ofertas,
+          CASE WHEN c.aplica THEN $3::text END AS cierre_regla,
+          a.fecha AS fecha_adjudicacion,
+          coalesce(a.vigente, false) AS adjudicado,
+          a.monto AS monto_adjudicado_gtq,
+          CASE
+            WHEN c.aplica
+              THEN (c.cierre AT TIME ZONE '${ZONA}')::date
+                 - (t3.date_published AT TIME ZONE '${ZONA}')::date
+          END AS dias_abierta,
+          CASE
+            WHEN c.aplica AND a.fecha IS NOT NULL AND a.fecha >= c.cierre
+              THEN (a.fecha AT TIME ZONE '${ZONA}')::date
+                 - (c.cierre AT TIME ZONE '${ZONA}')::date
+          END AS dias_evaluacion,
+          r.categoria AS categoria_aprox,
+          CASE
+            WHEN t3.title ILIKE '%igss%' THEN ${codigoIgssSql("t3.title")}
+          END AS codigo_igss
+        FROM lista AS l
+        JOIN tenders AS t3 ON t3.nog = l.nog
+        LEFT JOIN ofertas AS o ON o.nog = l.nog
+        LEFT JOIN base AS c ON c.nog = l.nog
+        LEFT JOIN adjudicaciones AS a ON a.nog = l.nog
+        LEFT JOIN rubros AS r ON r.nog = l.nog
+      )
       UPDATE tenders AS t
-      SET
-        n_ofertas = coalesce(o.n, 0),
-        oferta_min_gtq = o.minimo,
-        oferta_max_gtq = o.maximo,
-        cierre_ofertas = CASE WHEN c.aplica THEN c.cierre END,
-        cierre_regla = CASE WHEN c.aplica THEN $3 END,
-        fecha_adjudicacion = a.fecha,
-        adjudicado = coalesce(a.vigente, false),
-        monto_adjudicado_gtq = a.monto,
-        dias_abierta = CASE
-          WHEN c.aplica
-            THEN (c.cierre AT TIME ZONE '${ZONA}')::date
-               - (t.date_published AT TIME ZONE '${ZONA}')::date
-        END,
-        dias_evaluacion = CASE
-          WHEN c.aplica AND a.fecha IS NOT NULL AND a.fecha >= c.cierre
-            THEN (a.fecha AT TIME ZONE '${ZONA}')::date
-               - (c.cierre AT TIME ZONE '${ZONA}')::date
-        END,
-        categoria_aprox = r.categoria,
-        codigo_igss = CASE
-          WHEN t.title ILIKE '%igss%' THEN ${codigoIgssSql("t.title")}
-        END
-      FROM lista AS l
-      LEFT JOIN ofertas AS o ON o.nog = l.nog
-      LEFT JOIN base AS c ON c.nog = l.nog
-      LEFT JOIN adjudicaciones AS a ON a.nog = l.nog
-      LEFT JOIN rubros AS r ON r.nog = l.nog
-      WHERE t.nog = l.nog
+      SET (
+        n_ofertas, oferta_min_gtq, oferta_max_gtq, cierre_ofertas,
+        cierre_regla, fecha_adjudicacion, adjudicado, monto_adjudicado_gtq,
+        dias_abierta, dias_evaluacion, categoria_aprox, codigo_igss
+      ) = (
+        n.n_ofertas, n.oferta_min_gtq, n.oferta_max_gtq, n.cierre_ofertas,
+        n.cierre_regla, n.fecha_adjudicacion, n.adjudicado,
+        n.monto_adjudicado_gtq, n.dias_abierta, n.dias_evaluacion,
+        n.categoria_aprox, n.codigo_igss
+      )
+      FROM nuevos AS n
+      WHERE t.nog = n.nog
+        -- Sin cambios no se escribe: cada UPDATE deja una fila muerta.
+        AND (
+          t.n_ofertas, t.oferta_min_gtq, t.oferta_max_gtq, t.cierre_ofertas,
+          t.cierre_regla, t.fecha_adjudicacion, t.adjudicado,
+          t.monto_adjudicado_gtq, t.dias_abierta, t.dias_evaluacion,
+          t.categoria_aprox, t.codigo_igss
+        ) IS DISTINCT FROM (
+          n.n_ofertas, n.oferta_min_gtq, n.oferta_max_gtq, n.cierre_ofertas,
+          n.cierre_regla, n.fecha_adjudicacion, n.adjudicado,
+          n.monto_adjudicado_gtq, n.dias_abierta, n.dias_evaluacion,
+          n.categoria_aprox, n.codigo_igss
+        )
     `,
     [
       JSON.stringify(prefijos),
