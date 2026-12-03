@@ -362,6 +362,31 @@ describe.skipIf(databaseUrl === undefined)(
         },
       );
 
+      it.each([
+        ["un NPG", "tipo_numero = 'NPG'"],
+        [
+          "una modalidad sin plazo de ofertas",
+          "method_detail = 'Casos de Excepción'",
+        ],
+      ])(
+        "%s vigente y viejo no lleva la nota de 60 días",
+        async (_nombre, cambio) => {
+          await cambiando(
+            `UPDATE tenders SET ${cambio}, date_published = $1 WHERE nog = $2`,
+            [haceDias(90), NOG],
+            async (db) => {
+              const detalle = await obtenerDetalleOportunidad(db, NOG, {
+                ahora: AHORA,
+              });
+              expect(detalle).toMatchObject({
+                abierta: false,
+                vigenteVieja: false,
+              });
+            },
+          );
+        },
+      );
+
       it("sin fecha de publicación no es compra abierta", async () => {
         await cambiando(
           "UPDATE tenders SET date_published = NULL WHERE nog = $1",

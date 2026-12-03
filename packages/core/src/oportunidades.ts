@@ -4,6 +4,7 @@ import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
   esCompraAbierta,
+  esModalidadAbierta,
   MODALIDADES_ABIERTAS,
   publicadaReciente,
 } from "./modalidades";
@@ -371,7 +372,7 @@ export interface DetalleOportunidad {
   ficha: Ficha;
   /** Se puede ofertar: lo mismo que pide la bandeja. */
   abierta: boolean;
-  /** Vigente, pero publicada hace más de DIAS_PUBLICACION_ABIERTA días. */
+  /** NOG de modalidad abierta, vigente, publicado hace más de DIAS_PUBLICACION_ABIERTA días. */
   vigenteVieja: boolean;
   plazo: Plazo | null;
   meses: number;
@@ -476,7 +477,13 @@ export async function obtenerDetalleOportunidad(
   return {
     ficha,
     abierta: esCompraAbierta(ficha, opciones.ahora),
-    vigenteVieja: vigente && ficha.fechaPublicacion !== null && !reciente,
+    // Solo un NOG de modalidad abierta puede haber recibido ofertas.
+    vigenteVieja:
+      vigente &&
+      ficha.tipoNumero === "NOG" &&
+      esModalidadAbierta(ficha.modalidad) &&
+      ficha.fechaPublicacion !== null &&
+      !reciente,
     plazo:
       fila.plazo_n === null
         ? null
