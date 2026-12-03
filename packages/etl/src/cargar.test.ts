@@ -632,6 +632,130 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     );
     expect(reciente.rows[0]?.name).toBe("Nombre nuevo");
   });
+
+  describe("carga incremental en casos de borde", () => {
+    interface Fixture {
+      records: { compiledRelease: Record<string, unknown> }[];
+    }
+
+    const cargar = (desde: string): Promise<unknown> =>
+      cargarOcds({
+        raiz: desde,
+        databaseUrl: url,
+        desde: "2026-11",
+        hasta: "2026-11",
+        log: () => undefined,
+      });
+
+    /** Borra todo y carga `desde`: la huella de una carga desde cero. */
+    async function desdeCero(desde: string): Promise<string> {
+      await db().query(`
+        TRUNCATE TABLE tenders, items, awards, bids, buyers, etl_runs
+        RESTART IDENTITY CASCADE
+      `);
+      await cargar(desde);
+      return huellaContenido(db());
+    }
+
+    function delNog(json: Fixture, nog: string) {
+      const record = json.records.find(
+        (r) =>
+          (r.compiledRelease.tender as { id: string }).id === `GT-NOG-${nog}`,
+      );
+      if (record === undefined) {
+        throw new Error(`El fixture no trae el NOG ${nog}`);
+      }
+      return record.compiledRelease as {
+        bids?: { details: unknown[] };
+        awards?: { value: { amount: number } }[];
+      };
+    }
+
+    // Copias del fixture real con un solo NOG cambiado.
+    it.each<[string, string, (json: Fixture, nog: string) => void]>([
+      [
+        "pierde todas sus ofertas",
+        "29921414",
+        (json, nog) => {
+          delete delNog(json, nog).bids;
+        },
+      ],
+      [
+        "pierde su adjudicación",
+        "29921422",
+        (json, nog) => {
+          delete delNog(json, nog).awards;
+        },
+      ],
+      [
+        "cambia solo en adjudicaciones",
+        "31219187",
+        (json, nog) => {
+          const award = delNog(json, nog).awards?.[0];
+          if (award === undefined) {
+            throw new Error(`El NOG ${nog} no trae adjudicación`);
+          }
+          award.value.amount += 1;
+        },
+      ],
+      [
+        "desaparece del mes",
+        "31089879",
+        (json, nog) => {
+          const record = delNog(json, nog);
+          json.records = json.records.filter(
+            (r) => r.compiledRelease !== record,
+          );
+        },
+      ],
+    ])(
+      "un NOG que %s: solo ese se reescribe e iguala a una carga desde cero",
+      async (_caso, nog, cambiar) => {
+        // Desde cero: las pruebas anteriores dejan filas sueltas.
+        await desdeCero(raiz);
+        const antes = await versionesFilas(db());
+        const json = JSON.parse(await readFile(fixture, "utf8")) as Fixture;
+        cambiar(json, nog);
+        const otra = await mkdtemp(join(tmpdir(), "radar-borde-"));
+        try {
+          const jsonPath = join(otra, "variante.json");
+          await writeFile(jsonPath, JSON.stringify(json));
+          await aplanarOcds({
+            jsonPath,
+            salidaDir: directorioOcds(otra, {
+              anio: 2026,
+              mes: 11,
+              clave: "2026-11",
+            }),
+            sourceMonth: "2026-11",
+          });
+          await guardarManifest(rutaManifest(otra), {
+            meses: {
+              "2026-11": {
+                sha256: "ef".repeat(32),
+                records: json.records.length,
+                procesado_en: "2026-11-24T00:00:00.000Z",
+              },
+            },
+          });
+          await cargar(otra);
+          const despues = await versionesFilas(db());
+          const cambiadas = [
+            ...despues.filter((v) => !antes.includes(v)),
+            ...antes.filter((v) => !despues.includes(v)),
+          ];
+          expect(new Set(cambiadas.map((v) => v.split(":")[1]))).toEqual(
+            new Set([nog]),
+          );
+          const incremental = await huellaContenido(db());
+          expect(await desdeCero(otra)).toBe(incremental);
+        } finally {
+          await rm(otra, { recursive: true, force: true });
+        }
+      },
+      60_000,
+    );
+  });
 });
 
 it("arma la ruta del manifest y no lista carpetas temporales", async () => {

@@ -152,6 +152,8 @@ Al final se conservan 5 `source_month`. Los más viejos se borran, y con ellos s
 
 La segunda carga, con los mismos Parquet, deja los mismos conteos.
 
+Al terminar, la carga pasa `VACUUM (ANALYZE)` por `tenders`, `items`, `awards` y `bids`. Si aun así la base de Supabase se infla (el uso se acerca a los 500 MB), corre `VACUUM FULL ANALYZE <tabla>` tabla por tabla, a mano en el editor SQL, fuera de horas pico y sin ETL corriendo: bloquea la tabla mientras la reescribe. Nunca desde el código.
+
 Búsqueda recomendada:
 
 ```sql
