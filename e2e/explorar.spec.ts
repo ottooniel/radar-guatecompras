@@ -147,3 +147,19 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
     page.getByRole("dialog", { name: "Búsquedas guardadas" }),
   ).toContainText("Unidad");
 });
+
+test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const boton = page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true });
+  await boton.click();
+  const menu = page.getByRole("dialog", { name: "Búsquedas guardadas" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(boton).toBeFocused();
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+});

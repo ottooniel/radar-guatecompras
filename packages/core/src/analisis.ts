@@ -123,11 +123,12 @@ const esquema = z
         message: "pestana debe ser procesos, unidad, proveedor o producto",
       }),
     }),
-    pagina: z.coerce
-      .number({ invalid_type_error: PAGINA_INVALIDA })
-      .int(PAGINA_INVALIDA)
-      .min(1, PAGINA_INVALIDA)
-      .max(MAX_PAGINA, PAGINA_INVALIDA),
+    // Solo dígitos: Number() aceptaría 1e1 y 0x10.
+    pagina: z
+      .string()
+      .regex(/^[1-9]\d{0,2}$/, PAGINA_INVALIDA)
+      .transform(Number)
+      .refine((n) => n <= MAX_PAGINA, PAGINA_INVALIDA),
   })
   .superRefine((valor, ctx) => {
     if (
@@ -822,7 +823,8 @@ export function sugerir(lista: Opcion[], texto: string, max = 8): Opcion[] {
 // ─── CSV ────────────────────────────────────────────────────────────────────
 
 export const COLUMNAS_CSV = [
-  "NOG",
+  "Número",
+  "Tipo",
   "ocid",
   "Qué se compró",
   "Estado",
@@ -880,13 +882,15 @@ export function aCsv(
       : "";
   const lineas = [
     celda(
-      `# Radar Guatecompras. Datos al ${meta.corte}. Fuente: datos abiertos OCDS de Guatecompras.${cortado}`,
+      // «3:20 a. m.» ya termina en punto.
+      `# Radar Guatecompras. Datos al ${meta.corte}${meta.corte.endsWith(".") ? "" : "."} Fuente: datos abiertos OCDS de Guatecompras.${cortado}`,
     ),
     celda(`# Filtros: ${meta.filtros}`),
     COLUMNAS_CSV.map(celda).join(","),
     ...filas.map((f) =>
       [
         f.nog,
+        f.tipoNumero === "NPG" ? "NPG" : "NOG",
         f.ocid,
         textoCsv(f.titulo === null ? null : limpiarTitulo(f.titulo)),
         textoCsv(f.estado),

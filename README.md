@@ -109,12 +109,12 @@ El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: est
 
 ### CSV de Análisis
 
-`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` no cambian el archivo) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
+`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
 
 - UTF-8 con BOM (Excel lo abre sin caracteres rotos), separador coma, fin de línea CRLF. Las celdas con coma, comillas o salto de línea van entre comillas dobles.
 - Línea 1: `# Radar Guatecompras. Datos al <fecha de la última carga>. Fuente: datos abiertos OCDS de Guatecompras.` Si la consulta pasa de 10,000 procesos, la misma línea dice cuántos se incluyeron y cuántos hay.
 - Línea 2: `# Filtros: clave=valor; …`, con los valores tal como van en la URL (por ejemplo `entidad=2342855`), o `ninguno`. Con esas dos líneas el reporte se puede repetir.
-- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `NOG`, `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
+- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `Número` (el NOG o el NPG), `Tipo` (`NOG` o `NPG`), `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
 
 Entran solo procesos adjudicados (sin contar adjudicaciones inhabilitadas) con cierre de ofertas deducido, igual que las cifras de la pantalla.
 

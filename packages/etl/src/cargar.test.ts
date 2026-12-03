@@ -173,6 +173,31 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     expect(await huellaContenido(db())).toBe(contenido);
   }, 60_000);
 
+  it("al final pasa VACUUM (ANALYZE) por tenders, items, awards y bids", async () => {
+    // La base de prueba se reutiliza: cuenta solo el vacuum de esta carga.
+    const inicio = await db().query<{ t: Date }>("SELECT now() AS t");
+    await cargarOcds({
+      raiz,
+      databaseUrl: url,
+      desde: "2026-11",
+      hasta: "2026-11",
+      log: () => undefined,
+    });
+    const { rows } = await db().query<{ relname: string }>(
+      `SELECT relname FROM pg_stat_user_tables
+       WHERE schemaname = 'public'
+         AND last_vacuum >= $1 AND last_analyze >= $1
+       ORDER BY relname`,
+      [inicio.rows[0]?.t],
+    );
+    expect(rows.map((r) => r.relname)).toEqual([
+      "awards",
+      "bids",
+      "items",
+      "tenders",
+    ]);
+  }, 60_000);
+
   it("carga todas las ofertas y no guarda las versiones", async () => {
     expect(await conteos(db())).toMatchObject({ bids: 231 });
     const temporal = await db().query(

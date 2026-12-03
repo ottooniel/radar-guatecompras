@@ -87,6 +87,10 @@ describe("filtros de la URL", () => {
       `pagina=${MAX_PAGINA + 1}`,
       `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`,
     ],
+    ["pagina=1e1", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
+    ["pagina=0x10", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
+    ["pagina=0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
+    ["pagina=2.0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
     ["unidad=6-1&unidad=6-2", "El parámetro unidad va una sola vez"],
     ["proveedor=a%20b", "Revisa el proveedor"],
     ["q=a%00b", "Revisa La pregunta"],
@@ -172,9 +176,13 @@ describe("CSV", () => {
       "# Radar Guatecompras. Datos al 24 de noviembre de 2026. Fuente: datos abiertos OCDS de Guatecompras.",
     );
     expect(lineas[1]).toBe('"# Filtros: Unidad = Hospital, General"');
-    expect(lineas[2]?.split(",")[0]).toBe("NOG");
+    expect(lineas[2]?.split(",").slice(0, 3)).toEqual([
+      "Número",
+      "Tipo",
+      "ocid",
+    ]);
     expect(lineas[3]).toBe(
-      '31219187,ocds-xqjsxa-31219187,"COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6"" 60 HP 3F 460V, PARA EL POZO MECANICO",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00',
+      '31219187,NOG,ocds-xqjsxa-31219187,"COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6"" 60 HP 3F 460V, PARA EL POZO MECANICO",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00',
     );
     expect(lineas.at(-1)).toBe("");
   });
@@ -190,15 +198,15 @@ describe("CSV", () => {
     );
     const filas = csv.slice(1).split("\r\n").slice(3);
     expect(filas[0]).toBe(
-      `31219187,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00`,
+      `31219187,NOG,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00`,
     );
     expect(filas[1]).toBe(
-      "31219187,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+      "31219187,NOG,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
     );
     // El título se recorta (limpiarTitulo); estado y unidad conservan el
     // carácter y llevan apóstrofo.
     expect(filas[2]).toBe(
-      "31219187,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\",2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+      "31219187,NOG,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\",2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
     );
   });
 
@@ -207,9 +215,22 @@ describe("CSV", () => {
       [{ ...fila, titulo: "INSULINA 100 U/ML VIAL <br />10 ML" }],
       { corte: "hoy", filtros: "ninguno", total: 1 },
     );
-    expect(csv.split("\r\n")[3]?.split(",")[2]).toBe(
+    expect(csv.split("\r\n")[3]?.split(",")[3]).toBe(
       "INSULINA 100 U/ML VIAL 10 ML",
     );
+  });
+
+  it("una hora que termina en punto no lo repite; un NPG se rotula NPG", () => {
+    const csv = aCsv([{ ...fila, tipoNumero: "NPG" }], {
+      corte: "24 de noviembre de 2026 a las 3:20 a. m.",
+      filtros: "ninguno",
+      total: 1,
+    });
+    const lineas = csv.slice(1).split("\r\n");
+    expect(lineas[0]).toBe(
+      "# Radar Guatecompras. Datos al 24 de noviembre de 2026 a las 3:20 a. m. Fuente: datos abiertos OCDS de Guatecompras.",
+    );
+    expect(lineas[3]?.startsWith("31219187,NPG,")).toBe(true);
   });
 
   it("si se corta, lo dice en la primera línea", () => {
