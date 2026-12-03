@@ -542,3 +542,23 @@
     max-width: 52ch;
   }
 }
+
+/* Descargar CSV: menú de dos formatos (<details>) */
+.exp .dl > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.exp .dl > summary::-webkit-details-marker {
+  display: none;
+}
+.exp .dl-m {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 8px;
+}
+.exp .dl-m .btn {
+  font-weight: 500;
+  white-space: normal;
+}

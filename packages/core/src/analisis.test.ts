@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import {
   aCsv,
+  leerFormatoCsv,
+  nitSinPrefijo,
   agruparPor,
   consultaAnalisis,
   histogramaDias,
@@ -145,6 +147,41 @@ describe("sugerencias", () => {
   });
 });
 
+// Entidad … Adjudicado, después de Unidad.
+const RESTO =
+  ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00';
+const LINEA_1 =
+  "Fuente: datos abiertos OCDS de Guatecompras. Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido. Días en evaluación queda vacío cuando no hay cierre deducido. Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN). Radar no lee documentos PDF (bases, actas, facturas).";
+
+describe("NIT del proveedor", () => {
+  it("quita solo el prefijo GT-NIT-: conserva la K y el cero inicial", () => {
+    expect(nitSinPrefijo("GT-NIT-620015K")).toBe("620015K");
+    expect(nitSinPrefijo("GT-NIT-0123")).toBe("0123");
+    expect(nitSinPrefijo("GT-GCID-77")).toBe("GT-GCID-77");
+    expect(nitSinPrefijo(null)).toBeNull();
+  });
+});
+
+describe("formato del CSV", () => {
+  it("por proceso si no se dice; adjudicacion; otro valor da error legible", () => {
+    expect(leerFormatoCsv(new URLSearchParams())).toEqual({
+      ok: true,
+      por: "proceso",
+    });
+    expect(leerFormatoCsv(new URLSearchParams("por=adjudicacion"))).toEqual({
+      ok: true,
+      por: "adjudicacion",
+    });
+    expect(leerFormatoCsv(new URLSearchParams("por=otra-cosa"))).toEqual({
+      ok: false,
+      error: "por debe ser proceso o adjudicacion",
+    });
+    expect(
+      leerFormatoCsv(new URLSearchParams("por=proceso&por=proceso")).ok,
+    ).toBe(false);
+  });
+});
+
 describe("CSV", () => {
   const fila = {
     nog: "31219187",
@@ -154,11 +191,19 @@ describe("CSV", () => {
       'COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6" 60 HP 3F 460V, PARA EL POZO MECANICO',
     estado: "Adjudicado",
     unidad: "MUNICIPALIDAD",
+    entidad: "MUNI",
+    departamento: "Quiché",
+    modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+    codigoIgss: null,
+    publicado: "2026-11-02T15:00:00.000Z",
     cierre: "2026-11-05T14:01:00.000Z",
     adjudicacion: "2026-11-16T16:00:00.000Z",
+    proveedores: [
+      { id: "GT-NIT-620015K", nombre: "PROVEEDOR UNO" },
+      { id: "GT-NIT-0123", nombre: "PROVEEDOR DOS, S.A." },
+    ],
     diasEvaluacion: 11,
     ofertas: 2,
-    ofertasGtq: 2,
     ofertaMinGtq: "1000.00",
     ofertaMaxGtq: "2000.50",
     montoGtq: "1000.00",
@@ -173,7 +218,7 @@ describe("CSV", () => {
     expect(csv.startsWith("﻿")).toBe(true);
     const lineas = csv.slice(1).split("\r\n");
     expect(lineas[0]).toBe(
-      "# Radar Guatecompras. Datos al 24 de noviembre de 2026. Fuente: datos abiertos OCDS de Guatecompras.",
+      `"# Radar Guatecompras. Datos al 24 de noviembre de 2026. ${LINEA_1}"`,
     );
     expect(lineas[1]).toBe('"# Filtros: Unidad = Hospital, General"');
     expect(lineas[2]?.split(",").slice(0, 3)).toEqual([
@@ -182,7 +227,8 @@ describe("CSV", () => {
       "ocid",
     ]);
     expect(lineas[3]).toBe(
-      '31219187,NOG,ocds-xqjsxa-31219187,"COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6"" 60 HP 3F 460V, PARA EL POZO MECANICO",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00',
+      '31219187,NOG,ocds-xqjsxa-31219187,"COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6"" 60 HP 3F 460V, PARA EL POZO MECANICO",Adjudicado,MUNICIPALIDAD' +
+        RESTO,
     );
     expect(lineas.at(-1)).toBe("");
   });
@@ -198,15 +244,15 @@ describe("CSV", () => {
     );
     const filas = csv.slice(1).split("\r\n").slice(3);
     expect(filas[0]).toBe(
-      `31219187,NOG,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00`,
+      `31219187,NOG,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD${RESTO}`,
     );
     expect(filas[1]).toBe(
-      "31219187,NOG,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+      `31219187,NOG,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad${RESTO}`,
     );
     // El título se recorta (limpiarTitulo); estado y unidad conservan el
     // carácter y llevan apóstrofo.
     expect(filas[2]).toBe(
-      "31219187,NOG,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\",2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+      "31219187,NOG,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\"" + RESTO,
     );
   });
 
@@ -228,7 +274,7 @@ describe("CSV", () => {
     });
     const lineas = csv.slice(1).split("\r\n");
     expect(lineas[0]).toBe(
-      "# Radar Guatecompras. Datos al 24 de noviembre de 2026 a las 3:20 a. m. Fuente: datos abiertos OCDS de Guatecompras.",
+      `"# Radar Guatecompras. Datos al 24 de noviembre de 2026 a las 3:20 a. m. ${LINEA_1}"`,
     );
     expect(lineas[3]?.startsWith("31219187,NPG,")).toBe(true);
   });
@@ -480,6 +526,31 @@ describe.skipIf(databaseUrl === undefined)(
       expect(opciones.rubros).toContain("Salud e insumos hospitalarios");
       // En caché: la segunda vez no va a la base.
       expect(await opcionesAnalisis({} as Pool)).toBe(opciones);
+    });
+
+    it("el ejemplo de la ayuda (OR) da la unión de las búsquedas sueltas", async () => {
+      const nogs = async (q: string) =>
+        new Set(
+          (
+            await procesosAnalisis(
+              pool,
+              filtros(`q=${encodeURIComponent(q)}`),
+              1000,
+            )
+          ).filas.map((f) => f.nog),
+        );
+      const union = async (palabras: string[]) =>
+        new Set((await Promise.all(palabras.map(nogs))).flatMap((s) => [...s]));
+      // El ejemplo de Explorar. En el fixture solo «jeringas» tiene procesos.
+      const ejemplo = await union(["guantes", "mascarillas", "jeringas"]);
+      expect(ejemplo.size).toBeGreaterThan(0);
+      expect(await nogs("guantes OR mascarillas OR jeringas")).toEqual(ejemplo);
+      // Con palabras que sí traen varios procesos cada una.
+      const varias = await union(["mantenimiento", "combustible", "servicio"]);
+      expect(varias.size).toBe(4); // 3 + 2 + 1, con procesos en común
+      expect(await nogs("mantenimiento OR combustible OR servicio")).toEqual(
+        varias,
+      );
     });
   },
 );

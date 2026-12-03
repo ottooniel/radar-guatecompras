@@ -109,14 +109,21 @@ El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: est
 
 ### CSV de Análisis
 
-`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
+`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y `por`, el formato: `proceso` (lo de siempre si falta) o `adjudicacion`. Otro valor responde 400 con el error. Es el menú «Descargar CSV» de Explorar: «Una fila por proceso» y «Una fila por proveedor adjudicado».
 
-- UTF-8 con BOM (Excel lo abre sin caracteres rotos), separador coma, fin de línea CRLF. Las celdas con coma, comillas o salto de línea van entre comillas dobles.
-- Línea 1: `# Radar Guatecompras. Datos al <fecha de la última carga>. Fuente: datos abiertos OCDS de Guatecompras.` Si la consulta pasa de 10,000 procesos, la misma línea dice cuántos se incluyeron y cuántos hay.
+Los dos formatos:
+
+- UTF-8 con BOM (Excel lo abre sin caracteres rotos), separador coma, fin de línea CRLF. Las celdas con coma, comillas o salto de línea van entre comillas dobles. Un texto que empieza con `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante, para que Excel no lo tome como fórmula.
+- Línea 1 (entre comillas, porque trae comas): `# Radar Guatecompras. Datos al <fecha de la última carga>. Fuente: datos abiertos OCDS de Guatecompras.`, el universo y dos aclaraciones: «Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN).» y «Radar no lee documentos PDF (bases, actas, facturas).». Si la consulta pasa de 10,000 procesos, la misma línea dice cuántos se incluyeron y cuántos hay.
 - Línea 2: `# Filtros: clave=valor; …`, con los valores tal como van en la URL (por ejemplo `entidad=2342855`), o `ninguno`. Con esas dos líneas el reporte se puede repetir.
-- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `Número` (el NOG o el NPG), `Tipo` (`NOG` o `NPG`), `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
+- Línea 3: encabezado. Fechas `AAAA-MM-DD HH:MM`, hora de Guatemala. Montos con centavos y punto decimal. Un dato que el proceso no publica queda vacío.
+- Universo: todos los procesos adjudicados que cumplen los filtros (sin contar adjudicaciones `Inhabilitado`), tengan o no cierre de ofertas deducido. Es más amplio que el de las cifras de la pantalla, que solo usan los que tienen cierre deducido: con un mes, 1,382 de 15,748 adjudicados no lo tienen (todos los del artículo 54, los casos de excepción, los arrendamientos…). Las compras de baja cuantía y otras publicaciones sin concurso (NPG) no vienen en los archivos de datos abiertos.
 
-Entran solo procesos adjudicados (sin contar adjudicaciones inhabilitadas) con cierre de ofertas deducido, igual que las cifras de la pantalla.
+**Por proceso** (`?por=proceso`): una fila por proceso, del cierre más reciente al más antiguo (los que no tienen cierre deducido, al final). Columnas: `Número` (el NOG o el NPG), `Tipo` (`NOG` o `NPG`), `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Entidad`, `Departamento`, `Modalidad`, `Código IGSS`, `Publicado`, `Cierre de ofertas (deducido)`, `Adjudicación` (la primera), `NIT del proveedor`, `Proveedor`, `Días en evaluación` (vacío sin cierre deducido), `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (suma de las adjudicaciones vigentes). Si un NOG tiene varios proveedores, `NIT del proveedor` y `Proveedor` los separan con `|`, en el mismo orden.
+
+**Por adjudicación** (`?por=adjudicacion`): una fila por proceso y proveedor adjudicado, para tablas dinámicas por proveedor. Columnas: `NOG`, `Tipo`, `Publicado`, `Adjudicación` (la de ese proveedor), `Entidad`, `Unidad`, `Departamento`, `Modalidad`, `Código IGSS`, `Qué se compró`, `NIT del proveedor`, `Proveedor`, `Monto de esta adjudicación (GTQ)`. La suma del monto por NOG es el `Adjudicado (GTQ)` del CSV por proceso. El tope de 10,000 cuenta procesos, no filas.
+
+**NIT del proveedor**: sin el prefijo `GT-NIT-` del OCDS, tal como lo escribe la SAT, con su dígito verificador (puede ser `K`) y sus ceros iniciales. Un proveedor sin NIT conserva el identificador del OCDS (por ejemplo `GT-GCID-…`). Excel convierte a número un NIT sin letra y le quita los ceros iniciales. Para conservarlos, en vez de abrir el archivo con doble clic: Datos → Desde texto/CSV → Transformar datos, y en la columna `NIT del proveedor` cambia el tipo a Texto (en Google Sheets: Archivo → Importar, sin «Convertir texto en números»). La tabla dinámica agrupa igual con o sin ese paso, salvo los NIT con cero inicial.
 
 ### Pruebas de navegador (e2e)
 

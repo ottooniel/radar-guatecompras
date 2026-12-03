@@ -163,3 +163,51 @@ test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", as
   await expect(boton).toBeFocused();
   await expect(boton).toHaveAttribute("aria-expanded", "false");
 });
+
+test("el menú de descarga funciona con teclado y no desborda", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const menu = page.locator("summary", { hasText: "Descargar CSV" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  const porProceso = page.getByRole("link", { name: "Una fila por proceso" });
+  const porProveedor = page.getByRole("link", {
+    name: "Una fila por proveedor adjudicado",
+  });
+  await expect(porProveedor).toBeVisible();
+  await sinDesplazamiento(page);
+  await page.keyboard.press("Tab");
+  await expect(porProceso).toBeFocused();
+  await expect(porProceso).toHaveCSS("outline-width", "3px");
+  await page.keyboard.press("Tab");
+  await expect(porProveedor).toBeFocused();
+  for (const enlace of [menu, porProceso, porProveedor]) {
+    expect((await enlace.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(porProveedor).toHaveAttribute(
+    "href",
+    "/analisis/csv?por=adjudicacion",
+  );
+  const descarga = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  expect((await descarga).suggestedFilename()).toMatch(
+    /^radar-adjudicaciones-\d{4}-\d{2}-\d{2}\.csv$/,
+  );
+});
+
+test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
+  page,
+}) => {
+  await page.goto("/analisis?entidad=2342855");
+  await page
+    .getByRole("link", { name: "guantes OR mascarillas OR jeringas" })
+    .click();
+  await expect(page).toHaveURL(
+    /[?&]q=guantes\+OR\+mascarillas\+OR\+jeringas(&|$)/,
+  );
+  await expect(page).toHaveURL(/entidad=2342855/);
+  await expect(page.getByLabel("Tu pregunta")).toHaveValue(
+    "guantes OR mascarillas OR jeringas",
+  );
+});

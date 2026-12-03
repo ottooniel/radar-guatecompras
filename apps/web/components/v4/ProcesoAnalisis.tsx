@@ -158,9 +158,14 @@ export function ProcesoAnalisis({
                 {adjudicado ? "Monto no publicado" : "Sin adjudicación"}
               </span>
             ) : (
-              <span className="t-fig m-monto">
-                {exacto(proceso.montoAdjudicadoGtq)}
-              </span>
+              <>
+                <span className="t-fig m-monto">
+                  {exacto(proceso.montoAdjudicadoGtq)}
+                </span>
+                <span className="t-sm mut">
+                  Publicado en Guatecompras; no confirma pago.
+                </span>
+              </>
             )}
             {adjudicado && (
               <span className="t-sm mut">

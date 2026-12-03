@@ -372,7 +372,10 @@ export function PestanasAnalisis({
   );
 }
 
-/** Descargar CSV, Guardar búsqueda y Copiar enlace. */
+/**
+ * Descargar CSV (menú de dos formatos), Guardar búsqueda y Copiar enlace. El
+ * menú es <details>: abre con Enter o Espacio y funciona sin JavaScript.
+ */
 export function Acciones({
   csv,
   consulta,
@@ -396,10 +399,24 @@ export function Acciones({
   }, [copiado]);
   return (
     <div className="bt">
-      <a className="btn btn-sec" href={csv} download>
-        <Icono nombre="download" />
-        Descargar CSV
-      </a>
+      <details className="dl">
+        <summary className="btn btn-sec">
+          <Icono nombre="download" />
+          Descargar CSV
+        </summary>
+        <div className="dl-m">
+          <a className="btn btn-sec" href={csv} download>
+            Una fila por proceso
+          </a>
+          <a
+            className="btn btn-sec"
+            href={`${csv}${csv.includes("?") ? "&" : "?"}por=adjudicacion`}
+            download
+          >
+            Una fila por proveedor adjudicado
+          </a>
+        </div>
+      </details>
       <button
         type="button"
         className="btn btn-sec"
