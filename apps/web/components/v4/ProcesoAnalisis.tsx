@@ -4,10 +4,7 @@ import {
   formatoMontoRedondeado,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
-import {
-  esModalidadAbierta,
-  publicadaReciente,
-} from "@radar-guatecompras/core/modalidades";
+import { esCompraAbierta } from "@radar-guatecompras/core/modalidades";
 import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
@@ -42,11 +39,7 @@ export function ProcesoAnalisis({
   ahora: Date;
 }) {
   const { ficha, ofertas, parecidos, lotes, mismoProducto } = proceso;
-  const abierta =
-    ficha.estado === "Vigente" &&
-    ficha.tipoNumero === "NOG" &&
-    esModalidadAbierta(ficha.modalidad) &&
-    publicadaReciente(ficha.fechaPublicacion, ahora);
+  const abierta = esCompraAbierta(ficha, ahora);
   const masProductos =
     mismoProducto === null
       ? 0
@@ -92,7 +85,10 @@ export function ProcesoAnalisis({
             unidad: comprador.unidadNombre,
             departamento: comprador.departamento,
           })}{" "}
-          · <b className="num">NOG&nbsp;{ficha.nog}</b>
+          ·{" "}
+          <b className="num">
+            {numeroDe(ficha.tipoNumero)}&nbsp;{ficha.nog}
+          </b>
         </p>
         <div className="acts">
           <a
@@ -150,21 +146,7 @@ export function ProcesoAnalisis({
           </div>
           <div className="kpi">
             <span className="t-lbl">Rango de ofertas</span>
-            {ficha.ofertaMinGtq === null || ficha.ofertaMaxGtq === null ? (
-              <span className="sin">Sin ofertas en quetzales</span>
-            ) : ficha.ofertaMinGtq === ficha.ofertaMaxGtq ? (
-              <>
-                <span className="t-fig rng">{redondo(ficha.ofertaMinGtq)}</span>
-                <span className="t-sm mut">una sola oferta en quetzales</span>
-              </>
-            ) : (
-              <>
-                <span className="t-fig rng">
-                  {redondo(ficha.ofertaMinGtq)} a {redondo(ficha.ofertaMaxGtq)}
-                </span>
-                <span className="t-sm mut">de la más baja a la más alta</span>
-              </>
-            )}
+            <Rango ofertas={enGtq} />
           </div>
           <div className="kpi">
             <span className="t-lbl">Monto adjudicado</span>
@@ -183,7 +165,9 @@ export function ProcesoAnalisis({
                   ? `Este proceso tiene ${new Set(proceso.adjudicaciones.map((a, i) => a.id ?? i)).size} adjudicaciones; la posición por precio no aplica.`
                   : ganadora?.posicion != null
                     ? `${ganadora.posicion}.ª de ${enGtq.length} ${enGtq.length === 1 ? "oferta" : "ofertas"} por precio`
-                    : "El adjudicatario no aparece entre las ofertas publicadas."}
+                    : adjudicadaEnOtraMoneda(ofertas)
+                      ? "La adjudicada está en otra moneda, fuera del rango en quetzales."
+                      : "El adjudicatario no aparece entre las ofertas publicadas."}
               </span>
             )}
           </div>
@@ -370,6 +354,60 @@ export function ProcesoAnalisis({
   );
 }
 
+/** «NOG» o «NPG», según el número del proceso. */
+function numeroDe(tipo: string | null): string {
+  return tipo === "NPG" ? "NPG" : "NOG";
+}
+
+function adjudicadaEnOtraMoneda(ofertas: OfertaProceso[]): boolean {
+  return ofertas.some(
+    (o) =>
+      o.resultado === "Adjudicada" && o.montoGtq === null && o.moneda !== "GTQ",
+  );
+}
+
+/**
+ * Rango de ofertas en quetzales. «Una sola» se decide por cuántas ofertas hay
+ * en quetzales, no porque la mínima y la máxima coincidan.
+ */
+function Rango({
+  ofertas,
+}: {
+  ofertas: (OfertaProceso & { montoGtq: string })[];
+}) {
+  const primera = ofertas[0]?.montoGtq;
+  const ultima = ofertas.at(-1)?.montoGtq;
+  if (primera === undefined || ultima === undefined) {
+    return <span className="sin">Sin ofertas en quetzales</span>;
+  }
+  if (ofertas.length === 1) {
+    return (
+      <>
+        <span className="t-fig rng">{redondo(primera)}</span>
+        <span className="t-sm mut">una sola oferta en quetzales</span>
+      </>
+    );
+  }
+  if (redondo(primera) === redondo(ultima)) {
+    return (
+      <>
+        <span className="t-fig rng">{redondo(primera)}</span>
+        <span className="t-sm mut">
+          todas por {redondo(primera)} ({ofertas.length} ofertas en quetzales)
+        </span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="t-fig rng">
+        {redondo(primera)} a {redondo(ultima)}
+      </span>
+      <span className="t-sm mut">de la más baja a la más alta</span>
+    </>
+  );
+}
+
 function comparar(mediana: number | null | undefined): string {
   return mediana === null || mediana === undefined
     ? "Sin datos suficientes"
@@ -530,16 +568,21 @@ function resumenOfertas(
   const cuantas =
     enGtq.length === 1
       ? `1 oferta en quetzales, de ${redondo(primera)}.`
-      : `${enGtq.length} ofertas en quetzales entre ${redondo(primera)} y ${redondo(ultima)}.`;
+      : redondo(primera) === redondo(ultima)
+        ? `${enGtq.length} ofertas en quetzales, todas por ${redondo(primera)}.`
+        : `${enGtq.length} ofertas en quetzales entre ${redondo(primera)} y ${redondo(ultima)}.`;
   if (proceso.lotes) {
     return `${cuantas} Este proceso tiene varias adjudicaciones; la posición por precio no aplica.`;
   }
   if (ganadora?.montoGtq != null && ganadora.posicion !== null) {
     return `${cuantas} La adjudicada, ${redondo(ganadora.montoGtq)}, es la ${ganadora.posicion}.ª por precio.`;
   }
-  return proceso.adjudicaciones.length > 0
-    ? `${cuantas} El adjudicatario no aparece entre estas ofertas.`
-    : `${cuantas} Sin adjudicación.`;
+  if (proceso.adjudicaciones.length === 0) {
+    return `${cuantas} Sin adjudicación.`;
+  }
+  return adjudicadaEnOtraMoneda(proceso.ofertas)
+    ? `${cuantas} La adjudicada está en otra moneda, fuera del rango en quetzales.`
+    : `${cuantas} El adjudicatario no aparece entre estas ofertas.`;
 }
 
 /** Gráfica de puntos por monto (`.puntos`: `.strip` ya es otra cosa en v4). */

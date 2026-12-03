@@ -311,6 +311,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0005_portada_idx.sql",
       "0006_comprador_modalidad_idx.sql",
       "0007_analisis_proceso.sql",
+      "0008_analisis_explorar.sql",
     ]);
   });
 

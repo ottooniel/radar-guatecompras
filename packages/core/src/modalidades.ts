@@ -50,3 +50,25 @@ export function publicadaReciente(
     ahora.getTime() - DIAS_PUBLICACION_ABIERTA * DIA_MS
   );
 }
+
+/**
+ * Compra abierta: lo mismo que pide la bandeja (`buscarAbiertas`), sin ir a la
+ * base. Vigente, NOG (nunca NPG), de modalidad con plazo de ofertas y
+ * publicada en los últimos DIAS_PUBLICACION_ABIERTA días.
+ */
+export function esCompraAbierta(
+  ficha: {
+    estado: string | null;
+    tipoNumero: string | null;
+    modalidad: string | null;
+    fechaPublicacion: string | null;
+  },
+  ahora: Date,
+): boolean {
+  return (
+    ficha.estado === "Vigente" &&
+    ficha.tipoNumero === "NOG" &&
+    esModalidadAbierta(ficha.modalidad) &&
+    publicadaReciente(ficha.fechaPublicacion, ahora)
+  );
+}

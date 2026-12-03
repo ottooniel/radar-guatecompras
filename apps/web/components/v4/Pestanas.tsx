@@ -20,7 +20,7 @@ const TEXTOS: Record<VistaBandeja, { texto: string; extra: string }> = {
 };
 
 /** Flechas, Inicio y Fin entre pestañas (patrón de pestañas de ARIA). */
-function alTeclear(evento: KeyboardEvent<HTMLAnchorElement>): void {
+export function alTeclear(evento: KeyboardEvent<HTMLAnchorElement>): void {
   if (evento.key === " ") {
     evento.preventDefault();
     evento.currentTarget.click();

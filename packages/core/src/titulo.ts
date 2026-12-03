@@ -38,12 +38,23 @@ const DEPARTAMENTO_POR_PLANO = new Map(
   DEPARTAMENTOS.map((nombre) => [planoDe(nombre), nombre]),
 );
 
+/**
+ * Quita los «<br />» que traen algunos títulos del HTML de Guatecompras y
+ * junta los espacios. No cambia mayúsculas.
+ */
+export function limpiarTitulo(texto: string): string {
+  return texto
+    .replace(/<br\s*\/?>/gi, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 /** Pasa un título en mayúsculas a oración, con lugares e instituciones. */
 export function aTitulo(texto: string | null | undefined): string {
   if (texto === null || texto === undefined) {
     return "";
   }
-  const limpio = texto.trim().replace(/\s+/g, " ");
+  const limpio = limpiarTitulo(texto);
   if (limpio === "") {
     return "";
   }

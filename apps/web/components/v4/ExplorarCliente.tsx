@@ -1,0 +1,443 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
+import { Icono } from "./iconos";
+import { alTeclear } from "./Pestanas";
+
+/**
+ * «Tu pregunta»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
+ * formulario GET: sin JavaScript también funciona con el botón. `ocultos`
+ * conserva los filtros que no son la pregunta.
+ */
+export function Pregunta({
+  q,
+  ocultos,
+}: {
+  q: string;
+  ocultos: [string, string][];
+}) {
+  const formulario = useRef<HTMLFormElement>(null);
+  return (
+    <form className="ask" action="/analisis" ref={formulario}>
+      <label className="sr" htmlFor="q">
+        Tu pregunta
+      </label>
+      <textarea
+        className="in qa"
+        id="q"
+        name="q"
+        rows={1}
+        maxLength={200}
+        defaultValue={q}
+        aria-describedby="q-h q-n"
+        onKeyDown={(evento) => {
+          if (evento.key === "Enter" && !evento.shiftKey) {
+            evento.preventDefault();
+            formulario.current?.requestSubmit();
+          }
+        }}
+      />
+      <span className="sr" id="q-h">
+        Enter analiza. Mayúsculas más Enter agrega un salto de línea.
+      </span>
+      {ocultos.map(([nombre, valor]) => (
+        <input key={nombre} type="hidden" name={nombre} value={valor} />
+      ))}
+      <button type="submit" className="btn btn-pri">
+        <Icono nombre="search" />
+        Analizar
+      </button>
+    </form>
+  );
+}
+
+export type CampoFiltro =
+  | "entidad"
+  | "unidad"
+  | "proveedor"
+  | "modalidad"
+  | "rubro"
+  | "departamento"
+  | "codigo_igss"
+  | "desde"
+  | "hasta";
+
+export interface OpcionLista {
+  valor: string;
+  nombre: string;
+}
+
+const CAMPOS: { campo: CampoFiltro; texto: string; ejemplo?: string }[] = [
+  { campo: "entidad", texto: "Entidad", ejemplo: "Por ejemplo: IGSS" },
+  { campo: "unidad", texto: "Unidad", ejemplo: "Por ejemplo: Policlínica" },
+  { campo: "proveedor", texto: "Proveedor", ejemplo: "Nombre o NIT" },
+  { campo: "codigo_igss", texto: "Producto (código IGSS)", ejemplo: "10403" },
+  { campo: "modalidad", texto: "Modalidad" },
+  { campo: "rubro", texto: "Rubro" },
+  { campo: "departamento", texto: "Departamento" },
+  { campo: "desde", texto: "Publicado desde (mes)" },
+  { campo: "hasta", texto: "Publicado hasta (mes)" },
+];
+
+const CON_SUGERENCIAS = new Set<CampoFiltro>([
+  "entidad",
+  "unidad",
+  "proveedor",
+]);
+
+/** Texto de una sugerencia en la lista: nombre y clave, para distinguirlas. */
+const rotulo = (o: OpcionLista) => `${o.nombre} (${o.valor})`;
+
+/**
+ * «+ Filtro»: Filtrar por / Valor / Agregar. Entidad, unidad y proveedor se
+ * eligen de sugerencias de la base; un valor que no está en ellas da error en
+ * el campo (aria-invalid y mensaje enlazado), nunca un filtro que no filtra.
+ */
+export function AgregarFiltro({
+  consulta,
+  listas,
+}: {
+  /** Consulta actual, sin página ni tramo. */
+  consulta: string;
+  listas: Record<
+    "modalidad" | "rubro" | "departamento" | "meses",
+    OpcionLista[]
+  >;
+}) {
+  const router = useRouter();
+  const id = useId();
+  const [abierto, setAbierto] = useState(false);
+  const [campo, setCampo] = useState<CampoFiltro>("unidad");
+  const [valor, setValor] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sugerencias, setSugerencias] = useState<OpcionLista[]>([]);
+  const campoValor = useRef<HTMLInputElement & HTMLSelectElement>(null);
+
+  const conSugerencias = CON_SUGERENCIAS.has(campo);
+  const lista =
+    campo === "desde" || campo === "hasta"
+      ? listas.meses
+      : campo === "modalidad" || campo === "rubro" || campo === "departamento"
+        ? listas[campo]
+        : null;
+
+  useEffect(() => {
+    if (!conSugerencias || valor.trim().length < 2) {
+      return;
+    }
+    const control = new AbortController();
+    const espera = setTimeout(() => {
+      fetch(
+        `/analisis/sugerencias?${new URLSearchParams({ campo, q: valor.trim() }).toString()}`,
+        { signal: control.signal },
+      )
+        .then((r) => (r.ok ? (r.json() as Promise<OpcionLista[]>) : []))
+        .then(setSugerencias, () => undefined);
+    }, 200);
+    return () => {
+      clearTimeout(espera);
+      control.abort();
+    };
+  }, [campo, valor, conSugerencias]);
+
+  function agregar(evento: FormEvent) {
+    evento.preventDefault();
+    const texto = valor.trim();
+    let elegido: string | null = null;
+    if (texto === "") {
+      setError("Escribe o elige un valor.");
+    } else if (conSugerencias) {
+      const plano = texto.toLocaleLowerCase("es");
+      const hallada = sugerencias.find(
+        (o) =>
+          rotulo(o).toLocaleLowerCase("es") === plano ||
+          o.valor.toLocaleLowerCase("es") === plano ||
+          o.nombre.toLocaleLowerCase("es") === plano,
+      );
+      if (hallada === undefined) {
+        setError(
+          `Elige ${campo === "proveedor" ? "un proveedor" : campo === "entidad" ? "una entidad" : "una unidad"} de las sugerencias: escribe parte del nombre y selecciónalo.`,
+        );
+      } else {
+        elegido = hallada.valor;
+      }
+    } else if (campo === "codigo_igss" && !/^\d{1,7}$/.test(texto)) {
+      setError("El código IGSS va en números, como 10403.");
+    } else {
+      elegido = texto;
+    }
+    if (elegido === null) {
+      campoValor.current?.focus();
+      return;
+    }
+    const search = new URLSearchParams(consulta);
+    search.set(campo, elegido);
+    search.delete("pagina");
+    setAbierto(false);
+    setValor("");
+    setError(null);
+    router.push(`/analisis?${search.toString()}`, { scroll: false });
+  }
+
+  const actual = CAMPOS.find((c) => c.campo === campo);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-gh"
+        aria-expanded={abierto}
+        aria-controls={`${id}-f`}
+        onClick={() => setAbierto(!abierto)}
+      >
+        <Icono nombre="plus" />
+        Filtro
+      </button>
+      {abierto && (
+        <form className="addf" id={`${id}-f`} onSubmit={agregar} noValidate>
+          <label>
+            <span className="t-sm mut">Filtrar por</span>
+            <select
+              className="in"
+              value={campo}
+              onChange={(e) => {
+                setCampo(e.target.value as CampoFiltro);
+                setValor("");
+                setError(null);
+                setSugerencias([]);
+              }}
+            >
+              {CAMPOS.map((c) => (
+                <option key={c.campo} value={c.campo}>
+                  {c.texto}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="t-sm mut">Valor</span>
+            {lista !== null ? (
+              <select
+                className="in"
+                ref={campoValor}
+                value={valor}
+                aria-invalid={error !== null}
+                aria-describedby={error === null ? undefined : `${id}-e`}
+                onChange={(e) => {
+                  setValor(e.target.value);
+                  setError(null);
+                }}
+              >
+                <option value="">Elige una opción</option>
+                {lista.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.nombre}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="in"
+                ref={campoValor}
+                value={valor}
+                list={conSugerencias ? `${id}-l` : undefined}
+                inputMode={campo === "codigo_igss" ? "numeric" : undefined}
+                autoComplete="off"
+                maxLength={120}
+                placeholder={actual?.ejemplo}
+                aria-invalid={error !== null}
+                aria-describedby={error === null ? undefined : `${id}-e`}
+                onChange={(e) => {
+                  setValor(e.target.value);
+                  setError(null);
+                }}
+              />
+            )}
+            {conSugerencias && (
+              <datalist id={`${id}-l`}>
+                {sugerencias.map((o) => (
+                  <option key={o.valor} value={rotulo(o)} />
+                ))}
+              </datalist>
+            )}
+          </label>
+          <button type="submit" className="btn btn-sec">
+            Agregar
+          </button>
+          {error !== null && (
+            <p className="err" id={`${id}-e`} role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </>
+  );
+}
+
+export interface Barra {
+  href: string;
+  seleccionada: boolean;
+  mediana: boolean;
+  etiqueta: string;
+  n: number;
+  /** Alto relativo, de 0 a 1. */
+  v: number;
+  aria: string;
+}
+
+/** Barras del histograma como botones: tocar una filtra la tabla (URL). */
+export function Histograma({ barras }: { barras: Barra[] }) {
+  const router = useRouter();
+  const conSeleccion = barras.some((b) => b.seleccionada);
+  return (
+    <div
+      className={conSeleccion ? "hist has-sel" : "hist"}
+      role="group"
+      aria-label="Procesos por días en evaluación"
+    >
+      {barras.map((b) => (
+        <button
+          key={b.etiqueta}
+          type="button"
+          className={b.mediana ? "hb med" : "hb"}
+          style={{ "--v": b.v.toFixed(3) } as React.CSSProperties}
+          aria-pressed={b.seleccionada}
+          aria-label={b.aria}
+          onClick={() => router.push(b.href, { scroll: false })}
+        >
+          <span className="hv num">
+            <span className="md">{b.mediana ? "mediana" : ""}</span>
+            {b.n.toLocaleString("en-US")}
+          </span>
+          <span className="bar">
+            <i />
+          </span>
+          <span className="hl">
+            {b.etiqueta}
+            <span className="hl-m">{b.mediana ? " · mediana" : ""}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export interface PestanaAnalisis {
+  id: string;
+  href: string;
+  corta: string;
+  larga: string;
+  n: number;
+  activa: boolean;
+}
+
+/** Pestañas como enlaces: flechas, Inicio y Fin (patrón de ARIA). */
+export function PestanasAnalisis({
+  pestanas,
+}: {
+  pestanas: PestanaAnalisis[];
+}) {
+  return (
+    <div className="tabs" role="tablist" aria-label="Agrupar resultados">
+      {pestanas.map((p) => (
+        <Link
+          key={p.id}
+          id={`pestana-${p.id}`}
+          className="tab"
+          role="tab"
+          href={p.href}
+          scroll={false}
+          prefetch={false}
+          aria-selected={p.activa}
+          aria-controls="panel-analisis"
+          tabIndex={p.activa ? 0 : -1}
+          onKeyDown={alTeclear as (e: KeyboardEvent<HTMLAnchorElement>) => void}
+        >
+          <span className="tl-s">{p.corta}</span>
+          <span className="tl-w">{p.larga}</span>
+          <span className="n">{p.n.toLocaleString("en-US")}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Descargar CSV, Guardar búsqueda y Copiar enlace. */
+export function Acciones({
+  csv,
+  consulta,
+  titulo,
+  corte,
+}: {
+  csv: string;
+  consulta: string;
+  titulo: string;
+  corte: string | null;
+}) {
+  const guardada =
+    useBusquedas()?.some((b) => b.consulta === consulta) ?? false;
+  const [copiado, setCopiado] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (copiado === null) {
+      return;
+    }
+    const espera = setTimeout(() => setCopiado(null), 2200);
+    return () => clearTimeout(espera);
+  }, [copiado]);
+  return (
+    <div className="bt">
+      <a className="btn btn-sec" href={csv} download>
+        <Icono nombre="download" />
+        Descargar CSV
+      </a>
+      <button
+        type="button"
+        className="btn btn-sec"
+        aria-pressed={guardada}
+        onClick={() =>
+          alternarBusqueda({
+            consulta,
+            titulo,
+            corte,
+            guardada: new Date().toISOString(),
+          })
+        }
+      >
+        <Icono nombre="bookmark" />
+        {guardada ? "Búsqueda guardada" : "Guardar búsqueda"}
+      </button>
+      <button
+        type="button"
+        className="btn btn-gh"
+        onClick={() => {
+          void (
+            navigator.clipboard?.writeText(window.location.href) ??
+            Promise.reject(new Error("Sin portapapeles"))
+          ).then(
+            () => setCopiado(true),
+            () => setCopiado(false),
+          );
+        }}
+      >
+        <Icono nombre="link" />
+        <span aria-live="polite">
+          {copiado === true
+            ? "Enlace copiado"
+            : copiado === false
+              ? "No se pudo copiar"
+              : "Copiar enlace"}
+        </span>
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,464 @@
+import { readFileSync } from "node:fs";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { crearBaseConFixture } from "../../../test/base-fixture";
+import {
+  aCsv,
+  agruparPor,
+  consultaAnalisis,
+  histogramaDias,
+  leerAnalisis,
+  MAX_PAGINA,
+  opcionesAnalisis,
+  procesosAnalisis,
+  resumenAnalisis,
+  sugerir,
+  TRAMOS,
+  vaciarCacheOpcionesAnalisis,
+  type FiltrosAnalisis,
+} from "./analisis";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (process.env.CI === "true" && (databaseUrl ?? "") === "") {
+  throw new Error("En CI hace falta DATABASE_URL para probar el análisis");
+}
+
+function filtros(search = ""): FiltrosAnalisis {
+  const leido = leerAnalisis(new URLSearchParams(search));
+  if (!leido.ok) {
+    throw new Error(leido.error);
+  }
+  return leido.filtros;
+}
+
+/** percentile_cont de Postgres: interpolación lineal entre vecinos. */
+function percentil(valores: number[], p: number): number {
+  const orden = [...valores].sort((a, b) => a - b);
+  const posicion = p * (orden.length - 1);
+  const abajo = Math.floor(posicion);
+  const arriba = Math.ceil(posicion);
+  const a = orden[abajo] ?? Number.NaN;
+  const b = orden[arriba] ?? Number.NaN;
+  return a + (b - a) * (posicion - abajo);
+}
+
+describe("filtros de la URL", () => {
+  it("sin parámetros: pestaña procesos, página 1, todo null", () => {
+    expect(filtros()).toEqual({
+      q: null,
+      entidad: null,
+      unidad: null,
+      modalidad: null,
+      rubro: null,
+      departamento: null,
+      proveedor: null,
+      codigoIgss: null,
+      desde: null,
+      hasta: null,
+      dias: null,
+      pestana: "procesos",
+      pagina: 1,
+    });
+  });
+
+  it("entiende los enlaces de la ficha y del detalle", () => {
+    expect(
+      filtros(
+        "unidad=6-1&rubro=Salud+e+insumos+hospitalarios&codigo_igss=10403",
+      ),
+    ).toMatchObject({
+      unidad: "6-1",
+      rubro: "Salud e insumos hospitalarios",
+      codigoIgss: "10403",
+    });
+  });
+
+  it.each([
+    ["codigo_igss=abc", "El código IGSS va en números, como 10403"],
+    ["desde=2026-13", "desde debe ser un mes en formato AAAA-MM"],
+    [
+      "desde=2026-11&hasta=2026-07",
+      "El mes desde no puede ser posterior a hasta",
+    ],
+    ["pestana=otra", "pestana debe ser procesos, unidad, proveedor o producto"],
+    ["dias=3-9", "Revisa el tramo de días"],
+    [
+      `pagina=${MAX_PAGINA + 1}`,
+      `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`,
+    ],
+    ["unidad=6-1&unidad=6-2", "El parámetro unidad va una sola vez"],
+    ["proveedor=a%20b", "Revisa el proveedor"],
+    ["q=a%00b", "Revisa La pregunta"],
+  ])("%s: error legible", (search, mensaje) => {
+    const leido = leerAnalisis(new URLSearchParams(search));
+    expect(leido.ok).toBe(false);
+    expect(leido.ok ? "" : leido.error).toContain(mensaje);
+  });
+
+  it("consultaAnalisis quita y cambia filtros sin la pestaña ni página por defecto", () => {
+    const f = filtros("unidad=6-1&rubro=Salud&pagina=3&dias=8-14");
+    expect(consultaAnalisis(f, { rubro: null, pagina: null })).toBe(
+      "unidad=6-1&dias=8-14",
+    );
+    expect(consultaAnalisis(f, { pestana: "unidad" })).toBe(
+      "unidad=6-1&rubro=Salud&dias=8-14&pestana=unidad&pagina=3",
+    );
+  });
+
+  it("tramos de una semana: 0–7, 8–14 … 64 o más", () => {
+    expect(TRAMOS.map((t) => t.clave)).toEqual([
+      "0-7",
+      "8-14",
+      "15-21",
+      "22-28",
+      "29-35",
+      "36-42",
+      "43-49",
+      "50-56",
+      "57-63",
+      "64-mas",
+    ]);
+  });
+});
+
+describe("sugerencias", () => {
+  const lista = [
+    { valor: "52-2", nombre: "HOSPITAL GENERAL DE ACCIDENTES CEIBAL" },
+    { valor: "52-17", nombre: "UNIDAD DE CONSULTA EXTERNA DE ENFERMEDADES" },
+    { valor: "6-1", nombre: "HOSPITAL ROOSEVELT" },
+  ];
+  it("sin tildes ni mayúsculas, primero las que empiezan así", () => {
+    expect(sugerir(lista, "hospital").map((o) => o.valor)).toEqual([
+      "52-2",
+      "6-1",
+    ]);
+    expect(sugerir(lista, "enfermedádes").map((o) => o.valor)).toEqual([
+      "52-17",
+    ]);
+    expect(sugerir(lista, "52-17").map((o) => o.valor)).toEqual(["52-17"]);
+    expect(sugerir(lista, "  ")).toEqual([]);
+  });
+});
+
+describe("CSV", () => {
+  const fila = {
+    nog: "31219187",
+    ocid: "ocds-xqjsxa-31219187",
+    tipoNumero: "NOG",
+    titulo:
+      'COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6" 60 HP 3F 460V, PARA EL POZO MECANICO',
+    estado: "Adjudicado",
+    unidad: "MUNICIPALIDAD",
+    cierre: "2026-11-05T14:01:00.000Z",
+    adjudicacion: "2026-11-16T16:00:00.000Z",
+    diasEvaluacion: 11,
+    ofertas: 2,
+    ofertasGtq: 2,
+    ofertaMinGtq: "1000.00",
+    ofertaMaxGtq: "2000.50",
+    montoGtq: "1000.00",
+  };
+
+  it("BOM, dos líneas de metadatos, encabezado y comillas escapadas", () => {
+    const csv = aCsv([fila], {
+      corte: "24 de noviembre de 2026",
+      filtros: "Unidad = Hospital, General",
+      total: 1,
+    });
+    expect(csv.startsWith("﻿")).toBe(true);
+    const lineas = csv.slice(1).split("\r\n");
+    expect(lineas[0]).toBe(
+      "# Radar Guatecompras. Datos al 24 de noviembre de 2026. Fuente: datos abiertos OCDS de Guatecompras.",
+    );
+    expect(lineas[1]).toBe('"# Filtros: Unidad = Hospital, General"');
+    expect(lineas[2]?.split(",")[0]).toBe("NOG");
+    expect(lineas[3]).toBe(
+      '31219187,ocds-xqjsxa-31219187,"COMPRA DIRECTA DE MOTOR SUMERGIBLE DE 6"" 60 HP 3F 460V, PARA EL POZO MECANICO",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00',
+    );
+    expect(lineas.at(-1)).toBe("");
+  });
+
+  it("texto que parece fórmula lleva apóstrofo; los números no", () => {
+    const csv = aCsv(
+      [
+        { ...fila, titulo: '=HYPERLINK("http://x","clic")' },
+        { ...fila, titulo: "-cloro", unidad: "@unidad", estado: "+Adjudicado" },
+        { ...fila, titulo: "TAB", estado: "\tVigente", unidad: "\rRETORNO" },
+      ],
+      { corte: "hoy", filtros: "ninguno", total: 3 },
+    );
+    const filas = csv.slice(1).split("\r\n").slice(3);
+    expect(filas[0]).toBe(
+      `31219187,ocds-xqjsxa-31219187,"'=HYPERLINK(""http://x"",""clic"")",Adjudicado,MUNICIPALIDAD,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00`,
+    );
+    expect(filas[1]).toBe(
+      "31219187,ocds-xqjsxa-31219187,'-cloro,'+Adjudicado,'@unidad,2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+    );
+    // El título se recorta (limpiarTitulo); estado y unidad conservan el
+    // carácter y llevan apóstrofo.
+    expect(filas[2]).toBe(
+      "31219187,ocds-xqjsxa-31219187,TAB,'\tVigente,\"'\rRETORNO\",2026-11-05 08:01,2026-11-16 10:00,11,2,1000.00,2000.50,1000.00",
+    );
+  });
+
+  it("quita los <br /> del título sin cambiar mayúsculas", () => {
+    const csv = aCsv(
+      [{ ...fila, titulo: "INSULINA 100 U/ML VIAL <br />10 ML" }],
+      { corte: "hoy", filtros: "ninguno", total: 1 },
+    );
+    expect(csv.split("\r\n")[3]?.split(",")[2]).toBe(
+      "INSULINA 100 U/ML VIAL 10 ML",
+    );
+  });
+
+  it("si se corta, lo dice en la primera línea", () => {
+    const csv = aCsv([fila], {
+      corte: "hoy",
+      filtros: "ninguno",
+      total: 12_345,
+    });
+    expect(csv.split("\r\n")[0]).toContain(
+      "Se incluyen los primeros 1 de 12,345 procesos",
+    );
+  });
+});
+
+describe.skipIf(databaseUrl === undefined)(
+  "análisis con el fixture real",
+  () => {
+    let pool: Pool;
+
+    beforeAll(async () => {
+      const url = await crearBaseConFixture(
+        databaseUrl!,
+        "radar_analisis_test",
+      );
+      pool = new Pool({ connectionString: url });
+      vaciarCacheOpcionesAnalisis();
+    }, 120_000);
+
+    afterAll(async () => {
+      await pool?.end();
+    });
+
+    /** Universo calculado por otro camino: awards en vez de las columnas de 0008. */
+    async function diasIndependientes(where = "true"): Promise<number[]> {
+      const { rows } = await pool.query<{ dias: number }>(`
+        SELECT t.dias_evaluacion AS dias FROM tenders AS t
+        WHERE t.dias_evaluacion IS NOT NULL AND ${where}
+          AND EXISTS (SELECT 1 FROM awards AS a WHERE a.nog = t.nog
+            AND a.status_detail IS DISTINCT FROM 'Inhabilitado')
+      `);
+      return rows.map((r) => r.dias);
+    }
+
+    it("adjudicado y monto de la carga coinciden con awards y con el relleno de 0008", async () => {
+      const { rows } = await pool.query<{ iguales: boolean; n: number }>(`
+        SELECT
+          bool_and(
+            t.adjudicado = (a.nog IS NOT NULL)
+            AND t.monto_adjudicado_gtq IS NOT DISTINCT FROM a.monto
+          ) AS iguales,
+          count(*) FILTER (WHERE t.adjudicado)::int AS n
+        FROM tenders AS t
+        LEFT JOIN (
+          SELECT nog, sum(amount_gtq) AS monto FROM awards
+          WHERE status_detail IS DISTINCT FROM 'Inhabilitado' GROUP BY nog
+        ) AS a ON a.nog = t.nog
+      `);
+      expect(rows[0]).toMatchObject({ iguales: true });
+      expect(rows[0]?.n).toBeGreaterThan(5);
+      const migracion = readFileSync(
+        new URL(
+          "../../etl/migrations/0008_analisis_explorar.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      expect(migracion).toContain(
+        "WHERE status_detail IS DISTINCT FROM 'Inhabilitado'",
+      );
+    });
+
+    it("mediana, p25 y p75 de días coinciden con un cálculo independiente", async () => {
+      const resumen = await resumenAnalisis(pool, filtros());
+      const dias = await diasIndependientes();
+      expect(resumen.n).toBe(dias.length);
+      expect(dias.length).toBeGreaterThanOrEqual(5);
+      expect(resumen.dias.mediana).toBeCloseTo(percentil(dias, 0.5), 6);
+      expect(resumen.dias.p25).toBeCloseTo(percentil(dias, 0.25), 6);
+      expect(resumen.dias.p75).toBeCloseTo(percentil(dias, 0.75), 6);
+      expect(resumen.dias.minimo).toBe(Math.min(...dias));
+      expect(resumen.dias.maximo).toBe(Math.max(...dias));
+    });
+
+    it("los conteos por pestaña suman lo mismo que el total", async () => {
+      const f = filtros();
+      const resumen = await resumenAnalisis(pool, f);
+      const { total } = await procesosAnalisis(pool, f, 1);
+      expect(total).toBe(resumen.n);
+      const histograma = await histogramaDias(pool, f);
+      expect(histograma.reduce((s, b) => s + b.n, 0)).toBe(resumen.n);
+      for (const por of ["unidad", "producto"] as const) {
+        const g = await agruparPor(pool, f, por, 1000);
+        expect(g.total).toBe(resumen.grupos[por]);
+        expect(g.grupos).toHaveLength(g.total);
+        expect(g.grupos.reduce((s, x) => s + x.n, 0) + g.sinGrupo).toBe(
+          resumen.n,
+        );
+      }
+      const prov = await agruparPor(pool, f, "proveedor", 1000);
+      expect(prov.total).toBe(resumen.grupos.proveedor);
+      // Un proceso con lotes puede tener varios proveedores: suma al menos n.
+      expect(
+        prov.grupos.reduce((s, x) => s + x.n, 0) + prov.sinGrupo,
+      ).toBeGreaterThanOrEqual(resumen.n);
+      expect(prov.grupos[0]?.ofertasPresentadas).toBeGreaterThan(0);
+    });
+
+    it("tramo de días: la tabla trae solo los procesos de ese tramo", async () => {
+      const histograma = await histogramaDias(pool, filtros());
+      const tramo = histograma.find((b) => b.n > 0 && b.tramo.desde > 0);
+      expect(tramo).toBeDefined();
+      const { total, filas } = await procesosAnalisis(
+        pool,
+        filtros(`dias=${tramo!.tramo.clave}`),
+        100,
+      );
+      expect(total).toBe(tramo!.n);
+      for (const fila of filas) {
+        expect(fila.diasEvaluacion).toBeGreaterThanOrEqual(tramo!.tramo.desde);
+        expect(fila.diasEvaluacion).toBeLessThanOrEqual(
+          tramo!.tramo.hasta ?? 1e9,
+        );
+      }
+    });
+
+    it("tabla: cierre más reciente primero, con NOG, montos y ofertas en quetzales", async () => {
+      const { filas } = await procesosAnalisis(pool, filtros(), 100);
+      const cierres = filas.map((f) => f.cierre);
+      expect(cierres).toEqual([...cierres].sort().reverse());
+      const motor = filas.find((f) => f.nog === "31219187");
+      expect(motor).toMatchObject({
+        diasEvaluacion: 11,
+        titulo: expect.stringContaining('6" 60 HP'),
+      });
+      for (const fila of filas) {
+        expect(fila.ofertasGtq).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it("con menos de 5 procesos el resumen sale insuficiente", async () => {
+      // 281-2 tiene 3 procesos adjudicados con días en evaluación.
+      const f = filtros("unidad=281-2");
+      const resumen = await resumenAnalisis(pool, f);
+      expect(resumen.n).toBe(
+        (await diasIndependientes("t.unit_gcuc = '281-2'")).length,
+      );
+      expect(resumen.n).toBeLessThan(5);
+      expect(resumen.n).toBeGreaterThan(0);
+      expect(resumen.dias.mediana).toBeNull();
+      expect(resumen.dias.p25).toBeNull();
+      expect(resumen.ofertas.mediana).toBeNull();
+      expect(resumen.monto.mediana).toBeNull();
+      expect(resumen.dias.minimo).not.toBeNull();
+      expect((await procesosAnalisis(pool, f, 20)).filas).toHaveLength(
+        resumen.n,
+      );
+    });
+
+    it("codigo_igss=10403 devuelve solo procesos de ese código", async () => {
+      // En el fixture los 12 NOG del 10403 siguen sin adjudicar: ninguno entra.
+      const r10403 = await procesosAnalisis(
+        pool,
+        filtros("codigo_igss=10403"),
+        100,
+      );
+      expect(r10403.filas.every((f) => f.titulo?.includes("10,403"))).toBe(
+        true,
+      );
+      expect(r10403.total).toBe(
+        (await diasIndependientes("t.codigo_igss = '10403'")).length,
+      );
+      // El 10578 sí tiene 6 adjudicados.
+      const r10578 = await procesosAnalisis(
+        pool,
+        filtros("codigo_igss=10578"),
+        100,
+      );
+      expect(r10578.total).toBe(6);
+      expect(r10578.filas.every((f) => /10,?578/.test(f.titulo ?? ""))).toBe(
+        true,
+      );
+      const producto = await agruparPor(
+        pool,
+        filtros("codigo_igss=10578"),
+        "producto",
+        10,
+      );
+      expect(producto.grupos).toEqual([
+        expect.objectContaining({
+          clave: "10578",
+          n: 6,
+          dias: expect.any(Number),
+        }),
+      ]);
+    });
+
+    it("entidad, modalidad, rubro y proveedor filtran", async () => {
+      const igss = filtros(
+        "entidad=2342855&modalidad=Compra+Directa+con+Oferta+Electr%C3%B3nica+%28Art.+43+LCE+Inciso+b%29&rubro=Salud+e+insumos+hospitalarios",
+      );
+      const resumen = await resumenAnalisis(pool, igss);
+      expect(resumen.n).toBe(
+        (
+          await diasIndependientes(
+            `t.buyer_nit = '2342855' AND t.method_detail LIKE 'Compra Directa con Oferta%'
+             AND t.categoria_aprox = 'Salud e insumos hospitalarios'`,
+          )
+        ).length,
+      );
+      const prov = await agruparPor(pool, filtros(), "proveedor", 1);
+      const clave = prov.grupos[0]?.clave ?? "";
+      const conProveedor = await resumenAnalisis(
+        pool,
+        filtros(`proveedor=${encodeURIComponent(clave)}`),
+      );
+      expect(conProveedor.n).toBe(prov.grupos[0]?.n);
+      expect(conProveedor.grupos.proveedor).toBeGreaterThanOrEqual(1);
+    });
+
+    it("periodo fuera de lo cargado: sin procesos; q con solo palabras comunes: vacía", async () => {
+      expect((await resumenAnalisis(pool, filtros("hasta=2025-12"))).n).toBe(0);
+      expect(
+        (await resumenAnalisis(pool, filtros("desde=2026-11"))).n,
+      ).toBeGreaterThan(0);
+      expect(
+        (await resumenAnalisis(pool, filtros("q=de+la+para"))).consultaVacia,
+      ).toBe(true);
+      const motor = await procesosAnalisis(
+        pool,
+        filtros("q=motor+sumergible"),
+        20,
+      );
+      expect(motor.filas.map((f) => f.nog)).toContain("31219187");
+    });
+
+    it("opciones de los filtros, con nombres y los meses cargados", async () => {
+      const opciones = await opcionesAnalisis(pool);
+      expect(opciones.meses).toEqual(["2026-11"]);
+      expect(opciones.entidades).toContainEqual({
+        valor: "2342855",
+        nombre: "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+      });
+      expect(opciones.unidades.find((u) => u.valor === "6-1")?.nombre).toEqual(
+        expect.any(String),
+      );
+      expect(opciones.proveedores.length).toBeGreaterThan(5);
+      expect(opciones.rubros).toContain("Salud e insumos hospitalarios");
+      // En caché: la segunda vez no va a la base.
+      expect(await opcionesAnalisis({} as Pool)).toBe(opciones);
+    });
+  },
+);

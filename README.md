@@ -85,9 +85,20 @@ Por cada mes baja el SHA publicado, lo compara con `data/manifest.json` y solo v
 
 El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: están en `.env.example`. Los archivos `.env*` reales no se versionan. Las descargas (`data/`, `*.parquet`) tampoco. El fixture de 200 records en `packages/etl/test/fixtures/` sí va en el repo: es un extracto de los datos abiertos de noviembre 2026, bajo la misma licencia CC BY 4.0. El test que pega a la red (`RUN_LIVE=1`) no corre en `pnpm test`. Si `DATABASE_URL` apunta a Postgres, `pnpm test` también prueba la carga.
 
+### CSV de Análisis
+
+`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` no cambian el archivo) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
+
+- UTF-8 con BOM (Excel lo abre sin caracteres rotos), separador coma, fin de línea CRLF. Las celdas con coma, comillas o salto de línea van entre comillas dobles.
+- Línea 1: `# Radar Guatecompras. Datos al <fecha de la última carga>. Fuente: datos abiertos OCDS de Guatecompras.` Si la consulta pasa de 10,000 procesos, la misma línea dice cuántos se incluyeron y cuántos hay.
+- Línea 2: `# Filtros: clave=valor; …`, con los valores tal como van en la URL (por ejemplo `entidad=2342855`), o `ninguno`. Con esas dos líneas el reporte se puede repetir.
+- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `NOG`, `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
+
+Entran solo procesos adjudicados (sin contar adjudicaciones inhabilitadas) con cierre de ofertas deducido, igual que las cifras de la pantalla.
+
 ### Pruebas de navegador (e2e)
 
-`pnpm e2e` crea la base `radar_e2e` en el Postgres local, le carga el fixture real y corre Playwright a 390, 768 y 1440 px contra `next dev` en el puerto 3100. «Hoy» se fija con `RADAR_AHORA`, que en producción se ignora. La primera vez: `pnpm exec playwright install chromium`. No corre en CI y no puede haber otro `next dev` de `apps/web` abierto.
+`pnpm e2e` crea la base `radar_e2e` en el Postgres local, le carga el fixture real y corre Playwright a 390, 768 y 1440 px (Explorar también a 1000) contra `next dev` en el puerto 3100. «Hoy» se fija con `RADAR_AHORA`, que en producción se ignora. La primera vez: `pnpm exec playwright install chromium`. No corre en CI y no puede haber otro `next dev` de `apps/web` abierto.
 
 ## Postgres
 
