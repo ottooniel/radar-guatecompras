@@ -9,7 +9,11 @@ import type { Client } from "pg";
 import { leerManifest, mesesPublicados } from "./manifest.js";
 import { esMesActualOPosterior, mesesDelRango, type Mes } from "./meses.js";
 import { MESES_CONSERVADOS, podarYActualizarBuyers } from "./poda.js";
-import { derivarProcesos, recalcularPlazos } from "./derivar.js";
+import {
+  derivarProcesos,
+  recalcularComprasCercanas,
+  recalcularPlazos,
+} from "./derivar.js";
 import {
   archivosDeMigracion,
   directorioMigracionesPorDefecto,
@@ -51,6 +55,8 @@ export interface ResultadoCarga {
   mesesBorrados: string[];
   buyers: number;
   plazos: number;
+  /** Filas de compras_cercanas (compras en algún grupo, por ventana). */
+  comprasCercanas: number;
 }
 
 type Fila = Record<string, string | null>;
@@ -111,17 +117,24 @@ export async function cargarOcds(
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
     const plazos = await enTransaccion(client, () => recalcularPlazos(client));
     log(`Plazos habituales: ${plazos} grupos`);
+    const comprasCercanas = await enTransaccion(client, () =>
+      recalcularComprasCercanas(client),
+    );
+    log(`Compras cercanas: ${comprasCercanas} filas`);
     // La carga solo reescribe los procesos que cambiaron, pero esos y los
     // borrados dejan filas muertas. Sin vacuum, los conteos por índice (la
     // proporción del comprador en la ficha) vuelven a leer la tabla hasta que
     // pase el autovacuum. Va fuera de transacción. Nunca VACUUM FULL aquí.
-    await client.query("VACUUM (ANALYZE) tenders, items, awards, bids");
-    log("Vacuum: tenders, items, awards, bids");
+    await client.query(
+      "VACUUM (ANALYZE) tenders, items, awards, bids, compras_cercanas",
+    );
+    log("Vacuum: tenders, items, awards, bids, compras_cercanas");
     return {
       meses: resultados,
       mesesBorrados: poda.mesesBorrados,
       buyers: poda.buyers,
       plazos,
+      comprasCercanas,
     };
   } finally {
     await client.end();

@@ -72,3 +72,11 @@ export function esCompraAbierta(
     publicadaReciente(ficha.fechaPublicacion, ahora)
   );
 }
+
+/**
+ * Compra directa con oferta electrónica (artículo 43, inciso b, de la Ley de
+ * Contrataciones del Estado), tal como la escribe Guatecompras. Es la
+ * modalidad de «Compras cercanas» (compras-cercanas.ts).
+ */
+export const MODALIDAD_COMPRA_DIRECTA =
+  "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)";
