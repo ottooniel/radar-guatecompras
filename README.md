@@ -35,7 +35,29 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @radar-guatecompras/web dev
 ```
 
-En local la cadena es la de docker compose, `postgres://radar:radar@localhost:5432/radar`. Antes de abrir la web, migra y carga al menos un mes (`pnpm migrate`, `pnpm etl`, `pnpm load`). Abre <http://localhost:3000>. La raíz es la búsqueda. La ficha es `/proceso/[nog]`.
+En local la cadena es la de docker compose, `postgres://radar:radar@localhost:5432/radar`. Antes de abrir la web, migra y carga al menos un mes (`pnpm migrate`, `pnpm etl`, `pnpm load`). Abre <http://localhost:3000>.
+
+| Ruta                      | Qué es                                                                 |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `/`                       | Inicio: elegir entre «Vendo al Estado» y «Analizo compras». Indexable. |
+| `/oportunidades`          | Bandeja de compras abiertas.                                           |
+| `/oportunidades/[nog]`    | Detalle de una compra.                                                 |
+| `/analisis`               | Explorar: cifras, histograma y tabla con filtros.                      |
+| `/analisis/proceso/[nog]` | Ficha de un proceso en Análisis.                                       |
+| `/analisis/csv`           | CSV de Explorar (ver abajo).                                           |
+
+Todo menos `/` va con `noindex` hasta el lanzamiento.
+
+La búsqueda y la ficha de la interfaz v3 se retiraron (dic 2026). `apps/web/proxy.ts` redirige con 308 los enlaces que ya circulan (`apps/web/lib/redirecciones.ts`):
+
+| Enlace viejo                                             | Va a                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| `/proceso/[nog]`                                         | `/analisis/proceso/[nog]`                                     |
+| `/` con `q`, `departamento` o `modalidad`                | `/analisis` con el mismo valor                                |
+| `/` con `desde` o `hasta` (`AAAA-MM-DD`)                 | `/analisis` con el mes (`AAAA-MM`)                            |
+| `/` con `estado`, `categoria`, `adjudicacion` o `pagina` | `/analisis`, sin ese parámetro: Explorar no tiene equivalente |
+
+Un valor que Explorar rechazaría (muy largo, mes desde después de hasta) también se descarta. `/` sin esos parámetros es Inicio.
 
 ### Despliegue
 
@@ -45,11 +67,11 @@ En Vercel, `DATABASE_URL` debe ser la cadena del Transaction pooler de Supabase:
 
 El ETL en GitHub Actions sigue con el Session pooler (puerto 5432), el secreto `DATABASE_URL` del repositorio. No es la cadena de la web.
 
-`pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los filtros de la portada se recuerdan 10 minutos en la memoria del servidor.
+`pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
 La API JSON queda lista para el MCP de una fase posterior:
 
-- `GET /api/search` usa los mismos filtros que el formulario: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400. La página HTML ignora `limit` y muestra 20.
+- `GET /api/search` usa los filtros de la búsqueda v3: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
 
 El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
@@ -87,12 +109,12 @@ El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: est
 
 ### CSV de Análisis
 
-`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` no cambian el archivo) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
+`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y baja los procesos de esa consulta. Es el botón «Descargar CSV» de Explorar.
 
 - UTF-8 con BOM (Excel lo abre sin caracteres rotos), separador coma, fin de línea CRLF. Las celdas con coma, comillas o salto de línea van entre comillas dobles.
 - Línea 1: `# Radar Guatecompras. Datos al <fecha de la última carga>. Fuente: datos abiertos OCDS de Guatecompras.` Si la consulta pasa de 10,000 procesos, la misma línea dice cuántos se incluyeron y cuántos hay.
 - Línea 2: `# Filtros: clave=valor; …`, con los valores tal como van en la URL (por ejemplo `entidad=2342855`), o `ninguno`. Con esas dos líneas el reporte se puede repetir.
-- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `NOG`, `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
+- Línea 3: encabezado. Después, una fila por proceso, del cierre más reciente al más antiguo: `Número` (el NOG o el NPG), `Tipo` (`NOG` o `NPG`), `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Cierre de ofertas (deducido)`, `Adjudicación` (fechas `AAAA-MM-DD HH:MM`, hora de Guatemala), `Días en evaluación`, `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (con centavos y punto decimal). Un dato que el proceso no publica queda vacío.
 
 Entran solo procesos adjudicados (sin contar adjudicaciones inhabilitadas) con cierre de ofertas deducido, igual que las cifras de la pantalla.
 
@@ -129,6 +151,8 @@ Un tender sin ítems queda con el vector de su título. `unaccent` está en `pac
 Al final se conservan 5 `source_month`. Los más viejos se borran, y con ellos sus ítems y adjudicaciones. Son 5 meses por el límite de 500 MB del plan gratis de Supabase.
 
 La segunda carga, con los mismos Parquet, deja los mismos conteos.
+
+Al terminar, la carga pasa `VACUUM (ANALYZE)` por `tenders`, `items`, `awards` y `bids`. Si aun así la base de Supabase se infla (el uso se acerca a los 500 MB), corre `VACUUM FULL ANALYZE <tabla>` tabla por tabla, a mano en el editor SQL, fuera de horas pico y sin ETL corriendo: bloquea la tabla mientras la reescribe. Nunca desde el código.
 
 Búsqueda recomendada:
 

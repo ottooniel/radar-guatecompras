@@ -91,15 +91,18 @@ export function ProcesoAnalisis({
           </b>
         </p>
         <div className="acts">
-          <a
-            className="btn btn-pri"
-            href={urlGuatecompras(ficha.nog)}
-            target="_blank"
-            rel="noopener"
-          >
-            Ver ficha en Guatecompras
-            <Icono nombre="external" />
-          </a>
+          {/* No hay forma conocida de enlazar un NPG en Guatecompras. */}
+          {numeroDe(ficha.tipoNumero) === "NOG" && (
+            <a
+              className="btn btn-pri"
+              href={urlGuatecompras(ficha.nog)}
+              target="_blank"
+              rel="noopener"
+            >
+              Ver ficha en Guatecompras
+              <Icono nombre="external" />
+            </a>
+          )}
           <a
             className="btn btn-sec"
             href={`https://ocds.guatecompras.gt/record/${encodeURIComponent(ficha.ocid)}`}
@@ -114,7 +117,7 @@ export function ProcesoAnalisis({
               Ver como oportunidad
             </Link>
           )}
-          <CopiarNog nog={ficha.nog} />
+          <CopiarNog nog={ficha.nog} tipo={numeroDe(ficha.tipoNumero)} />
         </div>
       </div>
 
@@ -355,7 +358,7 @@ export function ProcesoAnalisis({
 }
 
 /** «NOG» o «NPG», según el número del proceso. */
-function numeroDe(tipo: string | null): string {
+function numeroDe(tipo: string | null): "NOG" | "NPG" {
   return tipo === "NPG" ? "NPG" : "NOG";
 }
 

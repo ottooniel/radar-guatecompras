@@ -45,10 +45,10 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const lineas = texto.replace(/^﻿/, "").trimEnd().split("\r\n");
     expect(lineas[0]).toMatch(/^# Radar Guatecompras\. Datos al /);
     expect(lineas[1]).toBe("# Filtros: codigo_igss=10578");
-    expect(lineas[2]).toMatch(/^NOG,ocid,Qué se compró,/);
+    expect(lineas[2]).toMatch(/^Número,Tipo,ocid,Qué se compró,/);
     // El fixture tiene 6 procesos adjudicados con el código 10578.
     expect(lineas).toHaveLength(3 + 6);
-    expect(lineas.slice(3).every((l) => /^\d+,ocds-/.test(l))).toBe(true);
+    expect(lineas.slice(3).every((l) => /^\d+,NOG,ocds-/.test(l))).toBe(true);
   });
 
   it("sin filtros lo dice; el tramo de días sí cuenta", async () => {
@@ -58,6 +58,15 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     expect((await pedir("?dias=0-7")).texto.split("\r\n")[1]).toBe(
       "# Filtros: dias=0-7",
     );
+  });
+
+  it("pestana y pagina se ignoran, aunque no sean válidas", async () => {
+    const base = await pedir("?codigo_igss=10578");
+    for (const extra of ["&pagina=1e1&pestana=otra", "&pagina=999"]) {
+      const { respuesta, texto } = await pedir(`?codigo_igss=10578${extra}`);
+      expect(respuesta.status).toBe(200);
+      expect(texto).toBe(base.texto);
+    }
   });
 
   it("filtro inválido: 400 con el error", async () => {

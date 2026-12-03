@@ -371,6 +371,22 @@ describe("detalle", () => {
     );
   });
 
+  it("NPG: se rotula NPG y no enlaza a Guatecompras con ?nog=", () => {
+    const html = detalle({
+      abierta: false,
+      ficha: { ...FICHA, tipoNumero: "NPG" },
+    });
+    const t = texto(html);
+    expect(t).toContain("NPG 25454005");
+    expect(t).not.toContain("NOG");
+    expect(html).not.toContain("consultaConcurso.aspx");
+    expect(t).toContain("Consúltalo en Guatecompras");
+    const wa = /href="(https:\/\/wa\.me\/\?text=[^"]+)"/.exec(html)?.[1] ?? "";
+    expect(
+      new URL(wa.replaceAll("&amp;", "&")).searchParams.get("text"),
+    ).toContain("Compra en Guatecompras, NPG 25454005");
+  });
+
   it("vigente de hace más de 60 días: la nota y sin ofertar", () => {
     const t = texto(detalle({ abierta: false, vigenteVieja: true }));
     expect(t).toContain(

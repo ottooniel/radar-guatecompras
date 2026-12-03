@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import { Icono } from "./iconos";
 
 /** v4.1: «Copiar NOG …» → «NOG copiado», o el NOG a la vista si falla. */
-export function CopiarNog({ nog }: { nog: string }) {
+export function CopiarNog({
+  nog,
+  tipo = "NOG",
+}: {
+  nog: string;
+  tipo?: "NOG" | "NPG";
+}) {
   const [copiado, setCopiado] = useState<boolean | null>(null);
   useEffect(() => {
     if (copiado === null) {
@@ -30,10 +36,10 @@ export function CopiarNog({ nog }: { nog: string }) {
       <Icono nombre="copy" />
       <span aria-live="polite">
         {copiado === true
-          ? "NOG copiado"
+          ? `${tipo} copiado`
           : copiado === false
             ? `Copia: ${nog}`
-            : `Copiar NOG ${nog}`}
+            : `Copiar ${tipo} ${nog}`}
       </span>
     </button>
   );

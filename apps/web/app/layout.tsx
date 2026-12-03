@@ -24,13 +24,10 @@ export const metadata: Metadata = {
     template: "%s - Radar Guatecompras",
   },
   description:
-    "Búsqueda de procesos de compra pública de Guatecompras. Datos abiertos OCDS, licencia CC BY 4.0.",
+    "Compras públicas de Guatemala, a tiempo y en claro. Datos abiertos OCDS de Guatecompras, licencia CC BY 4.0.",
 };
 
-/**
- * Solo fuentes y documento. Cada grupo de rutas trae su marco y sus estilos:
- * (v3) la búsqueda actual con globals.css, (v4) las vistas nuevas con tokens.css.
- */
+/** Solo fuentes y documento. Cada vista trae MarcoV4 y tokens.css. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es" className={`${titulo.variable} ${texto.variable}`}>

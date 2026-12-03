@@ -4,6 +4,7 @@ import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
   esCompraAbierta,
+  esModalidadAbierta,
   MODALIDADES_ABIERTAS,
   publicadaReciente,
 } from "./modalidades";
@@ -249,6 +250,11 @@ export async function buscarAbiertas(
   };
 }
 
+/** «Hoy hay N compras abiertas» de Inicio: el total de la bandeja sin filtros. */
+export async function contarAbiertas(db: Pool, ahora: Date): Promise<number> {
+  return (await buscarAbiertas(db, { pagina: 1, limit: 0, ahora })).total;
+}
+
 /** Separa por espacios y comas, sin repetir. */
 export function separarPalabras(texto: string | null | undefined): string[] {
   const vistas = new Map<string, string>();
@@ -366,7 +372,7 @@ export interface DetalleOportunidad {
   ficha: Ficha;
   /** Se puede ofertar: lo mismo que pide la bandeja. */
   abierta: boolean;
-  /** Vigente, pero publicada hace más de DIAS_PUBLICACION_ABIERTA días. */
+  /** NOG de modalidad abierta, vigente, publicado hace más de DIAS_PUBLICACION_ABIERTA días. */
   vigenteVieja: boolean;
   plazo: Plazo | null;
   meses: number;
@@ -471,7 +477,13 @@ export async function obtenerDetalleOportunidad(
   return {
     ficha,
     abierta: esCompraAbierta(ficha, opciones.ahora),
-    vigenteVieja: vigente && ficha.fechaPublicacion !== null && !reciente,
+    // Solo un NOG de modalidad abierta puede haber recibido ofertas.
+    vigenteVieja:
+      vigente &&
+      ficha.tipoNumero === "NOG" &&
+      esModalidadAbierta(ficha.modalidad) &&
+      ficha.fechaPublicacion !== null &&
+      !reciente,
     plazo:
       fila.plazo_n === null
         ? null

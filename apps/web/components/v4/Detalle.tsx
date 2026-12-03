@@ -33,9 +33,12 @@ export function Detalle({
   const { ficha, abierta } = detalle;
   const { comprador } = ficha;
   const titulo = aTitulo(ficha.titulo) || "Título no publicado";
-  const ofertar = urlGuatecompras(ficha.nog);
+  const numero: "NOG" | "NPG" = ficha.tipoNumero === "NPG" ? "NPG" : "NOG";
+  // ponytail: no hay forma conocida de enlazar un NPG en Guatecompras; si
+  // aparece, va en urlGuatecompras.
+  const ofertar = numero === "NOG" ? urlGuatecompras(ficha.nog) : null;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(
-    `${abierta ? "Compra abierta" : "Compra"} en Guatecompras, NOG ${ficha.nog}: ${titulo}. ${urlPagina}`,
+    `${abierta ? "Compra abierta" : "Compra"} en Guatecompras, ${numero} ${ficha.nog}: ${titulo}. ${urlPagina}`,
   )}`;
   const unidad = aTitulo(comprador.unidadNombre);
   return (
@@ -69,10 +72,13 @@ export function Detalle({
             unidad: comprador.unidadNombre,
             departamento: comprador.departamento,
           })}{" "}
-          · <span className="num">NOG&nbsp;{ficha.nog}</span>
+          ·{" "}
+          <span className="num">
+            {numero}&nbsp;{ficha.nog}
+          </span>
         </p>
         <div className="hd-acts">
-          {abierta && (
+          {abierta && ofertar !== null && (
             <a
               className="btn btn-pri only-l"
               href={ofertar}
@@ -84,7 +90,7 @@ export function Detalle({
             </a>
           )}
           <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
-          <CopiarNog nog={ficha.nog} />
+          <CopiarNog nog={ficha.nog} tipo={numero} />
           <a
             className="btn btn-gh only-l"
             href={whatsapp}
@@ -203,7 +209,7 @@ export function Detalle({
               <dd>{unidad || "No publicada"}</dd>
               <dt>Departamento</dt>
               <dd>{aDepartamento(comprador.departamento)}</dd>
-              <dt>NOG</dt>
+              <dt>{numero}</dt>
               <dd>{ficha.nog}</dd>
             </dl>
             <p className="t-sm mut3">
@@ -215,7 +221,7 @@ export function Detalle({
       </div>
 
       <div className="bar only-s">
-        {abierta && (
+        {abierta && ofertar !== null && (
           <a
             className="btn btn-pri"
             href={ofertar}
@@ -240,14 +246,24 @@ export function Detalle({
   );
 }
 
-function Cierre({ cierre, href }: { cierre: CierreOfertas; href: string }) {
+function Cierre({
+  cierre,
+  href,
+}: {
+  cierre: CierreOfertas;
+  href: string | null;
+}) {
   switch (cierre.tipo) {
     case "vigente":
       return (
         <>
-          <a className="hit" href={href} target="_blank" rel="noopener">
-            Consúltalo en Guatecompras
-          </a>
+          {href === null ? (
+            "Consúltalo en Guatecompras"
+          ) : (
+            <a className="hit" href={href} target="_blank" rel="noopener">
+              Consúltalo en Guatecompras
+            </a>
+          )}
           <span className="sub">
             Los datos abiertos no lo traen mientras está vigente.
           </span>

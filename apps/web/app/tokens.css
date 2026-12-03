@@ -1,7 +1,7 @@
 /* Radar Guatecompras · tokens y componentes compartidos del diseño v4.1 (aprobado el 29 nov 2026).
    Copia de diseno-v4/fuente/src/tokens.css con dos cambios:
    - las fuentes vienen de next/font (--fuente-titulo y --fuente-texto, definidas en app/layout.tsx);
-   - sin la regla de body: el fondo blanco lo pone .rg y así no choca con globals.css de las vistas v3.
+   - sin la regla de body: el fondo blanco lo pone .rg.
    No cambies el diseño aquí sin cambiarlo antes en el lienzo. */
 :root{
   --ink:#0B1B3B;--ink-2:#44506A;--ink-3:#5B6882;

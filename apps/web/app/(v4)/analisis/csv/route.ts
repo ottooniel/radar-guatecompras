@@ -19,12 +19,16 @@ export const runtime = "nodejs";
  * con la fecha de corte y los filtros arriba (formato en el README).
  */
 export async function GET(request: Request): Promise<Response> {
-  const leido = leerAnalisis(new URL(request.url).searchParams);
+  const search = new URL(request.url).searchParams;
+  // La pestaña y la página no cambian qué procesos entran: se ignoran.
+  search.delete("pestana");
+  search.delete("pagina");
+  const leido = leerAnalisis(search);
   if (!leido.ok) {
     return jsonError(400, leido.error);
   }
   const { filtros } = leido;
-  // La pestaña y la página no cambian qué procesos entran; el tramo sí.
+  // El tramo de días sí cambia qué procesos entran.
   const descripcion = CLAVES_FILTRO.flatMap((c) => {
     const v = valorFiltro(filtros, c);
     return v === null ? [] : [`${c}=${v}`];

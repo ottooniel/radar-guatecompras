@@ -1,0 +1,106 @@
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { crearBaseConFixture } from "../../../test/base-fixture";
+
+/**
+ * Fuera de Next no hay caché incremental: este doble guarda el resultado por
+ * clave como unstable_cache (no guarda errores) y anota sus opciones.
+ */
+const cache = vi.hoisted(() => ({
+  opciones: [] as unknown[],
+  guardado: new Map<string, Promise<unknown>>(),
+}));
+
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (
+      fn: (...args: unknown[]) => Promise<unknown>,
+      partes: string[],
+      opciones: unknown,
+    ) =>
+    (...args: unknown[]) => {
+      cache.opciones.push(opciones);
+      const clave = JSON.stringify([partes, args]);
+      const previo = cache.guardado.get(clave);
+      if (previo !== undefined) {
+        return previo;
+      }
+      const nuevo = fn(...args).catch((error: unknown) => {
+        cache.guardado.delete(clave);
+        throw error;
+      });
+      cache.guardado.set(clave, nuevo);
+      return nuevo;
+    },
+}));
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & {
+    href: string;
+    children: ReactNode;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+import PaginaInicio from "@/app/(v4)/page";
+import { cerrarPool, obtenerPool } from "./db";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+async function pintar(): Promise<string> {
+  return renderToStaticMarkup(await PaginaInicio());
+}
+
+describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
+  beforeAll(async () => {
+    process.env.DATABASE_URL = await crearBaseConFixture(
+      databaseUrl!,
+      "radar_inicio_test",
+    );
+    process.env.RADAR_AHORA = "2026-11-24T12:00:00-06:00";
+  }, 120_000);
+
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await cerrarPool();
+    process.env.DATABASE_URL = databaseUrl;
+    delete process.env.RADAR_AHORA;
+  });
+
+  it("si la base falla, Inicio se ve con el texto sin número", async () => {
+    vi.spyOn(obtenerPool(), "query").mockRejectedValue(new Error("caída"));
+    const html = await pintar();
+    expect(html).toContain(
+      "Las compras públicas de Guatemala, a tiempo y en claro",
+    );
+    expect(html).toContain("Compras abiertas de todo el país, cada mañana.");
+    expect(html).not.toMatch(/Hoy hay \d/);
+    expect(html).toContain("Datos de los últimos 5 meses cargados.");
+    vi.restoreAllMocks();
+  });
+
+  it("dos renders seguidos consultan la base una sola vez", async () => {
+    const consultas = vi.spyOn(obtenerPool(), "query");
+    const primero = await pintar();
+    const hechas = consultas.mock.calls.length;
+    expect(hechas).toBeGreaterThan(0);
+    expect(primero).toMatch(/Hoy hay \d+ compras abiertas en todo el país\./);
+    expect(primero).toContain("Último mes cargado: noviembre de 2026.");
+    expect(await pintar()).toBe(primero);
+    expect(consultas.mock.calls.length).toBe(hechas);
+    expect(cache.opciones.at(-1)).toEqual({
+      revalidate: 600,
+      tags: ["inicio"],
+    });
+  });
+});

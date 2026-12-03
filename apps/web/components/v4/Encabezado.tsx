@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent as ClicReact,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 
@@ -17,6 +22,7 @@ function enVista(ruta: string, href: string): boolean {
 
 /**
  * Encabezado del diseño v4.1: marca a la izquierda y las dos vistas. En
+ * Inicio suma «Acerca de los datos» (desde 1000 px). En
  * Análisis suma «Búsquedas guardadas» y «Cómo se calcula» (bajo «Más» en
  * pantallas angostas).
  */
@@ -41,6 +47,11 @@ export function Encabezado() {
             {vista.texto}
           </Link>
         ))}
+        {ruta === "/" && (
+          <a className="extra" href="#datos">
+            Acerca de los datos
+          </a>
+        )}
         {analisis && <MenuAnalisis />}
       </nav>
     </header>
@@ -51,15 +62,19 @@ function MenuAnalisis() {
   const [abierto, setAbierto] = useState(false);
   const busquedas = useBusquedas();
   const menu = useRef<HTMLDivElement>(null);
+  /** El botón que abrió el menú: «Búsquedas guardadas» o «Más». */
+  const boton = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!abierto) {
       return;
     }
     const cerrar = (evento: KeyboardEvent | MouseEvent) => {
-      if (
-        (evento instanceof KeyboardEvent && evento.key === "Escape") ||
-        (evento instanceof MouseEvent &&
-          !menu.current?.parentElement?.contains(evento.target as Node))
+      if (evento instanceof KeyboardEvent && evento.key === "Escape") {
+        setAbierto(false);
+        boton.current?.focus();
+      } else if (
+        evento instanceof MouseEvent &&
+        !menu.current?.parentElement?.contains(evento.target as Node)
       ) {
         setAbierto(false);
       }
@@ -71,7 +86,10 @@ function MenuAnalisis() {
       document.removeEventListener("click", cerrar);
     };
   }, [abierto]);
-  const alternar = () => setAbierto(!abierto);
+  const alternar = (evento: ClicReact<HTMLButtonElement>) => {
+    boton.current = evento.currentTarget;
+    setAbierto(!abierto);
+  };
   return (
     <>
       <button

@@ -10,6 +10,7 @@ import {
 } from "./modalidades";
 import {
   buscarAbiertas,
+  contarAbiertas,
   obtenerDetalleOportunidad,
   separarPalabras,
   type OpcionesAbiertas,
@@ -83,6 +84,12 @@ describe.skipIf(databaseUrl === undefined)(
       expect(esperadas.length).toBeLessThan(rows.length);
       expect(compras.map((c) => c.nog).sort()).toEqual(esperadas.sort());
       expect(total).toBe(esperadas.length);
+    });
+
+    it("el conteo de Inicio es el total de la bandeja sin filtros", async () => {
+      const bandeja = await buscar({ limit: 20 });
+      expect(bandeja.total).toBeGreaterThan(20);
+      expect(await contarAbiertas(pool, AHORA)).toBe(bandeja.total);
     });
 
     it("un NPG o un proceso en Evaluación no es una compra abierta", async () => {
@@ -351,6 +358,31 @@ describe.skipIf(databaseUrl === undefined)(
           );
           expect(publicadaReciente(haceDias(dias).toISOString(), AHORA)).toBe(
             entra,
+          );
+        },
+      );
+
+      it.each([
+        ["un NPG", "tipo_numero = 'NPG'"],
+        [
+          "una modalidad sin plazo de ofertas",
+          "method_detail = 'Casos de Excepción'",
+        ],
+      ])(
+        "%s vigente y viejo no lleva la nota de 60 días",
+        async (_nombre, cambio) => {
+          await cambiando(
+            `UPDATE tenders SET ${cambio}, date_published = $1 WHERE nog = $2`,
+            [haceDias(90), NOG],
+            async (db) => {
+              const detalle = await obtenerDetalleOportunidad(db, NOG, {
+                ahora: AHORA,
+              });
+              expect(detalle).toMatchObject({
+                abierta: false,
+                vigenteVieja: false,
+              });
+            },
           );
         },
       );

@@ -1,7 +1,12 @@
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
-import { fichaAJson, obtenerFicha, type Ficha } from "./consultas";
+import {
+  fichaAJson,
+  mesesCargados,
+  obtenerFicha,
+  type Ficha,
+} from "./consultas";
 import { MODALIDADES_ABIERTAS, esModalidadAbierta } from "./modalidades";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -29,6 +34,10 @@ describe.skipIf(databaseUrl === undefined)("ficha con el fixture real", () => {
     }
     return leida;
   }
+
+  it("meses cargados: los de etl_runs ok, en orden", async () => {
+    expect(await mesesCargados(pool)).toEqual(["2026-11"]);
+  });
 
   it("NOG 29921414: cierre deducido el 12 nov 2026 a las 9:19", async () => {
     const leida = await ficha("29921414");
