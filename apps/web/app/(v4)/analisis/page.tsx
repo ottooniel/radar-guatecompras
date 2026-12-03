@@ -8,6 +8,10 @@ import {
   PROCESOS_POR_PAGINA,
   resumenAnalisis,
 } from "@radar-guatecompras/core/analisis";
+import {
+  contarGruposCercanos,
+  gruposCercanos,
+} from "@radar-guatecompras/core/compras-cercanas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
 import type { Metadata } from "next";
 import {
@@ -37,8 +41,9 @@ export default async function PaginaAnalisis({
   }
   const { filtros } = leido;
   const pool = obtenerPool();
-  const { pestana, pagina } = filtros;
-  const [opciones, resumen, histograma, tabla, actualizacion] =
+  const { pestana, pagina, ventana } = filtros;
+  const limite = GRUPOS_POR_PAGINA * pagina;
+  const [opciones, resumen, histograma, tabla, cercanas, actualizacion] =
     await Promise.all([
       opcionesAnalisis(pool),
       resumenAnalisis(pool, filtros),
@@ -51,13 +56,21 @@ export default async function PaginaAnalisis({
               limite: PROCESOS_POR_PAGINA * pagina,
             }),
           )
-        : agruparPor(pool, filtros, pestana, GRUPOS_POR_PAGINA * pagina).then(
-            (agrupados): TablaAnalisis => ({
-              tipo: "grupos",
-              agrupados,
-              limite: GRUPOS_POR_PAGINA * pagina,
-            }),
-          ),
+        : pestana === "cercanas"
+          ? gruposCercanos(pool, filtros, ventana, limite).then(
+              (r): TablaAnalisis => ({ tipo: "cercanas", ...r, limite }),
+            )
+          : agruparPor(pool, filtros, pestana, limite).then(
+              (agrupados): TablaAnalisis => ({
+                tipo: "grupos",
+                agrupados,
+                limite,
+              }),
+            ),
+      // El conteo de la pestaña; en «Compras cercanas» ya viene en la tabla.
+      pestana === "cercanas"
+        ? null
+        : contarGruposCercanos(pool, filtros, ventana),
       leerActualizacionSegura(),
     ]);
   return (
@@ -67,6 +80,7 @@ export default async function PaginaAnalisis({
       resumen={resumen}
       histograma={histograma}
       tabla={tabla}
+      cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
     />
   );

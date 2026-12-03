@@ -18,6 +18,9 @@ for (const [nombre, ruta] of [
   ["unidad", "/analisis?pestana=unidad"],
   ["pocos", "/analisis?unidad=281-2"],
   ["sin-resultados", "/analisis?desde=2025-01&hasta=2025-03"],
+  ["cercanas", "/analisis?pestana=cercanas"],
+  ["cercanas-7", "/analisis?pestana=cercanas&ventana=7"],
+  ["cercanas-vacio", "/analisis?pestana=cercanas&unidad=312-2"],
 ] as const) {
   test(`explorar ${nombre}: sin desplazamiento horizontal`, async ({
     page,
@@ -33,12 +36,18 @@ for (const [nombre, ruta] of [
   });
 }
 
-test("las cuatro pestañas muestran su conteo", async ({ page }) => {
+test("las cinco pestañas muestran su conteo", async ({ page }) => {
   await page.goto("/analisis");
   const pestanas = page.getByRole("tab");
-  await expect(pestanas).toHaveCount(4);
+  await expect(pestanas).toHaveCount(5);
   for (const pestana of await pestanas.all()) {
     await expect(pestana).toBeVisible();
+    // Entera a lo ancho, sin scroll de la barra.
+    const caja = await pestana.boundingBox();
+    expect(caja!.x).toBeGreaterThanOrEqual(0);
+    expect(caja!.x + caja!.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
     await expect(pestana.locator(".n")).toBeVisible();
     await expect(pestana.locator(".n")).toHaveText(/^\d[\d,]*$/);
   }
@@ -54,6 +63,11 @@ test("las pestañas se mueven con flechas", async ({ page }) => {
   );
   await expect(page.getByRole("tab", { selected: true })).toBeFocused();
   await page.keyboard.press("End");
+  await expect(page).toHaveURL(/pestana=cercanas/);
+  await expect(page.getByRole("tab", { selected: true })).toContainText(
+    "Cercanas",
+  );
+  await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL(/pestana=producto/);
   await page.keyboard.press("Home");
   await expect(page).not.toHaveURL(/pestana=/);
@@ -210,4 +224,115 @@ test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
   await expect(page.getByLabel("Tu pregunta")).toHaveValue(
     "guantes OR mascarillas OR jeringas",
   );
+});
+
+// ─── Compras cercanas ───────────────────────────────────────────────────────
+
+/** Palabras que califican: nunca en la pestaña ni en la ficha. */
+const PROHIBIDAS =
+  /fraccionamiento|irregular|sospech|alerta roja|riesgo|fraude|ilegal/i;
+
+const GRUPO_CAMIP = "U52-154-P735442-C10578-20261118";
+
+test("compras cercanas: conteo, lista por suma y aviso siempre visible", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const pestana = page.getByRole("tab", { name: /Cercanas|Compras cercanas/ });
+  await expect(pestana.locator(".n")).toHaveText("3");
+  await pestana.click();
+  await expect(page).toHaveURL(/pestana=cercanas/);
+  const panel = page.locator("#panel-analisis");
+  await expect(panel).toContainText(
+    "Compras directas del mismo producto, de la misma unidad al mismo proveedor, cada una por debajo de Q90,000, que juntas pasan de Q90,000 en pocos días.",
+  );
+  const filas = panel.locator("tbody > tr:first-child");
+  await expect(filas).toHaveCount(3);
+  await expect(filas.first()).toContainText("Código IGSS 10578");
+  await expect(filas.first()).toContainText("6 compras el 18 nov 2026");
+  await expect(filas.first()).toContainText("cada una por Q88,972.80");
+  await expect(filas.first()).toContainText("6 de 6 entre Q85,000 y Q90,000");
+  await expect(filas.first()).toContainText("Q533,836.80");
+  await expect(filas.first()).toContainText("NIT 735442");
+  await expect(filas.nth(1)).toContainText("Sin código de producto");
+  await expect(filas.nth(2)).toContainText(
+    "mediana Q82,350.00, de Q80,700.00 a Q84,000.00",
+  );
+  await expect(panel).toContainText(
+    "Esto es un indicador, no una acusación. Varias compras cercanas pueden tener razones legales; revisa los documentos de cada NOG en Guatecompras antes de sacar conclusiones.",
+  );
+  expect(await panel.innerText()).not.toMatch(PROHIBIDAS);
+  await sinDesplazamiento(page);
+});
+
+test("compras cercanas: el selector de ventana cambia la URL y los grupos", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=cercanas");
+  const mismoDia = page.getByRole("link", { name: "Mismo día" });
+  const siete = page.getByRole("link", {
+    name: "Hasta 7 días entre una y otra",
+  });
+  await expect(mismoDia).toHaveAttribute("aria-current", "true");
+  await siete.click();
+  await expect(page).toHaveURL(/ventana=7/);
+  await expect(siete).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("#panel-analisis")).toContainText("3 grupos");
+  await mismoDia.click();
+  await expect(page).not.toHaveURL(/ventana=/);
+  // Una unidad con procesos y sin grupos: el estado vacío.
+  await page.goto("/analisis?pestana=cercanas&unidad=312-2");
+  await expect(page.locator("#panel-analisis")).toContainText(
+    "Con estos filtros no hay compras cercanas que sumen más de Q90,000.",
+  );
+  await expect(page.locator("#panel-analisis")).toContainText(
+    "Esto es un indicador, no una acusación.",
+  );
+});
+
+test("compras cercanas: los NOG del grupo llevan a la ficha y al CSV", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=cercanas&unidad=52-154");
+  const grupo = page.locator("#panel-analisis tbody").first();
+  await grupo.getByText("Ver los 6 NOG").click();
+  const nogs = grupo.locator("li a");
+  await expect(nogs).toHaveCount(6);
+  await expect(nogs.first()).toHaveAttribute(
+    "href",
+    "/analisis/proceso/32132468?unidad=52-154&pestana=cercanas",
+  );
+  await expect(
+    grupo.getByRole("link", { name: "Ver los 6 en CSV" }),
+  ).toHaveAttribute(
+    "href",
+    `/analisis/csv?unidad=52-154&por=grupo&grupo=${GRUPO_CAMIP}`,
+  );
+  await sinDesplazamiento(page);
+});
+
+test("el menú de descarga flota: no mueve ni estira los otros botones", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const guardar = page.getByRole("button", { name: "Guardar búsqueda" });
+  const kpis = page.getByRole("region", { name: "Cifras principales" });
+  const antes = [await guardar.boundingBox(), await kpis.boundingBox()];
+  const menu = page.locator("summary", { hasText: "Descargar CSV" });
+  await menu.click();
+  const porProceso = page.getByRole("link", { name: "Una fila por proceso" });
+  await expect(porProceso).toBeVisible();
+  expect([await guardar.boundingBox(), await kpis.boundingBox()]).toEqual(
+    antes,
+  );
+  await sinDesplazamiento(page);
+  // Escape lo cierra y el foco vuelve al botón.
+  await page.keyboard.press("Escape");
+  await expect(porProceso).toBeHidden();
+  await expect(menu).toBeFocused();
+  // Un clic fuera también.
+  await menu.click();
+  await expect(porProceso).toBeVisible();
+  await page.locator("h1").click();
+  await expect(porProceso).toBeHidden();
 });

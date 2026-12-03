@@ -16,6 +16,11 @@ import {
   type Tramo,
 } from "@radar-guatecompras/core/analisis";
 import {
+  LIMITE_COMPRA_DIRECTA_GTQ as LIMITE,
+  MINIMO_COMPRA_GTQ as MINIMO,
+  type GrupoCercano,
+} from "@radar-guatecompras/core/compras-cercanas";
+import {
   formatoMonto,
   formatoMontoRedondeado,
 } from "@radar-guatecompras/core/formato";
@@ -32,24 +37,32 @@ import {
 } from "./ExplorarCliente";
 import { modalidadSinArticulo } from "./FilaCompra";
 import { Icono } from "./iconos";
+import {
+  AVISO_CERCANAS,
+  diaCorto,
+  mesCorto,
+  textoCerca,
+  textoFechasGrupo,
+  textoMontoTipico,
+} from "./textos-cercanas";
 
 /** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
 const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
 export type TablaAnalisis =
   | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }
-  | { tipo: "grupos"; agrupados: Agrupados; limite: number };
+  | { tipo: "grupos"; agrupados: Agrupados; limite: number }
+  | {
+      tipo: "cercanas";
+      total: number;
+      grupos: GrupoCercano[];
+      limite: number;
+    };
 
-const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
 const numero = (n: number) => n.toLocaleString("en-US");
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
-
-/** «jul 2026» */
-function mesCorto(mes: string): string {
-  return `${MESES[Number(mes.slice(5, 7)) - 1] ?? mes} ${mes.slice(0, 4)}`;
-}
 
 /** «jul a nov 2026», «desde jul 2026», «hasta nov 2026». */
 export function textoPeriodo(
@@ -147,6 +160,7 @@ export function Explorar({
   resumen,
   histograma,
   tabla,
+  cercanas,
   corte,
 }: {
   filtros: FiltrosAnalisis;
@@ -154,6 +168,8 @@ export function Explorar({
   resumen: ResumenAnalisis;
   histograma: { tramo: Tramo; n: number }[];
   tabla: TablaAnalisis;
+  /** Grupos de «Compras cercanas» con estos filtros: el conteo de la pestaña. */
+  cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
 }) {
@@ -374,6 +390,7 @@ export function Explorar({
                   "Por producto (código IGSS)",
                   resumen.grupos.producto,
                 ],
+                ["cercanas", "Cercanas", "Compras cercanas", cercanas],
               ].map(([id, corta, larga, n]) => ({
                 id: String(id),
                 corta: String(corta),
@@ -393,6 +410,12 @@ export function Explorar({
             >
               {tabla.tipo === "procesos" ? (
                 <TablaProcesos
+                  filtros={filtros}
+                  tabla={tabla}
+                  enlace={enlace}
+                />
+              ) : tabla.tipo === "cercanas" ? (
+                <TablaCercanas
                   filtros={filtros}
                   tabla={tabla}
                   enlace={enlace}
@@ -441,6 +464,23 @@ export function Explorar({
           incluyen todos los procesos adjudicados que cumplen los filtros,
           tengan o no cierre de ofertas deducido. {ACLARACION_PAGO}{" "}
           {ACLARACION_PDF}
+        </p>
+        <p>
+          «Compras cercanas» agrupa compras directas con oferta electrónica
+          (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de la
+          misma unidad al mismo proveedor y del mismo producto cuando el título
+          trae código IGSS (sin código, el grupo es solo de unidad y proveedor).
+          Entran las adjudicadas desde Q{MINIMO.toLocaleString("en-US")} y por
+          debajo de Q{LIMITE.toLocaleString("en-US")}, con el monto publicado de
+          cada proveedor en su NOG (no el pagado) y su día de adjudicación. Una
+          compra entra al grupo si se adjudicó el mismo día que la anterior (o,
+          con «Hasta 7 días entre una y otra», a 7 días o menos); se muestran
+          los grupos de 2 compras o más que juntas pasan de Q
+          {LIMITE.toLocaleString("en-US")}. Solo cuenta esa modalidad, y las
+          compras de baja cuantía no vienen en los datos abiertos. Los grupos se
+          calculan en cada carga de datos. Los filtros de periodo, rubro,
+          departamento y palabras eligen grupos con al menos una compra que los
+          cumple.
         </p>
         <p>
           Radar usa los archivos de datos abiertos de Guatecompras, que traen
@@ -874,5 +914,164 @@ function TablaGrupos({
         )}
       </div>
     </>
+  );
+}
+
+function TablaCercanas({
+  filtros,
+  tabla,
+  enlace,
+}: {
+  filtros: FiltrosAnalisis;
+  tabla: Extract<TablaAnalisis, { tipo: "cercanas" }>;
+  enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+}) {
+  const volver = consultaAnalisis(filtros);
+  const csv = consultaAnalisis(filtros, { pagina: null, pestana: null });
+  const csvDe = (grupo: string | null) =>
+    `/analisis/csv?${csv === "" ? "" : `${csv}&`}por=grupo${grupo === null ? "" : `&grupo=${encodeURIComponent(grupo)}`}`;
+  const mas = tabla.total > tabla.grupos.length && filtros.pagina < MAX_PAGINA;
+  const limite = `Q${LIMITE.toLocaleString("en-US")}`;
+  return (
+    <div className="cc">
+      <p className="t-sm">
+        Compras directas del mismo producto, de la misma unidad al mismo
+        proveedor, cada una por debajo de {limite}, que juntas pasan de {limite}{" "}
+        en pocos días.
+      </p>
+      <div
+        className="vent"
+        role="group"
+        aria-label="Días entre una compra y otra"
+      >
+        {(
+          [
+            [0, "Mismo día"],
+            [7, "Hasta 7 días entre una y otra"],
+          ] as const
+        ).map(([v, texto]) => (
+          <Link
+            key={v}
+            className="btn btn-sec"
+            href={enlace({ ventana: v === 0 ? null : "7", pagina: null })}
+            scroll={false}
+            aria-current={filtros.ventana === v ? "true" : undefined}
+          >
+            {texto}
+          </Link>
+        ))}
+      </div>
+      {tabla.total === 0 ? (
+        <p className="cap">
+          Con estos filtros no hay compras cercanas que sumen más de {limite}.
+        </p>
+      ) : (
+        <>
+          <div className="scroll tw2">
+            <table className="tbl recs">
+              <thead>
+                <tr>
+                  <th>Unidad</th>
+                  <th>Proveedor</th>
+                  <th>Producto</th>
+                  <th>Compras</th>
+                  <th>Monto de cada compra</th>
+                  <th>Cerca del límite</th>
+                  <th className="r">Suma</th>
+                </tr>
+              </thead>
+              {tabla.grupos.map((g) => (
+                <tbody key={g.id}>
+                  <tr>
+                    <td className="t">
+                      {aTitulo(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
+                      <span className="t-sm mut cc-e">
+                        {aTitulo(g.entidad.nombre) || "Entidad no publicada"}
+                      </span>
+                    </td>
+                    <td data-l="Proveedor">
+                      {aProveedor(g.proveedor.nombre) || "Nombre no publicado"}
+                      <span className="t-sm mut cc-e">
+                        NIT {g.proveedor.nit}
+                      </span>
+                    </td>
+                    <td data-l="Producto">
+                      {g.codigoIgss === null
+                        ? "Sin código de producto"
+                        : `Código IGSS ${g.codigoIgss}`}
+                    </td>
+                    <td data-l="Compras">{textoFechasGrupo(g)}</td>
+                    <td className="num" data-l="Monto de cada compra">
+                      {textoMontoTipico(g)}
+                    </td>
+                    <td className="num" data-l="Cerca del límite">
+                      {textoCerca(g)}
+                    </td>
+                    <td className="r num" data-l="Suma">
+                      <span className="m-monto">
+                        {formatoMonto(g.sumaGtq) ?? g.sumaGtq}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr className="cc-n">
+                    <td colSpan={7}>
+                      <details>
+                        <summary className="lnk">
+                          {g.n > g.compras.length
+                            ? `Ver los primeros ${g.compras.length} NOG`
+                            : `Ver los ${g.compras.length} NOG`}
+                        </summary>
+                        <ul>
+                          {g.compras.map((c) => (
+                            <li key={c.nog}>
+                              <Link
+                                className="hit num"
+                                href={`/analisis/proceso/${c.nog}${volver === "" ? "" : `?${volver}`}`}
+                              >
+                                {c.tipoNumero === "NPG" ? "NPG" : "NOG"} {c.nog}
+                              </Link>
+                              <span className="num">
+                                {formatoMonto(c.montoGtq) ?? c.montoGtq}
+                              </span>
+                              <span className="mut">{diaCorto(c.fecha)}</span>
+                              <span className="cc-t">
+                                {aTitulo(c.titulo) || "Título no publicado"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <a className="lnk" href={csvDe(g.id)} download>
+                          Ver {g.n === 1 ? "el" : `los ${numero(g.n)}`} en CSV
+                        </a>
+                      </details>
+                    </td>
+                  </tr>
+                </tbody>
+              ))}
+            </table>
+          </div>
+          <div className="cap">
+            <span>
+              Mostrando {numero(tabla.grupos.length)} de {numero(tabla.total)}{" "}
+              {tabla.total === 1 ? "grupo" : "grupos"}, ordenados por suma, de
+              mayor a menor.{" "}
+              <a className="lnk" href={csvDe(null)} download>
+                Descargar todos en CSV (una fila por compra)
+              </a>
+            </span>
+            {mas && (
+              <Link
+                className="lnk"
+                href={enlace({ pagina: String(filtros.pagina + 1) })}
+                scroll={false}
+              >
+                Ver más
+              </Link>
+            )}
+          </div>
+        </>
+      )}
+      <p className="note">{AVISO_CERCANAS}</p>
+    </div>
   );
 }
