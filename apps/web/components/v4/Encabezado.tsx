@@ -17,6 +17,7 @@ function enVista(ruta: string, href: string): boolean {
 
 /**
  * Encabezado del diseño v4.1: marca a la izquierda y las dos vistas. En
+ * Inicio suma «Acerca de los datos» (desde 1000 px). En
  * Análisis suma «Búsquedas guardadas» y «Cómo se calcula» (bajo «Más» en
  * pantallas angostas).
  */
@@ -41,6 +42,11 @@ export function Encabezado() {
             {vista.texto}
           </Link>
         ))}
+        {ruta === "/" && (
+          <a className="extra" href="#datos">
+            Acerca de los datos
+          </a>
+        )}
         {analisis && <MenuAnalisis />}
       </nav>
     </header>

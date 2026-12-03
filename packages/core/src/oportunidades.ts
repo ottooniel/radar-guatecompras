@@ -249,6 +249,11 @@ export async function buscarAbiertas(
   };
 }
 
+/** «Hoy hay N compras abiertas» de Inicio: el total de la bandeja sin filtros. */
+export async function contarAbiertas(db: Pool, ahora: Date): Promise<number> {
+  return (await buscarAbiertas(db, { pagina: 1, limit: 0, ahora })).total;
+}
+
 /** Separa por espacios y comas, sin repetir. */
 export function separarPalabras(texto: string | null | undefined): string[] {
   const vistas = new Map<string, string>();

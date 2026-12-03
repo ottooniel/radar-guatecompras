@@ -56,6 +56,14 @@ describe("Encabezado", () => {
     expect(actual(renderToStaticMarkup(<Encabezado />))).toEqual(["/analisis"]);
   });
 
+  it("solo en Inicio enlaza «Acerca de los datos»", () => {
+    expect(renderToStaticMarkup(<Encabezado />)).toContain(
+      '<a class="extra" href="#datos">Acerca de los datos</a>',
+    );
+    ruta.actual = "/oportunidades";
+    expect(renderToStaticMarkup(<Encabezado />)).not.toContain("#datos");
+  });
+
   it("no confunde rutas que solo empiezan igual", () => {
     ruta.actual = "/analisis-viejo";
     expect(actual(renderToStaticMarkup(<Encabezado />))).toEqual([]);

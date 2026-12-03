@@ -10,6 +10,7 @@ import {
 } from "./modalidades";
 import {
   buscarAbiertas,
+  contarAbiertas,
   obtenerDetalleOportunidad,
   separarPalabras,
   type OpcionesAbiertas,
@@ -83,6 +84,12 @@ describe.skipIf(databaseUrl === undefined)(
       expect(esperadas.length).toBeLessThan(rows.length);
       expect(compras.map((c) => c.nog).sort()).toEqual(esperadas.sort());
       expect(total).toBe(esperadas.length);
+    });
+
+    it("el conteo de Inicio es el total de la bandeja sin filtros", async () => {
+      const bandeja = await buscar({ limit: 20 });
+      expect(bandeja.total).toBeGreaterThan(20);
+      expect(await contarAbiertas(pool, AHORA)).toBe(bandeja.total);
     });
 
     it("un NPG o un proceso en Evaluación no es una compra abierta", async () => {

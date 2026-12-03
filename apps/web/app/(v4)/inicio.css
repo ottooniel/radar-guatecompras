@@ -1,0 +1,116 @@
+/* Inicio v4.1: estilos de Inicio.dc.html bajo .rg, móvil primero. */
+.rg .hero {
+  position: relative;
+  padding: 16px 0 28px;
+}
+.rg .hero h1 {
+  position: relative;
+  z-index: 1;
+  font-size: 30px;
+  line-height: 1.12;
+  max-width: 20ch;
+  text-wrap: balance;
+}
+.rg .hero p {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  font-size: 17px;
+  color: var(--ink-2);
+  max-width: 56ch;
+}
+.rg .hero .circ {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 560px;
+  height: 150px;
+  pointer-events: none;
+}
+.rg .doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 2px solid var(--ink);
+}
+.rg .door {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 0;
+  min-width: 0;
+}
+.rg .door + .door {
+  border-top: 1px solid var(--line);
+}
+.rg .mk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rg .mk i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.rg .door h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  max-width: 26ch;
+}
+.rg .door p.d {
+  color: var(--ink-2);
+  max-width: 52ch;
+}
+.rg .door .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.rg .door .ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rg .door .ask .in {
+  flex: 1;
+}
+.rg .datos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 12px;
+  max-width: 80ch;
+}
+.rg .datos p {
+  font-size: 14.5px;
+  color: var(--ink-2);
+}
+@container (min-width: 720px) {
+  .rg .hero h1 {
+    font-size: 40px;
+  }
+  .rg .door .ask {
+    flex-direction: row;
+  }
+}
+@container (min-width: 1000px) {
+  .rg .hero .circ {
+    display: block;
+  }
+  .rg .doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+  }
+  .rg .door + .door {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding-left: 56px;
+  }
+}

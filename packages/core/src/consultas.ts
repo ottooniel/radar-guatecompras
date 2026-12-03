@@ -381,6 +381,14 @@ export async function leerActualizacion(db: Pool): Promise<string | null> {
   return instante(resultado.rows[0]?.finished_at ?? null);
 }
 
+/** Meses con carga correcta (AAAA-MM), del más viejo al más reciente. */
+export async function mesesCargados(db: Pool): Promise<string[]> {
+  const { rows } = await db.query<{ month: string }>(
+    "SELECT DISTINCT month FROM etl_runs WHERE status = 'ok' ORDER BY month",
+  );
+  return rows.map((fila) => fila.month);
+}
+
 export function resultadoAJson(resultado: ResultadoBusqueda) {
   return {
     nog: resultado.nog,

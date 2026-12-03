@@ -62,3 +62,24 @@ export function fechaCorta(iso: string): string {
 export function fechaHoraCorta(iso: string): string {
   return `${fechaCorta(iso)}, ${formatoHora(iso)}`;
 }
+
+const MESES_LARGOS =
+  "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(
+    " ",
+  );
+
+/** «Últimos 5 meses cargados, de julio a noviembre de 2026.» desde AAAA-MM. */
+export function textoMeses(meses: readonly string[]): string {
+  const nombre = (mes: string, conAnio: boolean) =>
+    `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1]}${conAnio ? ` de ${mes.slice(0, 4)}` : ""}`;
+  const primero = meses[0];
+  const ultimo = meses.at(-1);
+  if (primero === undefined || ultimo === undefined) {
+    return "Todavía no hay meses cargados.";
+  }
+  if (meses.length === 1) {
+    return `Último mes cargado: ${nombre(ultimo, true)}.`;
+  }
+  const mismoAnio = primero.slice(0, 4) === ultimo.slice(0, 4);
+  return `Últimos ${meses.length} meses cargados, de ${nombre(primero, !mismoAnio)} a ${nombre(ultimo, true)}.`;
+}
