@@ -8,7 +8,8 @@ import { limpiarTitulo } from "./titulo";
  * pestañas usan los procesos adjudicados (con una adjudicación no cancelada)
  * con días en evaluación, es decir, con cierre de ofertas deducido: así la
  * tabla tiene cada fila con que se calculan las cifras. Todas las consultas
- * leen tenders_analisis_idx (0008).
+ * leen tenders_analisis_idx (0010). Los CSV usan todos los adjudicados
+ * (UNIVERSO_CSV).
  */
 
 export const PESTANAS = [
@@ -254,14 +255,22 @@ const VIGENTE = `a.status_detail IS DISTINCT FROM 'Inhabilitado'`;
 export const UNIVERSO = `t.adjudicado AND t.dias_evaluacion IS NOT NULL`;
 
 /**
- * Procesos del universo que cumplen los filtros. $1 q, $2 entidad, $3 unidad,
+ * Universo de los CSV: todos los adjudicados. Sin el cierre deducido quedaban
+ * fuera modalidades enteras (artículo 54, casos de excepción, arrendamientos);
+ * el analista los necesita en su base. Medición en el PR de feat/analisis-csv.
+ */
+export const UNIVERSO_CSV = `t.adjudicado`;
+
+/**
+ * Procesos de `universo` que cumplen los filtros. $1 q, $2 entidad, $3 unidad,
  * $4 modalidad, $5 rubro, $6 departamento, $7 proveedor, $8 código IGSS,
  * $9 desde, $10 hasta (mes de publicación). Con los parámetros conocidos al
- * planear (sentencia sin nombre), los `IS NULL` se pliegan. El universo es el
- * predicado de tenders_analisis_idx (0008), que incluye todas estas columnas:
- * se lee solo el índice.
+ * planear (sentencia sin nombre), los `IS NULL` se pliegan. Los dos universos
+ * (UNIVERSO y UNIVERSO_CSV) caen dentro del predicado de tenders_analisis_idx
+ * (0010), que incluye todas estas columnas: se lee solo el índice.
  */
-const FILTRADOS = `
+function filtrados(universo: string): string {
+  return `
 f AS MATERIALIZED (
   SELECT
     t.nog,
@@ -273,7 +282,7 @@ f AS MATERIALIZED (
     nullif(t.n_ofertas, 0) AS ofertas,
     t.monto_adjudicado_gtq AS monto
   FROM tenders AS t
-  WHERE ${UNIVERSO}
+  WHERE ${universo}
     AND ($1::text IS NULL
       OR t.search @@ websearch_to_tsquery('spanish', unaccent($1::text)))
     AND ($2::text IS NULL OR t.buyer_nit = $2::text)
@@ -292,6 +301,9 @@ f AS MATERIALIZED (
       < ((($10::text || '-01')::date + interval '1 month')::timestamp
           AT TIME ZONE 'America/Guatemala'))
 )`;
+}
+
+const FILTRADOS = filtrados(UNIVERSO);
 
 function valores(filtros: FiltrosAnalisis): unknown[] {
   return [
@@ -822,6 +834,230 @@ export function sugerir(lista: Opcion[], texto: string, max = 8): Opcion[] {
 
 // ─── CSV ────────────────────────────────────────────────────────────────────
 
+/** Formatos del CSV: ?por=proceso (lo de siempre) o ?por=adjudicacion. */
+export const FORMATOS_CSV = ["proceso", "adjudicacion"] as const;
+export type FormatoCsv = (typeof FORMATOS_CSV)[number];
+
+const esquemaFormato = z.enum(FORMATOS_CSV, {
+  errorMap: () => ({ message: "por debe ser proceso o adjudicacion" }),
+});
+
+export function leerFormatoCsv(
+  search: URLSearchParams,
+): { ok: true; por: FormatoCsv } | { ok: false; error: string } {
+  if (search.getAll("por").length > 1) {
+    return { ok: false, error: "El parámetro por va una sola vez" };
+  }
+  const parsed = esquemaFormato.safeParse(
+    search.get("por")?.trim() || "proceso",
+  );
+  return parsed.success
+    ? { ok: true, por: parsed.data }
+    : { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa por" };
+}
+
+/** NIT tal como lo escribe la SAT: «GT-NIT-620015K» → «620015K». */
+export function nitSinPrefijo(supplierId: string | null): string | null {
+  return supplierId?.replace(/^GT-NIT-/, "") ?? null;
+}
+
+/** Una fila del CSV por proceso. */
+export interface FilaCsvProceso {
+  nog: string;
+  ocid: string;
+  tipoNumero: string | null;
+  titulo: string | null;
+  estado: string | null;
+  unidad: string | null;
+  entidad: string | null;
+  departamento: string | null;
+  modalidad: string | null;
+  codigoIgss: string | null;
+  /** ISO. */
+  publicado: string | null;
+  /** Cierre de ofertas deducido (ISO); null si no se pudo deducir. */
+  cierre: string | null;
+  adjudicacion: string | null;
+  /** supplier_id de los proveedores vigentes, en el mismo orden que nombres. */
+  proveedores: { id: string | null; nombre: string | null }[];
+  diasEvaluacion: number | null;
+  ofertas: number | null;
+  ofertaMinGtq: string | null;
+  ofertaMaxGtq: string | null;
+  montoGtq: string | null;
+}
+
+/** Una fila del CSV por adjudicación: un proveedor vigente de un proceso. */
+export interface FilaCsvAdjudicacion {
+  nog: string;
+  tipoNumero: string | null;
+  publicado: string | null;
+  /** Primera fecha de las adjudicaciones de este proveedor en el proceso. */
+  adjudicacion: string | null;
+  entidad: string | null;
+  unidad: string | null;
+  departamento: string | null;
+  modalidad: string | null;
+  codigoIgss: string | null;
+  titulo: string | null;
+  proveedorId: string | null;
+  proveedor: string | null;
+  /** Suma exacta, con centavos, de sus adjudicaciones vigentes en el NOG. */
+  montoGtq: string | null;
+}
+
+/** Procesos del CSV ($11 desde, $12 hasta del tramo, $13 límite). */
+const CSV_PROCESOS = `
+${filtrados(UNIVERSO_CSV)},
+p AS (
+  SELECT nog, cierre_ofertas, dias, count(*) OVER ()::int AS total
+  FROM f
+  WHERE ($11::int IS NULL OR dias >= $11::int)
+    AND ($12::int IS NULL OR dias <= $12::int)
+  ORDER BY cierre_ofertas DESC NULLS LAST, nog DESC
+  LIMIT $13::int
+)`;
+
+/**
+ * El proceso de cada NOG por su llave primaria. ponytail: el LIMIT 1 (nog es
+ * la llave, no cambia nada) impide que Postgres aplane la subconsulta: con
+ * miles de filas elegía un hash join con Seq Scan de tenders entera.
+ */
+const TENDER_POR_NOG = `CROSS JOIN LATERAL (
+  SELECT * FROM tenders AS x WHERE x.nog = p.nog LIMIT 1
+) AS t`;
+
+const COLUMNAS_TENDER = `
+  p.total,
+  t.nog::text AS nog,
+  t.tipo_numero AS "tipoNumero",
+  t.title AS titulo,
+  t.unit_name AS unidad,
+  t.buyer_name AS entidad,
+  t.department AS departamento,
+  t.method_detail AS modalidad,
+  t.codigo_igss AS "codigoIgss",
+  t.date_published AS publicado`;
+
+export const SQL_CSV_PROCESOS = `
+WITH ${CSV_PROCESOS}
+SELECT
+  ${COLUMNAS_TENDER},
+  t.ocid,
+  t.status_detail AS estado,
+  t.cierre_ofertas AS cierre,
+  t.fecha_adjudicacion AS adjudicacion,
+  coalesce((
+    SELECT json_agg(json_build_object('id', s.id, 'nombre', s.nombre)
+      ORDER BY s.id)
+    FROM (
+      SELECT a.supplier_id AS id, max(a.supplier_name) AS nombre
+      FROM awards AS a
+      WHERE a.nog = t.nog AND ${VIGENTE}
+      GROUP BY 1
+    ) AS s
+  ), '[]'::json) AS proveedores,
+  p.dias AS "diasEvaluacion",
+  nullif(t.n_ofertas, 0) AS ofertas,
+  t.oferta_min_gtq::text AS "ofertaMinGtq",
+  t.oferta_max_gtq::text AS "ofertaMaxGtq",
+  t.monto_adjudicado_gtq::text AS "montoGtq"
+FROM p
+${TENDER_POR_NOG}
+ORDER BY p.cierre_ofertas DESC NULLS LAST, p.nog DESC
+`;
+
+export const SQL_CSV_ADJUDICACIONES = `
+WITH ${CSV_PROCESOS},
+s AS (
+  SELECT
+    a.nog,
+    a.supplier_id,
+    max(a.supplier_name) AS nombre,
+    min(a.award_date) AS fecha,
+    sum(a.amount_gtq) AS monto
+  FROM p JOIN awards AS a ON a.nog = p.nog
+  WHERE ${VIGENTE}
+  GROUP BY 1, 2
+)
+SELECT
+  ${COLUMNAS_TENDER},
+  s.fecha AS adjudicacion,
+  s.supplier_id AS "proveedorId",
+  s.nombre AS proveedor,
+  s.monto::text AS "montoGtq"
+FROM p
+${TENDER_POR_NOG}
+JOIN s ON s.nog = p.nog
+ORDER BY p.cierre_ofertas DESC NULLS LAST, p.nog DESC, s.supplier_id
+`;
+
+function iso(fecha: Date | null): string | null {
+  return fecha?.toISOString() ?? null;
+}
+
+function parametrosCsv(filtros: FiltrosAnalisis, limite: number): unknown[] {
+  const tramo = tramoDe(filtros.dias);
+  return [
+    ...valores(filtros),
+    tramo?.desde ?? null,
+    tramo?.hasta ?? null,
+    limite,
+  ];
+}
+
+type ConFechas<T, K extends keyof T> = Omit<T, K> & Record<K, Date | null>;
+
+/**
+ * Procesos del CSV, todos los adjudicados que cumplen los filtros: los
+ * primeros `limite` (cierre más reciente primero; sin cierre, al final).
+ */
+export async function procesosCsv(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+  limite: number,
+): Promise<{ total: number; filas: FilaCsvProceso[] }> {
+  const { rows } = await db.query<
+    ConFechas<FilaCsvProceso, "publicado" | "cierre" | "adjudicacion"> & {
+      total: number;
+    }
+  >(SQL_CSV_PROCESOS, parametrosCsv(filtros, limite));
+  return {
+    total: rows[0]?.total ?? 0,
+    filas: rows.map((fila) => ({
+      ...fila,
+      publicado: iso(fila.publicado),
+      cierre: iso(fila.cierre),
+      adjudicacion: iso(fila.adjudicacion),
+    })),
+  };
+}
+
+/**
+ * Una fila por proveedor vigente de cada uno de los primeros `limite`
+ * procesos de procesosCsv. `total` y `procesos` cuentan procesos.
+ */
+export async function adjudicacionesCsv(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+  limite: number,
+): Promise<{ total: number; procesos: number; filas: FilaCsvAdjudicacion[] }> {
+  const { rows } = await db.query<
+    ConFechas<FilaCsvAdjudicacion, "publicado" | "adjudicacion"> & {
+      total: number;
+    }
+  >(SQL_CSV_ADJUDICACIONES, parametrosCsv(filtros, limite));
+  return {
+    total: rows[0]?.total ?? 0,
+    procesos: new Set(rows.map((fila) => fila.nog)).size,
+    filas: rows.map((fila) => ({
+      ...fila,
+      publicado: iso(fila.publicado),
+      adjudicacion: iso(fila.adjudicacion),
+    })),
+  };
+}
+
 export const COLUMNAS_CSV = [
   "Número",
   "Tipo",
@@ -829,14 +1065,45 @@ export const COLUMNAS_CSV = [
   "Qué se compró",
   "Estado",
   "Unidad",
+  "Entidad",
+  "Departamento",
+  "Modalidad",
+  "Código IGSS",
+  "Publicado",
   "Cierre de ofertas (deducido)",
   "Adjudicación",
+  "NIT del proveedor",
+  "Proveedor",
   "Días en evaluación",
   "Ofertas",
   "Oferta más baja (GTQ)",
   "Oferta más alta (GTQ)",
   "Adjudicado (GTQ)",
 ] as const;
+
+export const COLUMNAS_CSV_ADJUDICACION = [
+  "NOG",
+  "Tipo",
+  "Publicado",
+  "Adjudicación",
+  "Entidad",
+  "Unidad",
+  "Departamento",
+  "Modalidad",
+  "Código IGSS",
+  "Qué se compró",
+  "NIT del proveedor",
+  "Proveedor",
+  "Monto de esta adjudicación (GTQ)",
+] as const;
+
+/** Universo y aclaraciones de la línea 1 (también en «Cómo se calcula»). */
+export const UNIVERSO_CSV_TEXTO =
+  "Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido.";
+export const ACLARACION_PAGO =
+  "Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN).";
+export const ACLARACION_PDF =
+  "Radar no lee documentos PDF (bases, actas, facturas).";
 
 function celda(valor: string | number | null): string {
   if (valor === null) {
@@ -867,45 +1134,111 @@ function fechaCsv(iso: string | null): string | null {
     .replace("T", " ");
 }
 
+function tipo(tipoNumero: string | null): string {
+  return tipoNumero === "NPG" ? "NPG" : "NOG";
+}
+
+function tituloCsv(titulo: string | null): string | null {
+  return textoCsv(titulo === null ? null : limpiarTitulo(titulo));
+}
+
+interface MetaCsv {
+  corte: string;
+  filtros: string;
+  /** Procesos que cumplen los filtros. */
+  total: number;
+  /** Procesos incluidos (menos que total si se cortó). */
+  procesos: number;
+}
+
 /**
- * CSV de los procesos: UTF-8 con BOM (Excel), separador coma, fin de línea
- * CRLF. Línea 1: fecha de corte y fuente (y aviso si se cortó). Línea 2: los
- * filtros. Después, el encabezado y una fila por proceso.
+ * UTF-8 con BOM (Excel), separador coma, fin de línea CRLF. Línea 1: fecha
+ * de corte, fuente, universo, aclaraciones (y aviso si se cortó). Línea 2: los
+ * filtros. Después, el encabezado y las filas.
  */
-export function aCsv(
-  filas: ProcesoFila[],
-  meta: { corte: string; filtros: string; total: number },
+function armarCsv(
+  columnas: readonly string[],
+  filas: (string | number | null)[][],
+  meta: MetaCsv,
+  nota = "",
 ): string {
   const cortado =
-    meta.total > filas.length
-      ? ` Se incluyen los primeros ${filas.length.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} procesos: agrega filtros para bajar el resto.`
+    meta.total > meta.procesos
+      ? ` Se incluyen los primeros ${meta.procesos.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} procesos: agrega filtros para bajar el resto.`
       : "";
   const lineas = [
     celda(
       // «3:20 a. m.» ya termina en punto.
-      `# Radar Guatecompras. Datos al ${meta.corte}${meta.corte.endsWith(".") ? "" : "."} Fuente: datos abiertos OCDS de Guatecompras.${cortado}`,
+      `# Radar Guatecompras. Datos al ${meta.corte}${meta.corte.endsWith(".") ? "" : "."} Fuente: datos abiertos OCDS de Guatecompras. ${UNIVERSO_CSV_TEXTO}${nota} ${ACLARACION_PAGO} ${ACLARACION_PDF}${cortado}`,
     ),
     celda(`# Filtros: ${meta.filtros}`),
-    COLUMNAS_CSV.map(celda).join(","),
-    ...filas.map((f) =>
-      [
-        f.nog,
-        f.tipoNumero === "NPG" ? "NPG" : "NOG",
-        f.ocid,
-        textoCsv(f.titulo === null ? null : limpiarTitulo(f.titulo)),
-        textoCsv(f.estado),
-        textoCsv(f.unidad),
-        fechaCsv(f.cierre),
-        fechaCsv(f.adjudicacion),
-        f.diasEvaluacion,
-        f.ofertas,
-        f.ofertaMinGtq,
-        f.ofertaMaxGtq,
-        f.montoGtq,
-      ]
-        .map(celda)
-        .join(","),
-    ),
+    columnas.map(celda).join(","),
+    ...filas.map((f) => f.map(celda).join(",")),
   ];
   return `﻿${lineas.join("\r\n")}\r\n`;
+}
+
+/**
+ * CSV por proceso. Con varios proveedores vigentes, NIT y nombre van
+ * separados por « | », en el mismo orden en las dos columnas.
+ */
+export function aCsv(
+  filas: FilaCsvProceso[],
+  meta: Omit<MetaCsv, "procesos">,
+): string {
+  const lista = (valores: (string | null)[]) =>
+    valores.length === 0 ? null : valores.map((v) => v ?? "").join(" | ");
+  return armarCsv(
+    COLUMNAS_CSV,
+    filas.map((f) => [
+      f.nog,
+      tipo(f.tipoNumero),
+      f.ocid,
+      tituloCsv(f.titulo),
+      textoCsv(f.estado),
+      textoCsv(f.unidad),
+      textoCsv(f.entidad),
+      textoCsv(f.departamento),
+      textoCsv(f.modalidad),
+      f.codigoIgss,
+      fechaCsv(f.publicado),
+      fechaCsv(f.cierre),
+      fechaCsv(f.adjudicacion),
+      textoCsv(lista(f.proveedores.map((p) => nitSinPrefijo(p.id)))),
+      textoCsv(lista(f.proveedores.map((p) => p.nombre))),
+      f.diasEvaluacion,
+      f.ofertas,
+      f.ofertaMinGtq,
+      f.ofertaMaxGtq,
+      f.montoGtq,
+    ]),
+    { ...meta, procesos: filas.length },
+    " Días en evaluación queda vacío cuando no hay cierre deducido.",
+  );
+}
+
+/** CSV por adjudicación: una fila por (NOG, proveedor vigente). */
+export function aCsvAdjudicaciones(
+  filas: FilaCsvAdjudicacion[],
+  meta: MetaCsv,
+): string {
+  return armarCsv(
+    COLUMNAS_CSV_ADJUDICACION,
+    filas.map((f) => [
+      f.nog,
+      tipo(f.tipoNumero),
+      fechaCsv(f.publicado),
+      fechaCsv(f.adjudicacion),
+      textoCsv(f.entidad),
+      textoCsv(f.unidad),
+      textoCsv(f.departamento),
+      textoCsv(f.modalidad),
+      f.codigoIgss,
+      tituloCsv(f.titulo),
+      textoCsv(nitSinPrefijo(f.proveedorId)),
+      textoCsv(f.proveedor),
+      f.montoGtq,
+    ]),
+    meta,
+  );
 }

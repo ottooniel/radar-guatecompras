@@ -411,6 +411,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0007_analisis_proceso.sql",
       "0008_analisis_explorar.sql",
       "0009_indices_espacio.sql",
+      "0010_analisis_csv.sql",
     ]);
   });
 
