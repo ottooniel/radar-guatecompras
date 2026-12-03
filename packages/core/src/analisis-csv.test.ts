@@ -82,7 +82,7 @@ describe.skipIf(databaseUrl === undefined)("CSV por partes", () => {
 
   async function csv(
     search: string,
-    por: FormatoCsv,
+    por: Exclude<FormatoCsv, "grupo">,
     opciones?: { limite?: number; lote?: number },
   ): Promise<string> {
     let texto = "";

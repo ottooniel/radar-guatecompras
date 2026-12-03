@@ -1,4 +1,6 @@
-const UMBRAL_MIN_CENTAVOS = 8_500_000n;
+/** Desde aquí un monto queda «cerca» del límite de compra directa. */
+export const UMBRAL_MIN_GTQ = 85_000;
+const UMBRAL_MIN_CENTAVOS = BigInt(UMBRAL_MIN_GTQ) * 100n;
 const UMBRAL_MAX_CENTAVOS = 9_000_000n;
 
 export function centavos(valor: string): bigint | null {

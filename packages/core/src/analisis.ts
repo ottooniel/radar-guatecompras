@@ -17,6 +17,7 @@ export const PESTANAS = [
   "unidad",
   "proveedor",
   "producto",
+  "cercanas",
 ] as const;
 export type Pestana = (typeof PESTANAS)[number];
 
@@ -31,6 +32,14 @@ export const TRAMOS = Array.from({ length: 10 }, (_, i) => {
   };
 });
 export type Tramo = (typeof TRAMOS)[number];
+
+/**
+ * «Compras cercanas» (compras-cercanas.ts): días máximos entre una compra y
+ * la anterior del grupo. 0 (mismo día) es lo de siempre; 7 en la URL con
+ * ventana=7.
+ */
+export const VENTANAS = [0, 7] as const;
+export type Ventana = (typeof VENTANAS)[number];
 
 export const PROCESOS_POR_PAGINA = 20;
 export const GRUPOS_POR_PAGINA = 10;
@@ -65,6 +74,8 @@ export interface FiltrosAnalisis {
   dias: string | null;
   pestana: Pestana;
   pagina: number;
+  /** Solo para «Compras cercanas». */
+  ventana: Ventana;
 }
 
 /** Parámetros de la URL, en el orden de las fichas. */
@@ -129,7 +140,8 @@ const esquema = z
       .nullable(),
     pestana: z.enum(PESTANAS, {
       errorMap: () => ({
-        message: "pestana debe ser procesos, unidad, proveedor o producto",
+        message:
+          "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
       }),
     }),
     // Solo dígitos: Number() aceptaría 1e1 y 0x10.
@@ -138,6 +150,13 @@ const esquema = z
       .regex(/^[1-9]\d{0,2}$/, PAGINA_INVALIDA)
       .transform(Number)
       .refine((n) => n <= MAX_PAGINA, PAGINA_INVALIDA),
+    ventana: z
+      .enum(["0", "7"], {
+        errorMap: () => ({
+          message: "ventana debe ser 0 (mismo día) o 7 (hasta 7 días)",
+        }),
+      })
+      .transform((v) => Number(v) as Ventana),
   })
   .superRefine((valor, ctx) => {
     if (
@@ -158,7 +177,7 @@ export type ResultadoAnalisis =
 
 /** Filtros de /analisis desde la URL. Un error se puede mostrar tal cual. */
 export function leerAnalisis(search: URLSearchParams): ResultadoAnalisis {
-  const todas = [...CLAVES_FILTRO, "dias", "pestana", "pagina"];
+  const todas = [...CLAVES_FILTRO, "dias", "pestana", "pagina", "ventana"];
   for (const nombre of todas) {
     if (search.getAll(nombre).length > 1) {
       return { ok: false, error: `El parámetro ${nombre} va una sola vez` };
@@ -169,6 +188,7 @@ export function leerAnalisis(search: URLSearchParams): ResultadoAnalisis {
     ...Object.fromEntries(todas.map((nombre) => [nombre, uno(nombre)])),
     pestana: uno("pestana") ?? "procesos",
     pagina: uno("pagina") ?? "1",
+    ventana: uno("ventana") ?? "0",
   });
   if (!parsed.success) {
     const mensajes = parsed.error.issues.map((issue) => issue.message);
@@ -191,6 +211,7 @@ export function leerAnalisis(search: URLSearchParams): ResultadoAnalisis {
       dias: d.dias,
       pestana: d.pestana,
       pagina: d.pagina,
+      ventana: d.ventana,
     },
   };
 }
@@ -222,7 +243,10 @@ export function valorFiltro(
 export function consultaAnalisis(
   filtros: FiltrosAnalisis,
   cambios: Partial<
-    Record<ClaveFiltro | "dias" | "pestana" | "pagina", string | null>
+    Record<
+      ClaveFiltro | "dias" | "pestana" | "pagina" | "ventana",
+      string | null
+    >
   > = {},
 ): string {
   const search = new URLSearchParams();
@@ -239,11 +263,15 @@ export function consultaAnalisis(
   poner("dias", filtros.dias);
   poner("pestana", filtros.pestana === "procesos" ? null : filtros.pestana);
   poner("pagina", filtros.pagina === 1 ? null : String(filtros.pagina));
+  poner("ventana", filtros.ventana === 0 ? null : String(filtros.ventana));
   if (search.get("pestana") === "procesos") {
     search.delete("pestana");
   }
   if (search.get("pagina") === "1") {
     search.delete("pagina");
+  }
+  if (search.get("ventana") === "0") {
+    search.delete("ventana");
   }
   return search.toString();
 }
@@ -313,7 +341,8 @@ f AS MATERIALIZED (
 
 const FILTRADOS = filtrados(UNIVERSO);
 
-function valores(filtros: FiltrosAnalisis): unknown[] {
+/** Los parámetros $1 a $10 de los filtros (también en compras-cercanas.ts). */
+export function valores(filtros: FiltrosAnalisis): unknown[] {
   return [
     filtros.q,
     filtros.entidad,
@@ -538,7 +567,7 @@ export async function procesosAnalisis(
   };
 }
 
-export type Agrupacion = Exclude<Pestana, "procesos">;
+export type Agrupacion = Exclude<Pestana, "procesos" | "cercanas">;
 
 export interface Grupo {
   /** GCUC, supplier_id o código IGSS. */
@@ -842,12 +871,17 @@ export function sugerir(lista: Opcion[], texto: string, max = 8): Opcion[] {
 
 // ─── CSV ────────────────────────────────────────────────────────────────────
 
-/** Formatos del CSV: ?por=proceso (lo de siempre) o ?por=adjudicacion. */
-export const FORMATOS_CSV = ["proceso", "adjudicacion"] as const;
+/**
+ * Formatos del CSV: ?por=proceso (lo de siempre), ?por=adjudicacion o
+ * ?por=grupo (una fila por compra de «Compras cercanas»).
+ */
+export const FORMATOS_CSV = ["proceso", "adjudicacion", "grupo"] as const;
 export type FormatoCsv = (typeof FORMATOS_CSV)[number];
 
 const esquemaFormato = z.enum(FORMATOS_CSV, {
-  errorMap: () => ({ message: "por debe ser proceso o adjudicacion" }),
+  errorMap: () => ({
+    message: "por debe ser proceso, adjudicacion o grupo",
+  }),
 });
 
 export function leerFormatoCsv(
@@ -1077,7 +1111,7 @@ async function lotesAdjudicaciones(
 export async function* csvAnalisis(
   db: Pool,
   filtros: FiltrosAnalisis,
-  por: FormatoCsv,
+  por: Exclude<FormatoCsv, "grupo">,
   meta: Pick<MetaCsv, "corte" | "filtros">,
   { limite = MAX_FILAS_CSV, lote = LOTE_CSV } = {},
 ): AsyncGenerator<string> {
@@ -1192,7 +1226,7 @@ function tituloCsv(titulo: string | null): string | null {
   return textoCsv(titulo === null ? null : limpiarTitulo(titulo));
 }
 
-interface MetaCsv {
+export interface MetaCsv {
   corte: string;
   filtros: string;
   /** Procesos que cumplen los filtros. */
@@ -1206,7 +1240,7 @@ interface MetaCsv {
  * de corte, fuente, universo, aclaraciones (y aviso si se cortó). Línea 2: los
  * filtros. Línea 3: el encabezado.
  */
-function encabezadoCsv(
+export function encabezadoCsv(
   columnas: readonly string[],
   meta: MetaCsv,
   nota = "",
@@ -1226,7 +1260,9 @@ function encabezadoCsv(
 }
 
 /** Filas del CSV, cada una terminada en CRLF. */
-function lineasCsv(filas: readonly (readonly (string | number | null)[])[]) {
+export function lineasCsv(
+  filas: readonly (readonly (string | number | null)[])[],
+) {
   return filas.map((f) => `${f.map(celda).join(",")}\r\n`).join("");
 }
 
@@ -1262,7 +1298,7 @@ function celdasProceso(f: FilaCsvProceso): (string | number | null)[] {
 }
 
 /** Por adjudicación: (NOG, proveedor vigente). */
-function celdasAdjudicacion(
+export function celdasAdjudicacion(
   f: FilaCsvAdjudicacion,
 ): (string | number | null)[] {
   return [

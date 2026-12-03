@@ -61,6 +61,7 @@ describe("filtros de la URL", () => {
       dias: null,
       pestana: "procesos",
       pagina: 1,
+      ventana: 0,
     });
   });
 
@@ -83,7 +84,10 @@ describe("filtros de la URL", () => {
       "desde=2026-11&hasta=2026-07",
       "El mes desde no puede ser posterior a hasta",
     ],
-    ["pestana=otra", "pestana debe ser procesos, unidad, proveedor o producto"],
+    [
+      "pestana=otra",
+      "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
+    ],
     ["dias=3-9", "Revisa el tramo de días"],
     [
       `pagina=${MAX_PAGINA + 1}`,
@@ -174,7 +178,7 @@ describe("formato del CSV", () => {
     });
     expect(leerFormatoCsv(new URLSearchParams("por=otra-cosa"))).toEqual({
       ok: false,
-      error: "por debe ser proceso o adjudicacion",
+      error: "por debe ser proceso, adjudicacion o grupo",
     });
     expect(
       leerFormatoCsv(new URLSearchParams("por=proceso&por=proceso")).ok,
