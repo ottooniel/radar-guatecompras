@@ -1,3 +1,7 @@
+import {
+  COLUMNAS_CSV,
+  COLUMNAS_CSV_ADJUDICACION,
+} from "@radar-guatecompras/core/analisis";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cerrarPool } from "@/lib/db";
 import { crearBaseConFixture } from "../../../../../../test/base-fixture";
@@ -7,6 +11,55 @@ const databaseUrl = process.env.DATABASE_URL;
 
 if (process.env.CI === "true" && (databaseUrl ?? "") === "") {
   throw new Error("En CI hace falta DATABASE_URL para probar el CSV");
+}
+
+/** Filas de un CSV (RFC 4180): comillas dobles y comas dentro de comillas. */
+function leerCsv(texto: string): string[][] {
+  const filas: string[][] = [];
+  let fila: string[] = [];
+  let celda = "";
+  let comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c === '"' && texto[i + 1] === '"') {
+        celda += '"';
+        i++;
+      } else if (c === '"') {
+        comillas = false;
+      } else {
+        celda += c;
+      }
+    } else if (c === '"') {
+      comillas = true;
+    } else if (c === ",") {
+      fila.push(celda);
+      celda = "";
+    } else if (c === "\r" && texto[i + 1] === "\n") {
+      fila.push(celda);
+      filas.push(fila);
+      fila = [];
+      celda = "";
+      i++;
+    } else {
+      celda += c;
+    }
+  }
+  return filas;
+}
+
+type Fila = Record<
+  (typeof COLUMNAS_CSV)[number] | (typeof COLUMNAS_CSV_ADJUDICACION)[number],
+  string
+>;
+
+/** Encabezado y filas como objetos, sin el BOM ni las dos líneas de arriba. */
+function tabla(texto: string): Fila[] {
+  const [, , encabezado = [], ...filas] = leerCsv(texto.replace(/^\uFEFF/, ""));
+  return filas.map(
+    (f) =>
+      Object.fromEntries(encabezado.map((col, i) => [col, f[i] ?? ""])) as Fila,
+  );
 }
 
 async function pedir(consulta: string) {
@@ -42,8 +95,11 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       /^attachment; filename="radar-analisis-\d{4}-\d{2}-\d{2}\.csv"$/,
     );
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-    const lineas = texto.replace(/^﻿/, "").trimEnd().split("\r\n");
-    expect(lineas[0]).toMatch(/^# Radar Guatecompras\. Datos al /);
+    const lineas = texto
+      .replace(/^\uFEFF/, "")
+      .trimEnd()
+      .split("\r\n");
+    expect(lineas[0]).toMatch(/^"# Radar Guatecompras\. Datos al /);
     expect(lineas[1]).toBe("# Filtros: codigo_igss=10578");
     expect(lineas[2]).toMatch(/^Número,Tipo,ocid,Qué se compró,/);
     // El fixture tiene 6 procesos adjudicados con el código 10578.
@@ -72,5 +128,131 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
   it("filtro inválido: 400 con el error", async () => {
     const { respuesta } = await pedir("?codigo_igss=abc");
     expect(respuesta.status).toBe(400);
+  });
+
+  it("?por=otra-cosa: 400 con un mensaje legible", async () => {
+    const { respuesta, texto } = await pedir("?por=otra-cosa");
+    expect(respuesta.status).toBe(400);
+    expect(JSON.parse(texto)).toMatchObject({
+      error: "por debe ser proceso o adjudicacion",
+    });
+  });
+
+  it("línea 1 de los dos: corte, universo y las dos aclaraciones", async () => {
+    for (const por of ["", "?por=adjudicacion"]) {
+      const linea = leerCsv(
+        (await pedir(por)).texto.replace(/^\uFEFF/, ""),
+      )[0]?.[0];
+      expect(linea).toMatch(/^# Radar Guatecompras\. Datos al .+\./);
+      expect(linea).toContain(
+        "Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido.",
+      );
+      expect(linea).toContain(
+        "Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN).",
+      );
+      expect(linea).toContain(
+        "Radar no lee documentos PDF (bases, actas, facturas).",
+      );
+    }
+  });
+
+  it("por proceso: columnas nuevas en orden y proveedor del NOG 32132468", async () => {
+    const { texto } = await pedir("");
+    expect(leerCsv(texto.replace(/^\uFEFF/, ""))[2]).toEqual([
+      "Número",
+      "Tipo",
+      "ocid",
+      "Qué se compró",
+      "Estado",
+      "Unidad",
+      "Entidad",
+      "Departamento",
+      "Modalidad",
+      "Código IGSS",
+      "Publicado",
+      "Cierre de ofertas (deducido)",
+      "Adjudicación",
+      "NIT del proveedor",
+      "Proveedor",
+      "Días en evaluación",
+      "Ofertas",
+      "Oferta más baja (GTQ)",
+      "Oferta más alta (GTQ)",
+      "Adjudicado (GTQ)",
+    ]);
+    const filas = tabla(texto);
+    // Todos los adjudicados del fixture, 10 de ellos sin cierre deducido.
+    expect(filas).toHaveLength(38);
+    expect(filas.filter((f) => f["Días en evaluación"] === "")).toHaveLength(
+      10,
+    );
+    expect(filas.find((f) => f["Número"] === "32132468")).toMatchObject({
+      "NIT del proveedor": "735442",
+      Proveedor: "CENTRO DISTRIBUIDOR SOCIEDAD ANONIMA",
+      Modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+      "Adjudicado (GTQ)": "88972.80",
+    });
+    // Varios proveedores: separados por « | », mismo orden en las dos.
+    const varios = filas.filter((f) => f["NIT del proveedor"].includes(" | "));
+    expect(varios).toHaveLength(1);
+    for (const f of varios) {
+      expect(f["NIT del proveedor"].split(" | ")).toHaveLength(
+        f.Proveedor.split(" | ").length,
+      );
+    }
+  });
+
+  it("por adjudicación: la suma por NOG es el adjudicado, sin inhabilitadas", async () => {
+    const procesos = tabla((await pedir("")).texto);
+    const { respuesta, texto } = await pedir("?por=adjudicacion");
+    expect(respuesta.headers.get("content-disposition")).toMatch(
+      /filename="radar-adjudicaciones-\d{4}-\d{2}-\d{2}\.csv"/,
+    );
+    expect(leerCsv(texto.replace(/^\uFEFF/, ""))[2]).toEqual([
+      "NOG",
+      "Tipo",
+      "Publicado",
+      "Adjudicación",
+      "Entidad",
+      "Unidad",
+      "Departamento",
+      "Modalidad",
+      "Código IGSS",
+      "Qué se compró",
+      "NIT del proveedor",
+      "Proveedor",
+      "Monto de esta adjudicación (GTQ)",
+    ]);
+    const filas = tabla(texto);
+    // En centavos para sumar sin error de coma flotante.
+    const centavos = (v: string) => Math.round(Number(v) * 100);
+    const suma = new Map<string, number>();
+    for (const f of filas) {
+      const monto = f["Monto de esta adjudicación (GTQ)"];
+      suma.set(f.NOG, (suma.get(f.NOG) ?? 0) + centavos(monto));
+    }
+    expect([...suma.keys()].sort()).toEqual(
+      procesos.map((p) => p["Número"]).sort(),
+    );
+    for (const p of procesos) {
+      expect(suma.get(p["Número"])).toBe(centavos(p["Adjudicado (GTQ)"]));
+    }
+    // Las cuatro adjudicaciones «Inhabilitado» del fixture no salen.
+    const inhabilitadas = [
+      "32508158 3306224",
+      "32504756 26521318",
+      "32571070 330388",
+      "32474237 63621320",
+    ];
+    for (const f of filas) {
+      expect(inhabilitadas).not.toContain(`${f.NOG} ${f["NIT del proveedor"]}`);
+    }
+    // Una fila por cada proveedor que lista el CSV por proceso.
+    expect(filas.length).toBe(
+      procesos.reduce(
+        (n, p) => n + p["NIT del proveedor"].split(" | ").length,
+        0,
+      ),
+    );
   });
 });

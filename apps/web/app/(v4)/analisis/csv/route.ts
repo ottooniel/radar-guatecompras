@@ -1,9 +1,12 @@
 import {
   aCsv,
+  aCsvAdjudicaciones,
+  adjudicacionesCsv,
   CLAVES_FILTRO,
   leerAnalisis,
+  leerFormatoCsv,
   MAX_FILAS_CSV,
-  procesosAnalisis,
+  procesosCsv,
   valorFiltro,
 } from "@radar-guatecompras/core/analisis";
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
@@ -15,14 +18,19 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * CSV de Explorar: los mismos filtros de /analisis, una fila por proceso,
- * con la fecha de corte y los filtros arriba (formato en el README).
+ * CSV de Explorar: los mismos filtros de /analisis, una fila por proceso o,
+ * con ?por=adjudicacion, una por proveedor adjudicado. Fecha de corte,
+ * universo y filtros arriba (formato en el README).
  */
 export async function GET(request: Request): Promise<Response> {
   const search = new URL(request.url).searchParams;
   // La pestaña y la página no cambian qué procesos entran: se ignoran.
   search.delete("pestana");
   search.delete("pagina");
+  const formato = leerFormatoCsv(search);
+  if (!formato.ok) {
+    return jsonError(400, formato.error);
+  }
   const leido = leerAnalisis(search);
   if (!leido.ok) {
     return jsonError(400, leido.error);
@@ -38,23 +46,35 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const pool = obtenerPool();
-    const [{ total, filas }, corte] = await Promise.all([
-      procesosAnalisis(pool, filtros, MAX_FILAS_CSV),
-      leerActualizacion(pool),
-    ]);
-    const csv = aCsv(filas, {
+    const corte = await leerActualizacion(pool);
+    const meta = {
       corte: corte === null ? "fecha no registrada" : formatoFecha(corte),
       filtros:
         descripcion.length === 0
           ? "ninguno (todos los procesos adjudicados de los meses cargados)"
           : descripcion.join("; "),
-      total,
-    });
+    };
+    let csv: string;
+    if (formato.por === "adjudicacion") {
+      const { total, procesos, filas } = await adjudicacionesCsv(
+        pool,
+        filtros,
+        MAX_FILAS_CSV,
+      );
+      csv = aCsvAdjudicaciones(filas, { ...meta, total, procesos });
+    } else {
+      const { total, filas } = await procesosCsv(pool, filtros, MAX_FILAS_CSV);
+      csv = aCsv(filas, { ...meta, total });
+    }
     const dia = (corte ?? new Date().toISOString()).slice(0, 10);
+    const nombre =
+      formato.por === "adjudicacion"
+        ? "radar-adjudicaciones"
+        : "radar-analisis";
     return new Response(csv, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="radar-analisis-${dia}.csv"`,
+        "content-disposition": `attachment; filename="${nombre}-${dia}.csv"`,
         "cache-control": "no-store",
       },
     });
