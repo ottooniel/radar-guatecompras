@@ -209,7 +209,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       /filename="radar-adjudicaciones-\d{4}-\d{2}-\d{2}\.csv"/,
     );
     expect(leerCsv(texto.replace(/^\uFEFF/, ""))[2]).toEqual([
-      "NOG",
+      "Número",
       "Tipo",
       "Publicado",
       "Adjudicación",
@@ -229,7 +229,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const suma = new Map<string, number>();
     for (const f of filas) {
       const monto = f["Monto de esta adjudicación (GTQ)"];
-      suma.set(f.NOG, (suma.get(f.NOG) ?? 0) + centavos(monto));
+      suma.set(f["Número"], (suma.get(f["Número"]) ?? 0) + centavos(monto));
     }
     expect([...suma.keys()].sort()).toEqual(
       procesos.map((p) => p["Número"]).sort(),
@@ -245,7 +245,9 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       "32474237 63621320",
     ];
     for (const f of filas) {
-      expect(inhabilitadas).not.toContain(`${f.NOG} ${f["NIT del proveedor"]}`);
+      expect(inhabilitadas).not.toContain(
+        `${f["Número"]} ${f["NIT del proveedor"]}`,
+      );
     }
     // Una fila por cada proveedor que lista el CSV por proceso.
     expect(filas.length).toBe(

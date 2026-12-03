@@ -1,12 +1,8 @@
 import {
-  aCsv,
-  aCsvAdjudicaciones,
-  adjudicacionesCsv,
   CLAVES_FILTRO,
+  csvAnalisis,
   leerAnalisis,
   leerFormatoCsv,
-  MAX_FILAS_CSV,
-  procesosCsv,
   valorFiltro,
 } from "@radar-guatecompras/core/analisis";
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
@@ -20,7 +16,9 @@ export const runtime = "nodejs";
 /**
  * CSV de Explorar: los mismos filtros de /analisis, una fila por proceso o,
  * con ?por=adjudicacion, una por proveedor adjudicado. Fecha de corte,
- * universo y filtros arriba (formato en el README).
+ * universo y filtros arriba (formato en el README). Va por partes
+ * (ReadableStream): hasta 50,000 procesos pasan de los 4.5 MB que Vercel
+ * acepta en una respuesta que no va en streaming.
  */
 export async function GET(request: Request): Promise<Response> {
   const search = new URL(request.url).searchParams;
@@ -54,24 +52,40 @@ export async function GET(request: Request): Promise<Response> {
           ? "ninguno (todos los procesos adjudicados de los meses cargados)"
           : descripcion.join("; "),
     };
-    let csv: string;
-    if (formato.por === "adjudicacion") {
-      const { total, procesos, filas } = await adjudicacionesCsv(
-        pool,
-        filtros,
-        MAX_FILAS_CSV,
-      );
-      csv = aCsvAdjudicaciones(filas, { ...meta, total, procesos });
-    } else {
-      const { total, filas } = await procesosCsv(pool, filtros, MAX_FILAS_CSV);
-      csv = aCsv(filas, { ...meta, total });
-    }
     const dia = (corte ?? new Date().toISOString()).slice(0, 10);
     const nombre =
       formato.por === "adjudicacion"
         ? "radar-adjudicaciones"
         : "radar-analisis";
-    return new Response(csv, {
+    const partes = csvAnalisis(pool, filtros, formato.por, meta);
+    // La primera parte (orden, conteo y encabezado) se pide antes de
+    // responder: un error de la base todavía puede ser un 500 legible.
+    const primera = await partes.next();
+    const codificar = new TextEncoder();
+    const cuerpo = new ReadableStream<Uint8Array>({
+      start(control) {
+        if (!primera.done) {
+          control.enqueue(codificar.encode(primera.value));
+        }
+      },
+      async pull(control) {
+        try {
+          const siguiente = await partes.next();
+          if (siguiente.done) {
+            control.close();
+          } else {
+            control.enqueue(codificar.encode(siguiente.value));
+          }
+        } catch (error) {
+          registrarFallo("GET /analisis/csv (por partes)", error);
+          control.error(error);
+        }
+      },
+      async cancel() {
+        await partes.return(undefined);
+      },
+    });
+    return new Response(cuerpo, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="${nombre}-${dia}.csv"`,

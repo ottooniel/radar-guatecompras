@@ -151,6 +151,7 @@
 .exp .acts .bt {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -543,7 +544,11 @@
   }
 }
 
-/* Descargar CSV: menú de dos formatos (<details>) */
+/* Descargar CSV: menú de dos formatos (<details>) que flota bajo el botón,
+   como el menú del marco (v4.css .pop), sin mover los otros botones. */
+.exp .dl {
+  position: relative;
+}
 .exp .dl > summary {
   list-style: none;
   cursor: pointer;
@@ -552,13 +557,24 @@
   display: none;
 }
 .exp .dl-m {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
-  padding-top: 8px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
 }
 .exp .dl-m .btn {
   font-weight: 500;
   white-space: normal;
+  justify-content: flex-start;
 }

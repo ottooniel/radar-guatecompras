@@ -374,7 +374,9 @@ export function PestanasAnalisis({
 
 /**
  * Descargar CSV (menú de dos formatos), Guardar búsqueda y Copiar enlace. El
- * menú es <details>: abre con Enter o Espacio y funciona sin JavaScript.
+ * menú es <details>: abre con Enter o Espacio y funciona sin JavaScript. Flota
+ * sobre el contenido y se cierra con Escape, al elegir una opción o con un
+ * clic fuera; con Escape o al elegir, el foco vuelve al botón.
  */
 export function Acciones({
   csv,
@@ -390,6 +392,35 @@ export function Acciones({
   const guardada =
     useBusquedas()?.some((b) => b.consulta === consulta) ?? false;
   const [copiado, setCopiado] = useState<boolean | null>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const cerrar = (enfocar: boolean) => {
+    const details = menu.current;
+    if (details?.open) {
+      details.open = false;
+      if (enfocar) {
+        details.querySelector("summary")?.focus();
+      }
+    }
+  };
+  useEffect(() => {
+    const alTeclear = (evento: globalThis.KeyboardEvent) => {
+      if (evento.key === "Escape" && menu.current?.open) {
+        evento.preventDefault();
+        cerrar(true);
+      }
+    };
+    const alTocar = (evento: PointerEvent) => {
+      if (!menu.current?.contains(evento.target as Node)) {
+        cerrar(false);
+      }
+    };
+    document.addEventListener("keydown", alTeclear);
+    document.addEventListener("pointerdown", alTocar);
+    return () => {
+      document.removeEventListener("keydown", alTeclear);
+      document.removeEventListener("pointerdown", alTocar);
+    };
+  }, []);
   useEffect(() => {
     if (copiado === null) {
       return;
@@ -399,19 +430,25 @@ export function Acciones({
   }, [copiado]);
   return (
     <div className="bt">
-      <details className="dl">
+      <details className="dl" ref={menu}>
         <summary className="btn btn-sec">
           <Icono nombre="download" />
           Descargar CSV
         </summary>
         <div className="dl-m">
-          <a className="btn btn-sec" href={csv} download>
+          <a
+            className="btn btn-sec"
+            href={csv}
+            download
+            onClick={() => cerrar(true)}
+          >
             Una fila por proceso
           </a>
           <a
             className="btn btn-sec"
             href={`${csv}${csv.includes("?") ? "&" : "?"}por=adjudicacion`}
             download
+            onClick={() => cerrar(true)}
           >
             Una fila por proveedor adjudicado
           </a>
