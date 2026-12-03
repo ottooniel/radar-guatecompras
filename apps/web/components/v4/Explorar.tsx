@@ -1,4 +1,6 @@
 import {
+  ACLARACION_PAGO,
+  ACLARACION_PDF,
   CLAVES_FILTRO,
   consultaAnalisis,
   MAX_PAGINA,
@@ -30,6 +32,9 @@ import {
 } from "./ExplorarCliente";
 import { modalidadSinArticulo } from "./FilaCompra";
 import { Icono } from "./iconos";
+
+/** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
+const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
 export type TablaAnalisis =
   | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }
@@ -183,6 +188,7 @@ export function Explorar({
           <Circuito />
         </div>
         <Pregunta
+          key={filtros.q ?? ""}
           q={filtros.q ?? ""}
           ocultos={CLAVES_FILTRO.filter((c) => c !== "q").flatMap((c) => {
             const v = valorFiltro(filtros, c);
@@ -193,6 +199,16 @@ export function Explorar({
           Por ahora no interpretamos la pregunta: buscamos procesos cuyo título
           o productos tengan todas tus palabras. Para entidad, unidad, periodo y
           lo demás, usa «Filtro».
+        </p>
+        <p className="t-sm mut">
+          Varias palabras a la vez: OR entre ellas, como{" "}
+          <Link
+            className="lnk"
+            href={enlace({ q: EJEMPLO_OR, pagina: null, dias: null })}
+          >
+            {EJEMPLO_OR}
+          </Link>
+          . Frase exacta: entre comillas, como {'"guante descartable"'}.
         </p>
         <div className="und">
           <span className="t-lbl">Así lo entendimos:</span>
@@ -296,7 +312,7 @@ export function Explorar({
               {corte === null
                 ? ""
                 : `Datos al ${corte}${corte.endsWith(".") ? "" : "."} `}
-              El CSV incluye la fecha de corte y los filtros, para que el
+              Los CSV incluyen la fecha de corte y los filtros, para que el
               reporte se pueda repetir.
             </p>
           </section>
@@ -419,6 +435,17 @@ export function Explorar({
         <p className="mut">
           Los indicadores describen datos publicados. No prueban irregularidades
           ni califican a nadie.
+        </p>
+        <p>
+          Los dos CSV (una fila por proceso o una por proveedor adjudicado)
+          incluyen todos los procesos adjudicados que cumplen los filtros,
+          tengan o no cierre de ofertas deducido. {ACLARACION_PAGO}{" "}
+          {ACLARACION_PDF}
+        </p>
+        <p>
+          Radar usa los archivos de datos abiertos de Guatecompras, que traen
+          procesos con NOG. Las compras de baja cuantía y otras publicaciones
+          sin concurso (NPG) no vienen en esos archivos.
         </p>
       </section>
     </div>
