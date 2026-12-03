@@ -177,7 +177,8 @@ describe.skipIf(databaseUrl === undefined)(
       const porGrupo = new Map<string, { suma: number; filas: number }>();
       for (const f of filas) {
         const g = porGrupo.get(f[0]!) ?? { suma: centavos(f[1]!), filas: 0 };
-        g.filas += centavos(f.at(-1)!);
+        // Desde el final: el título puede traer comas.
+        g.filas += centavos(f.at(-3)!);
         porGrupo.set(f[0]!, g);
       }
       expect(porGrupo.size).toBe(3);

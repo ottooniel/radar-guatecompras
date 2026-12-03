@@ -5,6 +5,10 @@ import {
   leerFormatoCsv,
   valorFiltro,
 } from "@radar-guatecompras/core/analisis";
+import {
+  csvComprasCercanas,
+  leerGrupo,
+} from "@radar-guatecompras/core/compras-cercanas";
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
 import { obtenerPool } from "@/lib/db";
@@ -34,12 +38,22 @@ export async function GET(request: Request): Promise<Response> {
     return jsonError(400, leido.error);
   }
   const { filtros } = leido;
+  const grupo = leerGrupo(search);
+  if (!grupo.ok) {
+    return jsonError(400, grupo.error);
+  }
   // El tramo de días sí cambia qué procesos entran.
   const descripcion = CLAVES_FILTRO.flatMap((c) => {
     const v = valorFiltro(filtros, c);
     return v === null ? [] : [`${c}=${v}`];
   });
-  if (filtros.dias !== null) {
+  if (formato.por === "grupo") {
+    // En compras cercanas cuentan la ventana y el grupo; el tramo, no.
+    descripcion.push(`ventana=${filtros.ventana}`);
+    if (grupo.grupo !== null) {
+      descripcion.push(`grupo=${grupo.grupo}`);
+    }
+  } else if (filtros.dias !== null) {
     descripcion.push(`dias=${filtros.dias}`);
   }
   try {
@@ -53,11 +67,15 @@ export async function GET(request: Request): Promise<Response> {
           : descripcion.join("; "),
     };
     const dia = (corte ?? new Date().toISOString()).slice(0, 10);
-    const nombre =
-      formato.por === "adjudicacion"
-        ? "radar-adjudicaciones"
-        : "radar-analisis";
-    const partes = csvAnalisis(pool, filtros, formato.por, meta);
+    const nombre = {
+      proceso: "radar-analisis",
+      adjudicacion: "radar-adjudicaciones",
+      grupo: "radar-compras-cercanas",
+    }[formato.por];
+    const partes =
+      formato.por === "grupo"
+        ? csvComprasCercanas(pool, filtros, grupo.grupo, meta)
+        : csvAnalisis(pool, filtros, formato.por, meta);
     // La primera parte (orden, conteo y encabezado) se pide antes de
     // responder: un error de la base todavía puede ser un 500 legible.
     const primera = await partes.next();

@@ -153,7 +153,7 @@ describe("sugerencias", () => {
 
 // Entidad … Adjudicado, después de Unidad.
 const RESTO =
-  ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00';
+  ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00,,';
 const LINEA_1 =
   "Fuente: datos abiertos OCDS de Guatecompras. Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido. Días en evaluación queda vacío cuando no hay cierre deducido. Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN). Radar no lee documentos PDF (bases, actas, facturas).";
 
@@ -211,6 +211,8 @@ describe("CSV", () => {
     ofertaMinGtq: "1000.00",
     ofertaMaxGtq: "2000.50",
     montoGtq: "1000.00",
+    grupoMismoDia: null,
+    grupo7Dias: null,
   };
 
   it("BOM, dos líneas de metadatos, encabezado y comillas escapadas", () => {

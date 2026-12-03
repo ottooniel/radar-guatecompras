@@ -311,6 +311,36 @@ test("compras cercanas: los NOG del grupo llevan a la ficha y al CSV", async ({
   await sinDesplazamiento(page);
 });
 
+test("ficha de 32132468: bloque de compras cercanas; 31219187 sin él", async ({
+  page,
+}, info) => {
+  await page.goto("/analisis/proceso/32132468");
+  const bloque = page.getByRole("region", { name: "Compras cercanas" });
+  await expect(bloque).toContainText(
+    "Este proceso es una de 6 compras directas del mismo producto, de esta unidad al mismo proveedor, el 18 nov 2026, que suman Q533,836.80. Cada una por Q88,972.80.",
+  );
+  await expect(bloque.locator("li a")).toHaveCount(5);
+  await expect(bloque).toContainText("Esto es un indicador, no una acusación.");
+  await expect(
+    bloque.getByRole("link", { name: "Ver el grupo en Explorar" }),
+  ).toHaveAttribute(
+    "href",
+    "/analisis?unidad=52-154&proveedor=GT-NIT-735442&desde=2026-11&hasta=2026-11&pestana=cercanas",
+  );
+  expect(await bloque.innerText()).not.toMatch(PROHIBIDAS);
+  await sinDesplazamiento(page);
+  await page.screenshot({
+    path: `e2e/resultados/capturas/proceso-cercanas-${info.project.name}.png`,
+    fullPage: true,
+    style: "nextjs-portal { display: none }",
+  });
+  await page.goto("/analisis/proceso/31219187");
+  await expect(page.locator("h1")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Compras cercanas" }),
+  ).toHaveCount(0);
+});
+
 test("el menú de descarga flota: no mueve ni estira los otros botones", async ({
   page,
 }) => {

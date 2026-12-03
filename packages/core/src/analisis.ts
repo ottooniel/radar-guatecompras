@@ -927,6 +927,9 @@ export interface FilaCsvProceso {
   ofertaMinGtq: string | null;
   ofertaMaxGtq: string | null;
   montoGtq: string | null;
+  /** Grupos de compras cercanas del NOG, por ventana (« | » si hay varios). */
+  grupoMismoDia: string | null;
+  grupo7Dias: string | null;
 }
 
 /** Una fila del CSV por adjudicación: un proveedor vigente de un proceso. */
@@ -946,6 +949,9 @@ export interface FilaCsvAdjudicacion {
   proveedor: string | null;
   /** Suma exacta, con centavos, de sus adjudicaciones vigentes en el NOG. */
   montoGtq: string | null;
+  /** Grupo de compras cercanas de este proveedor en el NOG, por ventana. */
+  grupoMismoDia: string | null;
+  grupo7Dias: string | null;
 }
 
 /** Procesos del CSV ($11 desde, $12 hasta del tramo, $13 límite). */
@@ -967,6 +973,20 @@ SELECT p.total, p.nog::text AS nog
 FROM p
 ORDER BY p.cierre_ofertas DESC NULLS LAST, p.nog DESC
 `;
+
+/**
+ * Grupos de compras cercanas (0011) de un NOG en la ventana dada, y de un
+ * proveedor si `proveedor` no es null. Los dos CSV los traen.
+ */
+export function sqlGruposCsv(
+  nog: string,
+  ventana: number,
+  proveedor: string | null,
+): string {
+  return `(SELECT string_agg(c.grupo, ' | ' ORDER BY c.grupo)
+    FROM compras_cercanas AS c
+    WHERE c.nog = ${nog} AND c.ventana = ${ventana}${proveedor === null ? "" : ` AND c.supplier_id = ${proveedor}`})`;
+}
 
 /** Un lote del CSV: los NOG de $1 en ese orden. */
 const LOTE = `p AS (
@@ -1023,7 +1043,9 @@ SELECT
   nullif(t.n_ofertas, 0) AS ofertas,
   t.oferta_min_gtq::text AS "ofertaMinGtq",
   t.oferta_max_gtq::text AS "ofertaMaxGtq",
-  t.monto_adjudicado_gtq::text AS "montoGtq"
+  t.monto_adjudicado_gtq::text AS "montoGtq",
+  ${sqlGruposCsv("t.nog", 0, null)} AS "grupoMismoDia",
+  ${sqlGruposCsv("t.nog", 7, null)} AS "grupo7Dias"
 FROM p
 ${TENDER_POR_NOG}
 ORDER BY p.i
@@ -1048,7 +1070,9 @@ SELECT
   s.fecha AS adjudicacion,
   s.supplier_id AS "proveedorId",
   s.nombre AS proveedor,
-  s.monto::text AS "montoGtq"
+  s.monto::text AS "montoGtq",
+  ${sqlGruposCsv("t.nog", 0, "s.supplier_id")} AS "grupoMismoDia",
+  ${sqlGruposCsv("t.nog", 7, "s.supplier_id")} AS "grupo7Dias"
 FROM p
 ${TENDER_POR_NOG}
 JOIN s ON s.nog = p.nog
@@ -1161,6 +1185,8 @@ export const COLUMNAS_CSV = [
   "Oferta más baja (GTQ)",
   "Oferta más alta (GTQ)",
   "Adjudicado (GTQ)",
+  "Grupo de compras cercanas (mismo día)",
+  "Grupo de compras cercanas (7 días)",
 ] as const;
 
 export const COLUMNAS_CSV_ADJUDICACION = [
@@ -1177,6 +1203,8 @@ export const COLUMNAS_CSV_ADJUDICACION = [
   "NIT del proveedor",
   "Proveedor",
   "Monto de esta adjudicación (GTQ)",
+  "Grupo de compras cercanas (mismo día)",
+  "Grupo de compras cercanas (7 días)",
 ] as const;
 
 /** Universo y aclaraciones de la línea 1 (también en «Cómo se calcula»). */
@@ -1294,6 +1322,8 @@ function celdasProceso(f: FilaCsvProceso): (string | number | null)[] {
     f.ofertaMinGtq,
     f.ofertaMaxGtq,
     f.montoGtq,
+    f.grupoMismoDia,
+    f.grupo7Dias,
   ];
 }
 
@@ -1315,6 +1345,8 @@ export function celdasAdjudicacion(
     textoCsv(nitSinPrefijo(f.proveedorId)),
     textoCsv(f.proveedor),
     f.montoGtq,
+    f.grupoMismoDia,
+    f.grupo7Dias,
   ];
 }
 

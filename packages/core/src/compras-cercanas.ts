@@ -6,6 +6,7 @@ import {
   encabezadoCsv,
   lineasCsv,
   LOTE_CSV,
+  sqlGruposCsv,
   MAX_FILAS_CSV,
   valores,
   type FilaCsvAdjudicacion,
@@ -378,7 +379,9 @@ SELECT
   s.fecha AS adjudicacion,
   p.proveedor AS "proveedorId",
   s.nombre AS proveedor,
-  s.monto::text AS "montoGtq"
+  s.monto::text AS "montoGtq",
+  ${sqlGruposCsv("p.nog", 0, "p.proveedor")} AS "grupoMismoDia",
+  ${sqlGruposCsv("p.nog", 7, "p.proveedor")} AS "grupo7Dias"
 FROM p
 CROSS JOIN LATERAL (
   SELECT * FROM tenders AS x WHERE x.nog = p.nog LIMIT 1

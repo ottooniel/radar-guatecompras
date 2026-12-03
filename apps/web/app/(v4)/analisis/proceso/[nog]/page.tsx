@@ -1,3 +1,4 @@
+import { gruposDeNog } from "@radar-guatecompras/core/compras-cercanas";
 import { leerNog } from "@radar-guatecompras/core/parametros";
 import { obtenerProcesoAnalisis } from "@radar-guatecompras/core/proceso-analisis";
 import { aTitulo } from "@radar-guatecompras/core/titulo";
@@ -39,12 +40,15 @@ export default async function PaginaProceso({ params, searchParams }: Props) {
   if (proceso === null) {
     notFound();
   }
+  // El de mismo día primero; si solo está en uno de 7 días, ese.
+  const [cercanas = null] = await gruposDeNog(obtenerPool(), leido.nog);
   // Si llega desde el análisis con filtros, vuelve a ellos.
   const search = await aSearchParams(searchParams);
   return (
     <ProcesoAnalisis
       proceso={proceso}
       ahora={leerAhora()}
+      cercanas={cercanas}
       volver={
         search.size === 0 ? "/analisis" : `/analisis?${search.toString()}`
       }

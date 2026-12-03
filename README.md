@@ -73,6 +73,7 @@ La API JSON queda lista para el MCP de una fase posterior:
 
 - `GET /api/search` usa los filtros de la búsqueda v3: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
+- `GET /api/compras-cercanas` devuelve los grupos de «Compras cercanas» de mayor suma: acepta los filtros de `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`), `ventana` (`0`, mismo día, si falta; o `7`) y `pagina` (10 grupos por página, acumulados). Responde `{ ventana, total, grupos }`; cada grupo trae unidad, entidad, proveedor (NIT sin prefijo), código IGSS (o `null`), número de compras, suma, primera y última fecha, montos mínimo, máximo y mediana, compras entre Q85,000 y el límite y las primeras 20 compras. Con `?nog=` devuelve `{ nog, grupos }`, los grupos de ese NOG en las dos ventanas. Un filtro inválido responde 400 con el error. Es un indicador, no una acusación.
 
 El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
 
@@ -109,7 +110,7 @@ El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: est
 
 ### CSV de Análisis
 
-`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y `por`, el formato: `proceso` (lo de siempre si falta) o `adjudicacion`. Otro valor responde 400 con el error. Es el menú «Descargar CSV» de Explorar: «Una fila por proceso» y «Una fila por proveedor adjudicado».
+`/analisis/csv` acepta los mismos parámetros que `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`, `dias`; `pestana` y `pagina` se ignoran, aunque traigan un valor que `/analisis` rechazaría) y `por`, el formato: `proceso` (lo de siempre si falta), `adjudicacion` o `grupo`. Otro valor responde 400 con el error. Es el menú «Descargar CSV» de Explorar: «Una fila por proceso» y «Una fila por proveedor adjudicado»; `grupo` es el CSV de la pestaña «Compras cercanas».
 
 Los dos formatos:
 
@@ -122,6 +123,8 @@ Los dos formatos:
 **Por proceso** (`?por=proceso`): una fila por proceso, del cierre más reciente al más antiguo (los que no tienen cierre deducido, al final). Columnas: `Número` (el NOG o el NPG), `Tipo` (`NOG` o `NPG`), `ocid`, `Qué se compró`, `Estado`, `Unidad`, `Entidad`, `Departamento`, `Modalidad`, `Código IGSS`, `Publicado`, `Cierre de ofertas (deducido)`, `Adjudicación` (la primera), `NIT del proveedor`, `Proveedor`, `Días en evaluación` (vacío sin cierre deducido), `Ofertas`, `Oferta más baja (GTQ)`, `Oferta más alta (GTQ)`, `Adjudicado (GTQ)` (suma de las adjudicaciones vigentes). Si un NOG tiene varios proveedores, `NIT del proveedor` y `Proveedor` los separan con `|`, en el mismo orden.
 
 **Por adjudicación** (`?por=adjudicacion`): una fila por proceso y proveedor adjudicado, para tablas dinámicas por proveedor. Columnas: `Número` (el NOG o el NPG, como en el CSV por proceso), `Tipo`, `Publicado`, `Adjudicación` (la de ese proveedor), `Entidad`, `Unidad`, `Departamento`, `Modalidad`, `Código IGSS`, `Qué se compró`, `NIT del proveedor`, `Proveedor`, `Monto de esta adjudicación (GTQ)`. Sin filtro de proveedor, la suma del monto por NOG es el `Adjudicado (GTQ)` del CSV por proceso. Con filtro de proveedor trae solo las filas de ese proveedor (el CSV por proceso sigue listando a todos los proveedores de cada NOG). El tope de 50,000 cuenta procesos, no filas.
+
+**Compras cercanas**: los dos CSV terminan con `Grupo de compras cercanas (mismo día)` y `Grupo de compras cercanas (7 días)`, el identificador del grupo en que cae el NOG (en el CSV por adjudicación, el de ese proveedor), o vacío. El identificador es estable entre cargas: `U{unidad}-P{NIT}-C{código IGSS o 0}-{AAAAMMDD de la primera compra}`. Con `?por=grupo` (y `ventana=0|7`; `grupo=<identificador>` para uno solo) sale una fila por compra de los grupos que cumplen los filtros, de mayor a menor suma: `Grupo de compras cercanas`, `Suma del grupo (GTQ)` y las columnas del CSV por adjudicación. La suma del grupo es la suma de `Monto de esta adjudicación (GTQ)` de sus filas. Ahí el tope de 50,000 cuenta compras.
 
 **Nombre del proveedor**: si un proveedor aparece con dos nombres en el mismo NOG, va el de su adjudicación más reciente (en los dos CSV).
 
