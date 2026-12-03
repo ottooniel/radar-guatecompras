@@ -111,11 +111,12 @@ export async function cargarOcds(
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
     const plazos = await enTransaccion(client, () => recalcularPlazos(client));
     log(`Plazos habituales: ${plazos} grupos`);
-    // La carga reescribe las filas de los meses cargados. Sin vacuum, los
-    // conteos por índice (la proporción del comprador en la ficha) vuelven a
-    // leer la tabla hasta que pase el autovacuum. Va fuera de transacción.
-    await client.query("VACUUM (ANALYZE) tenders");
-    log("Vacuum: tenders");
+    // La carga solo reescribe los procesos que cambiaron, pero esos y los
+    // borrados dejan filas muertas. Sin vacuum, los conteos por índice (la
+    // proporción del comprador en la ficha) vuelven a leer la tabla hasta que
+    // pase el autovacuum. Va fuera de transacción. Nunca VACUUM FULL aquí.
+    await client.query("VACUUM (ANALYZE) tenders, items, awards, bids");
+    log("Vacuum: tenders, items, awards, bids");
     return {
       meses: resultados,
       mesesBorrados: poda.mesesBorrados,
@@ -139,23 +140,32 @@ export async function actualizarBusqueda(
   if (nogs.length === 0) {
     return;
   }
+  // Solo escribe si el vector cambia: una fila reescrita es espacio muerto.
   await client.query(
     `
       UPDATE tenders AS t
-      SET search = to_tsvector(
-        'spanish',
-        unaccent(coalesce(t.title, '') || ' ' || coalesce(s.texto, ''))
-      )
+      SET search = s.search
       FROM (
-        SELECT n.nog,
-               string_agg(i.description, ' ' ORDER BY i.item_id) AS texto
-        FROM jsonb_array_elements_text($1::jsonb) AS n(nog)
-        LEFT JOIN items AS i
-          ON i.nog = n.nog::bigint
-         AND i.description IS NOT NULL
-        GROUP BY n.nog
+        SELECT
+          x.nog,
+          to_tsvector(
+            'spanish',
+            unaccent(coalesce(x.title, '') || ' ' || coalesce(x.texto, ''))
+          ) AS search
+        FROM (
+          SELECT tt.nog,
+                 tt.title,
+                 string_agg(i.description, ' ' ORDER BY i.item_id) AS texto
+          FROM jsonb_array_elements_text($1::jsonb) AS n(nog)
+          JOIN tenders AS tt ON tt.nog = n.nog::bigint
+          LEFT JOIN items AS i
+            ON i.nog = tt.nog
+           AND i.description IS NOT NULL
+          GROUP BY tt.nog, tt.title
+        ) AS x
       ) AS s
-      WHERE t.nog = s.nog::bigint
+      WHERE t.nog = s.nog
+        AND t.search IS DISTINCT FROM s.search
     `,
     [JSON.stringify(nogs)],
   );
@@ -318,15 +328,27 @@ async function cargarMes(
   const lista = [...nogSet];
   paso("leer");
   await insertarLotes(client, SQL_UPSERT_TENDERS, tenders);
-  await borrarPorNog(client, "items", lista);
+  // Las hijas llegan a tablas temporales y solo se reescriben en la tabla
+  // real para los NOG cuyo contenido cambió (ver reemplazarHijasCambiadas).
+  await client.query(
+    "CREATE TEMP TABLE carga_nogs (nog bigint PRIMARY KEY) ON COMMIT DROP",
+  );
+  await client.query(
+    "INSERT INTO carga_nogs SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb)",
+    [JSON.stringify(lista)],
+  );
+  for (const tabla of TABLAS_HIJAS) {
+    await client.query(
+      `CREATE TEMP TABLE carga_${tabla} ON COMMIT DROP AS SELECT ${COLUMNAS_HIJAS[tabla]} FROM ${tabla} WITH NO DATA`,
+    );
+  }
   await insertarLotes(client, SQL_INSERT_ITEMS, items);
-  await borrarPorNog(client, "awards", lista);
   await insertarLotes(client, SQL_INSERT_AWARDS, awards);
-  await borrarPorNog(client, "bids", lista);
   await insertarLotes(client, SQL_INSERT_BIDS, bids);
+  const cambiados = await reemplazarHijasCambiadas(client);
   await client.query(SQL_TEMP_EVENTOS);
   await insertarLotes(client, SQL_INSERT_EVENTOS, eventos);
-  paso("insertar");
+  paso(`insertar (${cambiados} NOG con hijas nuevas o cambiadas)`);
   // Las filas recién insertadas no tienen estadísticas: autovacuum no las ve
   // hasta el COMMIT y nunca analiza las temporales.
   await client.query("ANALYZE tenders, items, awards, bids, tender_events");
@@ -404,23 +426,60 @@ function exigirNogsConocidos(
   }
 }
 
-const TABLAS_BORRABLES = ["items", "awards", "bids"] as const;
+const TABLAS_HIJAS = ["items", "awards", "bids"] as const;
 
-async function borrarPorNog(
-  client: Client,
-  tabla: (typeof TABLAS_BORRABLES)[number],
-  nogs: readonly string[],
-): Promise<void> {
-  if (nogs.length === 0) {
-    return;
-  }
-  if (!TABLAS_BORRABLES.includes(tabla)) {
-    throw new Error(`Tabla no borrable: ${String(tabla)}`);
-  }
+const COLUMNAS_HIJAS: Record<(typeof TABLAS_HIJAS)[number], string> = {
+  items: "nog, item_id, description, unspsc, quantity, unit_name",
+  awards:
+    "nog, award_id, supplier_id, supplier_name, amount_gtq, award_date, status_detail",
+  bids: "nog, bid_id, status, bid_date, amount_gtq, currency, tenderer_id, tenderer_name",
+};
+
+/**
+ * «Cambió» = el contenido de sus ítems, adjudicaciones u ofertas no es igual
+ * al que ya está en la base: se compara un md5 por NOG y tabla, de las filas
+ * ya con sus tipos de Postgres y ordenadas. Se compara el contenido y no la
+ * última versión del record OCDS porque así también se reescribe lo que
+ * cambia por el aplanado (código del ETL) y se limpia lo que sobra en la
+ * base. Solo esos NOG se borran y reinsertan; el resto no se toca.
+ * Devuelve cuántos NOG se reescribieron.
+ */
+async function reemplazarHijasCambiadas(client: Client): Promise<number> {
   await client.query(
-    `DELETE FROM ${tabla} WHERE nog IN (SELECT value::bigint FROM jsonb_array_elements_text($1::jsonb))`,
-    [JSON.stringify(nogs)],
+    "ANALYZE carga_nogs, carga_items, carga_awards, carga_bids",
   );
+  const huella = (origen: string, columnas: string): string => `
+    SELECT x.nog, md5(string_agg(x::text, '|' ORDER BY x::text)) AS h
+    FROM (SELECT ${columnas} FROM ${origen}) AS x
+    GROUP BY x.nog`;
+  const diferencias = TABLAS_HIJAS.map(
+    (tabla) => `
+      SELECT coalesce(n.nog, v.nog) AS nog
+      FROM (${huella(`carga_${tabla}`, COLUMNAS_HIJAS[tabla])}) AS n
+      FULL JOIN (${huella(
+        `${tabla} WHERE nog IN (SELECT nog FROM carga_nogs)`,
+        COLUMNAS_HIJAS[tabla],
+      )}) AS v ON v.nog = n.nog
+      WHERE n.h IS DISTINCT FROM v.h`,
+  ).join(" UNION ");
+  await client.query(
+    `CREATE TEMP TABLE carga_cambiados ON COMMIT DROP AS ${diferencias}`,
+  );
+  for (const tabla of TABLAS_HIJAS) {
+    const columnas = COLUMNAS_HIJAS[tabla];
+    await client.query(
+      `DELETE FROM ${tabla} WHERE nog IN (SELECT nog FROM carga_cambiados)`,
+    );
+    await client.query(`
+      INSERT INTO ${tabla} (${columnas})
+      SELECT ${columnas} FROM carga_${tabla}
+      WHERE nog IN (SELECT nog FROM carga_cambiados)
+    `);
+  }
+  const n = await client.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM carga_cambiados",
+  );
+  return n.rows[0]?.n ?? 0;
 }
 
 async function insertarLotes(
@@ -615,10 +674,24 @@ const SQL_UPSERT_TENDERS = `
     n_tenderers = EXCLUDED.n_tenderers,
     source_month = EXCLUDED.source_month,
     updated_at = now()
+  -- Sin cambios no se escribe: cada UPDATE deja una fila muerta.
+  WHERE (
+    tenders.ocid, tenders.tipo_numero, tenders.title, tenders.status_detail,
+    tenders.method_detail, tenders.category, tenders.date_published,
+    tenders.tender_end, tenders.buyer_nit, tenders.buyer_name,
+    tenders.unit_gcuc, tenders.unit_name, tenders.department,
+    tenders.n_tenderers, tenders.source_month
+  ) IS DISTINCT FROM (
+    EXCLUDED.ocid, EXCLUDED.tipo_numero, EXCLUDED.title, EXCLUDED.status_detail,
+    EXCLUDED.method_detail, EXCLUDED.category, EXCLUDED.date_published,
+    EXCLUDED.tender_end, EXCLUDED.buyer_nit, EXCLUDED.buyer_name,
+    EXCLUDED.unit_gcuc, EXCLUDED.unit_name, EXCLUDED.department,
+    EXCLUDED.n_tenderers, EXCLUDED.source_month
+  )
 `;
 
 const SQL_INSERT_ITEMS = `
-  INSERT INTO items (nog, item_id, description, unspsc, quantity, unit_name)
+  INSERT INTO carga_items (nog, item_id, description, unspsc, quantity, unit_name)
   SELECT
     nog::bigint,
     item_id,
@@ -637,7 +710,7 @@ const SQL_INSERT_ITEMS = `
 `;
 
 const SQL_INSERT_AWARDS = `
-  INSERT INTO awards (
+  INSERT INTO carga_awards (
     nog, award_id, supplier_id, supplier_name, amount_gtq, award_date, status_detail
   )
   SELECT
@@ -662,7 +735,7 @@ const SQL_INSERT_AWARDS = `
 // Monto en quetzales: si la oferta viene en otra moneda, amount_gtq queda NULL
 // y la moneda se guarda para que nadie la sume como quetzales.
 const SQL_INSERT_BIDS = `
-  INSERT INTO bids (
+  INSERT INTO carga_bids (
     nog, bid_id, status, bid_date, amount_gtq, currency, tenderer_id, tenderer_name
   )
   SELECT
