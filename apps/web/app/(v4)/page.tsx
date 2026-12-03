@@ -1,13 +1,10 @@
-import { mesesCargados } from "@radar-guatecompras/core/consultas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
-import { contarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
-import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
-import { obtenerPool } from "@/lib/db";
 import { cargaAtrasada, textoActualizado, textoMeses } from "@/lib/fechas";
+import { leerCifrasInicio } from "@/lib/inicio";
 import "../tokens.css";
 import "../v4.css";
 import "./inicio.css";
@@ -30,12 +27,8 @@ export const metadata: Metadata = {
 /** Inicio (Inicio.dc.html): elegir entre Oportunidades y Análisis. */
 export default async function PaginaInicio() {
   const ahora = leerAhora();
-  const pool = obtenerPool();
-  const [actualizacion, abiertas, meses] = await Promise.all([
-    leerActualizacionSegura(),
-    contarAbiertas(pool, ahora),
-    mesesCargados(pool),
-  ]);
+  const cifras = await leerCifrasInicio();
+  const actualizacion = cifras?.actualizacion ?? null;
   return (
     <MarcoV4
       actualizacion={actualizacion}
@@ -69,11 +62,7 @@ export default async function PaginaInicio() {
               Ver compras abiertas
             </Link>
           </div>
-          <p className="t-sm mut3">
-            {abiertas === 1
-              ? "Hoy hay 1 compra abierta en todo el país."
-              : `Hoy hay ${abiertas.toLocaleString("en-US")} compras abiertas en todo el país.`}
-          </p>
+          <p className="t-sm mut3">{textoAbiertas(cifras?.abiertas)}</p>
         </section>
         <section className="door" data-mod="an" aria-labelledby="h-an">
           <p className="mk">
@@ -100,7 +89,11 @@ export default async function PaginaInicio() {
               Analizar
             </button>
           </form>
-          <p className="t-sm mut3">{textoMeses(meses)}</p>
+          <p className="t-sm mut3">
+            {cifras === null
+              ? "Datos de los últimos 5 meses cargados."
+              : textoMeses(cifras.meses)}
+          </p>
         </section>
       </div>
 
@@ -126,6 +119,15 @@ export default async function PaginaInicio() {
       </section>
     </MarcoV4>
   );
+}
+
+function textoAbiertas(abiertas: number | undefined): string {
+  if (abiertas === undefined) {
+    return "Compras abiertas de todo el país, cada mañana.";
+  }
+  return abiertas === 1
+    ? "Hoy hay 1 compra abierta en todo el país."
+    : `Hoy hay ${abiertas.toLocaleString("en-US")} compras abiertas en todo el país.`;
 }
 
 function Circuito() {

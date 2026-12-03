@@ -259,4 +259,14 @@ describe("ficha de proceso en análisis", () => {
       /<b class="num">NPG.29921414<\/b>/,
     );
   });
+
+  it("NPG: sin enlace ?nog= a Guatecompras y «Copiar NPG»", () => {
+    const nog = pintar({});
+    expect(nog).toContain("consultaConcurso.aspx?nog=29921414");
+    expect(nog).toContain("Copiar NOG 29921414");
+    const npg = pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } });
+    expect(npg).not.toContain("consultaConcurso.aspx");
+    expect(npg).not.toContain("Ver ficha en Guatecompras");
+    expect(npg).toContain("Copiar NPG 29921414");
+  });
 });
