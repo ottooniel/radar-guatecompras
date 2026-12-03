@@ -12,7 +12,7 @@ export default async function PaginaNoEncontrada() {
         <p className="mut">Esa dirección no existe.</p>
         <p>
           <Link className="lnk" href="/">
-            Volver a la búsqueda
+            Volver al inicio
           </Link>
         </p>
       </div>

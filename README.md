@@ -35,7 +35,29 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @radar-guatecompras/web dev
 ```
 
-En local la cadena es la de docker compose, `postgres://radar:radar@localhost:5432/radar`. Antes de abrir la web, migra y carga al menos un mes (`pnpm migrate`, `pnpm etl`, `pnpm load`). Abre <http://localhost:3000>. La raíz es la búsqueda. La ficha es `/proceso/[nog]`.
+En local la cadena es la de docker compose, `postgres://radar:radar@localhost:5432/radar`. Antes de abrir la web, migra y carga al menos un mes (`pnpm migrate`, `pnpm etl`, `pnpm load`). Abre <http://localhost:3000>.
+
+| Ruta                      | Qué es                                                                 |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `/`                       | Inicio: elegir entre «Vendo al Estado» y «Analizo compras». Indexable. |
+| `/oportunidades`          | Bandeja de compras abiertas.                                           |
+| `/oportunidades/[nog]`    | Detalle de una compra.                                                 |
+| `/analisis`               | Explorar: cifras, histograma y tabla con filtros.                      |
+| `/analisis/proceso/[nog]` | Ficha de un proceso en Análisis.                                       |
+| `/analisis/csv`           | CSV de Explorar (ver abajo).                                           |
+
+Todo menos `/` va con `noindex` hasta el lanzamiento.
+
+La búsqueda y la ficha de la interfaz v3 se retiraron (dic 2026). `apps/web/proxy.ts` redirige con 308 los enlaces que ya circulan (`apps/web/lib/redirecciones.ts`):
+
+| Enlace viejo                                             | Va a                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| `/proceso/[nog]`                                         | `/analisis/proceso/[nog]`                                     |
+| `/` con `q`, `departamento` o `modalidad`                | `/analisis` con el mismo valor                                |
+| `/` con `desde` o `hasta` (`AAAA-MM-DD`)                 | `/analisis` con el mes (`AAAA-MM`)                            |
+| `/` con `estado`, `categoria`, `adjudicacion` o `pagina` | `/analisis`, sin ese parámetro: Explorar no tiene equivalente |
+
+Un valor que Explorar rechazaría (muy largo, mes desde después de hasta) también se descarta. `/` sin esos parámetros es Inicio.
 
 ### Despliegue
 
@@ -45,11 +67,11 @@ En Vercel, `DATABASE_URL` debe ser la cadena del Transaction pooler de Supabase:
 
 El ETL en GitHub Actions sigue con el Session pooler (puerto 5432), el secreto `DATABASE_URL` del repositorio. No es la cadena de la web.
 
-`pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los filtros de la portada se recuerdan 10 minutos en la memoria del servidor.
+`pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
 La API JSON queda lista para el MCP de una fase posterior:
 
-- `GET /api/search` usa los mismos filtros que el formulario: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400. La página HTML ignora `limit` y muestra 20.
+- `GET /api/search` usa los filtros de la búsqueda v3: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
 
 El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:

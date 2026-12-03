@@ -30,17 +30,6 @@ export interface BusquedaValida {
   limit: number;
 }
 
-export interface FiltrosFormulario {
-  q: string;
-  departamento: string;
-  estado: string;
-  modalidad: string;
-  categoria: string;
-  desde: string;
-  hasta: string;
-  soloAdjudicacion: boolean;
-}
-
 export type ResultadoParametros =
   { ok: true; busqueda: BusquedaValida } | { ok: false; error: string };
 
@@ -123,32 +112,6 @@ export function leerNog(
     return { ok: false, error: "El NOG debe ser un entero positivo" };
   }
   return { ok: true, nog };
-}
-
-export function formularioDesde(search: URLSearchParams): FiltrosFormulario {
-  return {
-    q: search.get("q")?.trim() ?? "",
-    departamento: search.get("departamento")?.trim() ?? "",
-    estado: search.get("estado")?.trim() ?? "",
-    modalidad: search.get("modalidad")?.trim() ?? "",
-    categoria: search.get("categoria")?.trim() ?? "",
-    desde: search.get("desde")?.trim() ?? "",
-    hasta: search.get("hasta")?.trim() ?? "",
-    soloAdjudicacion: search.get("adjudicacion") === "1",
-  };
-}
-
-export function formularioDe(busqueda: BusquedaValida): FiltrosFormulario {
-  return {
-    q: busqueda.q ?? "",
-    departamento: busqueda.departamento ?? "",
-    estado: busqueda.estado ?? "",
-    modalidad: busqueda.modalidad ?? "",
-    categoria: busqueda.categoria ?? "",
-    desde: busqueda.desde ?? "",
-    hasta: busqueda.hasta ?? "",
-    soloAdjudicacion: busqueda.soloAdjudicacion,
-  };
 }
 
 function limiteDe(modo: "pagina" | "api", valor: number | undefined): number {
