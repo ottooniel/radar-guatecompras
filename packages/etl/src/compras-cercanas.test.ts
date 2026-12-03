@@ -1,6 +1,6 @@
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { crearBaseConFixture } from "../../../test/base-fixture";
+import { crearBaseConFixture } from "../../../test/base-fixture.js";
 import { recalcularComprasCercanas } from "./derivar.js";
 import { crearCliente } from "./postgres.js";
 

@@ -1,11 +1,9 @@
 import {
   LIMITE_COMPRA_DIRECTA_GTQ,
   MINIMO_COMPRA_GTQ,
-  VENTANAS,
-} from "@radar-guatecompras/core/compras-cercanas";
-import {
   MODALIDAD_COMPRA_DIRECTA,
   MODALIDADES_ABIERTAS,
+  VENTANAS,
 } from "@radar-guatecompras/core/modalidades";
 import { codigoIgssSql } from "@radar-guatecompras/core/producto-igss";
 import type { Client } from "pg";

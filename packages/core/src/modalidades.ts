@@ -80,3 +80,30 @@ export function esCompraAbierta(
  */
 export const MODALIDAD_COMPRA_DIRECTA =
   "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)";
+
+/**
+ * Límite de la compra directa (artículo 43, inciso b, de la Ley de
+ * Contrataciones del Estado, Decreto 57-92, reformado por el Decreto 9-2015):
+ * Q90,000. No se pudo leer el texto oficial vigente (guatecompras.gt,
+ * minfin.gob.gt y congreso.gob.gt rechazan la descarga automática); el monto
+ * coincide con el umbral que ya usa el indicador de la ficha (formato.ts) y
+ * con la prensa (Prensa Libre). Una compra entra si vale menos que esto (y al
+ * menos MINIMO_COMPRA_GTQ); el grupo, si su suma pasa de esto.
+ */
+export const LIMITE_COMPRA_DIRECTA_GTQ = 90_000;
+
+/**
+ * Monto mínimo de una compra para entrar. Sin él, con 5 meses (jul a nov
+ * 2026), el «mismo día» marcaba el 51 % de todas las compras directas
+ * adjudicadas (el 58 % de las del IGSS) y el indicador dejaba de servir;
+ * desde Q80,000 marca el 24 % (medición en el PR de
+ * feat/analisis-compras-cercanas). Es el corte que el analista ya usaba en
+ * sus tablas dinámicas: compras cerca del límite.
+ */
+export const MINIMO_COMPRA_GTQ = 80_000;
+
+/**
+ * «Compras cercanas»: días máximos entre una compra y la anterior del grupo.
+ * 0 (mismo día) es lo de siempre; 7 en la URL con ventana=7.
+ */
+export const VENTANAS = [0, 7] as const;

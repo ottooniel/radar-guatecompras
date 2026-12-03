@@ -1,3 +1,4 @@
+import { VENTANAS } from "./modalidades";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { MINIMO_PARA_MEDIANA } from "./estimacion";
@@ -38,7 +39,7 @@ export type Tramo = (typeof TRAMOS)[number];
  * la anterior del grupo. 0 (mismo día) es lo de siempre; 7 en la URL con
  * ventana=7.
  */
-export const VENTANAS = [0, 7] as const;
+export { VENTANAS };
 export type Ventana = (typeof VENTANAS)[number];
 
 export const PROCESOS_POR_PAGINA = 20;

@@ -15,7 +15,11 @@ import {
   type Ventana,
 } from "./analisis";
 import { UMBRAL_MIN_GTQ } from "./formato";
-import { MODALIDAD_COMPRA_DIRECTA } from "./modalidades";
+import {
+  LIMITE_COMPRA_DIRECTA_GTQ,
+  MINIMO_COMPRA_GTQ,
+  MODALIDAD_COMPRA_DIRECTA,
+} from "./modalidades";
 
 export { VENTANAS, type Ventana } from "./analisis";
 
@@ -31,26 +35,8 @@ export { VENTANAS, type Ventana } from "./analisis";
  * grupos y los guarda en `compras_cercanas` (0011); aquí solo se consultan.
  */
 
-/**
- * Límite de la compra directa (artículo 43, inciso b, de la Ley de
- * Contrataciones del Estado, Decreto 57-92, reformado por el Decreto 9-2015):
- * Q90,000. No se pudo leer el texto oficial vigente (guatecompras.gt,
- * minfin.gob.gt y congreso.gob.gt rechazan la descarga automática); el monto
- * coincide con el umbral que ya usa el indicador de la ficha (formato.ts) y
- * con la prensa (Prensa Libre). Una compra entra si vale menos que esto (y al
- * menos MINIMO_COMPRA_GTQ); el grupo, si su suma pasa de esto.
- */
-export const LIMITE_COMPRA_DIRECTA_GTQ = 90_000;
-
-/**
- * Monto mínimo de una compra para entrar. Sin él, con 5 meses (jul a nov
- * 2026), el «mismo día» marcaba el 51 % de todas las compras directas
- * adjudicadas (el 58 % de las del IGSS) y el indicador dejaba de servir;
- * desde Q80,000 marca el 24 % (medición en el PR de
- * feat/analisis-compras-cercanas). Es el corte que el analista ya usaba en
- * sus tablas dinámicas: compras cerca del límite.
- */
-export const MINIMO_COMPRA_GTQ = 80_000;
+// En modalidades.ts, sin imports, para que el ETL los lea sin arrastrar zod.
+export { LIMITE_COMPRA_DIRECTA_GTQ, MINIMO_COMPRA_GTQ } from "./modalidades";
 
 /** NOG de cada grupo que se listan en la página; el resto, en el CSV. */
 export const NOGS_POR_GRUPO = 20;

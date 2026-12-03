@@ -2,15 +2,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { aplanarOcds } from "../packages/etl/src/aplanar";
-import { cargarOcds } from "../packages/etl/src/cargar";
-import { guardarManifest } from "../packages/etl/src/manifest";
+import { aplanarOcds } from "../packages/etl/src/aplanar.js";
+import { cargarOcds } from "../packages/etl/src/cargar.js";
+import { guardarManifest } from "../packages/etl/src/manifest.js";
 import {
   aplicarMigraciones,
   directorioMigracionesPorDefecto,
-} from "../packages/etl/src/migrar";
-import { crearCliente } from "../packages/etl/src/postgres";
-import { directorioOcds, rutaManifest } from "../packages/etl/src/rutas";
+} from "../packages/etl/src/migrar.js";
+import { crearCliente } from "../packages/etl/src/postgres.js";
+import { directorioOcds, rutaManifest } from "../packages/etl/src/rutas.js";
 
 const FIXTURE = fileURLToPath(
   new URL(
