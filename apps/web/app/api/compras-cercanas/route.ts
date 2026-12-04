@@ -3,6 +3,7 @@ import {
   leerAnalisis,
 } from "@radar-guatecompras/core/analisis";
 import {
+  avisoTopeCercanas,
   gruposCercanos,
   gruposDeNog,
 } from "@radar-guatecompras/core/compras-cercanas";
@@ -39,7 +40,15 @@ export async function GET(request: Request): Promise<Response> {
       filtros.ventana,
       GRUPOS_POR_PAGINA * filtros.pagina,
     );
-    return jsonOk({ ventana: filtros.ventana, total, grupos });
+    // total: todos los grupos que cumplen los filtros, aunque se muestren
+    // menos; aviso, si no se pueden ver todos (más de 500).
+    return jsonOk({
+      ventana: filtros.ventana,
+      total,
+      mostrados: grupos.length,
+      aviso: avisoTopeCercanas(total, grupos.length),
+      grupos,
+    });
   } catch (error) {
     registrarFallo("GET /api/compras-cercanas", error);
     return jsonError(500, "No se pudo consultar la base");

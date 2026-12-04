@@ -16,6 +16,7 @@ import {
   type Tramo,
 } from "@radar-guatecompras/core/analisis";
 import {
+  avisoTopeCercanas,
   LIMITE_COMPRA_DIRECTA_GTQ as LIMITE,
   MINIMO_COMPRA_GTQ as MINIMO,
   type GrupoCercano,
@@ -23,6 +24,7 @@ import {
 import {
   formatoMonto,
   formatoMontoRedondeado,
+  UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
 import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
@@ -480,7 +482,8 @@ export function Explorar({
           compras de baja cuantía no vienen en los datos abiertos. Los grupos se
           calculan en cada carga de datos. Los filtros de periodo, rubro,
           departamento y palabras eligen grupos con al menos una compra que los
-          cumple.
+          cumple. «Cerca del límite» cuenta las compras del grupo desde Q
+          {UMBRAL_MIN_GTQ.toLocaleString("en-US")}.
         </p>
         <p>
           Radar usa los archivos de datos abiertos de Guatecompras, que traen
@@ -935,9 +938,10 @@ function TablaCercanas({
   return (
     <div className="cc">
       <p className="t-sm">
-        Compras directas del mismo producto, de la misma unidad al mismo
-        proveedor, cada una por debajo de {limite}, que juntas pasan de {limite}{" "}
-        en pocos días.
+        Compras directas de la misma unidad al mismo proveedor, cada una por
+        debajo de {limite}, que juntas pasan de {limite} en pocos días. Si el
+        título trae código IGSS, son del mismo producto; si no, el grupo es solo
+        de unidad y proveedor («Sin código de producto»).
       </p>
       <div
         className="vent"
@@ -1052,9 +1056,13 @@ function TablaCercanas({
           </div>
           <div className="cap">
             <span>
-              Mostrando {numero(tabla.grupos.length)} de {numero(tabla.total)}{" "}
-              {tabla.total === 1 ? "grupo" : "grupos"}, ordenados por suma, de
-              mayor a menor.{" "}
+              {avisoTopeCercanas(tabla.total, tabla.grupos.length) ?? (
+                <>
+                  Mostrando {numero(tabla.grupos.length)} de{" "}
+                  {numero(tabla.total)} {tabla.total === 1 ? "grupo" : "grupos"}
+                  , ordenados por suma, de mayor a menor.
+                </>
+              )}{" "}
               <a className="lnk" href={csvDe(null)} download>
                 Descargar todos en CSV (una fila por compra)
               </a>

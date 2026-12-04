@@ -10,7 +10,7 @@ import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
-import { aTitulo } from "@radar-guatecompras/core/titulo";
+import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
@@ -38,12 +38,15 @@ export function ProcesoAnalisis({
   proceso,
   volver,
   ahora,
-  cercanas = null,
+  cercanas = [],
 }: {
   proceso: Proceso;
   volver: string;
-  /** Su grupo de compras cercanas (el de mismo día, si está en uno). */
-  cercanas?: GrupoCercano | null;
+  /**
+   * Sus grupos de compras cercanas, uno por proveedor (gruposParaFicha: el de
+   * mismo día si lo hay).
+   */
+  cercanas?: GrupoCercano[];
   /** Para «Ver como oportunidad»: la misma regla de la bandeja. */
   ahora: Date;
 }) {
@@ -197,8 +200,8 @@ export function ProcesoAnalisis({
         </p>
       </section>
 
-      {cercanas !== null && (
-        <ComprasCercanas grupo={cercanas} nog={ficha.nog} />
+      {cercanas.length > 0 && (
+        <ComprasCercanas grupos={cercanas} nog={ficha.nog} />
       )}
 
       <div className="grid">
@@ -378,7 +381,41 @@ export function ProcesoAnalisis({
 /** Las otras compras de su grupo de compras cercanas que se listan. */
 const OTRAS_CERCANAS = 10;
 
-function ComprasCercanas({ grupo, nog }: { grupo: GrupoCercano; nog: string }) {
+function ComprasCercanas({
+  grupos,
+  nog,
+}: {
+  grupos: GrupoCercano[];
+  nog: string;
+}) {
+  return (
+    <section className="sec cc" aria-labelledby="h-cc">
+      <h2 className="t-sec" id="h-cc">
+        Compras cercanas
+      </h2>
+      {grupos.map((g) => (
+        <GrupoDeFicha
+          key={`${g.ventana}-${g.id}`}
+          grupo={g}
+          nog={nog}
+          conProveedor={grupos.length > 1}
+        />
+      ))}
+      <p className="note mut">{AVISO_CERCANAS}</p>
+    </section>
+  );
+}
+
+function GrupoDeFicha({
+  grupo,
+  nog,
+  conProveedor,
+}: {
+  grupo: GrupoCercano;
+  nog: string;
+  /** Con dos proveedores en el NOG, cada grupo lleva el suyo. */
+  conProveedor: boolean;
+}) {
   const otras = grupo.compras
     .filter((c) => c.nog !== nog)
     .slice(0, OTRAS_CERCANAS);
@@ -394,14 +431,19 @@ function ComprasCercanas({ grupo, nog }: { grupo: GrupoCercano; nog: string }) {
     ...(grupo.ventana === 0 ? {} : { ventana: String(grupo.ventana) }),
   });
   return (
-    <section className="sec cc" aria-labelledby="h-cc">
-      <h2 className="t-sec" id="h-cc">
-        Compras cercanas
-      </h2>
+    <div className="cc-g">
+      {conProveedor && (
+        <h3 className="t-sm strong">
+          {aProveedor(grupo.proveedor.nombre) || "Nombre no publicado"} (NIT{" "}
+          {grupo.proveedor.nit})
+        </h3>
+      )}
       <p>
         Este proceso es una de {grupo.n} compras directas
-        {grupo.codigoIgss === null ? "" : " del mismo producto"}, de esta unidad
-        al mismo proveedor, {fechas}, que suman{" "}
+        {grupo.codigoIgss === null
+          ? " sin código de producto"
+          : " del mismo producto"}
+        , de esta unidad al mismo proveedor, {fechas}, que suman{" "}
         <span className="m-monto num">{exacto(grupo.sumaGtq)}</span>.{" "}
         {tipico.charAt(0).toLocaleUpperCase("es") + tipico.slice(1)}.
       </p>
@@ -416,13 +458,12 @@ function ComprasCercanas({ grupo, nog }: { grupo: GrupoCercano; nog: string }) {
         ))}
       </ul>
       {mas > 0 && <p className="t-sm mut">y {mas} más</p>}
-      <p className="note mut">{AVISO_CERCANAS}</p>
       <p>
         <Link className="lnk" href={`/analisis?${explorar.toString()}`}>
           Ver el grupo en Explorar
         </Link>
       </p>
-    </section>
+    </div>
   );
 }
 

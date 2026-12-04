@@ -6,9 +6,13 @@ import {
   COLUMNAS_CSV_GRUPO,
   contarGruposCercanos,
   csvComprasCercanas,
+  avisoTopeCercanas,
+  existeGrupo,
   gruposCercanos,
   gruposDeNog,
+  gruposParaFicha,
   leerGrupo,
+  type GrupoCercano,
 } from "./compras-cercanas";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -54,6 +58,32 @@ describe("filtros de compras cercanas", () => {
     });
     expect(leerGrupo(new URLSearchParams())).toEqual({ ok: true, grupo: null });
     expect(leerGrupo(new URLSearchParams("grupo=';drop")).ok).toBe(false);
+  });
+});
+
+describe("avisoTopeCercanas", () => {
+  it("solo cuando no se ven todos y ya se llegó a 500", () => {
+    expect(avisoTopeCercanas(1234, 500)).toBe(
+      "Mostrando 500 de 1,234 grupos, ordenados por suma. El CSV los trae todos.",
+    );
+    expect(avisoTopeCercanas(500, 500)).toBeNull();
+    expect(avisoTopeCercanas(1234, 10)).toBeNull();
+  });
+});
+
+describe("gruposParaFicha", () => {
+  const g = (id: string, ventana: 0 | 7, proveedor: string) =>
+    ({ id, ventana, proveedor: { id: proveedor } }) as GrupoCercano;
+
+  it("uno por proveedor: el de mismo día si lo hay, si no el de 7 días", () => {
+    expect(
+      gruposParaFicha([
+        g("a7", 7, "GT-NIT-1"),
+        g("a0", 0, "GT-NIT-1"),
+        g("b7", 7, "GT-NIT-2"),
+      ]).map((x) => x.id),
+    ).toEqual(["a0", "b7"]);
+    expect(gruposParaFicha([])).toEqual([]);
   });
 });
 
@@ -200,6 +230,49 @@ describe.skipIf(databaseUrl === undefined)(
       }
       const deUno = uno.trimEnd().split("\r\n").slice(3);
       expect(deUno.map((l) => l.split(",")[2])).toEqual(NOGS_CAMIP);
+    });
+
+    it("existeGrupo: el grupo de CAMIP existe en las dos ventanas; otro, no", async () => {
+      expect(await existeGrupo(pool, GRUPO_CAMIP, 0)).toBe(true);
+      expect(await existeGrupo(pool, GRUPO_CAMIP, 7)).toBe(true);
+      expect(await existeGrupo(pool, "U1-P1-C0-20260101", 0)).toBe(false);
+    });
+
+    it("CSV por grupo: ordena por la suma numérica (Q2,280,600 antes que Q255,000)", async () => {
+      // Va al final: cambia la base de este archivo. La Esperanza pasa a
+      // sumar Q2,280,600 (7 dígitos) y el Militar Q255,000 (6 dígitos); como
+      // texto, «255000.00» quedaba antes que «2280600.00».
+      const cambiar = (nogs: string[], monto: number) =>
+        pool.query(
+          "UPDATE compras_cercanas SET monto = $2 WHERE nog = ANY($1::bigint[])",
+          [nogs, monto],
+        );
+      await cambiar(["31095348", "31098916"], 1_140_300);
+      await cambiar(["29921414", "29921422"], 127_500);
+      let texto = "";
+      for await (const parte of csvComprasCercanas(pool, filtros(), null, {
+        corte: "hoy",
+        filtros: "ninguno",
+      })) {
+        texto += parte;
+      }
+      const orden = texto
+        .trimEnd()
+        .split("\r\n")
+        .slice(3)
+        .map((l) => l.split(",").slice(0, 2).join(" "));
+      expect([...new Set(orden)]).toEqual([
+        "U281-2-P7993013-C0-20261117 2280600.00",
+        `${GRUPO_CAMIP} 533836.80`,
+        "U6-1-P101261128-C0-20261117 255000.00",
+      ]);
+      // La pestaña ya ordenaba por número.
+      const { grupos } = await gruposCercanos(pool, filtros(), 0, 10);
+      expect(grupos.map((g) => g.sumaGtq)).toEqual([
+        "2280600.00",
+        "533836.80",
+        "255000.00",
+      ]);
     });
   },
 );

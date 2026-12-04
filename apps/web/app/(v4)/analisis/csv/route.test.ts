@@ -309,6 +309,24 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     ]);
   });
 
+  it("grupo= sin por=grupo: 400 legible", async () => {
+    const { respuesta, texto } = await pedir(`?grupo=${GRUPO_CAMIP}`);
+    expect(respuesta.status).toBe(400);
+    expect(JSON.parse(texto).error).toBe(
+      "El parámetro grupo va solo con por=grupo (el CSV de compras cercanas)",
+    );
+  });
+
+  it("?por=grupo con un grupo que no está en esa ventana: 404 que pide revisar la ventana", async () => {
+    const { respuesta, texto } = await pedir(
+      "?por=grupo&grupo=U1-P1-C0-20260101&ventana=7",
+    );
+    expect(respuesta.status).toBe(404);
+    expect(JSON.parse(texto).error).toBe(
+      "No hay un grupo U1-P1-C0-20260101 con ventana=7. Revisa la ventana: el mismo grupo puede existir solo con ventana=0.",
+    );
+  });
+
   it("?por=grupo con un grupo mal escrito: 400 legible", async () => {
     const { respuesta, texto } = await pedir("?por=grupo&grupo=x");
     expect(respuesta.status).toBe(400);

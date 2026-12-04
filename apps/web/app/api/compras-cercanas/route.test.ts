@@ -32,7 +32,12 @@ describe.skipIf(databaseUrl === undefined)("GET /api/compras-cercanas", () => {
   it("con unidad: el grupo de CAMIP 3 Zunil", async () => {
     const { status, json } = await pedir("?unidad=52-154&ventana=7");
     expect(status).toBe(200);
-    expect(json).toMatchObject({ ventana: 7, total: 1 });
+    expect(json).toMatchObject({
+      ventana: 7,
+      total: 1,
+      mostrados: 1,
+      aviso: null,
+    });
     expect(json.grupos[0]).toMatchObject({ n: 6, sumaGtq: "533836.80" });
   });
 

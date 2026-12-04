@@ -244,7 +244,7 @@ test("compras cercanas: conteo, lista por suma y aviso siempre visible", async (
   await expect(page).toHaveURL(/pestana=cercanas/);
   const panel = page.locator("#panel-analisis");
   await expect(panel).toContainText(
-    "Compras directas del mismo producto, de la misma unidad al mismo proveedor, cada una por debajo de Q90,000, que juntas pasan de Q90,000 en pocos días.",
+    "Compras directas de la misma unidad al mismo proveedor, cada una por debajo de Q90,000, que juntas pasan de Q90,000 en pocos días. Si el título trae código IGSS, son del mismo producto; si no, el grupo es solo de unidad y proveedor («Sin código de producto»).",
   );
   const filas = panel.locator("tbody > tr:first-child");
   await expect(filas).toHaveCount(3);

@@ -2,7 +2,7 @@ import {
   LIMITE_COMPRA_DIRECTA_GTQ as LIMITE,
   type GrupoCercano,
 } from "@radar-guatecompras/core/compras-cercanas";
-import { formatoMonto } from "@radar-guatecompras/core/formato";
+import { formatoMonto, UMBRAL_MIN_GTQ } from "@radar-guatecompras/core/formato";
 
 /** Textos de «Compras cercanas», en Explorar y en la ficha. */
 
@@ -46,7 +46,7 @@ export function textoMontoTipico(
 
 /** «6 de 6 entre Q85,000 y Q90,000». */
 export function textoCerca(g: Pick<GrupoCercano, "n" | "cerca">): string {
-  return `${numero(g.cerca)} de ${numero(g.n)} entre Q85,000 y Q${LIMITE.toLocaleString("en-US")}`;
+  return `${numero(g.cerca)} de ${numero(g.n)} entre Q${UMBRAL_MIN_GTQ.toLocaleString("en-US")} y Q${LIMITE.toLocaleString("en-US")}`;
 }
 
 export const AVISO_CERCANAS =

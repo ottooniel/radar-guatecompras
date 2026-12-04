@@ -1,3 +1,4 @@
+import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import type {
   AdjudicacionFicha,
   Ficha,
@@ -268,5 +269,93 @@ describe("ficha de proceso en análisis", () => {
     expect(npg).not.toContain("consultaConcurso.aspx");
     expect(npg).not.toContain("Ver ficha en Guatecompras");
     expect(npg).toContain("Copiar NPG 29921414");
+  });
+
+  describe("compras cercanas", () => {
+    const grupo = (
+      id: string,
+      proveedor: string,
+      codigoIgss: string | null,
+    ): GrupoCercano => ({
+      id,
+      ventana: 0,
+      unidad: { gcuc: "6-1", nombre: "CENTRO MEDICO MILITAR" },
+      entidad: { nit: "1", nombre: "MINISTERIO DE LA DEFENSA NACIONAL" },
+      proveedor: {
+        id: `GT-NIT-${proveedor}`,
+        nit: proveedor,
+        nombre: `PROVEEDOR ${proveedor}`,
+      },
+      codigoIgss,
+      n: 2,
+      sumaGtq: "164700.00",
+      desde: "2026-11-17",
+      hasta: "2026-11-17",
+      minimoGtq: "80700.00",
+      maximoGtq: "84000.00",
+      medianaGtq: "82350.00",
+      cerca: 0,
+      compras: [
+        {
+          nog: "29921414",
+          tipoNumero: "NOG",
+          montoGtq: "84000.00",
+          fecha: "2026-11-17",
+          titulo: null,
+        },
+        {
+          nog: "29921422",
+          tipoNumero: "NOG",
+          montoGtq: "80700.00",
+          fecha: "2026-11-17",
+          titulo: null,
+        },
+      ],
+    });
+    const conCercanas = (cercanas: GrupoCercano[]) =>
+      renderToStaticMarkup(
+        <ProcesoAnalisis
+          proceso={BASE}
+          volver="/analisis"
+          ahora={AHORA}
+          cercanas={cercanas}
+        />,
+      );
+    const texto = (html: string) => html.replace(/<[^>]+>/g, "");
+
+    it("sin grupo, no hay bloque", () => {
+      expect(conCercanas([])).not.toContain("Compras cercanas");
+    });
+
+    it("sin código de producto no dice «del mismo producto»", () => {
+      const t = texto(conCercanas([grupo("U6-1-P1-C0-20261117", "1", null)]));
+      expect(t).toContain(
+        "Este proceso es una de 2 compras directas sin código de producto, de esta unidad al mismo proveedor, el 17 nov 2026, que suman Q164,700.00.",
+      );
+      expect(t).not.toContain("del mismo producto");
+    });
+
+    it("en dos grupos (dos proveedores): los dos, con su proveedor, y un solo aviso", () => {
+      const html = conCercanas([
+        grupo("U6-1-P1-C10578-20261117", "1", "10578"),
+        grupo("U6-1-P2-C0-20261117", "2", null),
+      ]);
+      const t = texto(html);
+      expect(t).toContain("Proveedor 1 (NIT 1)");
+      expect(t).toContain("Proveedor 2 (NIT 2)");
+      expect(t).toContain(
+        "compras directas del mismo producto, de esta unidad",
+      );
+      expect(t).toContain(
+        "compras directas sin código de producto, de esta unidad",
+      );
+      expect(html.match(/Ver el grupo en Explorar/g)).toHaveLength(2);
+      expect(t.match(/Esto es un indicador, no una acusación/g)).toHaveLength(
+        1,
+      );
+      expect(t).not.toMatch(
+        /fraccionamiento|irregular|sospech|alerta roja|riesgo/i,
+      );
+    });
   });
 });

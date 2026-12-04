@@ -4,8 +4,10 @@ import {
   celdasAdjudicacion,
   COLUMNAS_CSV_ADJUDICACION,
   encabezadoCsv,
+  GRUPOS_POR_PAGINA,
   lineasCsv,
   LOTE_CSV,
+  MAX_PAGINA,
   sqlGruposCsv,
   MAX_FILAS_CSV,
   valores,
@@ -38,6 +40,22 @@ export { VENTANAS, type Ventana } from "./analisis";
 // En modalidades.ts, sin imports, para que el ETL los lea sin arrastrar zod.
 export { LIMITE_COMPRA_DIRECTA_GTQ, MINIMO_COMPRA_GTQ } from "./modalidades";
 
+/** Grupos que se pueden ver en la pestaña y la API (10 por página, 50 páginas). */
+export const MAX_GRUPOS_CERCANOS = GRUPOS_POR_PAGINA * MAX_PAGINA;
+
+/**
+ * Si no se pueden ver todos los grupos: «Mostrando 500 de N grupos,
+ * ordenados por suma. El CSV los trae todos.». null si se ven todos.
+ */
+export function avisoTopeCercanas(
+  total: number,
+  mostrados: number,
+): string | null {
+  return total > mostrados && mostrados >= MAX_GRUPOS_CERCANOS
+    ? `Mostrando ${mostrados.toLocaleString("en-US")} de ${total.toLocaleString("en-US")} grupos, ordenados por suma. El CSV los trae todos.`
+    : null;
+}
+
 /** NOG de cada grupo que se listan en la página; el resto, en el CSV. */
 export const NOGS_POR_GRUPO = 20;
 
@@ -53,7 +71,10 @@ export interface CompraCercana {
 }
 
 export interface GrupoCercano {
-  /** U{unit_gcuc}-P{NIT}-C{código IGSS o 0}-{AAAAMMDD}, estable entre cargas. */
+  /**
+   * U{unit_gcuc}-P{NIT}-C{código IGSS o 0}-{AAAAMMDD}: estable mientras no
+   * cambie la primera compra del grupo.
+   */
   id: string;
   ventana: Ventana;
   unidad: { gcuc: string; nombre: string | null };
@@ -295,6 +316,34 @@ export async function gruposDeNog(
     .sort((a, b) => a.ventana - b.ventana);
 }
 
+/**
+ * Los grupos que muestra la ficha: uno por proveedor del NOG (un NOG con dos
+ * proveedores puede estar en dos grupos), el de mismo día si lo hay y si no
+ * el de 7 días. `grupos` viene de gruposDeNog.
+ */
+export function gruposParaFicha(grupos: GrupoCercano[]): GrupoCercano[] {
+  const porProveedor = new Map<string, GrupoCercano>();
+  for (const g of [...grupos].sort((a, b) => a.ventana - b.ventana)) {
+    if (!porProveedor.has(g.proveedor.id)) {
+      porProveedor.set(g.proveedor.id, g);
+    }
+  }
+  return [...porProveedor.values()];
+}
+
+/** ¿Existe el grupo en esa ventana? Para responder 404 y no un CSV vacío. */
+export async function existeGrupo(
+  db: Pool,
+  grupo: string,
+  ventana: Ventana,
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM compras_cercanas WHERE ventana = $1 AND grupo = $2 LIMIT 1",
+    [ventana, grupo],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
 // ─── CSV ────────────────────────────────────────────────────────────────────
 
 const esquemaGrupo = z
@@ -338,9 +387,11 @@ c AS (
 SELECT
   (SELECT count(DISTINCT grupo) FROM c)::int AS grupos,
   count(*) OVER ()::int AS total,
-  grupo, nog::text AS nog, supplier_id AS proveedor, suma::text AS suma
+  grupo, nog::text AS nog, supplier_id AS proveedor, suma::text AS "sumaTexto"
 FROM c
-ORDER BY suma DESC, grupo, fecha, nog
+-- c.suma es numeric: con el alias de texto, Q255,000 quedaba antes que
+-- Q2,280,600.
+ORDER BY c.suma DESC, grupo, fecha, nog
 LIMIT $14::int`;
 
 /**
@@ -403,7 +454,7 @@ export async function* csvComprasCercanas(
     grupo: string;
     nog: string;
     proveedor: string;
-    suma: string;
+    sumaTexto: string;
   }>(SQL_CSV_GRUPOS_ORDEN, [
     ...parametros(filtros, filtros.ventana),
     grupo,
@@ -431,7 +482,7 @@ export async function* csvComprasCercanas(
     yield lineasCsv(
       filas.map((f, j) => [
         parte[j]?.grupo ?? null,
-        parte[j]?.suma ?? null,
+        parte[j]?.sumaTexto ?? null,
         ...celdasAdjudicacion({
           ...f,
           publicado: f.publicado?.toISOString() ?? null,

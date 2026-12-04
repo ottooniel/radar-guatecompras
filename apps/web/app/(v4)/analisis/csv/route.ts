@@ -7,6 +7,7 @@ import {
 } from "@radar-guatecompras/core/analisis";
 import {
   csvComprasCercanas,
+  existeGrupo,
   leerGrupo,
 } from "@radar-guatecompras/core/compras-cercanas";
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
@@ -42,6 +43,12 @@ export async function GET(request: Request): Promise<Response> {
   if (!grupo.ok) {
     return jsonError(400, grupo.error);
   }
+  if (grupo.grupo !== null && formato.por !== "grupo") {
+    return jsonError(
+      400,
+      "El parámetro grupo va solo con por=grupo (el CSV de compras cercanas)",
+    );
+  }
   // El tramo de días sí cambia qué procesos entran.
   const descripcion = CLAVES_FILTRO.flatMap((c) => {
     const v = valorFiltro(filtros, c);
@@ -58,6 +65,15 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const pool = obtenerPool();
+    if (
+      grupo.grupo !== null &&
+      !(await existeGrupo(pool, grupo.grupo, filtros.ventana))
+    ) {
+      return jsonError(
+        404,
+        `No hay un grupo ${grupo.grupo} con ventana=${filtros.ventana}. Revisa la ventana: el mismo grupo puede existir solo con ventana=${filtros.ventana === 0 ? 7 : 0}.`,
+      );
+    }
     const corte = await leerActualizacion(pool);
     const meta = {
       corte: corte === null ? "fecha no registrada" : formatoFecha(corte),
