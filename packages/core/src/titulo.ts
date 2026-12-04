@@ -74,10 +74,20 @@ export function aTitulo(texto: string | null | undefined): string {
 /**
  * Proveedor de Guatecompras: «APELLIDO,APELLIDO,,NOMBRE,NOMBRE».
  * Se parten las comas, se botan los vacíos y cada parte pasa por aTitulo.
+ * Una sociedad («…, SOCIEDAD ANÓNIMA») conserva la coma, y siglas cortas con
+ * «&» («A&C») quedan en mayúsculas.
  */
 export function aProveedor(texto: string | null | undefined): string {
   if (texto === null || texto === undefined || texto.trim() === "") {
     return "";
+  }
+  return siglasConY(aPersonaOSociedad(texto));
+}
+
+function aPersonaOSociedad(texto: string): string {
+  const sociedad = /,\s*sociedad\s+an[oó]nima\.?\s*$/iu.exec(texto);
+  if (sociedad !== null) {
+    return `${aTitulo(texto.slice(0, sociedad.index))}, Sociedad Anónima`;
   }
   if (!texto.includes(",")) {
     return aTitulo(texto);
@@ -87,6 +97,12 @@ export function aProveedor(texto: string | null | undefined): string {
     .map((parte) => aTitulo(parte))
     .filter((parte) => parte !== "")
     .join(" ");
+}
+
+function siglasConY(texto: string): string {
+  return texto.replace(/(?<!\p{L})\p{L}{1,3}&\p{L}{1,3}(?!\p{L})/gu, (sigla) =>
+    sigla.toLocaleUpperCase("es-GT"),
+  );
 }
 
 /** No repite el departamento si el nombre del comprador ya lo trae. */
