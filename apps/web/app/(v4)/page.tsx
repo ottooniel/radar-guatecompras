@@ -53,10 +53,10 @@ export default async function PaginaInicio() {
             Entérate cada mañana de las compras abiertas de tu rubro
           </h2>
           <p className="d">
-            Escribe qué vendes y dónde entregas. Te mandamos por correo solo los
-            concursos en los que todavía puedes ofertar.
+            Escribe qué vendes y dónde entregas, y ve solo los concursos en los
+            que todavía puedes ofertar.
           </p>
-          {/* «Crear mi alerta gratis» llega con las alertas (prompt 7). */}
+          {/* Prompt 7: vuelve «te avisamos…» y «Crear mi alerta gratis». */}
           <div className="row">
             <Link className="btn btn-pri" href="/oportunidades">
               Ver compras abiertas

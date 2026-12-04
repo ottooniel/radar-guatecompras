@@ -269,3 +269,20 @@
     padding-top: 4px;
   }
 }
+/* Bajo 400 px, WhatsApp solo con ícono (44 × 44) y «Ofertar» entero. */
+@container (max-width:399px) {
+  .bar .bar-wa {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  .bar-wa-tx {
+    display: none;
+  }
+}
+/* Enlaces en línea: objetivo de 44 px sin mover el texto (el padding de un
+   elemento en línea no cambia el alto de la línea). */
+.facts a.hit,
+.sec a.hit {
+  padding-block: 14px;
+}

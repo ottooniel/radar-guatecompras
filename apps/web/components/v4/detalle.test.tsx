@@ -335,7 +335,7 @@ describe("detalle", () => {
       ficha: { ...FICHA, estado: "Adjudicado", cierre: { tipo: "no_aplica" } },
     });
     const t = texto(html);
-    expect(t).toContain("Adjudicado");
+    expect(t).toContain("Adjudicada · ya no recibe ofertas");
     expect(t).not.toContain("puedes ofertar");
     expect(t).not.toContain("Ofertar en Guatecompras");
     expect(t).toContain("Esta modalidad no tiene plazo de ofertas");
@@ -394,5 +394,6 @@ describe("detalle", () => {
     );
     expect(t).not.toContain("Ofertar en Guatecompras");
     expect(t).not.toContain("puedes ofertar");
+    expect(t).not.toContain("ya no recibe ofertas");
   });
 });

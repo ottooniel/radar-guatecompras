@@ -93,7 +93,11 @@ export function Datos({
       <div>
         <dt>Plazo habitual</dt>
         <dd>
-          {plazo.valor}
+          {estimacion.tipo === "sin_datos" ? (
+            <span className="mut3">{plazo.valor}</span>
+          ) : (
+            plazo.valor
+          )}
           <span className="sub w-only">{plazo.detalle}</span>
           <span className="sub n-only">{plazoCorto.detalle}</span>
         </dd>
