@@ -173,7 +173,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     expect(await huellaContenido(db())).toBe(contenido);
   }, 60_000);
 
-  it("al final pasa VACUUM (ANALYZE) por tenders, items, awards y bids", async () => {
+  it("al final pasa VACUUM (ANALYZE) por tenders, items, awards, bids y compras_cercanas", async () => {
     // La base de prueba se reutiliza: cuenta solo el vacuum de esta carga.
     const inicio = await db().query<{ t: Date }>("SELECT now() AS t");
     await cargarOcds({
@@ -193,6 +193,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     expect(rows.map((r) => r.relname)).toEqual([
       "awards",
       "bids",
+      "compras_cercanas",
       "items",
       "tenders",
     ]);
@@ -412,6 +413,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0008_analisis_explorar.sql",
       "0009_indices_espacio.sql",
       "0010_analisis_csv.sql",
+      "0011_compras_cercanas.sql",
     ]);
   });
 

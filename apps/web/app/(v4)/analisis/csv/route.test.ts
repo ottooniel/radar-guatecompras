@@ -2,6 +2,7 @@ import {
   COLUMNAS_CSV,
   COLUMNAS_CSV_ADJUDICACION,
 } from "@radar-guatecompras/core/analisis";
+import { COLUMNAS_CSV_GRUPO } from "@radar-guatecompras/core/compras-cercanas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cerrarPool } from "@/lib/db";
 import { crearBaseConFixture } from "../../../../../../test/base-fixture";
@@ -49,9 +50,13 @@ function leerCsv(texto: string): string[][] {
 }
 
 type Fila = Record<
-  (typeof COLUMNAS_CSV)[number] | (typeof COLUMNAS_CSV_ADJUDICACION)[number],
+  | (typeof COLUMNAS_CSV)[number]
+  | (typeof COLUMNAS_CSV_ADJUDICACION)[number]
+  | (typeof COLUMNAS_CSV_GRUPO)[number],
   string
 >;
+
+const GRUPO_CAMIP = "U52-154-P735442-C10578-20261118";
 
 /** Encabezado y filas como objetos, sin el BOM ni las dos líneas de arriba. */
 function tabla(texto: string): Fila[] {
@@ -134,7 +139,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const { respuesta, texto } = await pedir("?por=otra-cosa");
     expect(respuesta.status).toBe(400);
     expect(JSON.parse(texto)).toMatchObject({
-      error: "por debe ser proceso o adjudicacion",
+      error: "por debe ser proceso, adjudicacion o grupo",
     });
   });
 
@@ -179,6 +184,8 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       "Oferta más baja (GTQ)",
       "Oferta más alta (GTQ)",
       "Adjudicado (GTQ)",
+      "Grupo de compras cercanas (mismo día)",
+      "Grupo de compras cercanas (7 días)",
     ]);
     const filas = tabla(texto);
     // Todos los adjudicados del fixture, 10 de ellos sin cierre deducido.
@@ -191,6 +198,12 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       Proveedor: "CENTRO DISTRIBUIDOR SOCIEDAD ANONIMA",
       Modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
       "Adjudicado (GTQ)": "88972.80",
+      "Grupo de compras cercanas (mismo día)": GRUPO_CAMIP,
+      "Grupo de compras cercanas (7 días)": GRUPO_CAMIP,
+    });
+    expect(filas.find((f) => f["Número"] === "31219187")).toMatchObject({
+      "Grupo de compras cercanas (mismo día)": "",
+      "Grupo de compras cercanas (7 días)": "",
     });
     // Varios proveedores: separados por « | », mismo orden en las dos.
     const varios = filas.filter((f) => f["NIT del proveedor"].includes(" | "));
@@ -209,7 +222,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       /filename="radar-adjudicaciones-\d{4}-\d{2}-\d{2}\.csv"/,
     );
     expect(leerCsv(texto.replace(/^\uFEFF/, ""))[2]).toEqual([
-      "NOG",
+      "Número",
       "Tipo",
       "Publicado",
       "Adjudicación",
@@ -222,6 +235,8 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       "NIT del proveedor",
       "Proveedor",
       "Monto de esta adjudicación (GTQ)",
+      "Grupo de compras cercanas (mismo día)",
+      "Grupo de compras cercanas (7 días)",
     ]);
     const filas = tabla(texto);
     // En centavos para sumar sin error de coma flotante.
@@ -229,7 +244,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const suma = new Map<string, number>();
     for (const f of filas) {
       const monto = f["Monto de esta adjudicación (GTQ)"];
-      suma.set(f.NOG, (suma.get(f.NOG) ?? 0) + centavos(monto));
+      suma.set(f["Número"], (suma.get(f["Número"]) ?? 0) + centavos(monto));
     }
     expect([...suma.keys()].sort()).toEqual(
       procesos.map((p) => p["Número"]).sort(),
@@ -245,7 +260,9 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       "32474237 63621320",
     ];
     for (const f of filas) {
-      expect(inhabilitadas).not.toContain(`${f.NOG} ${f["NIT del proveedor"]}`);
+      expect(inhabilitadas).not.toContain(
+        `${f["Número"]} ${f["NIT del proveedor"]}`,
+      );
     }
     // Una fila por cada proveedor que lista el CSV por proceso.
     expect(filas.length).toBe(
@@ -254,5 +271,65 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
         0,
       ),
     );
+  });
+
+  it("?por=grupo: una fila por compra; la suma del grupo es la de sus filas", async () => {
+    const { respuesta, texto } = await pedir("?por=grupo&ventana=7");
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get("content-disposition")).toMatch(
+      /filename="radar-compras-cercanas-\d{4}-\d{2}-\d{2}\.csv"/,
+    );
+    expect(texto.split("\r\n")[1]).toBe("# Filtros: ventana=7");
+    const filas = tabla(texto);
+    expect(filas).toHaveLength(10);
+    const centavos = (v: string) => Math.round(Number(v) * 100);
+    const suma = new Map<string, number>();
+    for (const f of filas) {
+      const g = f["Grupo de compras cercanas"];
+      suma.set(
+        g,
+        (suma.get(g) ?? 0) + centavos(f["Monto de esta adjudicación (GTQ)"]),
+      );
+      expect(f["Grupo de compras cercanas (7 días)"]).toBe(g);
+    }
+    for (const f of filas) {
+      expect(suma.get(f["Grupo de compras cercanas"])).toBe(
+        centavos(f["Suma del grupo (GTQ)"]),
+      );
+    }
+    expect(suma.get(GRUPO_CAMIP)).toBe(53_383_680);
+    const uno = tabla((await pedir(`?por=grupo&grupo=${GRUPO_CAMIP}`)).texto);
+    expect(uno.map((f) => f["Número"])).toEqual([
+      "32132468",
+      "32132794",
+      "32132999",
+      "32190425",
+      "32190808",
+      "32191847",
+    ]);
+  });
+
+  it("grupo= sin por=grupo: 400 legible", async () => {
+    const { respuesta, texto } = await pedir(`?grupo=${GRUPO_CAMIP}`);
+    expect(respuesta.status).toBe(400);
+    expect(JSON.parse(texto).error).toBe(
+      "El parámetro grupo va solo con por=grupo (el CSV de compras cercanas)",
+    );
+  });
+
+  it("?por=grupo con un grupo que no está en esa ventana: 404 que pide revisar la ventana", async () => {
+    const { respuesta, texto } = await pedir(
+      "?por=grupo&grupo=U1-P1-C0-20260101&ventana=7",
+    );
+    expect(respuesta.status).toBe(404);
+    expect(JSON.parse(texto).error).toBe(
+      "No hay un grupo U1-P1-C0-20260101 con ventana=7. Revisa la ventana: el mismo grupo puede existir solo con ventana=0.",
+    );
+  });
+
+  it("?por=grupo con un grupo mal escrito: 400 legible", async () => {
+    const { respuesta, texto } = await pedir("?por=grupo&grupo=x");
+    expect(respuesta.status).toBe(400);
+    expect(JSON.parse(texto).error).toMatch(/^Revisa el grupo/);
   });
 });

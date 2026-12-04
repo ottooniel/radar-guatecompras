@@ -151,6 +151,7 @@
 .exp .acts .bt {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -294,7 +295,10 @@
   left: 8px;
   right: 8px;
 }
+/* Con «Compras cercanas» son cinco: en celular pasan a dos renglones en vez
+   de esconder la última detrás del scroll. */
 .exp .tabs {
+  flex-wrap: wrap;
   margin-left: -8px;
   gap: 0;
   background-position: 8px 100%;
@@ -543,7 +547,11 @@
   }
 }
 
-/* Descargar CSV: menú de dos formatos (<details>) */
+/* Descargar CSV: menú de dos formatos (<details>) que flota bajo el botón,
+   como el menú del marco (v4.css .pop), sin mover los otros botones. */
+.exp .dl {
+  position: relative;
+}
 .exp .dl > summary {
   list-style: none;
   cursor: pointer;
@@ -552,13 +560,103 @@
   display: none;
 }
 .exp .dl-m {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
-  padding-top: 8px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
 }
 .exp .dl-m .btn {
   font-weight: 500;
   white-space: normal;
+  justify-content: flex-start;
+}
+
+/* Compras cercanas: la tabla agrupada de siempre, una fila por grupo y sus
+   NOG desplegables (la fila no crece con el número de compras). */
+.exp .cc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+}
+.exp .cc > p {
+  max-width: 72ch;
+}
+.exp .vent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.exp .vent .btn {
+  white-space: normal;
+}
+.exp .vent .btn[aria-current="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.exp .cc .cc-e {
+  display: block;
+  font-weight: 400;
+}
+.exp .cc .cc-n td {
+  padding-top: 0 !important;
+}
+.exp .cc .cc-n summary {
+  list-style: none;
+  cursor: pointer;
+}
+.exp .cc .cc-n summary::-webkit-details-marker {
+  display: none;
+}
+.exp .cc .cc-n ul {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.exp .cc .cc-n li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.exp .cc .cc-n .cc-t {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+/* En celular el grupo y sus NOG son un solo registro. */
+.exp .cc .recs tbody tr:first-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+@container (min-width: 620px) {
+  .exp .cc .recs tbody tr:first-child td {
+    border-bottom: 0;
+    padding-bottom: 4px !important;
+  }
+  .exp .cc .cc-n td {
+    white-space: normal;
+  }
+  .exp .cc .cc-n .cc-t {
+    flex-basis: auto;
+    flex: 1 1 320px;
+  }
 }

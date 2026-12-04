@@ -1,3 +1,4 @@
+import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
 import {
   formatoMonto,
@@ -9,12 +10,17 @@ import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
-import { aTitulo } from "@radar-guatecompras/core/titulo";
+import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
 import { modalidadSinArticulo, quien } from "./FilaCompra";
 import { Icono } from "./iconos";
+import {
+  AVISO_CERCANAS,
+  textoFechasGrupo,
+  textoMontoTipico,
+} from "./textos-cercanas";
 
 const dias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
@@ -32,9 +38,15 @@ export function ProcesoAnalisis({
   proceso,
   volver,
   ahora,
+  cercanas = [],
 }: {
   proceso: Proceso;
   volver: string;
+  /**
+   * Sus grupos de compras cercanas, uno por proveedor (gruposParaFicha: el de
+   * mismo día si lo hay).
+   */
+  cercanas?: GrupoCercano[];
   /** Para «Ver como oportunidad»: la misma regla de la bandeja. */
   ahora: Date;
 }) {
@@ -187,6 +199,10 @@ export function ProcesoAnalisis({
           «Días en evaluación» va del cierre de ofertas a la adjudicación.
         </p>
       </section>
+
+      {cercanas.length > 0 && (
+        <ComprasCercanas grupos={cercanas} nog={ficha.nog} />
+      )}
 
       <div className="grid">
         <div className="col">
@@ -357,6 +373,95 @@ export function ProcesoAnalisis({
       <p className="endnote">
         Radar no muestra nombres de funcionarios ni de la junta. Los indicadores
         describen datos publicados y no son una acusación.
+      </p>
+    </div>
+  );
+}
+
+/** Las otras compras de su grupo de compras cercanas que se listan. */
+const OTRAS_CERCANAS = 10;
+
+function ComprasCercanas({
+  grupos,
+  nog,
+}: {
+  grupos: GrupoCercano[];
+  nog: string;
+}) {
+  return (
+    <section className="sec cc" aria-labelledby="h-cc">
+      <h2 className="t-sec" id="h-cc">
+        Compras cercanas
+      </h2>
+      {grupos.map((g) => (
+        <GrupoDeFicha
+          key={`${g.ventana}-${g.id}`}
+          grupo={g}
+          nog={nog}
+          conProveedor={grupos.length > 1}
+        />
+      ))}
+      <p className="note mut">{AVISO_CERCANAS}</p>
+    </section>
+  );
+}
+
+function GrupoDeFicha({
+  grupo,
+  nog,
+  conProveedor,
+}: {
+  grupo: GrupoCercano;
+  nog: string;
+  /** Con dos proveedores en el NOG, cada grupo lleva el suyo. */
+  conProveedor: boolean;
+}) {
+  const otras = grupo.compras
+    .filter((c) => c.nog !== nog)
+    .slice(0, OTRAS_CERCANAS);
+  const mas = grupo.n - 1 - otras.length;
+  const fechas = textoFechasGrupo(grupo).replace(/^[\d,]+ compras /, "");
+  const tipico = textoMontoTipico(grupo);
+  const explorar = new URLSearchParams({
+    unidad: grupo.unidad.gcuc,
+    proveedor: grupo.proveedor.id,
+    desde: grupo.desde.slice(0, 7),
+    hasta: grupo.hasta.slice(0, 7),
+    pestana: "cercanas",
+    ...(grupo.ventana === 0 ? {} : { ventana: String(grupo.ventana) }),
+  });
+  return (
+    <div className="cc-g">
+      {conProveedor && (
+        <h3 className="t-sm strong">
+          {aProveedor(grupo.proveedor.nombre) || "Nombre no publicado"} (NIT{" "}
+          {grupo.proveedor.nit})
+        </h3>
+      )}
+      <p>
+        Este proceso es una de {grupo.n} compras directas
+        {grupo.codigoIgss === null
+          ? " sin código de producto"
+          : " del mismo producto"}
+        , de esta unidad al mismo proveedor, {fechas}, que suman{" "}
+        <span className="m-monto num">{exacto(grupo.sumaGtq)}</span>.{" "}
+        {tipico.charAt(0).toLocaleUpperCase("es") + tipico.slice(1)}.
+      </p>
+      <ul className="cc-l">
+        {otras.map((c) => (
+          <li key={c.nog}>
+            <Link className="hit num" href={`/analisis/proceso/${c.nog}`}>
+              {numeroDe(c.tipoNumero)}&nbsp;{c.nog}
+            </Link>
+            <span className="num">{exacto(c.montoGtq)}</span>
+          </li>
+        ))}
+      </ul>
+      {mas > 0 && <p className="t-sm mut">y {mas} más</p>}
+      <p>
+        <Link className="lnk" href={`/analisis?${explorar.toString()}`}>
+          Ver el grupo en Explorar
+        </Link>
       </p>
     </div>
   );

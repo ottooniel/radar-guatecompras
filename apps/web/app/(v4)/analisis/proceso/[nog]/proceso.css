@@ -349,3 +349,32 @@
 .proc .mini .nog {
   display: block;
 }
+
+/* Compras cercanas: después de los indicadores. */
+.proc .cc {
+  margin-top: 36px;
+  max-width: 80ch;
+}
+.proc .cc .cc-l {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-size: 14px;
+}
+.proc .cc .cc-l li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.proc .cc .cc-g {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.proc .cc .cc-g + .cc-g {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}

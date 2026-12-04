@@ -1,4 +1,10 @@
-import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import {
+  LIMITE_COMPRA_DIRECTA_GTQ,
+  MINIMO_COMPRA_GTQ,
+  MODALIDAD_COMPRA_DIRECTA,
+  MODALIDADES_ABIERTAS,
+  VENTANAS,
+} from "@radar-guatecompras/core/modalidades";
 import { codigoIgssSql } from "@radar-guatecompras/core/producto-igss";
 import type { Client } from "pg";
 import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
@@ -228,5 +234,107 @@ export async function recalcularPlazos(client: Client): Promise<number> {
     WHERE unit_gcuc IS NOT NULL AND method_detail IS NOT NULL
     GROUP BY unit_gcuc, method_detail, metrica
   `);
+  return resultado.rowCount ?? 0;
+}
+
+/**
+ * Recalcula `compras_cercanas` con todos los procesos de la base (los grupos
+ * cruzan meses). Definición en packages/core/src/compras-cercanas.ts:
+ *
+ *   compra  = un proveedor vigente de un proceso adjudicado de compra directa
+ *             con oferta electrónica, con la suma de sus adjudicaciones no
+ *             canceladas en ese NOG (desde el mínimo y bajo el límite) y el
+ *             día (en Guatemala)
+ *             de su primera adjudicación;
+ *   clave   = unidad + proveedor + código IGSS (NULL = sin código);
+ *   grupo   = compras de una clave, por fecha, en cadena: cada una a no más
+ *             de `ventana` días de la anterior («gaps and islands»);
+ *   se guardan los grupos de 2 o más compras cuya suma pasa del límite.
+ *
+ * Va dentro de una transacción. Devuelve cuántas filas quedaron.
+ */
+export async function recalcularComprasCercanas(
+  client: Client,
+): Promise<number> {
+  // TRUNCATE y no DELETE: con DELETE cada carga deja la tabla entera como
+  // filas muertas y su espacio se duplica. Bloquea las lecturas de la tabla
+  // hasta el COMMIT (unos segundos en la carga nocturna).
+  await client.query("TRUNCATE compras_cercanas");
+  const resultado = await client.query(
+    `
+      WITH compras AS (
+        SELECT
+          t.nog, a.supplier_id, t.unit_gcuc, t.buyer_nit, t.codigo_igss,
+          t.department, t.categoria_aprox,
+          (min(a.award_date) AT TIME ZONE '${ZONA}')::date AS fecha,
+          sum(a.amount_gtq) AS monto
+        FROM tenders AS t
+        JOIN awards AS a ON a.nog = t.nog
+        WHERE t.method_detail = $1
+          AND t.adjudicado
+          AND t.unit_gcuc IS NOT NULL
+          AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
+          AND a.supplier_id IS NOT NULL
+        GROUP BY t.nog, a.supplier_id
+        HAVING sum(a.amount_gtq) >= $4
+          AND sum(a.amount_gtq) < $2
+          AND min(a.award_date) IS NOT NULL
+      ),
+      marcadas AS (
+        SELECT
+          c.*,
+          v.ventana,
+          CASE
+            WHEN c.fecha - lag(c.fecha) OVER w <= v.ventana THEN 0 ELSE 1
+          END AS nueva
+        FROM compras AS c
+        CROSS JOIN unnest($3::int[]) AS v(ventana)
+        WINDOW w AS (
+          PARTITION BY v.ventana, c.unit_gcuc, c.supplier_id, c.codigo_igss
+          ORDER BY c.fecha, c.nog
+        )
+      ),
+      islas AS (
+        SELECT
+          m.*,
+          sum(m.nueva) OVER (
+            PARTITION BY m.ventana, m.unit_gcuc, m.supplier_id, m.codigo_igss
+            ORDER BY m.fecha, m.nog
+          ) AS isla
+        FROM marcadas AS m
+      ),
+      grupos AS (
+        SELECT
+          i.*,
+          count(*) OVER g AS n,
+          sum(i.monto) OVER g AS suma,
+          min(i.fecha) OVER g AS inicio
+        FROM islas AS i
+        WINDOW g AS (
+          PARTITION BY i.ventana, i.unit_gcuc, i.supplier_id, i.codigo_igss, i.isla
+        )
+      )
+      INSERT INTO compras_cercanas (
+        ventana, grupo, nog, supplier_id, unit_gcuc, buyer_nit, codigo_igss,
+        department, categoria_aprox, fecha, monto
+      )
+      SELECT
+        ventana,
+        'U' || unit_gcuc
+          || '-P' || regexp_replace(supplier_id, '^GT-NIT-', '')
+          || '-C' || coalesce(codigo_igss, '0')
+          || '-' || to_char(inicio, 'YYYYMMDD'),
+        nog, supplier_id, unit_gcuc, buyer_nit, codigo_igss,
+        department, categoria_aprox, fecha, monto
+      FROM grupos
+      WHERE n >= 2 AND suma > $2
+    `,
+    [
+      MODALIDAD_COMPRA_DIRECTA,
+      LIMITE_COMPRA_DIRECTA_GTQ,
+      [...VENTANAS],
+      MINIMO_COMPRA_GTQ,
+    ],
+  );
   return resultado.rowCount ?? 0;
 }

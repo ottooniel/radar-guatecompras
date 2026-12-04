@@ -61,6 +61,7 @@ describe("filtros de la URL", () => {
       dias: null,
       pestana: "procesos",
       pagina: 1,
+      ventana: 0,
     });
   });
 
@@ -83,7 +84,10 @@ describe("filtros de la URL", () => {
       "desde=2026-11&hasta=2026-07",
       "El mes desde no puede ser posterior a hasta",
     ],
-    ["pestana=otra", "pestana debe ser procesos, unidad, proveedor o producto"],
+    [
+      "pestana=otra",
+      "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
+    ],
     ["dias=3-9", "Revisa el tramo de días"],
     [
       `pagina=${MAX_PAGINA + 1}`,
@@ -149,7 +153,7 @@ describe("sugerencias", () => {
 
 // Entidad … Adjudicado, después de Unidad.
 const RESTO =
-  ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00';
+  ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00,,';
 const LINEA_1 =
   "Fuente: datos abiertos OCDS de Guatecompras. Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido. Días en evaluación queda vacío cuando no hay cierre deducido. Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN). Radar no lee documentos PDF (bases, actas, facturas).";
 
@@ -174,7 +178,7 @@ describe("formato del CSV", () => {
     });
     expect(leerFormatoCsv(new URLSearchParams("por=otra-cosa"))).toEqual({
       ok: false,
-      error: "por debe ser proceso o adjudicacion",
+      error: "por debe ser proceso, adjudicacion o grupo",
     });
     expect(
       leerFormatoCsv(new URLSearchParams("por=proceso&por=proceso")).ok,
@@ -207,6 +211,8 @@ describe("CSV", () => {
     ofertaMinGtq: "1000.00",
     ofertaMaxGtq: "2000.50",
     montoGtq: "1000.00",
+    grupoMismoDia: null,
+    grupo7Dias: null,
   };
 
   it("BOM, dos líneas de metadatos, encabezado y comillas escapadas", () => {

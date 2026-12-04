@@ -5,6 +5,7 @@
   "exports": {
     "./analisis": "./src/analisis.ts",
     "./busqueda-guardada": "./src/busqueda-guardada.ts",
+    "./compras-cercanas": "./src/compras-cercanas.ts",
     "./conexion": "./src/conexion.ts",
     "./consultas": "./src/consultas.ts",
     "./estimacion": "./src/estimacion.ts",
