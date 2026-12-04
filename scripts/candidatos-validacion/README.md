@@ -29,7 +29,7 @@ Por proveedor (el identificador se usa solo en memoria para no partir el mismo n
 - categoría principal, dudosa cuando no se puede deducir
 - 2 o 3 OCID de ejemplo
 
-Filtros: entre 3 y 40 adjudicaciones, mediana menor a Q90,000, al menos 2 instituciones. Se excluyen bancos, aseguradoras, entidades públicas y distribuidoras grandes conocidas; la lista de nombres está en `seleccionar.ts`. Dentro de cada categoría se ordena por instituciones y luego por adjudicaciones, con un máximo de 6. La empresa entra antes que la persona individual. El tope de la lista es 40: se llena puesto por puesto (el de más instituciones de cada categoría, luego el segundo) y, si un puesto no cabe entero, se quedan los de más instituciones.
+Filtros: entre 3 y 40 adjudicaciones, mediana menor a Q90,000, monto total del trimestre menor a Q600,000 y al menos 2 instituciones. Se excluyen bancos, aseguradoras, entidades públicas y distribuidoras grandes conocidas; la lista de nombres está en `seleccionar.ts`. Dentro de cada categoría se ordena por adjudicaciones y luego por instituciones. Hay como mucho 6 por categoría; si la lista llega a 40, cada categoría que entra trae entre 3 y 6. La empresa entra antes que la persona individual. El tope de la lista es 40: se llena puesto por puesto (el de más adjudicaciones de cada categoría, luego el segundo) y, si un puesto no cabe entero, se quedan los de más adjudicaciones.
 
 La categoría reutiliza `categoriaDeUnspsc` del ETL (rubro aproximado, no la categoría oficial de Guatecompras). Si no hay código, se mira la descripción del ítem. «Otros» o una señal que no llega a la mayoría queda marcada como dudosa.
 

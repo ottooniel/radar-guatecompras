@@ -374,6 +374,7 @@ function imprimir(meses: readonly ConteoMes[], resumen: Resumen): void {
     `  fuera de ${3} a ${40} adjudicaciones: ${resumen.fueraDeRango}`,
   );
   console.log(`  mediana de Q90,000 o más: ${resumen.medianaAlta}`);
+  console.log(`  total de Q600,000 o más: ${resumen.totalAlto}`);
   console.log(`  menos de 2 instituciones: ${resumen.pocasInstituciones}`);
   console.log(`  sin 2 OCID de ejemplo: ${resumen.sinEjemplos}`);
   console.log(`Pasan los filtros: ${resumen.pasan}`);

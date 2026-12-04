@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   COLUMNAS_CSV,
   MAX_POR_CATEGORIA,
+  MAX_TOTAL,
+  MIN_POR_CATEGORIA,
   SIN_RUBRO,
   aCsv,
   construirLista,
@@ -85,6 +87,7 @@ describe("construirLista", () => {
     expect(lista.map((fila) => fila.nombre)).toEqual(["TALLER UNO, S.A."]);
     expect(resumen.fueraDeRango).toBe(2);
     expect(resumen.medianaAlta).toBe(1);
+    expect(resumen.totalAlto).toBe(0);
     expect(resumen.pocasInstituciones).toBe(1);
     expect(lista[0]).toMatchObject({
       categoria: "Salud e insumos hospitalarios",
@@ -95,6 +98,53 @@ describe("construirLista", () => {
       mediana: 1000,
     });
     expect(lista[0]?.ocids).toHaveLength(3);
+  });
+
+  it("excluye el monto total del trimestre de Q600,000 o más", () => {
+    const { lista, resumen } = construirLista([
+      ...proveedor("alto", "TALLER ALTO, S.A.", "51101500", 3, 8, 75_000),
+      ...proveedor("bajo", "TALLER BAJO, S.A.", "51101500", 3, 7, 75_000),
+    ]);
+
+    expect(8 * 75_000).toBe(MAX_TOTAL);
+    expect(resumen.totalAlto).toBe(1);
+    expect(lista.map((fila) => fila.nombre)).toEqual(["TALLER BAJO, S.A."]);
+    expect(lista[0]?.montoTotal).toBeLessThan(MAX_TOTAL);
+  });
+
+  it("ordena la categoría por adjudicaciones y luego por instituciones", () => {
+    const { lista } = construirLista([
+      ...proveedor(
+        "inst",
+        "MUCHAS INSTITUCIONES, S.A.",
+        "44101500",
+        6,
+        8,
+        1000,
+      ),
+      ...proveedor(
+        "adj",
+        "MUCHAS ADJUDICACIONES, S.A.",
+        "44101500",
+        2,
+        12,
+        1000,
+      ),
+      ...proveedor(
+        "pocas",
+        "POCAS INSTITUCIONES, S.A.",
+        "44101500",
+        2,
+        8,
+        1000,
+      ),
+    ]);
+
+    expect(lista.map((fila) => fila.nombre)).toEqual([
+      "MUCHAS ADJUDICACIONES, S.A.",
+      "MUCHAS INSTITUCIONES, S.A.",
+      "POCAS INSTITUCIONES, S.A.",
+    ]);
   });
 
   it("resume mínimo y máximo con más de un proveedor", () => {
@@ -190,7 +240,59 @@ describe("construirLista", () => {
     expect(porCategoria.size).toBe(8);
     for (const n of porCategoria.values()) {
       expect(n).toBeLessThanOrEqual(MAX_POR_CATEGORIA);
+      expect(n).toBeGreaterThanOrEqual(MIN_POR_CATEGORIA);
       expect(n).toBe(5);
+    }
+  });
+
+  it("con la lista llena, cada categoría queda entre 3 y 6", () => {
+    const codigos = [
+      "10101500",
+      "14101500",
+      "15101500",
+      "22101500",
+      "26101500",
+      "32101500",
+      "41101500",
+      "46101500",
+      "47101500",
+      "53101500",
+      "56101500",
+      "82101500",
+      "84101500",
+      "95101500",
+      "80111600",
+    ];
+    const filas: Adjudicacion[] = [];
+    for (const [indice, codigo] of codigos.entries()) {
+      const cantidad = indice === codigos.length - 1 ? 2 : 4;
+      for (let i = 0; i < cantidad; i += 1) {
+        filas.push(
+          ...proveedor(
+            `c${indice}-${i}`,
+            `CASA ${indice}-${i}, S.A.`,
+            codigo,
+            2,
+            4 + (indice % 3),
+            1000,
+          ),
+        );
+      }
+    }
+    const { lista } = construirLista(filas);
+    const porCategoria = new Map<string, number>();
+    for (const fila of lista) {
+      porCategoria.set(
+        fila.categoria,
+        (porCategoria.get(fila.categoria) ?? 0) + 1,
+      );
+    }
+    expect(lista).toHaveLength(40);
+    expect(porCategoria.has("Otros tipos de bienes o servicios")).toBe(false);
+    expect(porCategoria.size).toBe(13);
+    for (const n of porCategoria.values()) {
+      expect(n).toBeGreaterThanOrEqual(MIN_POR_CATEGORIA);
+      expect(n).toBeLessThanOrEqual(MAX_POR_CATEGORIA);
     }
   });
 

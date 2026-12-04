@@ -44,6 +44,7 @@ export interface Resumen {
   excluidos: Record<MotivoExclusion, number>;
   fueraDeRango: number;
   medianaAlta: number;
+  totalAlto: number;
   pocasInstituciones: number;
   sinEjemplos: number;
   pasan: number;
@@ -60,7 +61,9 @@ export interface Resumen {
 export const MIN_ADJUDICACIONES = 3;
 export const MAX_ADJUDICACIONES = 40;
 export const MAX_MEDIANA = 90_000;
+export const MAX_TOTAL = 600_000;
 export const MIN_INSTITUCIONES = 2;
+export const MIN_POR_CATEGORIA = 3;
 export const MAX_POR_CATEGORIA = 6;
 export const MAX_LISTA = 40;
 export const MIN_LISTA = 25;
@@ -226,6 +229,7 @@ export function cumpleFiltros(fila: Candidato): boolean {
     fila.adjudicaciones >= MIN_ADJUDICACIONES &&
     fila.adjudicaciones <= MAX_ADJUDICACIONES &&
     fila.mediana < MAX_MEDIANA &&
+    fila.montoTotal < MAX_TOTAL &&
     fila.instituciones >= MIN_INSTITUCIONES &&
     fila.ocids.length >= 2 &&
     fila.ocids.length <= 3 &&
@@ -245,6 +249,7 @@ export function construirLista(adjudicaciones: readonly Adjudicacion[]): {
   const excluidos = vacios();
   let fueraDeRango = 0;
   let medianaAlta = 0;
+  let totalAlto = 0;
   let pocasInstituciones = 0;
   let sinEjemplos = 0;
   const pasan: Agregado[] = [];
@@ -264,6 +269,10 @@ export function construirLista(adjudicaciones: readonly Adjudicacion[]): {
     }
     if (agregado.mediana >= MAX_MEDIANA) {
       medianaAlta += 1;
+      continue;
+    }
+    if (agregado.montoTotal >= MAX_TOTAL) {
+      totalAlto += 1;
       continue;
     }
     if (agregado.instituciones < MIN_INSTITUCIONES) {
@@ -295,6 +304,7 @@ export function construirLista(adjudicaciones: readonly Adjudicacion[]): {
       excluidos,
       fueraDeRango,
       medianaAlta,
+      totalAlto,
       pocasInstituciones,
       sinEjemplos,
       pasan: pasan.length,
@@ -365,7 +375,7 @@ export function aMarkdown(
     "",
     "Proveedores con adjudicaciones publicadas en los paquetes OCDS de septiembre, octubre y noviembre de 2026. Sirve para elegir a quién contactar. Los números cuentan adjudicaciones y montos: no describen la conducta de nadie.",
     "",
-    "Criterios: entre 3 y 40 adjudicaciones vigentes en el periodo, mediana menor a Q90,000 y al menos 2 instituciones compradoras. Como mucho 6 por categoría. Si una categoría no llena esos 6 con empresas, puede entrar una persona individual, marcada.",
+    "Criterios: entre 3 y 40 adjudicaciones vigentes en el periodo, mediana menor a Q90,000, monto total menor a Q600,000 y al menos 2 instituciones compradoras. Entre 3 y 6 por categoría cuando la lista llega a 40, y nunca más de 6. Dentro de la categoría se ordena por adjudicaciones y luego por instituciones. Si una categoría no llena esos 6 con empresas, puede entrar una persona individual, marcada.",
     "",
     "La categoría se deduce del código UNSPSC de los ítems (el mismo rubro aproximado del ETL) o, si no hay código, de la descripción. No es la categoría oficial de Guatecompras. Cuando no se puede deducir, la fila queda marcada como dudosa.",
     "",
@@ -379,6 +389,7 @@ export function aMarkdown(
     `- Personas individuales: ${resumen.personas}`,
     `- Adjudicaciones: mínimo ${textoNumero(resumen.minAdjudicaciones)}, máximo ${textoNumero(resumen.maxAdjudicaciones)}`,
     `- Mediana más alta: ${resumen.maxMediana === null ? "sin datos" : quetzales(resumen.maxMediana)}`,
+    `- Excluidos por monto total de Q600,000 o más: ${resumen.totalAlto}`,
     `- Instituciones: mínimo ${textoNumero(resumen.minInstituciones)}`,
     `- Pasan los filtros antes del tope por categoría: ${resumen.pasan}`,
     "",
@@ -622,13 +633,49 @@ function elegir(pasan: readonly Agregado[]): Candidato[] {
       })),
     );
   }
+  const totalCupos = [...cupos.values()].reduce(
+    (suma, filas) => suma + filas.length,
+    0,
+  );
+  if (totalCupos <= MAX_LISTA) {
+    return categorias.flatMap((categoria) => cupos.get(categoria) ?? []);
+  }
+
+  // Con la lista llena, cada categoría que entra trae entre 3 y 6.
+  const activas = categorias.filter(
+    (categoria) => (cupos.get(categoria)?.length ?? 0) >= MIN_POR_CATEGORIA,
+  );
+  while (activas.length * MIN_POR_CATEGORIA > MAX_LISTA) {
+    activas.sort((a, b) => {
+      const fa = cupos.get(a)?.[MIN_POR_CATEGORIA - 1];
+      const fb = cupos.get(b)?.[MIN_POR_CATEGORIA - 1];
+      if (fa === undefined || fb === undefined) {
+        return a.localeCompare(b, "es");
+      }
+      const datos = compararSalida(fb, fa);
+      if (datos !== 0) {
+        return datos;
+      }
+      return b.localeCompare(a, "es");
+    });
+    activas.shift();
+  }
+  const ordenActivas = [...activas].sort((a, b) => a.localeCompare(b, "es"));
   const elegidos: Agregado[] = [];
+  for (let puesto = 0; puesto < MIN_POR_CATEGORIA; puesto += 1) {
+    for (const categoria of ordenActivas) {
+      const fila = cupos.get(categoria)?.[puesto];
+      if (fila !== undefined) {
+        elegidos.push(fila);
+      }
+    }
+  }
   for (
-    let puesto = 0;
+    let puesto = MIN_POR_CATEGORIA;
     puesto < MAX_POR_CATEGORIA && elegidos.length < MAX_LISTA;
     puesto += 1
   ) {
-    const ronda = categorias
+    const ronda = ordenActivas
       .map((categoria) => cupos.get(categoria)?.[puesto])
       .filter((fila): fila is Agregado => fila !== undefined)
       .sort((a, b) => {
@@ -644,7 +691,7 @@ function elegir(pasan: readonly Agregado[]): Candidato[] {
   return elegidos;
 }
 
-/** Empresa antes que persona, y dentro de eso más instituciones y más adjudicaciones. */
+/** Empresa antes que persona, y dentro de eso más adjudicaciones y luego más instituciones. */
 function compararCupo(a: Agregado, b: Agregado): number {
   const tipo = rangoTipo(a.tipo) - rangoTipo(b.tipo);
   if (tipo !== 0) {
@@ -654,11 +701,11 @@ function compararCupo(a: Agregado, b: Agregado): number {
 }
 
 function compararSalida(a: Candidato, b: Candidato): number {
-  if (b.instituciones !== a.instituciones) {
-    return b.instituciones - a.instituciones;
-  }
   if (b.adjudicaciones !== a.adjudicaciones) {
     return b.adjudicaciones - a.adjudicaciones;
+  }
+  if (b.instituciones !== a.instituciones) {
+    return b.instituciones - a.instituciones;
   }
   const tipo = rangoTipo(a.tipo) - rangoTipo(b.tipo);
   if (tipo !== 0) {

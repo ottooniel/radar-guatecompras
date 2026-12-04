@@ -1,41 +1,41 @@
 categoria,categoria_dudosa,tipo,nombre,adjudicaciones,monto_total,monto_mediana,instituciones,ocid_1,ocid_2,ocid_3
-Alimentos y semillas,no,empresa,"EMPACADORA DE ALIMENTOS MEJORADOS, SOCIEDAD ANONIMA",15,819275.80,54581.10,8,ocds-xqjsxa-32351860,ocds-xqjsxa-32246927,ocds-xqjsxa-32211449
+Alimentos y semillas,no,empresa,"VALKAN, SOCIEDAD ANONIMA",15,452181.20,23125.00,3,ocds-xqjsxa-32305745,ocds-xqjsxa-32492391,ocds-xqjsxa-32393199
 Alimentos y semillas,no,empresa,"DISTRIBUIDORA ANGELS, SOCIEDAD ANONIMA",14,494741.00,27787.00,8,ocds-xqjsxa-32834322,ocds-xqjsxa-32550057,ocds-xqjsxa-32556934
-Alimentos y semillas,no,empresa,"GRUPO MAREL, SOCIEDAD ANÓNIMA",29,1638444.51,53394.00,7,ocds-xqjsxa-32239793,ocds-xqjsxa-32240643,ocds-xqjsxa-32300298
-Computación y telecomunicaciones,no,empresa,"GRUPO VESICA, SOCIEDAD ANONIMA",37,5319608.00,67416.00,22,ocds-xqjsxa-32875894,ocds-xqjsxa-32510306,ocds-xqjsxa-32848498
-Computación y telecomunicaciones,no,empresa,"SISTEMS ENTERPRISE, SOCIEDAD ANONIMA",29,1829224.88,54999.88,18,ocds-xqjsxa-31774784,ocds-xqjsxa-32720149,ocds-xqjsxa-32332319
-Computación y telecomunicaciones,si,empresa,"GRUPO OROTEC, SOCIEDAD ANONIMA",25,987006.00,41392.00,15,ocds-xqjsxa-32852592,ocds-xqjsxa-32338880,ocds-xqjsxa-32696442
-Construcción y materiales afines,no,empresa,"CELULOSAS Y COLORANTES DE GUATEMALA, SOCIEDAD ANONIMA",35,1441385.50,42275.00,18,ocds-xqjsxa-32118899,ocds-xqjsxa-32826176,ocds-xqjsxa-32770294
-Construcción y materiales afines,no,empresa,"FFAC, SOCIEDAD ANONIMA",36,3076428.60,45236.98,14,ocds-xqjsxa-32809174,ocds-xqjsxa-32910371,ocds-xqjsxa-32559003
-Construcción y materiales afines,no,empresa,"GRUPO CAMIR, SOCIEDAD ANONIMA",16,959643.71,56643.00,12,ocds-xqjsxa-32429819,ocds-xqjsxa-32748477,ocds-xqjsxa-32747977
-Electricidad y aire acondicionado,si,empresa,"GLOBAL TECH, SOCIEDAD ANONIMA",19,1128113.00,54481.00,10,ocds-xqjsxa-32646755,ocds-xqjsxa-32412428,ocds-xqjsxa-32536127
-Electricidad y aire acondicionado,si,empresa,"AIRE PRO GUATEMALA, SOCIEDAD ANONIMA",16,2023650.00,25700.00,6,ocds-xqjsxa-32917104,ocds-xqjsxa-32173407,ocds-xqjsxa-32910991
-"Limpieza, fumigación y artículos afines",no,empresa,"GRUPO CG DE SERVICIOS, SOCIEDAD ANÓNIMA",10,1501590.00,83975.00,6,ocds-xqjsxa-32400039,ocds-xqjsxa-32826311,ocds-xqjsxa-32759851
-"Limpieza, fumigación y artículos afines",no,empresa,"ZAID & ZELAZNOG SERVICIOS, SOCIEDAD ANONIMA",12,859350.00,75000.00,5,ocds-xqjsxa-32799012,ocds-xqjsxa-32800746,ocds-xqjsxa-32828578
-Muebles y mobiliario de oficina,no,empresa,"OFFYMARKET, SOCIEDAD ANONIMA",40,3366973.60,47230.45,13,ocds-xqjsxa-32228201,ocds-xqjsxa-32799667,ocds-xqjsxa-31397956
+Alimentos y semillas,no,empresa,"GRAMSA, SOCIEDAD ANONIMA",11,346939.40,14400.00,2,ocds-xqjsxa-32652259,ocds-xqjsxa-32652046,ocds-xqjsxa-32651848
+Computación y telecomunicaciones,no,empresa,"SANTOLINA, SOCIEDAD ANONIMA",14,588100.00,47700.00,9,ocds-xqjsxa-32280246,ocds-xqjsxa-32340400,ocds-xqjsxa-32161239
+Computación y telecomunicaciones,no,empresa,EMPRESARIOS PROSPEROS DE GUATEMALA SOCIEDAD ANONIMA,13,572820.00,37600.00,4,ocds-xqjsxa-32860404,ocds-xqjsxa-32706561,ocds-xqjsxa-32718632
+Computación y telecomunicaciones,no,empresa,"MACROSISTEMAS, SOCIEDAD ANONIMA",11,414023.00,29725.00,2,ocds-xqjsxa-32779399,ocds-xqjsxa-32763832,ocds-xqjsxa-32671652
+Construcción y materiales afines,no,empresa,"FEJIREH GT, SOCIEDAD ANÓNIMA",25,300138.50,1840.00,2,ocds-xqjsxa-32776934,ocds-xqjsxa-32666713,ocds-xqjsxa-32810725
+Construcción y materiales afines,no,empresa,"FEDEMSA, SOCIEDAD ANONIMA",18,399897.51,11858.13,4,ocds-xqjsxa-32737602,ocds-xqjsxa-32677820,ocds-xqjsxa-32581874
+Construcción y materiales afines,si,empresa,"DASEMSA, SOCIEDAD ANÓNIMA",14,598679.27,40653.30,2,ocds-xqjsxa-32712537,ocds-xqjsxa-32597487,ocds-xqjsxa-32530099
+Electricidad y aire acondicionado,si,empresa,PRODUCTOS INDUSTRIALES Y ASESORIA TECNICA SOCIEDAD ANONIMA,21,357726.50,8000.00,2,ocds-xqjsxa-32915616,ocds-xqjsxa-32880626,ocds-xqjsxa-32880588
+Electricidad y aire acondicionado,no,empresa,"COMERCIALIZADORA ELECTRICA FERRETERA, SOCIEDAD ANONIMA",9,313898.00,30005.00,4,ocds-xqjsxa-32910835,ocds-xqjsxa-32770081,ocds-xqjsxa-32407513
+Electricidad y aire acondicionado,no,empresa,OEP SOCIEDAD ANONIMA,9,410591.00,50000.00,2,ocds-xqjsxa-32623968,ocds-xqjsxa-32481993,ocds-xqjsxa-32439865
+"Limpieza, fumigación y artículos afines",si,empresa,HOTELES VILLA ESPAÑOLA SOCIEDAD ANONIMA,37,345927.90,136.00,3,ocds-xqjsxa-32774885,ocds-xqjsxa-32766181,ocds-xqjsxa-32881444
+"Limpieza, fumigación y artículos afines",no,empresa,CENTRO DE LIMPIEZA SOCIEDAD ANONIMA,20,322132.50,5850.00,4,ocds-xqjsxa-32580266,ocds-xqjsxa-32579748,ocds-xqjsxa-32577028
+"Limpieza, fumigación y artículos afines",si,empresa,"LOGISTIKA URBANISTIKA Y CONSTRUCCION, SOCIEDAD ANÓNIMA",10,430657.38,50791.10,3,ocds-xqjsxa-32725752,ocds-xqjsxa-32228198,ocds-xqjsxa-32146108
+Muebles y mobiliario de oficina,si,empresa,"SOLUCIONES UNIFICADAS DE NEGOCIOS, SOCIEDAD ANONIMA",11,501487.00,27500.00,5,ocds-xqjsxa-32686323,ocds-xqjsxa-32832478,ocds-xqjsxa-32792816
 Muebles y mobiliario de oficina,no,empresa,DIMEGA SOCIEDAD ANONIMA,9,493435.00,46250.00,6,ocds-xqjsxa-32870493,ocds-xqjsxa-32857470,ocds-xqjsxa-31983359
-Muebles y mobiliario de oficina,no,empresa,"MEDICO Y MOBILIARIO, SOCIEDAD ANÓNIMA",26,866648.00,30345.00,5,ocds-xqjsxa-32564384,ocds-xqjsxa-32827709,ocds-xqjsxa-32819463
-Otros tipos de bienes o servicios,si,empresa,"INFINITE TRAVEL, SOCIEDAD ANÓNIMA",40,1967697.00,48390.00,20,ocds-xqjsxa-32852274,ocds-xqjsxa-32844018,ocds-xqjsxa-32827377
-Otros tipos de bienes o servicios,si,empresa,"OPERADORA GUATEMALTECA DE SERVICIOS, SOCIEDAD ANONIMA",26,1714773.90,70095.10,12,ocds-xqjsxa-32745664,ocds-xqjsxa-32665962,ocds-xqjsxa-32630476
-Otros tipos de bienes o servicios,si,empresa,"AMERICAN TELECOMMUNICATIONS, SOCIEDAD ANONIMA",14,1595241.65,49958.64,10,ocds-xqjsxa-32898266,ocds-xqjsxa-32198396,ocds-xqjsxa-32213328
-Papelería y artículos de librería,si,empresa,INDUSTRIA TECNIFICADA SOCIEDAD ANONIMA,27,2900625.03,60956.00,17,ocds-xqjsxa-32847726,ocds-xqjsxa-32337183,ocds-xqjsxa-32392087
-Papelería y artículos de librería,no,empresa,"CORPORACION NACIONAL PRIME PC, SOCIEDAD ANONIMA",40,1014367.00,25680.00,11,ocds-xqjsxa-32730489,ocds-xqjsxa-32856172,ocds-xqjsxa-32427883
-Papelería y artículos de librería,no,empresa,"PAPELES COMERCIALES, SOCIEDAD ANONIMA",36,2104210.67,29447.65,11,ocds-xqjsxa-32925921,ocds-xqjsxa-31860389,ocds-xqjsxa-32458215
-"Publicidad, campañas y vallas",no,empresa,OHIO PRINT AND PAPER SOCIEDAD ANONIMA,29,1156305.11,33000.00,15,ocds-xqjsxa-32545517,ocds-xqjsxa-32546149,ocds-xqjsxa-32655207
-"Publicidad, campañas y vallas",no,empresa,"SERVIPRENSA, SOCIEDAD ANONIMA",23,1026741.50,40960.00,11,ocds-xqjsxa-32103255,ocds-xqjsxa-32939116,ocds-xqjsxa-32939043
-"Publicidad, campañas y vallas",no,empresa,DIARIOS MODERNOS SOCIEDAD ANONIMA,33,1686628.75,56700.00,9,ocds-xqjsxa-32938594,ocds-xqjsxa-32938101,ocds-xqjsxa-32937458
-Salud e insumos hospitalarios,no,empresa,"TOTAL RESCUE, SOCIEDAD ANONIMA",13,504564.00,19680.00,6,ocds-xqjsxa-31794599,ocds-xqjsxa-32339879,ocds-xqjsxa-32287402
-Salud e insumos hospitalarios,no,empresa,"DIPROLAB, SOCIEDAD ANONIMA",33,672938.00,7500.00,5,ocds-xqjsxa-32803125,ocds-xqjsxa-32782861,ocds-xqjsxa-32323123
-Salud e insumos hospitalarios,no,empresa,"IMPORTADORA MEDICA, SOCIEDAD ANONIMA",25,390170.92,9725.00,5,ocds-xqjsxa-32842791,ocds-xqjsxa-32658907,ocds-xqjsxa-32733011
-Seguridad y armamento,si,empresa,"LOCALIZA MONITORING SERVICES, SOCIEDAD ANONIMA",18,1291690.00,60770.00,8,ocds-xqjsxa-32721803,ocds-xqjsxa-31784208,ocds-xqjsxa-32510977
-Seguridad y armamento,no,empresa,"ESTRATEGIAS Y SEGURIDAD PRIVADA, SOCIEDAD ANONIMA",13,1045400.00,84000.00,8,ocds-xqjsxa-32898347,ocds-xqjsxa-32807775,ocds-xqjsxa-32870329
-Seguridad y armamento,no,empresa,"V.I.P. SECURITY, SOCIEDAD ANONIMA",9,614199.40,87600.00,8,ocds-xqjsxa-32651457,ocds-xqjsxa-32214847,ocds-xqjsxa-32474466
-Sin rubro deducido,si,empresa,"SOL-PRAC, SOCIEDAD ANÓNIMA",22,748117.16,27331.88,9,ocds-xqjsxa-32503520,ocds-xqjsxa-32156499,ocds-xqjsxa-32487789
-Sin rubro deducido,si,empresa,CORPORACION RADIO ELECTRONICA SOCIEDAD ANONIMA,10,1451832.65,84089.00,7,ocds-xqjsxa-32788878,ocds-xqjsxa-31868177,ocds-xqjsxa-32556942
-Sin rubro deducido,si,empresa,"TECNOLOGIA INNOVACION Y SOLUCIONES DE SEGURIDAD ELECTRONICA, SOCIEDAD ANONIMA",10,588096.00,69500.00,7,ocds-xqjsxa-32766475,ocds-xqjsxa-32154488,ocds-xqjsxa-32332351
-"Textiles, ropa y calzado",no,empresa,"HUMAN PROFESSIONAL GROUP, SOCIEDAD ANONIMA",26,1249423.00,46882.50,9,ocds-xqjsxa-32630522,ocds-xqjsxa-32729111,ocds-xqjsxa-32605676
-"Textiles, ropa y calzado",si,empresa,"ADMINISTRACIÓN DE SERVICIOS DE OUTSOURCING, SOCIEDAD ANÓNIMA",19,799885.75,35062.50,8,ocds-xqjsxa-32779003,ocds-xqjsxa-32579586,ocds-xqjsxa-32706464
+Muebles y mobiliario de oficina,si,empresa,"MATERIALES DE EXPORTACION E IMPORTACION GENERALES DE GUATEMALA, SOCIEDAD ANONIMA",8,111090.00,9300.00,2,ocds-xqjsxa-32499132,ocds-xqjsxa-32623739,ocds-xqjsxa-32785267
+Otros tipos de bienes o servicios,si,empresa,"QUIMICA NEXO, SOCIEDAD ANÓNIMA",13,302489.00,25125.00,2,ocds-xqjsxa-32717806,ocds-xqjsxa-32680597,ocds-xqjsxa-32530633
+Otros tipos de bienes o servicios,si,empresa,"UNION TECH GUATEMALA, SOCIEDAD ANONIMA",12,313060.00,18625.00,6,ocds-xqjsxa-31927416,ocds-xqjsxa-32776608,ocds-xqjsxa-32798415
+Otros tipos de bienes o servicios,si,empresa,LA GIRALDA SOCIEDAD ANONIMA,11,422320.00,30030.00,3,ocds-xqjsxa-32773064,ocds-xqjsxa-32788053,ocds-xqjsxa-32224834
+Papelería y artículos de librería,no,empresa,LIBRERIA E IMPRENTA VIVIAN SOCIEDAD ANONIMA,20,338630.47,4885.00,6,ocds-xqjsxa-32878389,ocds-xqjsxa-32802854,ocds-xqjsxa-32450338
+Papelería y artículos de librería,no,empresa,"CIPRO, SOCIEDAD ANONIMA",11,530893.00,51680.00,7,ocds-xqjsxa-32650329,ocds-xqjsxa-32786298,ocds-xqjsxa-32529171
+Papelería y artículos de librería,no,empresa,"NEKTECH, SOCIEDAD ANONIMA",11,463321.00,53991.00,5,ocds-xqjsxa-32814402,ocds-xqjsxa-32672314,ocds-xqjsxa-32632797
+"Publicidad, campañas y vallas",si,empresa,"SUMYSER, SOCIEDAD ANONIMA",15,247825.00,3790.00,5,ocds-xqjsxa-32833229,ocds-xqjsxa-32670095,ocds-xqjsxa-32635028
+"Publicidad, campañas y vallas",no,empresa,"SOLUCIONES HIBRIDAS DE IMAGEN, FORMA, TECNOLOGIA Y TRANSACCIONES, SOCIEDAD ANONIMA",9,351350.00,38325.00,5,ocds-xqjsxa-32558368,ocds-xqjsxa-32669755,ocds-xqjsxa-32620977
+"Publicidad, campañas y vallas",no,empresa,"GRUPO IMPRESOS UNIDOS, SOCIEDAD ANONIMA",9,413545.00,44550.00,4,ocds-xqjsxa-32827652,ocds-xqjsxa-32705964,ocds-xqjsxa-32651120
+Salud e insumos hospitalarios,no,empresa,DISTRIBUIDORA REYMA SOCIEDAD ANONIMA,38,208045.70,885.00,2,ocds-xqjsxa-32820798,ocds-xqjsxa-32223870,ocds-xqjsxa-32598858
+Salud e insumos hospitalarios,no,empresa,"SOLUDX, SOCIEDAD ANONIMA",35,397631.25,8960.00,2,ocds-xqjsxa-32832095,ocds-xqjsxa-32806868,ocds-xqjsxa-32223870
+Salud e insumos hospitalarios,no,empresa,IMPORTADORA MEDICA FARMACEUTICA ODONTOLOGICA HOSPITALARIA SOCIEDAD ANONIMA,33,282180.00,3000.00,2,ocds-xqjsxa-32621213,ocds-xqjsxa-32739222,ocds-xqjsxa-32475438
+Salud e insumos hospitalarios,no,empresa,"CORPORACION UMED, SOCIEDAD ANONIMA",31,369891.37,4400.00,4,ocds-xqjsxa-32512597,ocds-xqjsxa-31979351,ocds-xqjsxa-32715013
+Sin rubro deducido,si,empresa,"DISTRIBUIDORA Y COMERCIALIZADORA UNIVERSAL, SOCIEDAD ANÓNIMA",35,561595.00,6250.00,6,ocds-xqjsxa-32511892,ocds-xqjsxa-32839251,ocds-xqjsxa-32839499
+Sin rubro deducido,si,empresa,"GRUPO METROPOLITANO DE SEGURIDAD, SOCIEDAD ANONIMA",12,274415.00,9645.50,3,ocds-xqjsxa-32115938,ocds-xqjsxa-32563469,ocds-xqjsxa-32537859
+Sin rubro deducido,si,empresa,"GRUPO MARDY, SOCIEDAD ANONIMA",11,289996.00,22418.00,5,ocds-xqjsxa-32832141,ocds-xqjsxa-32703759,ocds-xqjsxa-32350279
+"Textiles, ropa y calzado",si,empresa,FRAGANCIAS DEL CARIBE SOCIEDAD ANONIMA,26,464433.25,4478.58,2,ocds-xqjsxa-32815638,ocds-xqjsxa-32747071,ocds-xqjsxa-32227922
 "Textiles, ropa y calzado",no,empresa,"GRUPO PETRA, SOCIEDAD ANONIMA",23,514270.00,4930.00,5,ocds-xqjsxa-32695500,ocds-xqjsxa-32740603,ocds-xqjsxa-32046138
-"Transporte, repuestos y combustibles",no,empresa,"CARGO EXPRESO, SOCIEDAD ANONIMA",16,1929220.00,83125.00,12,ocds-xqjsxa-32826893,ocds-xqjsxa-32770316,ocds-xqjsxa-32691181
-"Transporte, repuestos y combustibles",no,empresa,"MAXIMA TRAVEL, SOCIEDAD ANONIMA",34,1949155.42,48194.50,11,ocds-xqjsxa-32868855,ocds-xqjsxa-32698852,ocds-xqjsxa-32697880
-"Transporte, repuestos y combustibles",no,empresa,LLANTAS Y REENCAUCHES SOCIEDAD ANONIMA,17,1904933.52,52320.00,10,ocds-xqjsxa-32298870,ocds-xqjsxa-32686854,ocds-xqjsxa-32814976
+"Textiles, ropa y calzado",no,empresa,"BILLON 502, SOCIEDAD ANONIMA",13,485757.00,34500.00,5,ocds-xqjsxa-32887426,ocds-xqjsxa-32660804,ocds-xqjsxa-32588690
+"Transporte, repuestos y combustibles",no,empresa,COOPERATIVA AGRICOLA DE SERVICIOS VARIOS CHIQUIMULA R. L.,22,440835.71,11193.13,4,ocds-xqjsxa-32757778,ocds-xqjsxa-32894058,ocds-xqjsxa-32894007
+"Transporte, repuestos y combustibles",no,empresa,"INVERSIONES LOS ESCLAVOS, SOCIEDAD ANONIMA",21,293754.09,4956.07,2,ocds-xqjsxa-32906404,ocds-xqjsxa-32766785,ocds-xqjsxa-32714661
+"Transporte, repuestos y combustibles",no,empresa,VITATRAC SOCIEDAD ANONIMA,14,439332.90,23201.75,7,ocds-xqjsxa-32337264,ocds-xqjsxa-32823010,ocds-xqjsxa-32826389
