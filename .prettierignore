@@ -6,6 +6,7 @@ pnpm-lock.yaml
 **/coverage
 e2e/resultados
 data
+scripts/candidatos-validacion/descargas
 packages/etl/test/fixtures
 packages/etl/migrations/0001_inicial.sql
 **/next-env.d.ts

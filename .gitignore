@@ -12,5 +12,8 @@ next-env.d.ts
 data/
 *.parquet
 
+# JSON mensual de OCDS que descarga scripts/candidatos-validacion
+scripts/candidatos-validacion/descargas/
+
 .env*
 !.env.example

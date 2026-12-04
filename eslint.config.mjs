@@ -8,6 +8,7 @@ const archivosWeb = ["apps/web/**/*.{js,jsx,mjs,ts,tsx,mts,cts}"];
 const archivosPaquetes = [
   "packages/**/*.ts",
   "test/**/*.ts",
+  "scripts/**/*.ts",
   "vitest.config.ts",
   "playwright.config.ts",
   "e2e/**/*.ts",
@@ -147,6 +148,7 @@ export default defineConfig([
     "**/coverage/**",
     "e2e/resultados/**",
     "data/**",
+    "scripts/candidatos-validacion/descargas/**",
     "docs/diseno-v4/**",
     "**/next-env.d.ts",
     "pnpm-lock.yaml",
