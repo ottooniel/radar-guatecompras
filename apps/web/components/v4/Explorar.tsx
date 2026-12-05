@@ -51,6 +51,9 @@ import {
 /** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
 const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
+/** Ejemplo del Inicio y de /analisis vacío: da resultados (analisis.test.ts). */
+export const EJEMPLO_BUSQUEDA = "guantes OR jeringas";
+
 export type TablaAnalisis =
   | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }
   | { tipo: "grupos"; agrupados: Agrupados; limite: number }
@@ -208,6 +211,7 @@ export function Explorar({
         <Pregunta
           key={filtros.q ?? ""}
           q={filtros.q ?? ""}
+          placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
           ocultos={CLAVES_FILTRO.filter((c) => c !== "q").flatMap((c) => {
             const v = valorFiltro(filtros, c);
             return v === null ? [] : [[c, v] as [string, string]];
@@ -454,7 +458,7 @@ export function Explorar({
           Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75) solo
           con 5 procesos o más que publican el dato. El rubro se deduce de los
           códigos UNSPSC de los productos: no es la categoría oficial. El
-          periodo filtra por mes de publicación. Tu pregunta se busca como
+          periodo filtra por mes de publicación. Lo que escribes se busca como
           palabras en el título y los productos de cada proceso.
         </p>
         <p className="mut">

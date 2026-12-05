@@ -221,7 +221,7 @@ test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
     /[?&]q=guantes\+OR\+mascarillas\+OR\+jeringas(&|$)/,
   );
   await expect(page).toHaveURL(/entidad=2342855/);
-  await expect(page.getByLabel("Tu pregunta")).toHaveValue(
+  await expect(page.getByLabel("Qué buscas")).toHaveValue(
     "guantes OR mascarillas OR jeringas",
   );
 });

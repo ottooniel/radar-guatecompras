@@ -1,6 +1,7 @@
 import { formatoFecha } from "@radar-guatecompras/core/formato";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EJEMPLO_BUSQUEDA } from "@/components/v4/Explorar";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerAhora } from "@/lib/ahora";
 import { cargaAtrasada, textoActualizado, textoMeses } from "@/lib/fechas";
@@ -69,21 +70,22 @@ export default async function PaginaInicio() {
             <i style={{ background: "var(--anil)" }} />
             Analizo compras
           </p>
-          <h2 id="h-an">Pregunta en español y obtén cifras con su NOG</h2>
+          {/* V4: vuelve «Pregunta en español». */}
+          <h2 id="h-an">Busca por palabras y obtén cifras con su NOG</h2>
           <p className="d">
             Tiempos de adjudicación, número de ofertas y rangos de montos, por
             entidad, unidad, producto o proveedor.
           </p>
           <form className="ask" action="/analisis" method="get">
             <label className="sr" htmlFor="q">
-              Tu pregunta
+              Qué buscas
             </label>
             <input
               className="in"
               id="q"
               name="q"
               maxLength={200}
-              placeholder="Ej.: ¿cuánto tarda el IGSS en adjudicar?"
+              placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
             />
             <button className="btn btn-pri" type="submit">
               Analizar

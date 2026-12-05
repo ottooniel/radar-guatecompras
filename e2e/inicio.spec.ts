@@ -25,9 +25,9 @@ test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
   });
 });
 
-test("«Tu pregunta» lleva a Análisis con la pregunta", async ({ page }) => {
+test("«Qué buscas» lleva a Análisis con la búsqueda", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Tu pregunta").fill("cloro IGSS");
+  await page.getByLabel("Qué buscas").fill("cloro IGSS");
   await page.getByRole("button", { name: "Analizar" }).click();
   await expect(page).toHaveURL(/\/analisis\?q=cloro\+IGSS$/);
   await expect(page.locator("h1")).toHaveText("Analiza compras públicas");

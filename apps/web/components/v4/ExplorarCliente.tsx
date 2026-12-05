@@ -15,22 +15,24 @@ import { Icono } from "./iconos";
 import { alTeclear } from "./Pestanas";
 
 /**
- * «Tu pregunta»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
+ * «Qué buscas»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
  * formulario GET: sin JavaScript también funciona con el botón. `ocultos`
  * conserva los filtros que no son la pregunta.
  */
 export function Pregunta({
   q,
   ocultos,
+  placeholder,
 }: {
   q: string;
+  placeholder: string;
   ocultos: [string, string][];
 }) {
   const formulario = useRef<HTMLFormElement>(null);
   return (
     <form className="ask" action="/analisis" ref={formulario}>
       <label className="sr" htmlFor="q">
-        Tu pregunta
+        Qué buscas
       </label>
       <textarea
         className="in qa"
@@ -39,6 +41,7 @@ export function Pregunta({
         rows={1}
         maxLength={200}
         defaultValue={q}
+        placeholder={placeholder}
         aria-describedby="q-h q-n"
         onKeyDown={(evento) => {
           if (evento.key === "Enter" && !evento.shiftKey) {
