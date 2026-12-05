@@ -111,6 +111,49 @@ test("una sugerencia de la base agrega el filtro", async ({ page }) => {
   await expect(page.locator(".flt").first()).toContainText("Entidad");
 });
 
+test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByRole("button", { name: "Filtro" }).click();
+  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Valor").fill("IGSS");
+  await page.getByLabel("Valor").press("Enter");
+  await expect(page).toHaveURL(/entidad=2342855/);
+  await expect(page.getByLabel("Filtrar por")).toBeFocused();
+  await expect(page.getByLabel("Valor")).toHaveValue("");
+});
+
+test("«hospital» con varias unidades: el error dice cuántas", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByRole("button", { name: "Filtro" }).click();
+  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Valor").fill("hospital");
+  await page.getByRole("button", { name: "Agregar" }).click();
+  await expect(page.locator(".addf .err")).toHaveText(
+    /^Hay (\d|8 o más) unidades con «hospital»/,
+  );
+  await expect(page).toHaveURL(/\/analisis$/);
+});
+
+test("sin resultados con varias palabras: ofrece la que sí da", async ({
+  page,
+}) => {
+  await page.goto(
+    `/analisis?q=${encodeURIComponent("¿Cuánto tarda el IGSS en adjudicar?")}`,
+  );
+  await expect(page.getByText("No encontramos procesos")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Filtrar por entidad: IGSS" }),
+  ).toBeVisible();
+  await page.goto("/analisis?q=guantes+jeringas");
+  await page.getByRole("link", { name: "Prueba con «jeringas»" }).click();
+  await expect(page).toHaveURL(/q=jeringas$/);
+  await expect(page.locator(".kpi .t-fig").first()).toHaveText("1");
+});
+
 test("tocar una barra filtra la tabla", async ({ page }) => {
   await page.goto("/analisis");
   const barra = page.getByRole("button", { name: /^8 a 14 días/ });

@@ -319,9 +319,21 @@ f AS MATERIALIZED (
     nullif(t.n_ofertas, 0) AS ofertas,
     t.monto_adjudicado_gtq AS monto
   FROM tenders AS t
-  WHERE ${universo}
-    AND ($1::text IS NULL
-      OR t.search @@ websearch_to_tsquery('spanish', unaccent($1::text)))
+  WHERE ${condiciones(universo)}
+)`;
+}
+
+/**
+ * El WHERE de `filtrados`. `busqueda` cambia la condición de $1: las cuentas
+ * por palabra (SQL_PALABRAS) buscan cada palabra con los mismos filtros.
+ */
+function condiciones(
+  universo: string,
+  busqueda = `($1::text IS NULL
+      OR t.search @@ websearch_to_tsquery('spanish', unaccent($1::text)))`,
+): string {
+  return `${universo}
+    AND ${busqueda}
     AND ($2::text IS NULL OR t.buyer_nit = $2::text)
     AND ($3::text IS NULL OR t.unit_gcuc = $3::text)
     AND ($4::text IS NULL OR t.method_detail = $4::text)
@@ -336,8 +348,7 @@ f AS MATERIALIZED (
       >= (($9::text || '-01')::date::timestamp AT TIME ZONE 'America/Guatemala'))
     AND ($10::text IS NULL OR t.date_published
       < ((($10::text || '-01')::date + interval '1 month')::timestamp
-          AT TIME ZONE 'America/Guatemala'))
-)`;
+          AT TIME ZONE 'America/Guatemala'))`;
 }
 
 const FILTRADOS = filtrados(UNIVERSO);
@@ -451,6 +462,98 @@ export async function resumenAnalisis(
     },
     consultaVacia: fila.vacia,
   };
+}
+
+// ─── Sin resultados: palabras sueltas y entidad ─────────────────────────────
+
+/** Palabras que se cuentan por separado cuando la búsqueda da 0. */
+export const MAX_PALABRAS = 4;
+
+/**
+ * Palabras de `q` para probarlas solas: sin signos ni OR, sin repetir. Las
+ * palabras vacías (de, el, en) se quedan: SQL_PALABRAS las descarta como lo
+ * hace Postgres al buscar.
+ */
+export function palabrasDe(q: string): string[] {
+  const vistas = new Set<string>();
+  return q.split(/[^\p{L}\p{N}]+/u).filter((p) => {
+    const clave = plano(p);
+    if (p === "" || p === "OR" || vistas.has(clave)) {
+      return false;
+    }
+    vistas.add(clave);
+    return true;
+  });
+}
+
+/**
+ * Procesos de cada palabra sola ($1, un arreglo) con los demás filtros ($2 a
+ * $10), por el índice de búsqueda. Solo las MAX_PALABRAS primeras que Postgres
+ * puede buscar; la de más procesos primero.
+ */
+export const SQL_PALABRAS = `
+WITH p AS (
+  SELECT u.palabra, u.i,
+    websearch_to_tsquery('spanish', unaccent(u.palabra)) AS consulta
+  FROM unnest($1::text[]) WITH ORDINALITY AS u(palabra, i)
+),
+b AS (
+  SELECT * FROM p WHERE numnode(consulta) > 0 ORDER BY i LIMIT ${MAX_PALABRAS}
+)
+SELECT b.palabra, (
+  SELECT count(*)::int FROM tenders AS t
+  WHERE ${condiciones(UNIVERSO, "t.search @@ b.consulta")}
+) AS n
+FROM b
+ORDER BY n DESC, b.i`;
+
+/** Las palabras de `filtros.q` que dan procesos solas, la de más primero. */
+export async function palabrasConResultados(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+): Promise<{ palabra: string; n: number }[]> {
+  const palabras = palabrasDe(filtros.q ?? "");
+  if (palabras.length < 2) {
+    return [];
+  }
+  const { rows } = await db.query<{ palabra: string; n: number }>(
+    SQL_PALABRAS,
+    [palabras, ...valores(filtros).slice(1)],
+  );
+  return rows.filter((r) => r.n > 0);
+}
+
+/**
+ * Una entidad cuyo nombre trae una de `palabras` como palabra entera (sigla
+ * como «-IGSS-» o nombre como «Salud»), si es la única que la trae. `sigla`
+ * es la palabra tal como viene en el nombre si va tras «-» o «(», o null.
+ */
+export function entidadEnPalabras(
+  palabras: string[],
+  entidades: Opcion[],
+): { valor: string; nombre: string; sigla: string | null } | null {
+  for (const palabra of palabras) {
+    const clave = plano(palabra);
+    if (clave.length < 3) {
+      continue;
+    }
+    const con = entidades.filter((e) =>
+      palabrasDe(e.nombre).some((p) => plano(p) === clave),
+    );
+    const [unica] = con;
+    if (con.length === 1 && unica !== undefined) {
+      const hallada = [...unica.nombre.matchAll(/[\p{L}\p{N}]+/gu)].find(
+        (m) => plano(m[0]) === clave,
+      );
+      const antes = unica.nombre.slice(0, hallada?.index ?? 0).trimEnd();
+      return {
+        ...unica,
+        sigla:
+          hallada !== undefined && /[-(]$/u.test(antes) ? hallada[0] : null,
+      };
+    }
+  }
+  return null;
 }
 
 export const SQL_HISTOGRAMA = `

@@ -1,5 +1,8 @@
 import {
   agruparPor,
+  entidadEnPalabras,
+  palabrasConResultados,
+  palabrasDe,
   GRUPOS_POR_PAGINA,
   histogramaDias,
   leerAnalisis,
@@ -7,16 +10,22 @@ import {
   procesosAnalisis,
   PROCESOS_POR_PAGINA,
   resumenAnalisis,
+  type FiltrosAnalisis,
+  type OpcionesAnalisis,
+  type ResumenAnalisis,
 } from "@radar-guatecompras/core/analisis";
 import {
   contarGruposCercanos,
   gruposCercanos,
 } from "@radar-guatecompras/core/compras-cercanas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import type { Pool } from "pg";
 import type { Metadata } from "next";
 import {
   Explorar,
   ExplorarInvalido,
+  type AyudaSinResultados,
   type TablaAnalisis,
 } from "@/components/v4/Explorar";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
@@ -82,6 +91,39 @@ export default async function PaginaAnalisis({
       tabla={tabla}
       cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
+      ayuda={await ayudaSinResultados(pool, filtros, opciones, resumen)}
     />
   );
+}
+
+/**
+ * Búsqueda de varias palabras sin procesos: hasta 2 palabras que sí dan
+ * procesos solas y, si una nombra una entidad, filtrar por ella.
+ */
+async function ayudaSinResultados(
+  pool: Pool,
+  filtros: FiltrosAnalisis,
+  opciones: OpcionesAnalisis,
+  resumen: ResumenAnalisis,
+): Promise<AyudaSinResultados | null> {
+  const palabras = palabrasDe(filtros.q ?? "");
+  if (resumen.n > 0 || resumen.consultaVacia || palabras.length < 2) {
+    return null;
+  }
+  const entidad =
+    filtros.entidad === null
+      ? entidadEnPalabras(palabras, opciones.entidades)
+      : null;
+  return {
+    palabras: (await palabrasConResultados(pool, filtros))
+      .slice(0, 2)
+      .map((p) => p.palabra),
+    entidad:
+      entidad === null
+        ? null
+        : {
+            valor: entidad.valor,
+            texto: entidad.sigla ?? aTitulo(entidad.nombre),
+          },
+  };
 }

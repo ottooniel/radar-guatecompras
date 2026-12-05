@@ -64,6 +64,14 @@ export type TablaAnalisis =
       limite: number;
     };
 
+/** Ayuda cuando la búsqueda de varias palabras da 0 (page.tsx la calcula). */
+export interface AyudaSinResultados {
+  /** Hasta 2 palabras que dan procesos solas, la de más primero. */
+  palabras: string[];
+  /** Entidad nombrada en la búsqueda: `texto` es su sigla o su nombre. */
+  entidad: { valor: string; texto: string } | null;
+}
+
 const numero = (n: number) => n.toLocaleString("en-US");
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
@@ -167,6 +175,7 @@ export function Explorar({
   tabla,
   cercanas,
   corte,
+  ayuda = null,
 }: {
   filtros: FiltrosAnalisis;
   opciones: OpcionesAnalisis;
@@ -177,6 +186,7 @@ export function Explorar({
   cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
+  ayuda?: AyudaSinResultados | null;
 }) {
   const fichas = fichasDe(filtros, opciones);
   const base = consultaAnalisis(filtros, { pagina: null, dias: null });
@@ -305,6 +315,36 @@ export function Explorar({
               ? "Quita el periodo o usa una palabra más general."
               : "Quita un filtro o usa una palabra más general."}
           </p>
+          {ayuda !== null &&
+            (ayuda.palabras.length > 0 || ayuda.entidad !== null) && (
+              <ul className="sug">
+                {ayuda.palabras.map((p) => (
+                  <li key={p}>
+                    <Link
+                      className="lnk"
+                      href={enlace({ q: p, pagina: null, dias: null })}
+                    >
+                      Prueba con «{p}»
+                    </Link>
+                  </li>
+                ))}
+                {ayuda.entidad !== null && (
+                  <li>
+                    <Link
+                      className="lnk"
+                      href={enlace({
+                        q: null,
+                        entidad: ayuda.entidad.valor,
+                        pagina: null,
+                        dias: null,
+                      })}
+                    >
+                      Filtrar por entidad: {ayuda.entidad.texto}
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            )}
           {conPeriodo && (
             <p>
               <Link

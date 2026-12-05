@@ -101,6 +101,55 @@ const CON_SUGERENCIAS = new Set<CampoFiltro>([
 /** Texto de una sugerencia en la lista: nombre y clave, para distinguirlas. */
 const rotulo = (o: OpcionLista) => `${o.nombre} (${o.valor})`;
 
+const plano = (v: string) =>
+  v.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es").trim();
+
+/**
+ * La sugerencia que corresponde a `texto`: la igual (rótulo, clave o nombre)
+ * o, si no hay, la única que lo contiene, sin tildes ni mayúsculas («IGSS»
+ * está en «… Seguridad Social -IGSS-»). Si no hay una sola, cuántas lo
+ * contienen.
+ */
+export function elegirSugerencia(
+  texto: string,
+  sugerencias: OpcionLista[],
+): OpcionLista | number {
+  const buscado = plano(texto);
+  const igual = sugerencias.find((o) =>
+    [rotulo(o), o.valor, o.nombre].some((v) => plano(v) === buscado),
+  );
+  if (igual !== undefined) {
+    return igual;
+  }
+  const contienen = sugerencias.filter((o) =>
+    plano(rotulo(o)).includes(buscado),
+  );
+  return contienen.length === 1 && contienen[0] !== undefined
+    ? contienen[0]
+    : contienen.length;
+}
+
+const NOMBRES: Record<string, [string, string]> = {
+  entidad: ["una entidad", "entidades"],
+  unidad: ["una unidad", "unidades"],
+  proveedor: ["un proveedor", "proveedores"],
+};
+
+/** Máximo de sugerencias que da /analisis/sugerencias (sugerir en core). */
+const MAX_SUGERENCIAS = 8;
+
+async function pedirSugerencias(
+  campo: CampoFiltro,
+  q: string,
+  signal?: AbortSignal,
+): Promise<OpcionLista[]> {
+  const r = await fetch(
+    `/analisis/sugerencias?${new URLSearchParams({ campo, q }).toString()}`,
+    { signal },
+  );
+  return r.ok ? ((await r.json()) as OpcionLista[]) : [];
+}
+
 /**
  * «+ Filtro»: Filtrar por / Valor / Agregar. Entidad, unidad y proveedor se
  * eligen de sugerencias de la base; un valor que no está en ellas da error en
@@ -123,8 +172,13 @@ export function AgregarFiltro({
   const [campo, setCampo] = useState<CampoFiltro>("unidad");
   const [valor, setValor] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [sugerencias, setSugerencias] = useState<OpcionLista[]>([]);
+  const [sugeridas, setSugeridas] = useState<{
+    para: string;
+    lista: OpcionLista[];
+  }>({ para: "", lista: [] });
+  const sugerencias = sugeridas.lista;
   const campoValor = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  const selector = useRef<HTMLSelectElement>(null);
 
   const conSugerencias = CON_SUGERENCIAS.has(campo);
   const lista =
@@ -139,13 +193,12 @@ export function AgregarFiltro({
       return;
     }
     const control = new AbortController();
+    const para = valor.trim();
     const espera = setTimeout(() => {
-      fetch(
-        `/analisis/sugerencias?${new URLSearchParams({ campo, q: valor.trim() }).toString()}`,
-        { signal: control.signal },
-      )
-        .then((r) => (r.ok ? (r.json() as Promise<OpcionLista[]>) : []))
-        .then(setSugerencias, () => undefined);
+      pedirSugerencias(campo, para, control.signal).then(
+        (lista) => setSugeridas({ para, lista }),
+        () => undefined,
+      );
     }, 200);
     return () => {
       clearTimeout(espera);
@@ -153,26 +206,34 @@ export function AgregarFiltro({
     };
   }, [campo, valor, conSugerencias]);
 
-  function agregar(evento: FormEvent) {
+  async function agregar(evento: FormEvent) {
     evento.preventDefault();
     const texto = valor.trim();
     let elegido: string | null = null;
     if (texto === "") {
       setError("Escribe o elige un valor.");
     } else if (conSugerencias) {
-      const plano = texto.toLocaleLowerCase("es");
-      const hallada = sugerencias.find(
-        (o) =>
-          rotulo(o).toLocaleLowerCase("es") === plano ||
-          o.valor.toLocaleLowerCase("es") === plano ||
-          o.nombre.toLocaleLowerCase("es") === plano,
-      );
-      if (hallada === undefined) {
+      // La lista que se ve (también si se eligió su rótulo, que sugerir no
+      // encuentra); si no resuelve y es de otro texto, Enter llegó antes que
+      // las sugerencias de lo escrito: se piden ya.
+      let hallada = elegirSugerencia(texto, sugerencias);
+      if (typeof hallada === "number" && sugeridas.para !== texto) {
+        hallada = elegirSugerencia(
+          texto,
+          await pedirSugerencias(campo, texto).catch(() => []),
+        );
+      }
+      const [uno, varios] = NOMBRES[campo] ?? ["una opción", "opciones"];
+      if (typeof hallada !== "number") {
+        elegido = hallada.valor;
+      } else if (hallada > 1) {
         setError(
-          `Elige ${campo === "proveedor" ? "un proveedor" : campo === "entidad" ? "una entidad" : "una unidad"} de las sugerencias: escribe parte del nombre y selecciónalo.`,
+          `Hay ${hallada >= MAX_SUGERENCIAS ? `${MAX_SUGERENCIAS} o más` : hallada} ${varios} con «${texto}»: elige una de las sugerencias o escribe más del nombre.`,
         );
       } else {
-        elegido = hallada.valor;
+        setError(
+          `Elige ${uno} de las sugerencias: escribe parte del nombre y selecciónalo.`,
+        );
       }
     } else if (campo === "codigo_igss" && !/^\d{1,7}$/.test(texto)) {
       setError("El código IGSS va en números, como 10403.");
@@ -186,9 +247,11 @@ export function AgregarFiltro({
     const search = new URLSearchParams(consulta);
     search.set(campo, elegido);
     search.delete("pagina");
-    setAbierto(false);
+    // El panel se queda abierto, vacío, listo para el siguiente filtro.
     setValor("");
     setError(null);
+    setSugeridas({ para: "", lista: [] });
+    selector.current?.focus();
     router.push(`/analisis?${search.toString()}`, { scroll: false });
   }
 
@@ -206,17 +269,23 @@ export function AgregarFiltro({
         Filtro
       </button>
       {abierto && (
-        <form className="addf" id={`${id}-f`} onSubmit={agregar} noValidate>
+        <form
+          className="addf"
+          id={`${id}-f`}
+          onSubmit={(e) => void agregar(e)}
+          noValidate
+        >
           <label>
             <span className="t-sm mut">Filtrar por</span>
             <select
               className="in"
+              ref={selector}
               value={campo}
               onChange={(e) => {
                 setCampo(e.target.value as CampoFiltro);
                 setValor("");
                 setError(null);
-                setSugerencias([]);
+                setSugeridas({ para: "", lista: [] });
               }}
             >
               {CAMPOS.map((c) => (
