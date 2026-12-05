@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type KeyboardEvent } from "react";
 import { useGuardadas } from "./guardadas";
+import { Pendiente } from "./Pendiente";
 
 export interface Pestana {
   vista: VistaBandeja;
@@ -93,6 +94,7 @@ export function Pestanas({
             tabIndex={vista === activa ? 0 : -1}
             onKeyDown={alTeclear}
           >
+            <Pendiente zona="panel-compras" />
             {texto}
             <span className="tx">{extra}</span>
             {cuenta !== undefined && (

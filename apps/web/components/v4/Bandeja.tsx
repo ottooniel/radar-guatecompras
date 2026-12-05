@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
 import { FilaCompra } from "./FilaCompra";
+import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
 
 /** Bandeja de oportunidades (O1-Bandeja.dc.html). */
@@ -370,8 +371,14 @@ function Vacio({
       </p>
       {pagina.total > 0 && (
         <p>
-          <Link className="lnk" href={enlace(busqueda, "todas")} scroll={false}>
+          <Link
+            className="lnk"
+            href={enlace(busqueda, "todas")}
+            scroll={false}
+            prefetch={false}
+          >
             Ver todas las abiertas
+            <Pendiente zona="panel-compras" />
           </Link>
         </p>
       )}
@@ -400,13 +407,23 @@ function Paginas({
         De la {numero(desde)} a la {numero(hasta)} de {numero(total)}.
       </span>
       {pagina > 1 && (
-        <Link className="lnk" href={enlace(busqueda, vista, pagina - 1)}>
+        <Link
+          className="lnk"
+          href={enlace(busqueda, vista, pagina - 1)}
+          prefetch={false}
+        >
           Ver las anteriores
+          <Pendiente zona="panel-compras" />
         </Link>
       )}
       {hasta < total && (
-        <Link className="lnk" href={enlace(busqueda, vista, pagina + 1)}>
+        <Link
+          className="lnk"
+          href={enlace(busqueda, vista, pagina + 1)}
+          prefetch={false}
+        >
           Ver las siguientes
+          <Pendiente zona="panel-compras" />
         </Link>
       )}
     </nav>
