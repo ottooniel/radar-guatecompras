@@ -1078,13 +1078,17 @@ p AS (
   LIMIT $13::int
 )`;
 
-/** Procesos que trae el CSV sin el tope: el menú avisa si pasa de MAX_FILAS_CSV. */
+/**
+ * Procesos que trae el CSV sin el tope: el menú avisa si pasa de MAX_FILAS_CSV.
+ * Cuenta directo sobre tenders, sin materializar `f`: sin filtros es un conteo
+ * del índice tenders_analisis_idx (los días van en su INCLUDE).
+ */
 export const SQL_CSV_TOTAL = `
-WITH ${filtrados(UNIVERSO_CSV)}
 SELECT count(*)::int AS total
-FROM f
-WHERE ($11::int IS NULL OR dias >= $11::int)
-  AND ($12::int IS NULL OR dias <= $12::int)
+FROM tenders AS t
+WHERE ${condiciones(UNIVERSO_CSV)}
+  AND ($11::int IS NULL OR t.dias_evaluacion >= $11::int)
+  AND ($12::int IS NULL OR t.dias_evaluacion <= $12::int)
 `;
 
 export async function totalCsv(
