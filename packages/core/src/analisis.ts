@@ -54,6 +54,11 @@ export const MAX_PAGINA = 50;
 export const MAX_FILAS_CSV = 50_000;
 /** Procesos por consulta al armar el CSV. */
 export const LOTE_CSV = 2_000;
+/**
+ * Bytes por proceso del CSV, para el tamaño aproximado del menú: 473 una fila
+ * por proceso y 429 por proveedor adjudicado (fixture de nov 2026, 38 procesos).
+ */
+export const BYTES_POR_PROCESO_CSV = 470;
 
 export interface FiltrosAnalisis {
   q: string | null;
@@ -1072,6 +1077,26 @@ p AS (
   ORDER BY cierre_ofertas DESC NULLS LAST, nog DESC
   LIMIT $13::int
 )`;
+
+/** Procesos que trae el CSV sin el tope: el menú avisa si pasa de MAX_FILAS_CSV. */
+export const SQL_CSV_TOTAL = `
+WITH ${filtrados(UNIVERSO_CSV)}
+SELECT count(*)::int AS total
+FROM f
+WHERE ($11::int IS NULL OR dias >= $11::int)
+  AND ($12::int IS NULL OR dias <= $12::int)
+`;
+
+export async function totalCsv(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+): Promise<number> {
+  const { rows } = await db.query<{ total: number }>(
+    SQL_CSV_TOTAL,
+    parametrosCsv(filtros, 0).slice(0, 12),
+  );
+  return rows[0]?.total ?? 0;
+}
 
 /** Los NOG del CSV, en orden, y cuántos cumplen los filtros. */
 export const SQL_CSV_ORDEN = `

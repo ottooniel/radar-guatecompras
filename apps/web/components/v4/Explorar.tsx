@@ -1,8 +1,10 @@
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
+  BYTES_POR_PROCESO_CSV,
   CLAVES_FILTRO,
   consultaAnalisis,
+  MAX_FILAS_CSV,
   MAX_PAGINA,
   tramoDe,
   valorFiltro,
@@ -108,6 +110,27 @@ const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
 
+/**
+ * Notas del menú Descargar CSV: el tope si `total` (procesos con estos
+ * filtros, también sin cierre deducido) pasa de MAX_FILAS_CSV, el tamaño
+ * aproximado y qué son las 2 líneas de arriba.
+ */
+export function notasCsv(total: number): string[] {
+  const procesos = Math.min(total, MAX_FILAS_CSV);
+  const mb = (procesos * BYTES_POR_PROCESO_CSV) / 1_000_000;
+  return [
+    ...(total > MAX_FILAS_CSV
+      ? [
+          `Trae los primeros ${numero(MAX_FILAS_CSV)} de ${numero(total)}. Agrega filtros para bajar el resto.`,
+        ]
+      : []),
+    mb < 1
+      ? "Pesa menos de 1 MB."
+      : `Pesa unos ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB.`,
+    "Las 2 primeras filas son la fecha de corte y los filtros.",
+  ];
+}
+
 /** «jul a nov 2026», «desde jul 2026», «hasta nov 2026». */
 export function textoPeriodo(
   desde: string | null,
@@ -206,6 +229,7 @@ export function Explorar({
   tabla,
   cercanas,
   corte,
+  csv,
   ayuda = null,
 }: {
   filtros: FiltrosAnalisis;
@@ -217,6 +241,8 @@ export function Explorar({
   cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
+  /** Procesos que traería el CSV sin el tope (totalCsv). */
+  csv: number;
   ayuda?: AyudaSinResultados | null;
 }) {
   const fichas = fichasDe(filtros, opciones);
@@ -400,6 +426,7 @@ export function Explorar({
               consulta={base}
               titulo={titulo}
               corte={corte}
+              notas={notasCsv(csv)}
             />
             <p className="t-sm mut">
               {corte === null

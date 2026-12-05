@@ -10,6 +10,7 @@ import {
   procesosAnalisis,
   PROCESOS_POR_PAGINA,
   resumenAnalisis,
+  totalCsv,
   type FiltrosAnalisis,
   type OpcionesAnalisis,
   type ResumenAnalisis,
@@ -52,7 +53,7 @@ export default async function PaginaAnalisis({
   const pool = obtenerPool();
   const { pestana, pagina, ventana } = filtros;
   const limite = GRUPOS_POR_PAGINA * pagina;
-  const [opciones, resumen, histograma, tabla, cercanas, actualizacion] =
+  const [opciones, resumen, histograma, tabla, cercanas, actualizacion, csv] =
     await Promise.all([
       opcionesAnalisis(pool),
       resumenAnalisis(pool, filtros),
@@ -81,6 +82,7 @@ export default async function PaginaAnalisis({
         ? null
         : contarGruposCercanos(pool, filtros, ventana),
       leerActualizacionSegura(),
+      totalCsv(pool, filtros),
     ]);
   return (
     <Explorar
@@ -91,6 +93,7 @@ export default async function PaginaAnalisis({
       tabla={tabla}
       cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
+      csv={csv}
       ayuda={await ayudaSinResultados(pool, filtros, opciones, resumen)}
     />
   );

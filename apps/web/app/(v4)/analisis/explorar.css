@@ -595,6 +595,12 @@
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
 }
+.exp .dl-m p {
+  padding: 0 4px;
+}
+.exp .dl-m p:last-of-type {
+  padding-bottom: 4px;
+}
 .exp .dl-m .btn {
   font-weight: 500;
   white-space: normal;

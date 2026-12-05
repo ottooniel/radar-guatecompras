@@ -260,6 +260,10 @@ test("el menú de descarga funciona con teclado y no desborda", async ({
     name: "Una fila por proveedor adjudicado",
   });
   await expect(porProveedor).toBeVisible();
+  await expect(
+    page.getByText("Las 2 primeras filas son la fecha de corte y los filtros."),
+  ).toBeVisible();
+  await expect(page.getByText("Pesa menos de 1 MB.")).toBeVisible();
   await sinDesplazamiento(page);
   await page.keyboard.press("Tab");
   await expect(porProceso).toBeFocused();

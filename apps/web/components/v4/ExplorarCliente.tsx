@@ -375,7 +375,7 @@ export function Histograma({ barras }: { barras: Barra[] }) {
     <div
       className={conSeleccion ? "hist has-sel" : "hist"}
       role="group"
-      aria-label="Procesos por días en evaluación"
+      aria-label="Días en evaluación: procesos por semana de espera, del cierre de ofertas a la adjudicación"
     >
       {barras.map((b) => (
         <button
@@ -455,11 +455,14 @@ export function Acciones({
   consulta,
   titulo,
   corte,
+  notas,
 }: {
   csv: string;
   consulta: string;
   titulo: string;
   corte: string | null;
+  /** Tope, tamaño y filas de notas (notasCsv en Explorar). */
+  notas: string[];
 }) {
   const guardada =
     useBusquedas()?.some((b) => b.consulta === consulta) ?? false;
@@ -508,6 +511,11 @@ export function Acciones({
           Descargar CSV
         </summary>
         <div className="dl-m">
+          {notas.map((n) => (
+            <p key={n} className="t-sm mut">
+              {n}
+            </p>
+          ))}
           <a
             className="btn btn-sec"
             href={csv}

@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const { TablaCercanas } = await import("./Explorar");
+const { notasCsv, TablaCercanas } = await import("./Explorar");
+const { Histograma } = await import("./ExplorarCliente");
 
 const FILTROS = {
   q: null,
@@ -71,10 +72,10 @@ describe("Compras cercanas en Explorar", () => {
     expect(html.match(/Esto es un indicador/g)).toHaveLength(1);
   });
 
-  it("la columna dice el rango y no «Cerca del límite»", () => {
+  it("la columna dice el rango, no el nombre de antes", () => {
     const html = pintar([grupo("G1", "HOSPITAL GENERAL")]);
     expect(html).toContain("<th>Entre Q85,000 y Q90,000</th>");
-    expect(html).not.toContain("Cerca del límite");
+    expect(html).not.toMatch(/Cerca del l.mite/);
   });
 
   it("la entidad va bajo la unidad solo si la unidad no la repite", () => {
@@ -84,5 +85,28 @@ describe("Compras cercanas en Explorar", () => {
       grupo("G1", "IGSS INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL, HOSPITAL"),
     ]);
     expect(con).not.toContain('class="t-sm mut ent"');
+  });
+});
+
+describe("menú Descargar CSV", () => {
+  it("avisa el tope antes de bajar, con el tamaño y las 2 filas de notas", () => {
+    expect(notasCsv(78_412)).toEqual([
+      "Trae los primeros 50,000 de 78,412. Agrega filtros para bajar el resto.",
+      "Pesa unos 24 MB.",
+      "Las 2 primeras filas son la fecha de corte y los filtros.",
+    ]);
+    expect(notasCsv(10_000)).toEqual([
+      "Pesa unos 4.7 MB.",
+      "Las 2 primeras filas son la fecha de corte y los filtros.",
+    ]);
+    expect(notasCsv(50_000)[0]).not.toMatch(/^Trae/);
+    expect(notasCsv(38)[0]).toBe("Pesa menos de 1 MB.");
+  });
+});
+
+describe("histograma", () => {
+  it("su aria-label empieza con el título visible", () => {
+    const html = renderToStaticMarkup(<Histograma barras={[]} />);
+    expect(html).toMatch(/aria-label="Días en evaluación: /);
   });
 });
