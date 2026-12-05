@@ -73,6 +73,37 @@ export interface AyudaSinResultados {
 }
 
 const numero = (n: number) => n.toLocaleString("en-US");
+/** Columna de las compras cerca del límite: «Entre Q85,000 y Q90,000». */
+const ENTRE = `Entre Q${UMBRAL_MIN_GTQ.toLocaleString("en-US")} y Q${LIMITE.toLocaleString("en-US")}`;
+
+/**
+ * La entidad bajo la unidad, salvo que la unidad ya la diga: todas las
+ * palabras del nombre de la entidad antes de «,» o « -» («MUNICIPALIDAD DE
+ * SIPACAPA, SAN MARCOS») están en la unidad («MUNICIPALIDAD DE SIPACAPA»).
+ */
+function EntidadDe({
+  unidad,
+  entidad,
+}: {
+  unidad: string | null;
+  entidad: string | null;
+}) {
+  const palabras = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLocaleLowerCase("es")
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((p) => p.length > 2);
+  const nombre = aTitulo(entidad);
+  const enUnidad = new Set(palabras(unidad ?? ""));
+  const principal = palabras((entidad ?? "").split(/,| -/u)[0] ?? "");
+  if (nombre === "" || principal.every((p) => enUnidad.has(p))) {
+    return null;
+  }
+  return <span className="t-sm mut ent">{nombre}</span>;
+}
+
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
@@ -526,8 +557,9 @@ export function Explorar({
           compras de baja cuantía no vienen en los datos abiertos. Los grupos se
           calculan en cada carga de datos. Los filtros de periodo, rubro,
           departamento y palabras eligen grupos con al menos una compra que los
-          cumple. «Cerca del límite» cuenta las compras del grupo desde Q
-          {UMBRAL_MIN_GTQ.toLocaleString("en-US")}.
+          cumple. «{ENTRE}» cuenta las compras del grupo desde Q
+          {UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
+          {LIMITE.toLocaleString("en-US")}.
         </p>
         <p>
           Radar usa los archivos de datos abiertos de Guatecompras, que traen
@@ -749,6 +781,7 @@ function TablaProcesos({
                 </td>
                 <td className="u" data-l="Unidad">
                   {aTitulo(f.unidad) || "No publicada"}
+                  <EntidadDe unidad={f.unidad} entidad={f.entidad} />
                 </td>
                 <td className="nw" data-l="Cierre">
                   {fechaCorta(f.cierre)}
@@ -964,7 +997,7 @@ function TablaGrupos({
   );
 }
 
-function TablaCercanas({
+export function TablaCercanas({
   filtros,
   tabla,
   enlace,
@@ -987,6 +1020,7 @@ function TablaCercanas({
         título trae código IGSS, son del mismo producto; si no, el grupo es solo
         de unidad y proveedor («Sin código de producto»).
       </p>
+      <p className="note">{AVISO_CERCANAS}</p>
       <div
         className="vent"
         role="group"
@@ -1024,7 +1058,7 @@ function TablaCercanas({
                   <th>Producto</th>
                   <th>Compras</th>
                   <th>Monto de cada compra</th>
-                  <th>Cerca del límite</th>
+                  <th>{ENTRE}</th>
                   <th className="r">Suma</th>
                 </tr>
               </thead>
@@ -1033,9 +1067,10 @@ function TablaCercanas({
                   <tr>
                     <td className="t">
                       {aTitulo(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
-                      <span className="t-sm mut cc-e">
-                        {aTitulo(g.entidad.nombre) || "Entidad no publicada"}
-                      </span>
+                      <EntidadDe
+                        unidad={g.unidad.nombre}
+                        entidad={g.entidad.nombre}
+                      />
                     </td>
                     <td data-l="Proveedor">
                       {aProveedor(g.proveedor.nombre) || "Nombre no publicado"}
@@ -1052,7 +1087,7 @@ function TablaCercanas({
                     <td className="num" data-l="Monto de cada compra">
                       {textoMontoTipico(g)}
                     </td>
-                    <td className="num" data-l="Cerca del límite">
+                    <td className="num" data-l={ENTRE}>
                       {textoCerca(g)}
                     </td>
                     <td className="r num" data-l="Suma">
@@ -1123,7 +1158,6 @@ function TablaCercanas({
           </div>
         </>
       )}
-      <p className="note">{AVISO_CERCANAS}</p>
     </div>
   );
 }

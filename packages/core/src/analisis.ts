@@ -588,6 +588,8 @@ export interface ProcesoFila {
   titulo: string | null;
   estado: string | null;
   unidad: string | null;
+  /** Entidad compradora (buyer_name). */
+  entidad: string | null;
   /** Cierre de ofertas deducido (ISO). */
   cierre: string;
   /** Primera adjudicación (ISO). */
@@ -621,6 +623,7 @@ SELECT
   t.title AS titulo,
   t.status_detail AS estado,
   t.unit_name AS unidad,
+  t.buyer_name AS entidad,
   t.cierre_ofertas AS cierre,
   t.fecha_adjudicacion AS adjudicacion,
   p.dias AS "diasEvaluacion",

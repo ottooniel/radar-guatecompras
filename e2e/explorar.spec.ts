@@ -36,6 +36,33 @@ for (const [nombre, ruta] of [
   });
 }
 
+for (const [nombre, ruta] of [
+  ["procesos", "/analisis"],
+  ["cercanas", "/analisis?pestana=cercanas"],
+] as const) {
+  test(`${nombre}: tarjetas a 768 y 1000, tabla a 1440, nada fuera de vista`, async ({
+    page,
+  }) => {
+    await page.goto(ruta);
+    const ancho = page.viewportSize()!.width;
+    const encabezado = page.locator("#panel-analisis thead");
+    if (ancho >= 1440) {
+      await expect(encabezado).toBeVisible();
+    } else {
+      await expect(encabezado).toBeHidden();
+    }
+    // Ninguna celda (el monto incluido) pasa del borde del panel.
+    const fuera = await page.evaluate(() => {
+      const panel = document.querySelector("#panel-analisis")!;
+      const borde = panel.getBoundingClientRect().right;
+      return Array.from(panel.querySelectorAll("td"))
+        .map((td) => td.getBoundingClientRect())
+        .filter((c) => c.width > 0 && c.right > borde + 1).length;
+    });
+    expect(fuera).toBe(0);
+  });
+}
+
 test("las cinco pestañas muestran su conteo", async ({ page }) => {
   await page.goto("/analisis");
   const pestanas = page.getByRole("tab");

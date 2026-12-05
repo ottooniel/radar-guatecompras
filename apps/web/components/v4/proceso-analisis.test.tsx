@@ -147,6 +147,23 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("pt win");
   });
 
+  it("oferentes con aProveedor, como en el resto de Análisis", () => {
+    const html = pintar({
+      ofertas: [
+        {
+          ...oferta(1, "84000.00", "Adjudicada"),
+          oferentes: [
+            "LOPEZ,PEREZ,,JUAN,CARLOS",
+            "DROGUERIA X, SOCIEDAD ANONIMA",
+          ],
+        },
+      ],
+    });
+    expect(html).toContain(
+      "Lopez Perez Juan Carlos y Drogueria x, Sociedad Anónima",
+    );
+  });
+
   it("sin ofertas: lo dice y no dibuja la gráfica", () => {
     const html = pintar({ ofertas: [] });
     expect(html).toContain(
@@ -322,6 +339,13 @@ describe("ficha de proceso en análisis", () => {
         />,
       );
     const texto = (html: string) => html.replace(/<[^>]+>/g, "");
+
+    it("el aviso va antes de la lista de NOG del grupo", () => {
+      const html = conCercanas([grupo("U6-1-P1-C0-20261117", "1", null)]);
+      const aviso = html.indexOf("Esto es un indicador, no una acusación");
+      expect(aviso).toBeGreaterThan(html.indexOf("Compras cercanas"));
+      expect(aviso).toBeLessThan(html.indexOf("29921422"));
+    });
 
     it("sin grupo, no hay bloque", () => {
       expect(conCercanas([])).not.toContain("Compras cercanas");

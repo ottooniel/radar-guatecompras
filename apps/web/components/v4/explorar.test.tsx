@@ -1,0 +1,88 @@
+import type { FiltrosAnalisis } from "@radar-guatecompras/core/analisis";
+import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+const { TablaCercanas } = await import("./Explorar");
+
+const FILTROS = {
+  q: null,
+  entidad: null,
+  unidad: null,
+  modalidad: null,
+  rubro: null,
+  departamento: null,
+  proveedor: null,
+  codigoIgss: null,
+  desde: null,
+  hasta: null,
+  dias: null,
+  pestana: "cercanas",
+  pagina: 1,
+  ventana: 0,
+} as FiltrosAnalisis;
+
+const grupo = (id: string, unidad: string): GrupoCercano => ({
+  id,
+  ventana: 0,
+  unidad: { gcuc: "6-1", nombre: unidad },
+  entidad: {
+    nit: "2342855",
+    nombre: "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+  },
+  proveedor: { id: "GT-NIT-1", nit: "1", nombre: "PROVEEDOR 1" },
+  codigoIgss: null,
+  n: 2,
+  sumaGtq: "174000.00",
+  desde: "2026-11-17",
+  hasta: "2026-11-17",
+  minimoGtq: "87000.00",
+  maximoGtq: "87000.00",
+  medianaGtq: "87000.00",
+  cerca: 2,
+  compras: [
+    {
+      nog: "29921414",
+      tipoNumero: "NOG",
+      montoGtq: "87000.00",
+      fecha: "2026-11-17",
+      titulo: null,
+    },
+  ],
+});
+
+const pintar = (grupos: GrupoCercano[]) =>
+  renderToStaticMarkup(
+    <TablaCercanas
+      filtros={FILTROS}
+      tabla={{ tipo: "cercanas", total: grupos.length, grupos, limite: 10 }}
+      enlace={() => "/analisis"}
+    />,
+  );
+
+describe("Compras cercanas en Explorar", () => {
+  it("el aviso va bajo la introducción, antes del primer grupo", () => {
+    const html = pintar([grupo("G1", "HOSPITAL GENERAL")]);
+    const aviso = html.indexOf("Esto es un indicador, no una acusación");
+    expect(aviso).toBeGreaterThan(html.indexOf("Compras directas de la"));
+    expect(aviso).toBeLessThan(html.indexOf("<tbody"));
+    expect(html.match(/Esto es un indicador/g)).toHaveLength(1);
+  });
+
+  it("la columna dice el rango y no «Cerca del límite»", () => {
+    const html = pintar([grupo("G1", "HOSPITAL GENERAL")]);
+    expect(html).toContain("<th>Entre Q85,000 y Q90,000</th>");
+    expect(html).not.toContain("Cerca del límite");
+  });
+
+  it("la entidad va bajo la unidad solo si la unidad no la repite", () => {
+    const sin = pintar([grupo("G1", "HOSPITAL GENERAL")]);
+    expect(sin).toContain('class="t-sm mut ent"');
+    const con = pintar([
+      grupo("G1", "IGSS INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL, HOSPITAL"),
+    ]);
+    expect(con).not.toContain('class="t-sm mut ent"');
+  });
+});
