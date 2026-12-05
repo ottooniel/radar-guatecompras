@@ -50,9 +50,8 @@ export default async function PaginaInicio() {
             <i style={{ background: "var(--jade)" }} />
             Vendo al Estado
           </p>
-          <h2 id="h-op">
-            Entérate cada mañana de las compras abiertas de tu rubro
-          </h2>
+          {/* Prompt 7: vuelve «Entérate cada mañana de las compras abiertas de tu rubro». */}
+          <h2 id="h-op">Encuentra las compras abiertas de tu rubro</h2>
           <p className="d">
             Escribe qué vendes y dónde entregas, y ve solo los concursos en los
             que todavía puedes ofertar.

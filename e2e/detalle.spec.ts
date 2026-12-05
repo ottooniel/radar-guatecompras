@@ -227,3 +227,19 @@ for (const nog of [ABIERTA, EVALUACION]) {
     expect(violations).toEqual([]);
   });
 }
+
+test("un título de 60 caracteres sin espacios no desborda a 360", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide a 360");
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await page.locator("h1").evaluate((h) => {
+    h.textContent = "A".repeat(60);
+  });
+  const { scroll, cliente } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    cliente: document.documentElement.clientWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(cliente);
+});

@@ -192,7 +192,9 @@ function Titulo({
 
 /**
  * Qué vende y dónde entrega: GET a /oportunidades, sin JS. Mantiene `excluir`
- * y la pestaña (salvo Guardadas, que no filtra). Un solo departamento aquí.
+ * y la pestaña (salvo Guardadas, que no filtra). El primer departamento va en
+ * la lista; los demás de la búsqueda, como casillas marcadas que se pueden
+ * desmarcar.
  */
 function FormBusqueda({
   busqueda,
@@ -245,6 +247,22 @@ function FormBusqueda({
           ))}
         </select>
       </div>
+      {busqueda.departamentos.length > 1 && (
+        <fieldset className="bsq-c tambien">
+          <legend className="fl">También:</legend>
+          {busqueda.departamentos.slice(1).map((departamento) => (
+            <label key={departamento} className="chk">
+              <input
+                type="checkbox"
+                name="departamento"
+                value={departamento}
+                defaultChecked
+              />
+              {departamento}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {busqueda.excluir !== null && (
         <input type="hidden" name="excluir" value={busqueda.excluir} />
       )}
