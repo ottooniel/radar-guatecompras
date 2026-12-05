@@ -41,6 +41,7 @@ import {
 } from "./ExplorarCliente";
 import { modalidadSinArticulo } from "./FilaCompra";
 import { Icono } from "./iconos";
+import { Pendiente } from "./Pendiente";
 import {
   AVISO_CERCANAS,
   diaCorto,
@@ -316,9 +317,11 @@ export function Explorar({
                   ]),
                 )}
                 scroll={false}
+                prefetch={false}
                 aria-label={`Quitar filtro ${f.k}`}
               >
                 <Icono nombre="x" />
+                <Pendiente zona="resultados" />
               </Link>
             </span>
           ))}
@@ -358,14 +361,14 @@ export function Explorar({
       )}
 
       {resumen.consultaVacia ? (
-        <div className="aviso" role="status">
+        <div className="aviso" role="status" id="resultados">
           <p>
             «{filtros.q}» son palabras comunes que no se pueden buscar. Escribe
             un producto o servicio, por ejemplo «medicamentos».
           </p>
         </div>
       ) : resumen.n === 0 ? (
-        <div className="aviso" role="status">
+        <div className="aviso" role="status" id="resultados">
           <p className="strong">
             No encontramos procesos con estos filtros.{" "}
             {conPeriodo
@@ -419,7 +422,7 @@ export function Explorar({
           )}
         </div>
       ) : (
-        <div className="res">
+        <div className="res" id="resultados">
           <section className="acts" aria-label="Acciones con estos resultados">
             <Acciones
               csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
@@ -604,13 +607,12 @@ export function ExplorarInvalido({ error }: { error: string }) {
     <div className="exp">
       <section className="qh" aria-label="Pregunta">
         <h1 className="t-page">Analiza compras públicas</h1>
-        <div className="aviso">
-          <p className="strong" role="alert">
-            {error}.
-          </p>
+        <div className="aviso" role="alert">
+          <p className="strong">Ese enlace no es válido.</p>
+          <p className="t-sm mut">{error}.</p>
           <p>
             <Link className="lnk" href="/analisis">
-              Empezar sin filtros
+              Ver todos los procesos
             </Link>
           </p>
         </div>
@@ -739,8 +741,10 @@ function SeccionHistograma({
             className="lnk"
             href={enlace({ dias: null, pagina: null })}
             scroll={false}
+            prefetch={false}
           >
             Quitar este filtro
+            <Pendiente zona="resultados" />
           </Link>
         </p>
       )}
@@ -798,6 +802,7 @@ function TablaProcesos({
                   <Link
                     className="hit"
                     href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
+                    prefetch={false}
                     aria-label={`${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
                   >
                     {f.nog}
@@ -842,8 +847,10 @@ function TablaProcesos({
             className="lnk"
             href={enlace({ pagina: String(filtros.pagina + 1) })}
             scroll={false}
+            prefetch={false}
           >
             Ver más
+            <Pendiente zona="resultados" />
           </Link>
         )}
       </div>
@@ -1015,8 +1022,10 @@ function TablaGrupos({
             className="lnk"
             href={enlace({ pagina: String(filtros.pagina + 1) })}
             scroll={false}
+            prefetch={false}
           >
             Ver más
+            <Pendiente zona="resultados" />
           </Link>
         )}
       </div>
@@ -1064,9 +1073,11 @@ export function TablaCercanas({
             className="btn btn-sec"
             href={enlace({ ventana: v === 0 ? null : "7", pagina: null })}
             scroll={false}
+            prefetch={false}
             aria-current={filtros.ventana === v ? "true" : undefined}
           >
             {texto}
+            <Pendiente zona="resultados" />
           </Link>
         ))}
       </div>
@@ -1137,6 +1148,7 @@ export function TablaCercanas({
                               <Link
                                 className="hit num"
                                 href={`/analisis/proceso/${c.nog}${volver === "" ? "" : `?${volver}`}`}
+                                prefetch={false}
                               >
                                 {c.tipoNumero === "NPG" ? "NPG" : "NOG"} {c.nog}
                               </Link>
@@ -1178,8 +1190,10 @@ export function TablaCercanas({
                 className="lnk"
                 href={enlace({ pagina: String(filtros.pagina + 1) })}
                 scroll={false}
+                prefetch={false}
               >
                 Ver más
+                <Pendiente zona="resultados" />
               </Link>
             )}
           </div>

@@ -125,7 +125,11 @@ export function ProcesoAnalisis({
             <Icono nombre="external" />
           </a>
           {abierta && (
-            <Link className="btn btn-sec" href={`/oportunidades/${ficha.nog}`}>
+            <Link
+              className="btn btn-sec"
+              href={`/oportunidades/${ficha.nog}`}
+              prefetch={false}
+            >
               Ver como oportunidad
             </Link>
           )}
@@ -335,7 +339,10 @@ export function ProcesoAnalisis({
                       {mismoProducto.lista.map((m) => (
                         <tr key={m.nog}>
                           <td>
-                            <Link href={`/analisis/proceso/${m.nog}`}>
+                            <Link
+                              href={`/analisis/proceso/${m.nog}`}
+                              prefetch={false}
+                            >
                               {aTitulo(m.unidad) || `NOG ${m.nog}`}
                             </Link>
                             <span className="t-sm mut num nog">
@@ -452,7 +459,11 @@ function GrupoDeFicha({
       <ul className="cc-l">
         {otras.map((c) => (
           <li key={c.nog}>
-            <Link className="hit num" href={`/analisis/proceso/${c.nog}`}>
+            <Link
+              className="hit num"
+              href={`/analisis/proceso/${c.nog}`}
+              prefetch={false}
+            >
               {numeroDe(c.tipoNumero)}&nbsp;{c.nog}
             </Link>
             <span className="num">{exacto(c.montoGtq)}</span>

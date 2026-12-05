@@ -2,11 +2,12 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ruta = vi.hoisted(() => ({ actual: "/" }));
+const ruta = vi.hoisted(() => ({ actual: "/", search: "" }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => ruta.actual,
   useRouter: () => ({ refresh: () => undefined }),
+  useSearchParams: () => new URLSearchParams(ruta.search),
 }));
 
 vi.mock("next/link", () => ({
@@ -112,15 +113,22 @@ describe("estados compartidos", () => {
     );
   });
 
-  it("no se pudo consultar, con el color de la vista", () => {
+  it("Radar tardó en responder, con el color de la vista y la búsqueda", () => {
     ruta.actual = "/analisis";
+    ruta.search = "";
     const html = renderToStaticMarkup(
-      <ErrorConsulta reset={() => undefined} />,
+      <ErrorConsulta retry={() => undefined} />,
     );
     expect(html).toContain('data-mod="an"');
-    expect(html).toContain(
-      "No pudimos conectar con la base de datos. Tus filtros se conservan.",
-    );
+    expect(html).toContain("Radar tardó en responder");
+    expect(html).toContain("Vuelve a intentar; tus filtros siguen aquí.");
+    expect(html).toContain('aria-live="polite"');
     expect(html).toContain("Reintentar");
+    expect(html).not.toContain("base de datos");
+    ruta.actual = "/oportunidades";
+    ruta.search = "q=cloro";
+    expect(
+      renderToStaticMarkup(<ErrorConsulta retry={() => undefined} />),
+    ).toContain("Vuelve a intentar; tu búsqueda «cloro» sigue aquí.");
   });
 });

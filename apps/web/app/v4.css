@@ -110,3 +110,75 @@ body {
     display: none;
   }
 }
+
+/* Navegación pendiente (Pendiente.tsx): la zona que va a cambiar se atenúa. */
+.rg [aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+  cursor: progress;
+}
+
+/* Esqueletos de carga (loading.tsx). */
+.rg .sk {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: var(--surface);
+  background-image: linear-gradient(
+    90deg,
+    var(--surface) 0,
+    var(--line) 50%,
+    var(--surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: sk 1.4s ease-in-out infinite;
+}
+.rg .sk-carga[aria-busy="true"] {
+  opacity: 1;
+  cursor: auto;
+}
+@keyframes sk {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg .sk {
+    animation: none;
+  }
+  .rg [aria-busy="true"] {
+    transition: none;
+  }
+}
+.rg .sk-carga {
+  display: grid;
+  gap: 12px;
+}
+.rg .skl,
+.rg .skl-filas li,
+.rg .skl-datos > div {
+  display: grid;
+  gap: 8px;
+}
+.rg .skl {
+  gap: 12px;
+}
+.rg .skl-filas li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.rg .skl-tabs,
+.rg .skl-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rg .skl-datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+  padding: 16px 0;
+}

@@ -46,7 +46,7 @@ describe("filtros de compras cercanas", () => {
     expect(filtros("ventana=7").ventana).toBe(7);
     expect(leerAnalisis(new URLSearchParams("ventana=3"))).toEqual({
       ok: false,
-      error: "ventana debe ser 0 (mismo día) o 7 (hasta 7 días)",
+      error: "Las compras cercanas se ven del mismo día o de hasta 7 días",
     });
     expect(filtros("pestana=cercanas").pestana).toBe("cercanas");
   });

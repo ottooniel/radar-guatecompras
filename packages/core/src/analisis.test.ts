@@ -83,27 +83,21 @@ describe("filtros de la URL", () => {
 
   it.each([
     ["codigo_igss=abc", "El código IGSS va en números, como 10403"],
-    ["desde=2026-13", "desde debe ser un mes en formato AAAA-MM"],
+    ["desde=2026-13", "El mes desde va como año y mes, por ejemplo 2026-11"],
     [
       "desde=2026-11&hasta=2026-07",
-      "El mes desde no puede ser posterior a hasta",
+      "El mes desde no puede ser posterior al mes hasta",
     ],
-    [
-      "pestana=otra",
-      "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
-    ],
+    ["pestana=otra", "La pestaña “otra” no existe"],
     ["dias=3-9", "Revisa el tramo de días"],
-    [
-      `pagina=${MAX_PAGINA + 1}`,
-      `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`,
-    ],
-    ["pagina=1e1", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=0x10", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=2.0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["unidad=6-1&unidad=6-2", "El parámetro unidad va una sola vez"],
+    [`pagina=${MAX_PAGINA + 1}`, `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=1e1", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=0x10", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=0", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=2.0", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["unidad=6-1&unidad=6-2", "El enlace trae dos veces la unidad"],
     ["proveedor=a%20b", "Revisa el proveedor"],
-    ["q=a%00b", "Revisa La pregunta"],
+    ["q=a%00b", "Revisa la pregunta"],
   ])("%s: error legible", (search, mensaje) => {
     const leido = leerAnalisis(new URLSearchParams(search));
     expect(leido.ok).toBe(false);

@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
 import { FilaCompra } from "./FilaCompra";
+import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
 
 /** Bandeja de oportunidades (O1-Bandeja.dc.html). */
@@ -158,10 +159,9 @@ export function BandejaInvalida({
   return (
     <>
       <Titulo actualizacion={actualizacion} ahora={ahora} />
-      <div className="empty">
-        <p className="strong" role="alert">
-          {error}.
-        </p>
+      <div className="empty" role="alert">
+        <p className="strong">Ese enlace no es válido.</p>
+        <p className="t-sm mut">{error}.</p>
         <p>
           <Link className="lnk" href="/oportunidades">
             Ver todas las compras abiertas
@@ -192,7 +192,9 @@ function Titulo({
 
 /**
  * Qué vende y dónde entrega: GET a /oportunidades, sin JS. Mantiene `excluir`
- * y la pestaña (salvo Guardadas, que no filtra). Un solo departamento aquí.
+ * y la pestaña (salvo Guardadas, que no filtra). El primer departamento va en
+ * la lista; los demás de la búsqueda, como casillas marcadas que se pueden
+ * desmarcar.
  */
 function FormBusqueda({
   busqueda,
@@ -245,6 +247,22 @@ function FormBusqueda({
           ))}
         </select>
       </div>
+      {busqueda.departamentos.length > 1 && (
+        <fieldset className="bsq-c tambien">
+          <legend className="fl">También:</legend>
+          {busqueda.departamentos.slice(1).map((departamento) => (
+            <label key={departamento} className="chk">
+              <input
+                type="checkbox"
+                name="departamento"
+                value={departamento}
+                defaultChecked
+              />
+              {departamento}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {busqueda.excluir !== null && (
         <input type="hidden" name="excluir" value={busqueda.excluir} />
       )}
@@ -352,8 +370,14 @@ function Vacio({
       </p>
       {pagina.total > 0 && (
         <p>
-          <Link className="lnk" href={enlace(busqueda, "todas")} scroll={false}>
+          <Link
+            className="lnk"
+            href={enlace(busqueda, "todas")}
+            scroll={false}
+            prefetch={false}
+          >
             Ver todas las abiertas
+            <Pendiente zona="panel-compras" />
           </Link>
         </p>
       )}
@@ -382,13 +406,23 @@ function Paginas({
         De la {numero(desde)} a la {numero(hasta)} de {numero(total)}.
       </span>
       {pagina > 1 && (
-        <Link className="lnk" href={enlace(busqueda, vista, pagina - 1)}>
+        <Link
+          className="lnk"
+          href={enlace(busqueda, vista, pagina - 1)}
+          prefetch={false}
+        >
           Ver las anteriores
+          <Pendiente zona="panel-compras" />
         </Link>
       )}
       {hasta < total && (
-        <Link className="lnk" href={enlace(busqueda, vista, pagina + 1)}>
+        <Link
+          className="lnk"
+          href={enlace(busqueda, vista, pagina + 1)}
+          prefetch={false}
+        >
           Ver las siguientes
+          <Pendiente zona="panel-compras" />
         </Link>
       )}
     </nav>

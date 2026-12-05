@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import {
+  existeNog,
   fichaAJson,
   mesesCargados,
   obtenerFicha,
@@ -34,6 +35,11 @@ describe.skipIf(databaseUrl === undefined)("ficha con el fixture real", () => {
     }
     return leida;
   }
+
+  it("existeNog: sí con un NOG del fixture, no con uno que no está", async () => {
+    expect(await existeNog(pool, "29921414")).toBe(true);
+    expect(await existeNog(pool, "12345678")).toBe(false);
+  });
 
   it("meses cargados: los de etl_runs ok, en orden", async () => {
     expect(await mesesCargados(pool)).toEqual(["2026-11"]);

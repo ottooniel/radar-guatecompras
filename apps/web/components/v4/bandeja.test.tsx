@@ -219,6 +219,20 @@ describe("bandeja", () => {
     expect(html).toContain(`href="${base}nuevas"`);
   });
 
+  it("«Cambiar» conserva los demás departamentos como casillas marcadas", () => {
+    const html = pintar(
+      "q=cloro&departamento=Guatemala&departamento=Sacatepéquez&departamento=Escuintla",
+    );
+    expect(html).toMatch(/<option value="Guatemala" selected="">/);
+    expect(html).toContain("También:");
+    for (const otro of ["Sacatepéquez", "Escuintla"]) {
+      expect(html).toContain(
+        `<input type="checkbox" name="departamento" checked="" value="${otro}"/>${otro}`,
+      );
+    }
+    expect(pintar("q=cloro&departamento=Guatemala")).not.toContain("También:");
+  });
+
   it("hoy no hay compras nuevas", () => {
     expect(pintar("q=cloro")).toContain(
       "No hubo compras nuevas de cloro desde ayer a las 7:00 a. m. El día anterior llegaron 4.",

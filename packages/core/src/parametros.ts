@@ -227,29 +227,41 @@ export type ResultadoBandeja =
 /** Cuántas compras se pueden guardar: caben en la URL de «Guardadas». */
 export const MAX_GUARDADAS = 100;
 
+/**
+ * Los errores de la bandeja se muestran a quien abrió el enlace: en palabras
+ * de la página, sin nombres de parámetros.
+ */
 function palabrasDe(campo: string) {
   return (
     z
       .string()
-      .max(200, `${campo} admite hasta 200 caracteres`)
+      .max(200, `${mayuscula(campo)} admite hasta 200 caracteres`)
       // Postgres no acepta el carácter nulo en texto.
       .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
       .nullable()
   );
 }
 
-const PAGINA_INVALIDA = "pagina debe ser un entero entre 1 y 1000";
+const PAGINA_INVALIDA = "La página va de la 1 a la 1000";
+
+const NOMBRES_BANDEJA: Record<string, string> = {
+  q: "la búsqueda",
+  excluir: "lo que excluyes",
+  vista: "la pestaña",
+  nog: "las guardadas",
+  pagina: "la página",
+};
 
 const esquemaBandeja = z.object({
-  q: palabrasDe("q"),
-  excluir: palabrasDe("excluir"),
+  q: palabrasDe("la búsqueda"),
+  excluir: palabrasDe("lo que excluyes"),
   departamentos: z.array(
     z.string().transform((valor, ctx) => {
       const oficial = DEPARTAMENTOS.find((d) => plano(d) === plano(valor));
       if (oficial === undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Revisa el departamento: no es uno de los 22",
+          message: `El departamento “${valor}” no es uno de los 22`,
         });
         return z.NEVER;
       }
@@ -257,7 +269,9 @@ const esquemaBandeja = z.object({
     }),
   ),
   vista: z.enum(VISTAS_BANDEJA, {
-    errorMap: () => ({ message: "vista debe ser nuevas, todas o guardadas" }),
+    errorMap: (_, ctx) => ({
+      message: `La pestaña “${String(ctx.data)}” no existe`,
+    }),
   }),
   nogs: z
     .array(z.string().regex(/^[1-9]\d{0,17}$/, "Revisa los NOG guardados"))
@@ -274,9 +288,9 @@ const esquemaBandeja = z.object({
  * la vista por defecto es «todas»; con búsqueda, «nuevas».
  */
 export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
-  for (const clave of ["q", "excluir", "vista", "nog", "pagina"]) {
+  for (const [clave, nombre] of Object.entries(NOMBRES_BANDEJA)) {
     if (search.getAll(clave).length > 1) {
-      return { ok: false, error: `El parámetro ${clave} va una sola vez` };
+      return { ok: false, error: `El enlace trae dos veces ${nombre}` };
     }
   }
   const uno = (clave: string) => search.get(clave)?.trim() || null;
@@ -307,6 +321,10 @@ export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
       departamentos: [...new Set(parsed.data.departamentos)],
     },
   };
+}
+
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toLocaleUpperCase("es") + texto.slice(1);
 }
 
 function plano(texto: string): string {

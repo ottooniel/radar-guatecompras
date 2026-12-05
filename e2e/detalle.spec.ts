@@ -98,16 +98,14 @@ test("una compra que no es oportunidad: su estado, sin ofertar", async ({
   await expect(page.locator("table.rec tbody tr")).toHaveCount(6);
 });
 
-for (const ruta of ["/oportunidades/1", "/oportunidades/abc"]) {
-  test(`${ruta}: 404 de v4`, async ({ page }) => {
-    const respuesta = await page.goto(ruta);
-    expect(respuesta?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { name: "Página no encontrada" }),
-    ).toBeVisible();
-    await expect(page.locator(".rg .top")).toHaveCount(1);
-  });
-}
+test("/oportunidades/abc: 404 de v4", async ({ page }) => {
+  const respuesta = await page.goto("/oportunidades/abc");
+  expect(respuesta?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { name: "Página no encontrada" }),
+  ).toBeVisible();
+  await expect(page.locator(".rg .top")).toHaveCount(1);
+});
 
 test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
   page,
@@ -227,3 +225,19 @@ for (const nog of [ABIERTA, EVALUACION]) {
     expect(violations).toEqual([]);
   });
 }
+
+test("un título de 60 caracteres sin espacios no desborda a 360", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide a 360");
+  await page.setViewportSize({ width: 360, height: 900 });
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await page.locator("h1").evaluate((h) => {
+    h.textContent = "A".repeat(60);
+  });
+  const { scroll, cliente } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    cliente: document.documentElement.clientWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(cliente);
+});
