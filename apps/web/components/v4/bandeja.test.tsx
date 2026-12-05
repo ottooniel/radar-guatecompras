@@ -88,7 +88,7 @@ describe("plazo habitual", () => {
   it("insuficiente", () => {
     const { w } = datos({ ...PLAZO, n: 2, minimo: 2, maximo: 4 }, parecidas(0));
     expect(w).toContain(
-      "|Sin datos suficientes para una mediana|de 2 a 4 días en 2 compras|",
+      "|Plazo habitual|De 2 a 4 días en 2 compras|pocas para una mediana|",
     );
   });
 
@@ -178,8 +178,14 @@ describe("bandeja", () => {
 
   it("sin búsqueda invita, sin botón ni enlace a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });
-    expect(html).toContain("Todavía no tienes alertas");
-    expect(html).toContain("Dinos qué vendes y te avisamos cada mañana.");
+    expect(html).toContain("Busca las compras de tu rubro");
+    expect(html).toContain(
+      "Escribe qué vendes y dónde entregas para ver solo tus compras.",
+    );
+    expect(html).not.toMatch(/te avisa/);
+    expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
+    expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
+    expect(html).not.toContain("Cambiar");
     expect(html).not.toContain("Crear mi alerta");
     expect(html).not.toContain("Tu búsqueda");
     expect(html).toContain(
@@ -198,7 +204,14 @@ describe("bandeja", () => {
     expect(html).toContain("Tu búsqueda");
     expect(html).toContain("Guatemala y Sacatepéquez");
     expect(html).toContain("Sin: piscina");
-    expect(html).not.toContain("Todavía no tienes alertas");
+    expect(html).not.toContain("Busca las compras de tu rubro");
+    // «Cambiar» abre el formulario con la búsqueda cargada; excluir viaja oculto.
+    expect(html).toContain("<summary");
+    expect(html).toContain('value="cloro"');
+    expect(html).toMatch(/<option value="Guatemala" selected="">/);
+    expect(html).toContain(
+      '<input type="hidden" name="excluir" value="piscina"/>',
+    );
     expect(html).toContain("De la 21 a la 40 de 41.");
     const base =
       "/oportunidades?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina&amp;vista=";
@@ -220,6 +233,10 @@ describe("bandeja", () => {
     expect(pintar("vista=guardadas", {}, vacia)).toContain(
       "Todavía no guardas compras.",
     );
+    expect(pintar("vista=guardadas", {}, vacia)).toContain(
+      "Se guardan solo en este navegador.",
+    );
+    expect(pintar("vista=todas")).not.toContain("solo en este navegador");
     expect(pintar("vista=guardadas&nog=1,2", {}, vacia)).toContain(
       "2 compras guardadas ya no están abiertas.",
     );

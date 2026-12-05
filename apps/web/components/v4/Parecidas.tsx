@@ -7,7 +7,7 @@ import type {
   Cifra,
   ResumenParecidas,
 } from "@radar-guatecompras/core/oportunidades";
-import { aTitulo } from "@radar-guatecompras/core/titulo";
+import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaCorta } from "@/lib/fechas";
 
@@ -228,7 +228,9 @@ function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
             <td className="p" data-l="Proveedor">
               {compra.proveedores.length === 0
                 ? "No publicado"
-                : compra.proveedores.join(" · ")}
+                : compra.proveedores
+                    .map((nombre) => aProveedor(nombre) || nombre)
+                    .join(" · ")}
             </td>
             <td className="r e num" data-l="Días en evaluación">
               {compra.diasEvaluacion === null

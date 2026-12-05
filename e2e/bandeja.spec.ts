@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
@@ -161,3 +162,60 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
   await expect(titulos(page)).toHaveCount(20);
   expect(errores).toEqual([]);
 });
+
+// El fixture real no tiene compras abiertas de «escritorios»: se busca un
+// producto que sí está (2 abiertas de Guanagazapa, Escuintla).
+test("buscar con teclado: producto y departamento, y «Cambiar» precargado", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "recorre 360, 390 y 1440");
+  for (const ancho of [360, 390, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto("/oportunidades");
+    const que = page.getByLabel("¿Qué vendes?");
+    await que.focus();
+    await page.keyboard.type("mejoramiento");
+    await page.keyboard.press("Tab");
+    const donde = page.getByLabel("¿Dónde entregas?");
+    await expect(donde).toBeFocused();
+    await donde.selectOption("Escuintla");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(
+      /\/oportunidades\?q=mejoramiento&departamento=Escuintla/,
+    );
+    await expect(titulos(page)).toHaveCount(2);
+    const cambiar = page.locator(".cambiar summary");
+    expect((await cambiar.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await cambiar.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.locator(".cambiar").getByLabel("¿Qué vendes?"),
+    ).toHaveValue("mejoramiento");
+    await expect(
+      page.locator(".cambiar").getByLabel("¿Dónde entregas?"),
+    ).toHaveValue("Escuintla");
+    for (const campo of await page
+      .locator(".cambiar .in, .cambiar .btn")
+      .all()) {
+      expect((await campo.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+for (const ruta of ["/oportunidades", BUSQUEDA]) {
+  test(`axe sin fallas: ${ruta}`, async ({ page }) => {
+    await abrir(page, ruta);
+    // Con búsqueda, el formulario de «Cambiar» abierto también se revisa.
+    await page.evaluate(() => {
+      document.querySelectorAll("details").forEach((d) => {
+        d.open = true;
+      });
+    });
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+  });
+}

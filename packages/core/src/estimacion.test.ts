@@ -29,8 +29,23 @@ describe("estimarPlazo", () => {
     const e = estimarPlazo({ ...base, n: 4 });
     expect(e.tipo).toBe("insuficiente");
     expect(textoPlazo(e)).toEqual({
-      valor: "Sin datos suficientes para una mediana",
-      detalle: "de 2 a 15 días en 4 compras",
+      valor: "De 2 a 15 días en 4 compras",
+      detalle: "pocas para una mediana",
+    });
+  });
+
+  it("con un solo valor observado lo dice primero", () => {
+    const e = estimarPlazo({ ...base, n: 2, minimo: 13, maximo: 13 });
+    expect(textoPlazo(e)).toEqual({
+      valor: "13 días en 2 compras",
+      detalle: "pocas para una mediana",
+    });
+  });
+
+  it("sin compras dice «Sin datos» y nada más", () => {
+    expect(textoPlazo(estimarPlazo(null))).toEqual({
+      valor: "Sin datos",
+      detalle: "",
     });
   });
 

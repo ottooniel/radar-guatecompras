@@ -329,3 +329,38 @@
 .rg a.tab[aria-selected="true"] {
   color: var(--ink);
 }
+/* Búsqueda por producto y departamento: ocupa el lugar de las alertas
+   mientras no existan (prompt 7 la vuelve «Crear alerta con esta búsqueda»). */
+.bsq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 8px 0 12px;
+  max-width: 640px;
+}
+.bsq-c {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.bsq .btn {
+  justify-self: start;
+}
+@container (min-width:620px) {
+  .invitacion .bsq {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.cambiar summary {
+  list-style: none;
+}
+.cambiar summary::-webkit-details-marker {
+  display: none;
+}
+.cambiar[open] summary {
+  margin-bottom: 4px;
+}
+.guardadas-nota {
+  padding: 8px 0;
+}

@@ -54,8 +54,9 @@ function dias(n: number): string {
 
 /**
  * Texto del plazo habitual, como en la bandeja: «6 días (mediana)» y «la
- * mitad, entre 5 y 8 · estimado con 31 compras». `corto` quita «la mitad»
- * (bandeja en celular).
+ * mitad, entre 5 y 8 · estimado con 31 compras». Con menos de 5, primero lo
+ * observado («13 días en 2 compras») y de detalle «pocas para una mediana».
+ * `corto` quita «la mitad» (bandeja en celular).
  */
 export function textoPlazo(
   estimacion: Estimacion,
@@ -71,9 +72,10 @@ export function textoPlazo(
           : `de ${estimacion.minimo} a ${dias(estimacion.maximo)}`;
       const compras =
         estimacion.n === 1 ? "1 compra" : `${estimacion.n} compras`;
+      // Primero lo observado; que no alcanza para una mediana va de detalle.
       return {
-        valor: "Sin datos suficientes para una mediana",
-        detalle: `${rango} en ${compras}`,
+        valor: `${rango.charAt(0).toLocaleUpperCase("es")}${rango.slice(1)} en ${compras}`,
+        detalle: "pocas para una mediana",
       };
     }
     case "mediana": {

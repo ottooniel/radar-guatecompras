@@ -58,6 +58,18 @@ it("separa el proveedor que viene con comas", () => {
     "Rodriguez Estrada Enrique Eugenio",
   );
   expect(aProveedor("Proveedor Uno")).toBe("Proveedor uno");
+  expect(aProveedor("PERUCH,HERNÁNDEZ,,GERMAN,BRAYAN")).toBe(
+    "Peruch Hernández German Brayan",
+  );
+});
+
+it("deja la sociedad anónima con su coma", () => {
+  expect(aProveedor("A&C CONSULTING GROUP, SOCIEDAD ANÓNIMA")).toBe(
+    "A&C consulting group, Sociedad Anónima",
+  );
+  expect(aProveedor("DISTRIBUIDORA EL SOL,SOCIEDAD ANONIMA")).toBe(
+    "Distribuidora el sol, Sociedad Anónima",
+  );
 });
 
 it("deja vacío un texto en blanco", () => {

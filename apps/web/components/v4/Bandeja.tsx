@@ -1,3 +1,4 @@
+import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { PaginaAbiertas } from "@radar-guatecompras/core/oportunidades";
 import {
@@ -44,8 +45,10 @@ export function Bandeja({
       <Titulo actualizacion={actualizacion} ahora={ahora} />
       {!conBusqueda && (
         <div className="empty invitacion">
-          <h2 className="t-sec">Todavía no tienes alertas</h2>
-          <p>Dinos qué vendes y te avisamos cada mañana.</p>
+          {/* Prompt 7: vuelve «te avisamos…» y «Crear mi alerta gratis». */}
+          <h2 className="t-sec">Busca las compras de tu rubro</h2>
+          <p>Escribe qué vendes y dónde entregas para ver solo tus compras.</p>
+          <FormBusqueda busqueda={busqueda} id="buscar" />
           <p className="t-sm mut">
             Mientras tanto, estas son las compras abiertas más recientes de todo
             el país.
@@ -80,6 +83,11 @@ export function Bandeja({
             role="tabpanel"
             aria-labelledby={`pestana-${vista}`}
           >
+            {guardadas !== null && (
+              <p className="t-sm mut guardadas-nota">
+                Se guardan solo en este navegador.
+              </p>
+            )}
             {compras.length > 0 ? (
               <ol className="rows items">
                 {compras.map((compra) => (
@@ -182,7 +190,75 @@ function Titulo({
   );
 }
 
-/** Ocupa el lugar de «Tus alertas» mientras no hay alertas. */
+/**
+ * Qué vende y dónde entrega: GET a /oportunidades, sin JS. Mantiene `excluir`
+ * y la pestaña (salvo Guardadas, que no filtra). Un solo departamento aquí.
+ */
+function FormBusqueda({
+  busqueda,
+  id,
+}: {
+  busqueda: BusquedaBandeja;
+  id: string;
+}) {
+  return (
+    <form
+      className="bsq"
+      action="/oportunidades"
+      method="get"
+      role="search"
+      aria-label="Buscar compras abiertas"
+    >
+      <div className="bsq-c">
+        <label className="fl" htmlFor={`${id}-q`}>
+          ¿Qué vendes?
+        </label>
+        <input
+          className="in"
+          id={`${id}-q`}
+          name="q"
+          type="search"
+          maxLength={200}
+          autoComplete="off"
+          defaultValue={busqueda.q ?? ""}
+          aria-describedby={`${id}-q-h`}
+        />
+        <p className="hint" id={`${id}-q-h`}>
+          Por ejemplo: escritorios, sillas
+        </p>
+      </div>
+      <div className="bsq-c">
+        <label className="fl" htmlFor={`${id}-d`}>
+          ¿Dónde entregas?
+        </label>
+        <select
+          className="in"
+          id={`${id}-d`}
+          name="departamento"
+          defaultValue={busqueda.departamentos[0] ?? ""}
+        >
+          <option value="">Todo el país</option>
+          {DEPARTAMENTOS.map((departamento) => (
+            <option key={departamento} value={departamento}>
+              {departamento}
+            </option>
+          ))}
+        </select>
+      </div>
+      {busqueda.excluir !== null && (
+        <input type="hidden" name="excluir" value={busqueda.excluir} />
+      )}
+      {busqueda.vista !== "guardadas" && (
+        <input type="hidden" name="vista" value={busqueda.vista} />
+      )}
+      <button className="btn btn-pri" type="submit">
+        Buscar
+      </button>
+    </form>
+  );
+}
+
+/** Ocupa el lugar de «Tus alertas» mientras no hay alertas (prompt 7). */
 function Buscando({
   busqueda,
   pagina,
@@ -215,6 +291,10 @@ function Buscando({
           </span>
         </div>
       </div>
+      <details className="cambiar">
+        <summary className="lnk">Cambiar</summary>
+        <FormBusqueda busqueda={busqueda} id="cambiar" />
+      </details>
     </aside>
   );
 }

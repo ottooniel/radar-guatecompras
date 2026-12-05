@@ -51,9 +51,7 @@ export function Detalle({
       <div className="hd">
         <div className="hd-st">
           <span className={abierta ? "st st-open" : "st"}>
-            {abierta
-              ? "Vigente, puedes ofertar"
-              : (ficha.estado ?? "Estado no publicado")}
+            {abierta ? "Vigente, puedes ofertar" : textoEstado(ficha.estado)}
           </span>
           <span className="t-sm mut">
             {modalidadSinArticulo(ficha.modalidad)}
@@ -232,18 +230,43 @@ export function Detalle({
             <span className="sr"> (abre Guatecompras)</span>
           </a>
         )}
+        {/* Bajo 400 px solo queda el ícono: «Ofertar» no se corta. */}
         <a
-          className="btn btn-sec"
+          className="btn btn-sec bar-wa"
           href={whatsapp}
           target="_blank"
           rel="noopener"
+          aria-label="Compartir por WhatsApp"
         >
           <Icono nombre="chat" />
-          WhatsApp
+          <span className="bar-wa-tx">WhatsApp</span>
         </a>
       </div>
     </>
   );
+}
+
+/** Estados del OCDS de Guatecompras que ya no reciben ofertas, en femenino. */
+const CERRADAS: Record<string, string> = {
+  Adjudicado: "Adjudicada",
+  "No adjudicado": "No adjudicada",
+  Desierto: "Desierta",
+  Prescindido: "Prescindida",
+  Evaluación: "En evaluación",
+};
+
+/**
+ * «Adjudicada · ya no recibe ofertas». «Vigente» sin más: si es vieja, el
+ * aviso de abajo pide confirmarlo en Guatecompras.
+ */
+function textoEstado(estado: string | null): string {
+  if (estado === null) {
+    return "Estado no publicado";
+  }
+  if (estado === "Vigente") {
+    return estado;
+  }
+  return `${CERRADAS[estado] ?? estado} · ya no recibe ofertas`;
 }
 
 function Cierre({
@@ -293,7 +316,11 @@ function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
         : "Esta unidad no tiene compras anteriores de esta modalidad en los datos cargados.";
   return (
     <>
-      {valor}
+      {estimacion.tipo === "sin_datos" ? (
+        <span className="mut3">{valor}</span>
+      ) : (
+        valor
+      )}
       <span className="sub">{texto}</span>
     </>
   );

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /** Vigente y abierta, con 2 parecidas (ver sembrar.ts). */
@@ -89,7 +90,9 @@ test("una compra que no es oportunidad: su estado, sin ofertar", async ({
   page,
 }) => {
   await page.goto(`/oportunidades/${EVALUACION}`);
-  await expect(page.locator(".hd .st")).toHaveText("Evaluación");
+  await expect(page.locator(".hd .st")).toHaveText(
+    "En evaluación · ya no recibe ofertas",
+  );
   await expect(page.getByText("puedes ofertar")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Ofertar/ })).toHaveCount(0);
   await expect(page.locator("table.rec tbody tr")).toHaveCount(6);
@@ -177,3 +180,50 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
   });
   expect(debajo).toBe(false);
 });
+
+test("barra fija: ningún texto cortado a 320, 360 y 390", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "recorre 320, 360 y 390");
+  for (const ancho of [320, 360, 390]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await page.goto(`/oportunidades/${ABIERTA}`);
+    await page.evaluate(() => document.fonts.ready);
+    const botones = page.locator(".bar .btn");
+    await expect(botones).toHaveCount(2);
+    for (const boton of await botones.all()) {
+      const { scroll, cliente } = await boton.evaluate((el) => ({
+        scroll: el.scrollWidth,
+        cliente: el.clientWidth,
+      }));
+      expect(scroll, `${ancho} px`).toBeLessThanOrEqual(cliente);
+    }
+    await expect(botones.first()).toHaveText(/^Ofertar en Guatecompras/);
+    const wa = page.getByRole("link", { name: "Compartir por WhatsApp" });
+    const caja = await wa.filter({ visible: true }).boundingBox();
+    expect(caja?.width).toBeGreaterThanOrEqual(44);
+    expect(caja?.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("«Consúltalo en Guatecompras» y los enlaces en línea miden 44 px", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  for (const enlace of await page.locator("main a.hit").all()) {
+    if (await enlace.isVisible()) {
+      expect((await enlace.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
+for (const nog of [ABIERTA, EVALUACION]) {
+  test(`axe sin fallas: detalle ${nog}`, async ({ page }) => {
+    await page.goto(`/oportunidades/${nog}`);
+    await expect(page.locator("h1")).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+  });
+}
