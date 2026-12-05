@@ -159,10 +159,9 @@ export function BandejaInvalida({
   return (
     <>
       <Titulo actualizacion={actualizacion} ahora={ahora} />
-      <div className="empty">
-        <p className="strong" role="alert">
-          {error}.
-        </p>
+      <div className="empty" role="alert">
+        <p className="strong">Ese enlace no es válido.</p>
+        <p className="t-sm mut">{error}.</p>
         <p>
           <Link className="lnk" href="/oportunidades">
             Ver todas las compras abiertas

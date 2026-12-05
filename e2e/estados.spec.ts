@@ -147,3 +147,61 @@ for (const [nombre, ruta] of [
     });
   });
 }
+
+for (const [nombre, ruta, volver] of [
+  ["detalle", "/oportunidades/12345678", "/oportunidades"],
+  ["proceso", "/analisis/proceso/12345678", "/analisis"],
+] as const) {
+  test(`NOG fuera de Radar en ${nombre}: 404, qué pasó y dónde buscarlo`, async ({
+    page,
+  }, info) => {
+    const respuesta = await page.goto(ruta);
+    expect(respuesta?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "El NOG 12345678 no está en Radar" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Radar guarda los últimos 5 meses y carga una vez al día.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Buscarlo en Guatecompras/ }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=12345678",
+    );
+    await expect(
+      page.getByRole("link", { name: "Volver", exact: true }),
+    ).toHaveAttribute("href", volver);
+    await expect(page.locator(".rg .top")).toHaveCount(1);
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+    await page.screenshot({
+      path: `e2e/resultados/capturas/fuera-de-radar-${nombre}-${info.project.name}.png`,
+      fullPage: true,
+      style: "nextjs-portal { display: none }",
+    });
+  });
+}
+
+for (const [ruta, detalle] of [
+  ["/oportunidades?vista=foo", "La pestaña “foo” no existe."],
+  ["/analisis?pestana=foo", "La pestaña “foo” no existe."],
+] as const) {
+  test(`enlace no válido ${ruta}: en palabras de la página`, async ({
+    page,
+  }) => {
+    await page.goto(ruta);
+    const alerta = page.getByRole("alert").filter({ hasText: "enlace" });
+    await expect(alerta).toContainText("Ese enlace no es válido.");
+    await expect(alerta).toContainText(detalle);
+    await expect(alerta).not.toContainText(/vista|pestana/);
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+  });
+}

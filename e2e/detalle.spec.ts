@@ -98,16 +98,14 @@ test("una compra que no es oportunidad: su estado, sin ofertar", async ({
   await expect(page.locator("table.rec tbody tr")).toHaveCount(6);
 });
 
-for (const ruta of ["/oportunidades/1", "/oportunidades/abc"]) {
-  test(`${ruta}: 404 de v4`, async ({ page }) => {
-    const respuesta = await page.goto(ruta);
-    expect(respuesta?.status()).toBe(404);
-    await expect(
-      page.getByRole("heading", { name: "Página no encontrada" }),
-    ).toBeVisible();
-    await expect(page.locator(".rg .top")).toHaveCount(1);
-  });
-}
+test("/oportunidades/abc: 404 de v4", async ({ page }) => {
+  const respuesta = await page.goto("/oportunidades/abc");
+  expect(respuesta?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { name: "Página no encontrada" }),
+  ).toBeVisible();
+  await expect(page.locator(".rg .top")).toHaveCount(1);
+});
 
 test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
   page,

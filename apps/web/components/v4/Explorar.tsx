@@ -607,13 +607,12 @@ export function ExplorarInvalido({ error }: { error: string }) {
     <div className="exp">
       <section className="qh" aria-label="Pregunta">
         <h1 className="t-page">Analiza compras públicas</h1>
-        <div className="aviso">
-          <p className="strong" role="alert">
-            {error}.
-          </p>
+        <div className="aviso" role="alert">
+          <p className="strong">Ese enlace no es válido.</p>
+          <p className="t-sm mut">{error}.</p>
           <p>
             <Link className="lnk" href="/analisis">
-              Empezar sin filtros
+              Ver todos los procesos
             </Link>
           </p>
         </div>
