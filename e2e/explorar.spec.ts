@@ -36,6 +36,33 @@ for (const [nombre, ruta] of [
   });
 }
 
+for (const [nombre, ruta] of [
+  ["procesos", "/analisis"],
+  ["cercanas", "/analisis?pestana=cercanas"],
+] as const) {
+  test(`${nombre}: tarjetas a 768 y 1000, tabla a 1440, nada fuera de vista`, async ({
+    page,
+  }) => {
+    await page.goto(ruta);
+    const ancho = page.viewportSize()!.width;
+    const encabezado = page.locator("#panel-analisis thead");
+    if (ancho >= 1440) {
+      await expect(encabezado).toBeVisible();
+    } else {
+      await expect(encabezado).toBeHidden();
+    }
+    // Ninguna celda (el monto incluido) pasa del borde del panel.
+    const fuera = await page.evaluate(() => {
+      const panel = document.querySelector("#panel-analisis")!;
+      const borde = panel.getBoundingClientRect().right;
+      return Array.from(panel.querySelectorAll("td"))
+        .map((td) => td.getBoundingClientRect())
+        .filter((c) => c.width > 0 && c.right > borde + 1).length;
+    });
+    expect(fuera).toBe(0);
+  });
+}
+
 test("las cinco pestañas muestran su conteo", async ({ page }) => {
   await page.goto("/analisis");
   const pestanas = page.getByRole("tab");
@@ -109,6 +136,49 @@ test("una sugerencia de la base agrega el filtro", async ({ page }) => {
   await page.getByRole("button", { name: "Agregar" }).click();
   await expect(page).toHaveURL(/entidad=2342855/);
   await expect(page.locator(".flt").first()).toContainText("Entidad");
+});
+
+test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByRole("button", { name: "Filtro" }).click();
+  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Valor").fill("IGSS");
+  await page.getByLabel("Valor").press("Enter");
+  await expect(page).toHaveURL(/entidad=2342855/);
+  await expect(page.getByLabel("Filtrar por")).toBeFocused();
+  await expect(page.getByLabel("Valor")).toHaveValue("");
+});
+
+test("«hospital» con varias unidades: el error dice cuántas", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByRole("button", { name: "Filtro" }).click();
+  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Valor").fill("hospital");
+  await page.getByRole("button", { name: "Agregar" }).click();
+  await expect(page.locator(".addf .err")).toHaveText(
+    /^Hay (\d|8 o más) unidades con «hospital»/,
+  );
+  await expect(page).toHaveURL(/\/analisis$/);
+});
+
+test("sin resultados con varias palabras: ofrece la que sí da", async ({
+  page,
+}) => {
+  await page.goto(
+    `/analisis?q=${encodeURIComponent("¿Cuánto tarda el IGSS en adjudicar?")}`,
+  );
+  await expect(page.getByText("No encontramos procesos")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Filtrar por entidad: IGSS" }),
+  ).toBeVisible();
+  await page.goto("/analisis?q=guantes+jeringas");
+  await page.getByRole("link", { name: "Prueba con «jeringas»" }).click();
+  await expect(page).toHaveURL(/q=jeringas$/);
+  await expect(page.locator(".kpi .t-fig").first()).toHaveText("1");
 });
 
 test("tocar una barra filtra la tabla", async ({ page }) => {
@@ -190,6 +260,10 @@ test("el menú de descarga funciona con teclado y no desborda", async ({
     name: "Una fila por proveedor adjudicado",
   });
   await expect(porProveedor).toBeVisible();
+  await expect(
+    page.getByText("Las 2 primeras filas son la fecha de corte y los filtros."),
+  ).toBeVisible();
+  await expect(page.getByText("Pesa menos de 1 MB.")).toBeVisible();
   await sinDesplazamiento(page);
   await page.keyboard.press("Tab");
   await expect(porProceso).toBeFocused();
@@ -221,7 +295,7 @@ test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
     /[?&]q=guantes\+OR\+mascarillas\+OR\+jeringas(&|$)/,
   );
   await expect(page).toHaveURL(/entidad=2342855/);
-  await expect(page.getByLabel("Tu pregunta")).toHaveValue(
+  await expect(page.getByLabel("Qué buscas")).toHaveValue(
     "guantes OR mascarillas OR jeringas",
   );
 });

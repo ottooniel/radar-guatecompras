@@ -1,8 +1,10 @@
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
+  BYTES_POR_PROCESO_CSV,
   CLAVES_FILTRO,
   consultaAnalisis,
+  MAX_FILAS_CSV,
   MAX_PAGINA,
   tramoDe,
   valorFiltro,
@@ -51,6 +53,9 @@ import {
 /** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
 const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
+/** Ejemplo del Inicio y de /analisis vacío: da resultados (analisis.test.ts). */
+export const EJEMPLO_BUSQUEDA = "guantes OR jeringas";
+
 export type TablaAnalisis =
   | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }
   | { tipo: "grupos"; agrupados: Agrupados; limite: number }
@@ -61,10 +66,70 @@ export type TablaAnalisis =
       limite: number;
     };
 
+/** Ayuda cuando la búsqueda de varias palabras da 0 (page.tsx la calcula). */
+export interface AyudaSinResultados {
+  /** Hasta 2 palabras que dan procesos solas, la de más primero. */
+  palabras: string[];
+  /** Entidad nombrada en la búsqueda: `texto` es su sigla o su nombre. */
+  entidad: { valor: string; texto: string } | null;
+}
+
 const numero = (n: number) => n.toLocaleString("en-US");
+/** Columna de las compras cerca del límite: «Entre Q85,000 y Q90,000». */
+const ENTRE = `Entre Q${UMBRAL_MIN_GTQ.toLocaleString("en-US")} y Q${LIMITE.toLocaleString("en-US")}`;
+
+/**
+ * La entidad bajo la unidad, salvo que la unidad ya la diga: todas las
+ * palabras del nombre de la entidad antes de «,» o « -» («MUNICIPALIDAD DE
+ * SIPACAPA, SAN MARCOS») están en la unidad («MUNICIPALIDAD DE SIPACAPA»).
+ */
+function EntidadDe({
+  unidad,
+  entidad,
+}: {
+  unidad: string | null;
+  entidad: string | null;
+}) {
+  const palabras = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLocaleLowerCase("es")
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((p) => p.length > 2);
+  const nombre = aTitulo(entidad);
+  const enUnidad = new Set(palabras(unidad ?? ""));
+  const principal = palabras((entidad ?? "").split(/,| -/u)[0] ?? "");
+  if (nombre === "" || principal.every((p) => enUnidad.has(p))) {
+    return null;
+  }
+  return <span className="t-sm mut ent">{nombre}</span>;
+}
+
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
+
+/**
+ * Notas del menú Descargar CSV: el tope si `total` (procesos con estos
+ * filtros, también sin cierre deducido) pasa de MAX_FILAS_CSV, el tamaño
+ * aproximado y qué son las 2 líneas de arriba.
+ */
+export function notasCsv(total: number): string[] {
+  const procesos = Math.min(total, MAX_FILAS_CSV);
+  const mb = (procesos * BYTES_POR_PROCESO_CSV) / 1_000_000;
+  return [
+    ...(total > MAX_FILAS_CSV
+      ? [
+          `Trae los primeros ${numero(MAX_FILAS_CSV)} de ${numero(total)}. Agrega filtros para bajar el resto.`,
+        ]
+      : []),
+    mb < 1
+      ? "Pesa menos de 1 MB."
+      : `Pesa unos ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB.`,
+    "Las 2 primeras filas son la fecha de corte y los filtros.",
+  ];
+}
 
 /** «jul a nov 2026», «desde jul 2026», «hasta nov 2026». */
 export function textoPeriodo(
@@ -164,6 +229,8 @@ export function Explorar({
   tabla,
   cercanas,
   corte,
+  csv,
+  ayuda = null,
 }: {
   filtros: FiltrosAnalisis;
   opciones: OpcionesAnalisis;
@@ -174,6 +241,9 @@ export function Explorar({
   cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
+  /** Procesos que traería el CSV sin el tope (totalCsv). */
+  csv: number;
+  ayuda?: AyudaSinResultados | null;
 }) {
   const fichas = fichasDe(filtros, opciones);
   const base = consultaAnalisis(filtros, { pagina: null, dias: null });
@@ -208,6 +278,7 @@ export function Explorar({
         <Pregunta
           key={filtros.q ?? ""}
           q={filtros.q ?? ""}
+          placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
           ocultos={CLAVES_FILTRO.filter((c) => c !== "q").flatMap((c) => {
             const v = valorFiltro(filtros, c);
             return v === null ? [] : [[c, v] as [string, string]];
@@ -301,6 +372,36 @@ export function Explorar({
               ? "Quita el periodo o usa una palabra más general."
               : "Quita un filtro o usa una palabra más general."}
           </p>
+          {ayuda !== null &&
+            (ayuda.palabras.length > 0 || ayuda.entidad !== null) && (
+              <ul className="sug">
+                {ayuda.palabras.map((p) => (
+                  <li key={p}>
+                    <Link
+                      className="lnk"
+                      href={enlace({ q: p, pagina: null, dias: null })}
+                    >
+                      Prueba con «{p}»
+                    </Link>
+                  </li>
+                ))}
+                {ayuda.entidad !== null && (
+                  <li>
+                    <Link
+                      className="lnk"
+                      href={enlace({
+                        q: null,
+                        entidad: ayuda.entidad.valor,
+                        pagina: null,
+                        dias: null,
+                      })}
+                    >
+                      Filtrar por entidad: {ayuda.entidad.texto}
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            )}
           {conPeriodo && (
             <p>
               <Link
@@ -325,6 +426,7 @@ export function Explorar({
               consulta={base}
               titulo={titulo}
               corte={corte}
+              notas={notasCsv(csv)}
             />
             <p className="t-sm mut">
               {corte === null
@@ -454,7 +556,7 @@ export function Explorar({
           Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75) solo
           con 5 procesos o más que publican el dato. El rubro se deduce de los
           códigos UNSPSC de los productos: no es la categoría oficial. El
-          periodo filtra por mes de publicación. Tu pregunta se busca como
+          periodo filtra por mes de publicación. Lo que escribes se busca como
           palabras en el título y los productos de cada proceso.
         </p>
         <p className="mut">
@@ -482,8 +584,9 @@ export function Explorar({
           compras de baja cuantía no vienen en los datos abiertos. Los grupos se
           calculan en cada carga de datos. Los filtros de periodo, rubro,
           departamento y palabras eligen grupos con al menos una compra que los
-          cumple. «Cerca del límite» cuenta las compras del grupo desde Q
-          {UMBRAL_MIN_GTQ.toLocaleString("en-US")}.
+          cumple. «{ENTRE}» cuenta las compras del grupo desde Q
+          {UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
+          {LIMITE.toLocaleString("en-US")}.
         </p>
         <p>
           Radar usa los archivos de datos abiertos de Guatecompras, que traen
@@ -705,6 +808,7 @@ function TablaProcesos({
                 </td>
                 <td className="u" data-l="Unidad">
                   {aTitulo(f.unidad) || "No publicada"}
+                  <EntidadDe unidad={f.unidad} entidad={f.entidad} />
                 </td>
                 <td className="nw" data-l="Cierre">
                   {fechaCorta(f.cierre)}
@@ -920,7 +1024,7 @@ function TablaGrupos({
   );
 }
 
-function TablaCercanas({
+export function TablaCercanas({
   filtros,
   tabla,
   enlace,
@@ -943,6 +1047,7 @@ function TablaCercanas({
         título trae código IGSS, son del mismo producto; si no, el grupo es solo
         de unidad y proveedor («Sin código de producto»).
       </p>
+      <p className="note">{AVISO_CERCANAS}</p>
       <div
         className="vent"
         role="group"
@@ -980,7 +1085,7 @@ function TablaCercanas({
                   <th>Producto</th>
                   <th>Compras</th>
                   <th>Monto de cada compra</th>
-                  <th>Cerca del límite</th>
+                  <th>{ENTRE}</th>
                   <th className="r">Suma</th>
                 </tr>
               </thead>
@@ -989,9 +1094,10 @@ function TablaCercanas({
                   <tr>
                     <td className="t">
                       {aTitulo(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
-                      <span className="t-sm mut cc-e">
-                        {aTitulo(g.entidad.nombre) || "Entidad no publicada"}
-                      </span>
+                      <EntidadDe
+                        unidad={g.unidad.nombre}
+                        entidad={g.entidad.nombre}
+                      />
                     </td>
                     <td data-l="Proveedor">
                       {aProveedor(g.proveedor.nombre) || "Nombre no publicado"}
@@ -1008,7 +1114,7 @@ function TablaCercanas({
                     <td className="num" data-l="Monto de cada compra">
                       {textoMontoTipico(g)}
                     </td>
-                    <td className="num" data-l="Cerca del límite">
+                    <td className="num" data-l={ENTRE}>
                       {textoCerca(g)}
                     </td>
                     <td className="r num" data-l="Suma">
@@ -1079,7 +1185,6 @@ function TablaCercanas({
           </div>
         </>
       )}
-      <p className="note">{AVISO_CERCANAS}</p>
     </div>
   );
 }

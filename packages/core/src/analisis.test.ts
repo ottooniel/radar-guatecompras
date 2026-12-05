@@ -8,12 +8,16 @@ import {
   nitSinPrefijo,
   agruparPor,
   consultaAnalisis,
+  entidadEnPalabras,
   histogramaDias,
   leerAnalisis,
   MAX_PAGINA,
   opcionesAnalisis,
+  palabrasConResultados,
+  palabrasDe,
   procesosAnalisis,
   resumenAnalisis,
+  SQL_PALABRAS,
   sugerir,
   TRAMOS,
   vaciarCacheOpcionesAnalisis,
@@ -156,6 +160,48 @@ const RESTO =
   ',MUNI,Quiché,Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b),,2026-11-02 09:00,2026-11-05 08:01,2026-11-16 10:00,620015K | 0123,"PROVEEDOR UNO | PROVEEDOR DOS, S.A.",11,2,1000.00,2000.50,1000.00,,';
 const LINEA_1 =
   "Fuente: datos abiertos OCDS de Guatecompras. Incluye todos los procesos adjudicados que cumplen los filtros, tengan o no cierre de ofertas deducido. Días en evaluación queda vacío cuando no hay cierre deducido. Adjudicado es el monto publicado en Guatecompras; no confirma que se haya pagado (eso está en SICOIN). Radar no lee documentos PDF (bases, actas, facturas).";
+
+describe("sin resultados", () => {
+  it("palabras sueltas: sin signos ni OR, sin repetir", () => {
+    expect(palabrasDe("¿Cuánto tarda el IGSS en adjudicar?")).toEqual([
+      "Cuánto",
+      "tarda",
+      "el",
+      "IGSS",
+      "en",
+      "adjudicar",
+    ]);
+    expect(palabrasDe('"guante descartable" OR guante -látex')).toEqual([
+      "guante",
+      "descartable",
+      "látex",
+    ]);
+  });
+
+  const entidades = [
+    {
+      valor: "2342855",
+      nombre: "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+    },
+    { valor: "2318024", nombre: "MINISTERIO DE SALUD PÚBLICA" },
+    { valor: "3225399", nombre: "MINISTERIO DE EDUCACIÓN" },
+  ];
+
+  it("una sigla o palabra de una sola entidad la ofrece", () => {
+    expect(entidadEnPalabras(["cuánto", "igss"], entidades)).toEqual({
+      ...entidades[0],
+      sigla: "IGSS",
+    });
+    expect(entidadEnPalabras(["salud"], entidades)).toEqual({
+      ...entidades[1],
+      sigla: null,
+    });
+    // De dos entidades, palabras vacías o partes de palabra: ninguna.
+    expect(entidadEnPalabras(["ministerio", "de", "segur"], entidades)).toBe(
+      null,
+    );
+  });
+});
 
 describe("NIT del proveedor", () => {
   it("quita solo el prefijo GT-NIT-: conserva la K y el cero inicial", () => {
@@ -532,6 +578,57 @@ describe.skipIf(databaseUrl === undefined)(
       expect(opciones.rubros).toContain("Salud e insumos hospitalarios");
       // En caché: la segunda vez no va a la base.
       expect(await opcionesAnalisis({} as Pool)).toBe(opciones);
+    });
+
+    it("sin resultados: ofrece las palabras que sí dan procesos; el ejemplo del Inicio da", async () => {
+      const f = filtros("q=guantes+jeringas");
+      expect((await resumenAnalisis(pool, f)).n).toBe(0);
+      // En el fixture «guantes» no tiene procesos adjudicados: solo «jeringas».
+      expect(await palabrasConResultados(pool, f)).toEqual([
+        { palabra: "jeringas", n: 1 },
+      ]);
+      const pregunta = filtros(
+        `q=${encodeURIComponent("¿Cuánto tarda el IGSS en adjudicar?")}`,
+      );
+      expect((await resumenAnalisis(pool, pregunta)).n).toBe(0);
+      expect(await palabrasConResultados(pool, pregunta)).toEqual([
+        { palabra: "IGSS", n: expect.any(Number) },
+      ]);
+      expect(
+        entidadEnPalabras(
+          palabrasDe(pregunta.q ?? ""),
+          (await opcionesAnalisis(pool)).entidades,
+        ),
+      ).toMatchObject({ valor: "2342855", sigla: "IGSS" });
+      // Cuenta con los demás filtros: fuera de lo cargado, ninguna.
+      expect(
+        await palabrasConResultados(
+          pool,
+          filtros("q=guantes+jeringas&hasta=2025-12"),
+        ),
+      ).toEqual([]);
+      // Placeholder del Inicio y de /analisis (EJEMPLO_BUSQUEDA en Explorar.tsx).
+      expect(
+        (await resumenAnalisis(pool, filtros("q=guantes+OR+jeringas"))).n,
+      ).toBeGreaterThan(0);
+    });
+
+    it("las cuentas por palabra van por índice, sin leer tenders entera", async () => {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SET LOCAL enable_seqscan = off");
+        const { rows } = await client.query<{ "QUERY PLAN": string }>(
+          `EXPLAIN ${SQL_PALABRAS}`,
+          [["guantes", "jeringas", "igss"], ...Array(9).fill(null)],
+        );
+        const plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
+        expect(plan).not.toMatch(/Seq Scan/);
+        expect(plan).toMatch(/tenders_search_idx|tenders_analisis_idx/);
+      } finally {
+        await client.query("ROLLBACK");
+        client.release();
+      }
     });
 
     it("el ejemplo de la ayuda (OR) da la unión de las búsquedas sueltas", async () => {

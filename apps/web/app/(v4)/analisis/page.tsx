@@ -1,5 +1,8 @@
 import {
   agruparPor,
+  entidadEnPalabras,
+  palabrasConResultados,
+  palabrasDe,
   GRUPOS_POR_PAGINA,
   histogramaDias,
   leerAnalisis,
@@ -7,16 +10,23 @@ import {
   procesosAnalisis,
   PROCESOS_POR_PAGINA,
   resumenAnalisis,
+  totalCsv,
+  type FiltrosAnalisis,
+  type OpcionesAnalisis,
+  type ResumenAnalisis,
 } from "@radar-guatecompras/core/analisis";
 import {
   contarGruposCercanos,
   gruposCercanos,
 } from "@radar-guatecompras/core/compras-cercanas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import type { Pool } from "pg";
 import type { Metadata } from "next";
 import {
   Explorar,
   ExplorarInvalido,
+  type AyudaSinResultados,
   type TablaAnalisis,
 } from "@/components/v4/Explorar";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
@@ -43,7 +53,7 @@ export default async function PaginaAnalisis({
   const pool = obtenerPool();
   const { pestana, pagina, ventana } = filtros;
   const limite = GRUPOS_POR_PAGINA * pagina;
-  const [opciones, resumen, histograma, tabla, cercanas, actualizacion] =
+  const [opciones, resumen, histograma, tabla, cercanas, actualizacion, csv] =
     await Promise.all([
       opcionesAnalisis(pool),
       resumenAnalisis(pool, filtros),
@@ -72,6 +82,7 @@ export default async function PaginaAnalisis({
         ? null
         : contarGruposCercanos(pool, filtros, ventana),
       leerActualizacionSegura(),
+      totalCsv(pool, filtros),
     ]);
   return (
     <Explorar
@@ -82,6 +93,40 @@ export default async function PaginaAnalisis({
       tabla={tabla}
       cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
+      csv={csv}
+      ayuda={await ayudaSinResultados(pool, filtros, opciones, resumen)}
     />
   );
+}
+
+/**
+ * Búsqueda de varias palabras sin procesos: hasta 2 palabras que sí dan
+ * procesos solas y, si una nombra una entidad, filtrar por ella.
+ */
+async function ayudaSinResultados(
+  pool: Pool,
+  filtros: FiltrosAnalisis,
+  opciones: OpcionesAnalisis,
+  resumen: ResumenAnalisis,
+): Promise<AyudaSinResultados | null> {
+  const palabras = palabrasDe(filtros.q ?? "");
+  if (resumen.n > 0 || resumen.consultaVacia || palabras.length < 2) {
+    return null;
+  }
+  const entidad =
+    filtros.entidad === null
+      ? entidadEnPalabras(palabras, opciones.entidades)
+      : null;
+  return {
+    palabras: (await palabrasConResultados(pool, filtros))
+      .slice(0, 2)
+      .map((p) => p.palabra),
+    entidad:
+      entidad === null
+        ? null
+        : {
+            valor: entidad.valor,
+            texto: entidad.sigla ?? aTitulo(entidad.nombre),
+          },
+  };
 }

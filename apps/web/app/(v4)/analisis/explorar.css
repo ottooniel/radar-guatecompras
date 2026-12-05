@@ -133,6 +133,20 @@
   padding: 16px 0;
   max-width: 72ch;
 }
+/* Sin resultados: otras búsquedas, como enlaces de 44 px. */
+.exp .sug {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.exp .sug a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .exp .res > .aviso {
   padding: 0;
 }
@@ -471,6 +485,11 @@
     background-position: 12px 100%;
     background-size: calc(100% - 12px) 1px;
   }
+}
+/* Tabla desde 1200 px de contenedor. A 768 medía 1031 px y el monto quedaba
+   fuera; a 1000 de contenedor el panel mide 936 y Procesos pide 1083. Desde
+   1200 el panel mide 1104: hasta ahí van las tarjetas del celular. */
+@container (min-width: 1200px) {
   /* Pista de desplazamiento: sombra en el borde derecho */
   .exp .scroll {
     overflow-x: auto;
@@ -576,6 +595,12 @@
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
 }
+.exp .dl-m p {
+  padding: 0 4px;
+}
+.exp .dl-m p:last-of-type {
+  padding-bottom: 4px;
+}
 .exp .dl-m .btn {
   font-weight: 500;
   white-space: normal;
@@ -607,7 +632,8 @@
   color: var(--ink);
   font-weight: 600;
 }
-.exp .cc .cc-e {
+.exp .cc .cc-e,
+.exp .ent {
   display: block;
   font-weight: 400;
 }
@@ -647,7 +673,7 @@
   border-bottom: 0;
   padding-bottom: 0;
 }
-@container (min-width: 620px) {
+@container (min-width: 1200px) {
   .exp .cc .recs tbody tr:first-child td {
     border-bottom: 0;
     padding-bottom: 4px !important;

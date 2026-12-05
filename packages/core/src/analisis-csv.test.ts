@@ -7,6 +7,7 @@ import {
   csvAnalisis,
   leerAnalisis,
   MAX_FILAS_CSV,
+  totalCsv,
   type FiltrosAnalisis,
   type FormatoCsv,
 } from "./analisis";
@@ -126,6 +127,14 @@ describe.skipIf(databaseUrl === undefined)("CSV por partes", () => {
     const texto = await csv("", "proceso", { limite: 10, lote: 4 });
     expect(texto).toContain("Se incluyen los primeros 10 de 38 procesos");
     expect(leerCsv(texto).slice(3)).toHaveLength(10);
+  });
+
+  it("totalCsv cuenta lo mismo que el CSV, con tramo y filtros", async () => {
+    for (const search of ["", "dias=8-14", "entidad=2342855", "q=jeringas"]) {
+      const filas = leerCsv(await csv(search, "proceso")).slice(3);
+      expect(await totalCsv(pool, filtros(search))).toBe(filas.length);
+    }
+    expect(await totalCsv(pool, filtros())).toBe(38);
   });
 
   it("con proveedor, el CSV por adjudicación trae solo sus filas; el por proceso no cambia", async () => {

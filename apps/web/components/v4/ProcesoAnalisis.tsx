@@ -252,7 +252,9 @@ export function ProcesoAnalisis({
                         <td>
                           {o.oferentes.length === 0
                             ? "Oferente no publicado"
-                            : o.oferentes.join(" y ")}
+                            : o.oferentes
+                                .map((x) => aProveedor(x) || x)
+                                .join(" y ")}
                         </td>
                         <td className="num">
                           {o.montoGtq !== null
@@ -393,6 +395,7 @@ function ComprasCercanas({
       <h2 className="t-sec" id="h-cc">
         Compras cercanas
       </h2>
+      <p className="note mut">{AVISO_CERCANAS}</p>
       {grupos.map((g) => (
         <GrupoDeFicha
           key={`${g.ventana}-${g.id}`}
@@ -401,7 +404,6 @@ function ComprasCercanas({
           conProveedor={grupos.length > 1}
         />
       ))}
-      <p className="note mut">{AVISO_CERCANAS}</p>
     </section>
   );
 }

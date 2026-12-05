@@ -54,6 +54,11 @@ export const MAX_PAGINA = 50;
 export const MAX_FILAS_CSV = 50_000;
 /** Procesos por consulta al armar el CSV. */
 export const LOTE_CSV = 2_000;
+/**
+ * Bytes por proceso del CSV, para el tamaño aproximado del menú: 473 una fila
+ * por proceso y 429 por proveedor adjudicado (fixture de nov 2026, 38 procesos).
+ */
+export const BYTES_POR_PROCESO_CSV = 470;
 
 export interface FiltrosAnalisis {
   q: string | null;
@@ -319,9 +324,21 @@ f AS MATERIALIZED (
     nullif(t.n_ofertas, 0) AS ofertas,
     t.monto_adjudicado_gtq AS monto
   FROM tenders AS t
-  WHERE ${universo}
-    AND ($1::text IS NULL
-      OR t.search @@ websearch_to_tsquery('spanish', unaccent($1::text)))
+  WHERE ${condiciones(universo)}
+)`;
+}
+
+/**
+ * El WHERE de `filtrados`. `busqueda` cambia la condición de $1: las cuentas
+ * por palabra (SQL_PALABRAS) buscan cada palabra con los mismos filtros.
+ */
+function condiciones(
+  universo: string,
+  busqueda = `($1::text IS NULL
+      OR t.search @@ websearch_to_tsquery('spanish', unaccent($1::text)))`,
+): string {
+  return `${universo}
+    AND ${busqueda}
     AND ($2::text IS NULL OR t.buyer_nit = $2::text)
     AND ($3::text IS NULL OR t.unit_gcuc = $3::text)
     AND ($4::text IS NULL OR t.method_detail = $4::text)
@@ -336,8 +353,7 @@ f AS MATERIALIZED (
       >= (($9::text || '-01')::date::timestamp AT TIME ZONE 'America/Guatemala'))
     AND ($10::text IS NULL OR t.date_published
       < ((($10::text || '-01')::date + interval '1 month')::timestamp
-          AT TIME ZONE 'America/Guatemala'))
-)`;
+          AT TIME ZONE 'America/Guatemala'))`;
 }
 
 const FILTRADOS = filtrados(UNIVERSO);
@@ -453,6 +469,98 @@ export async function resumenAnalisis(
   };
 }
 
+// ─── Sin resultados: palabras sueltas y entidad ─────────────────────────────
+
+/** Palabras que se cuentan por separado cuando la búsqueda da 0. */
+export const MAX_PALABRAS = 4;
+
+/**
+ * Palabras de `q` para probarlas solas: sin signos ni OR, sin repetir. Las
+ * palabras vacías (de, el, en) se quedan: SQL_PALABRAS las descarta como lo
+ * hace Postgres al buscar.
+ */
+export function palabrasDe(q: string): string[] {
+  const vistas = new Set<string>();
+  return q.split(/[^\p{L}\p{N}]+/u).filter((p) => {
+    const clave = plano(p);
+    if (p === "" || p === "OR" || vistas.has(clave)) {
+      return false;
+    }
+    vistas.add(clave);
+    return true;
+  });
+}
+
+/**
+ * Procesos de cada palabra sola ($1, un arreglo) con los demás filtros ($2 a
+ * $10), por el índice de búsqueda. Solo las MAX_PALABRAS primeras que Postgres
+ * puede buscar; la de más procesos primero.
+ */
+export const SQL_PALABRAS = `
+WITH p AS (
+  SELECT u.palabra, u.i,
+    websearch_to_tsquery('spanish', unaccent(u.palabra)) AS consulta
+  FROM unnest($1::text[]) WITH ORDINALITY AS u(palabra, i)
+),
+b AS (
+  SELECT * FROM p WHERE numnode(consulta) > 0 ORDER BY i LIMIT ${MAX_PALABRAS}
+)
+SELECT b.palabra, (
+  SELECT count(*)::int FROM tenders AS t
+  WHERE ${condiciones(UNIVERSO, "t.search @@ b.consulta")}
+) AS n
+FROM b
+ORDER BY n DESC, b.i`;
+
+/** Las palabras de `filtros.q` que dan procesos solas, la de más primero. */
+export async function palabrasConResultados(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+): Promise<{ palabra: string; n: number }[]> {
+  const palabras = palabrasDe(filtros.q ?? "");
+  if (palabras.length < 2) {
+    return [];
+  }
+  const { rows } = await db.query<{ palabra: string; n: number }>(
+    SQL_PALABRAS,
+    [palabras, ...valores(filtros).slice(1)],
+  );
+  return rows.filter((r) => r.n > 0);
+}
+
+/**
+ * Una entidad cuyo nombre trae una de `palabras` como palabra entera (sigla
+ * como «-IGSS-» o nombre como «Salud»), si es la única que la trae. `sigla`
+ * es la palabra tal como viene en el nombre si va tras «-» o «(», o null.
+ */
+export function entidadEnPalabras(
+  palabras: string[],
+  entidades: Opcion[],
+): { valor: string; nombre: string; sigla: string | null } | null {
+  for (const palabra of palabras) {
+    const clave = plano(palabra);
+    if (clave.length < 3) {
+      continue;
+    }
+    const con = entidades.filter((e) =>
+      palabrasDe(e.nombre).some((p) => plano(p) === clave),
+    );
+    const [unica] = con;
+    if (con.length === 1 && unica !== undefined) {
+      const hallada = [...unica.nombre.matchAll(/[\p{L}\p{N}]+/gu)].find(
+        (m) => plano(m[0]) === clave,
+      );
+      const antes = unica.nombre.slice(0, hallada?.index ?? 0).trimEnd();
+      return {
+        ...unica,
+        sigla:
+          hallada !== undefined && /[-(]$/u.test(antes) ? hallada[0] : null,
+      };
+    }
+  }
+  return null;
+}
+
 export const SQL_HISTOGRAMA = `
 WITH ${FILTRADOS}
 SELECT
@@ -485,6 +593,8 @@ export interface ProcesoFila {
   titulo: string | null;
   estado: string | null;
   unidad: string | null;
+  /** Entidad compradora (buyer_name). */
+  entidad: string | null;
   /** Cierre de ofertas deducido (ISO). */
   cierre: string;
   /** Primera adjudicación (ISO). */
@@ -518,6 +628,7 @@ SELECT
   t.title AS titulo,
   t.status_detail AS estado,
   t.unit_name AS unidad,
+  t.buyer_name AS entidad,
   t.cierre_ofertas AS cierre,
   t.fecha_adjudicacion AS adjudicacion,
   p.dias AS "diasEvaluacion",
@@ -966,6 +1077,30 @@ p AS (
   ORDER BY cierre_ofertas DESC NULLS LAST, nog DESC
   LIMIT $13::int
 )`;
+
+/**
+ * Procesos que trae el CSV sin el tope: el menú avisa si pasa de MAX_FILAS_CSV.
+ * Cuenta directo sobre tenders, sin materializar `f`: sin filtros es un conteo
+ * del índice tenders_analisis_idx (los días van en su INCLUDE).
+ */
+export const SQL_CSV_TOTAL = `
+SELECT count(*)::int AS total
+FROM tenders AS t
+WHERE ${condiciones(UNIVERSO_CSV)}
+  AND ($11::int IS NULL OR t.dias_evaluacion >= $11::int)
+  AND ($12::int IS NULL OR t.dias_evaluacion <= $12::int)
+`;
+
+export async function totalCsv(
+  db: Pool,
+  filtros: FiltrosAnalisis,
+): Promise<number> {
+  const { rows } = await db.query<{ total: number }>(
+    SQL_CSV_TOTAL,
+    parametrosCsv(filtros, 0).slice(0, 12),
+  );
+  return rows[0]?.total ?? 0;
+}
 
 /** Los NOG del CSV, en orden, y cuántos cumplen los filtros. */
 export const SQL_CSV_ORDEN = `
