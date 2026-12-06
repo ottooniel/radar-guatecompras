@@ -10,7 +10,12 @@ function Barra({ ancho, alto }: { ancho: string; alto?: number }) {
 function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
   return (
     <div className="sk-carga" aria-busy="true">
-      {titulo !== undefined && <h1 className="t-page">{titulo}</h1>}
+      {titulo !== undefined && (
+        // No es h1: durante la carga el único h1 es el de la página.
+        <p className="t-page" aria-hidden="true">
+          {titulo}
+        </p>
+      )}
       <p className="sr" role="status">
         Cargando…
       </p>

@@ -136,6 +136,8 @@ for (const [nombre, ruta] of [
     await expect(carga).toHaveAttribute("aria-busy", "true");
     await expect(carga.getByRole("status")).toHaveText("Cargando…");
     await expect(carga.locator(".sk").first()).toBeVisible();
+    // El único h1 es el de la página, cuando llega.
+    await expect(page.locator("h1")).toHaveCount(0);
     const { violations } = await new AxeBuilder({ page })
       .include(".sk-carga")
       .analyze();
