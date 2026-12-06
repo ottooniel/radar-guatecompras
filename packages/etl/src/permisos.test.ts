@@ -190,7 +190,7 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     expect(Array.isArray(sugerir(opciones.entidades, "a"))).toBe(true);
 
     expect(await leerActualizacion(db)).not.toBeNull();
-    const salud = await db.query("SELECT 1 AS ok");
+    const salud = await db.query("SELECT 1 AS ok FROM tenders LIMIT 1");
     expect(salud.rows[0]?.ok).toBe(1);
 
     const abiertas = await buscarAbiertas(db, {

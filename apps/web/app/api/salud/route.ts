@@ -7,11 +7,11 @@ export const runtime = "nodejs";
 
 /**
  * Para monitores: las páginas transmiten y responden 200 aunque la base esté
- * caída. Esta dice si Postgres contesta un SELECT 1 en 5 s.
+ * caída. Esta dice si el rol puede leer tenders en 5 s.
  */
 export async function GET(): Promise<Response> {
   return responderSalud(
-    () => obtenerPool().query("SELECT 1"),
+    () => obtenerPool().query("SELECT 1 FROM tenders LIMIT 1"),
     undefined,
     (error) => registrarFallo("GET /api/salud", error),
   );

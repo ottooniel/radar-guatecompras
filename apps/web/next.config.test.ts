@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import nextConfig from "./next.config";
 
+it("no anuncia que el servidor es Next", () => {
+  expect(nextConfig.poweredByHeader).toBe(false);
+});
+
 it("todo el sitio manda las cabeceras de seguridad", async () => {
   const headers = nextConfig.headers;
   expect(headers).toBeTypeOf("function");

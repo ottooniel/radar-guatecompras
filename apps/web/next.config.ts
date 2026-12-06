@@ -11,6 +11,7 @@ const CABECERAS_SEGURIDAD = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   serverExternalPackages: ["pg"],
   transpilePackages: ["@radar-guatecompras/core"],
   async headers() {
