@@ -173,6 +173,9 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto("/oportunidades");
     const que = page.getByLabel("¿Qué vendes?");
+    // Con loading.tsx el contenido llega en un div oculto y React lo mueve a
+    // su lugar después de «load»: enfocarlo antes pierde el foco al moverlo.
+    await expect(que).toBeVisible();
     await que.focus();
     await page.keyboard.type("mejoramiento");
     await page.keyboard.press("Tab");
@@ -187,6 +190,7 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
     );
     await expect(titulos(page)).toHaveCount(2);
     const cambiar = page.locator(".cambiar summary");
+    await expect(cambiar).toBeVisible();
     expect((await cambiar.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await cambiar.focus();
     await page.keyboard.press("Enter");

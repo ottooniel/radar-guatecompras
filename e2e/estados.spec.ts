@@ -93,7 +93,7 @@ test("explorar en red lenta: la pestaña marca los resultados al instante", asyn
   await redLenta(page);
   const ms = await msHastaOcupada(
     page,
-    page.getByRole("tab", { name: /Unidad/ }),
+    page.getByRole("tab", { name: /unidad/i }),
     "resultados",
   );
   expect(ms).toBeLessThan(200);
