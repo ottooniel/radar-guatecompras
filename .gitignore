@@ -14,3 +14,7 @@ data/
 
 .env*
 !.env.example
+
+# Skills de agentes (se restauran con skills-lock.json)
+.agents/
+.claude/skills/

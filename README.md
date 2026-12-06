@@ -22,6 +22,16 @@ pnpm test
 pnpm build
 ```
 
+### Skill para agentes (Claude Code, Cursor, etc.)
+
+El repo usa el skill `modern-web-guidance` de Google Chrome. Los archivos no se versionan (`.agents/` y `.claude/skills/` están en `.gitignore`); solo `skills-lock.json`, que fija la versión. En una máquina nueva o en una sesión en la nube, restáuralo antes de empezar:
+
+```bash
+npx skills experimental_install
+```
+
+El comando es experimental y pide Node 22.20 o superior. Para revisar el código con el skill: `npx modern-web-guidance@latest legacy-scan .`.
+
 ## Motor (`packages/core`)
 
 La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
