@@ -12,6 +12,12 @@
 - packages/etl → packages/core ← apps/web. core no importa de etl, de apps ni de Next/React, y sus imports van sin extensión (Turbopack no traduce .js a .ts). Los componentes reciben datos por props: de core/consultas solo importan tipos.
 - Modalidades con plazo de ofertas: una sola lista, packages/core/src/modalidades.ts. No se copia.
 
+## Migraciones
+
+- Toda tabla nueva lleva `ENABLE ROW LEVEL SECURITY` (sin `FORCE`: el dueño, el ETL, sigue pasando).
+- Si la web la lee, en esa misma migración: `GRANT SELECT` y una política `FOR SELECT TO radar_web USING (true)`. No hay default privileges para `radar_web`.
+- `subscriptions`, `alerts_sent` y `schema_migrations` no se conceden a `radar_web`.
+
 ## Diseño
 
 - Referencia congelada: docs/diseno-v4 (fuente/src/\*.dc.html, fuente/src/tokens.css, capturas/v4.1 a 390/768/1000/1440). No se rediseña: se implementa. No se formatea ni se edita. Es una copia local que no está en el repo: si falta, pídesela a Otto.

@@ -1,4 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
+  // core se importa sin extensión. Seguir esos archivos con NodeNext falla.
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
   "include": ["src/**/*.ts", "scripts/**/*.ts"]
 }
