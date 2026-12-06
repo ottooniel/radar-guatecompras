@@ -13,6 +13,31 @@ function redirigir(ruta: string): { status: number; destino: string | null } {
   };
 }
 
+describe("número de NOG en la bandeja", () => {
+  it("q con solo un NOG de 7 a 9 dígitos va a su detalle con 307", () => {
+    expect(redirigir("/oportunidades?q=25454005")).toEqual({
+      status: 307,
+      destino: "/oportunidades/25454005",
+    });
+    expect(redirigir("/oportunidades?q=%2012345678%20&vista=todas")).toEqual({
+      status: 307,
+      destino: "/oportunidades/12345678",
+    });
+  });
+
+  it.each([
+    "/oportunidades?q=123456",
+    "/oportunidades?q=1234567890",
+    "/oportunidades?q=0123456",
+    "/oportunidades?q=25454005+cloro",
+    "/oportunidades?q=25454005&q=1",
+    "/oportunidades",
+    "/analisis?q=25454005",
+  ])("%s sigue de largo", (ruta) => {
+    expect(redirigir(ruta)).toEqual({ status: 200, destino: null });
+  });
+});
+
 describe("redirecciones de la interfaz v3", () => {
   it("la ficha vieja va a la ficha de Análisis con 308", () => {
     expect(redirigir("/proceso/32009046")).toEqual({

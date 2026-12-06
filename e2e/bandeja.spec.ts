@@ -242,7 +242,15 @@ test("un título de 60 caracteres sin espacios no desborda a 360", async ({
   expect(scroll).toBeLessThanOrEqual(cliente);
 });
 
-test("buscar solo un número de NOG lleva a su detalle", async ({ page }) => {
+test("buscar solo un número de NOG lleva a su detalle con 307", async ({
+  page,
+  request,
+}) => {
+  const respuesta = await request.get("/oportunidades?q=25454005", {
+    maxRedirects: 0,
+  });
+  expect(respuesta.status()).toBe(307);
+  expect(respuesta.headers()["location"]).toMatch(/\/oportunidades\/25454005$/);
   await page.goto("/oportunidades?q=25454005");
   await expect(page).toHaveURL(/\/oportunidades\/25454005$/);
 });

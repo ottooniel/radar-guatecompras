@@ -5,7 +5,6 @@ import {
   TAMANO_PAGINA,
 } from "@radar-guatecompras/core/parametros";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Bandeja, BandejaInvalida } from "@/components/v4/Bandeja";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
@@ -35,10 +34,6 @@ export default async function PaginaOportunidades({
     );
   }
   const { busqueda } = leido;
-  // Un número de NOG solo: su detalle, que sabe decir si no está en Radar.
-  if (/^\d{7,9}$/.test(busqueda.q ?? "")) {
-    redirect(`/oportunidades/${busqueda.q}`);
-  }
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";
   const [pagina, guardadas, actualizacion] = await Promise.all([
