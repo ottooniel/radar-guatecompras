@@ -173,6 +173,9 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto("/oportunidades");
     const que = page.getByLabel("¿Qué vendes?");
+    // Con loading.tsx el contenido llega en un div oculto y React lo mueve a
+    // su lugar después de «load»: enfocarlo antes pierde el foco al moverlo.
+    await expect(que).toBeVisible();
     await que.focus();
     await page.keyboard.type("mejoramiento");
     await page.keyboard.press("Tab");
@@ -187,6 +190,7 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
     );
     await expect(titulos(page)).toHaveCount(2);
     const cambiar = page.locator(".cambiar summary");
+    await expect(cambiar).toBeVisible();
     expect((await cambiar.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await cambiar.focus();
     await page.keyboard.press("Enter");
@@ -219,3 +223,48 @@ for (const ruta of ["/oportunidades", BUSQUEDA]) {
     expect(violations).toEqual([]);
   });
 }
+
+test("un título de 60 caracteres sin espacios no desborda a 360", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide a 360");
+  await page.setViewportSize({ width: 360, height: 900 });
+  await abrir(page, "/oportunidades");
+  await titulos(page)
+    .first()
+    .evaluate((a) => {
+      a.textContent = "A".repeat(60);
+    });
+  const { scroll, cliente } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    cliente: document.documentElement.clientWidth,
+  }));
+  expect(scroll).toBeLessThanOrEqual(cliente);
+});
+
+test("buscar solo un número de NOG lleva a su detalle con 307", async ({
+  page,
+  request,
+}) => {
+  const respuesta = await request.get("/oportunidades?q=25454005", {
+    maxRedirects: 0,
+  });
+  expect(respuesta.status()).toBe(307);
+  expect(respuesta.headers()["location"]).toMatch(/\/oportunidades\/25454005$/);
+  await page.goto("/oportunidades?q=25454005");
+  await expect(page).toHaveURL(/\/oportunidades\/25454005$/);
+});
+
+test("«Cambiar» deja desmarcar los demás departamentos", async ({ page }) => {
+  await abrir(
+    page,
+    "/oportunidades?q=mejoramiento&departamento=Guatemala&departamento=Sacatep%C3%A9quez",
+  );
+  const cambiar = page.locator(".cambiar");
+  await cambiar.locator("summary").click();
+  const otro = cambiar.getByRole("checkbox", { name: "Sacatepéquez" });
+  await expect(otro).toBeChecked();
+  await otro.uncheck();
+  await cambiar.getByRole("button", { name: "Buscar" }).click();
+  await expect(page).toHaveURL(/departamento=Guatemala&vista=nuevas$/);
+});

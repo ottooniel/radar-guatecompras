@@ -7,11 +7,13 @@ import {
   useId,
   useRef,
   useState,
+  useTransition,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
 import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
+import { Pendiente, useZonaOcupada } from "./Pendiente";
 import { alTeclear } from "./Pestanas";
 
 /**
@@ -172,6 +174,8 @@ export function AgregarFiltro({
   >;
 }) {
   const router = useRouter();
+  const [pendiente, empezar] = useTransition();
+  useZonaOcupada("resultados", pendiente);
   const id = useId();
   const [abierto, setAbierto] = useState(false);
   const [campo, setCampo] = useState<CampoFiltro>("unidad");
@@ -257,7 +261,9 @@ export function AgregarFiltro({
     setError(null);
     setSugeridas({ para: "", lista: [] });
     selector.current?.focus();
-    router.push(`/analisis?${search.toString()}`, { scroll: false });
+    empezar(() =>
+      router.push(`/analisis?${search.toString()}`, { scroll: false }),
+    );
   }
 
   const actual = CAMPOS.find((c) => c.campo === campo);
@@ -375,6 +381,8 @@ export interface Barra {
 /** Barras del histograma como botones: tocar una filtra la tabla (URL). */
 export function Histograma({ barras }: { barras: Barra[] }) {
   const router = useRouter();
+  const [pendiente, empezar] = useTransition();
+  useZonaOcupada("resultados", pendiente);
   const conSeleccion = barras.some((b) => b.seleccionada);
   return (
     <div
@@ -390,7 +398,7 @@ export function Histograma({ barras }: { barras: Barra[] }) {
           style={{ "--v": b.v.toFixed(3) } as React.CSSProperties}
           aria-pressed={b.seleccionada}
           aria-label={b.aria}
-          onClick={() => router.push(b.href, { scroll: false })}
+          onClick={() => empezar(() => router.push(b.href, { scroll: false }))}
         >
           <span className="hv num">
             <span className="md">{b.mediana ? "mediana" : ""}</span>
@@ -440,6 +448,7 @@ export function PestanasAnalisis({
           tabIndex={p.activa ? 0 : -1}
           onKeyDown={alTeclear as (e: KeyboardEvent<HTMLAnchorElement>) => void}
         >
+          <Pendiente zona="resultados" />
           <span className="tl-s">{p.corta}</span>
           <span className="tl-w">{p.larga}</span>
           <span className="n">{p.n.toLocaleString("en-US")}</span>

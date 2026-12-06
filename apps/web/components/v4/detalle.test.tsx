@@ -342,6 +342,18 @@ describe("detalle", () => {
     expect(t).not.toContain("Publicada hace más de 60 días");
   });
 
+  it.each([
+    ["Cancelado", "Cancelada · ya no recibe ofertas"],
+    ["Finalizado", "Finalizada · ya no recibe ofertas"],
+    ["Suspendido", "Suspendida · ya no recibe ofertas"],
+  ])("estado %s en femenino y con el mismo formato", (estado, esperado) => {
+    const html = detalle({
+      abierta: false,
+      ficha: { ...FICHA, estado, cierre: { tipo: "no_aplica" } },
+    });
+    expect(texto(html)).toContain(esperado);
+  });
+
   it("publicada y cierre con el mismo formato de fecha y hora", () => {
     const t = texto(
       detalle({

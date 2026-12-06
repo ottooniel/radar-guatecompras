@@ -49,7 +49,9 @@ describe.skipIf(databaseUrl === undefined)("GET /api/compras-cercanas", () => {
   it("filtros inválidos: 400 legible", async () => {
     expect(await pedir("?ventana=3")).toEqual({
       status: 400,
-      json: { error: "ventana debe ser 0 (mismo día) o 7 (hasta 7 días)" },
+      json: {
+        error: "Las compras cercanas se ven del mismo día o de hasta 7 días",
+      },
     });
     expect((await pedir("?nog=abc")).status).toBe(400);
   });

@@ -31,6 +31,8 @@
 }
 .hd h1 {
   max-width: 38ch;
+  /* Una palabra larga sin espacios no desborda a 360 px. */
+  overflow-wrap: anywhere;
 }
 .hd-acts {
   display: flex;

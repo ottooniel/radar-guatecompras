@@ -139,7 +139,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const { respuesta, texto } = await pedir("?por=otra-cosa");
     expect(respuesta.status).toBe(400);
     expect(JSON.parse(texto)).toMatchObject({
-      error: "por debe ser proceso, adjudicacion o grupo",
+      error: "El formato de CSV “otra-cosa” no existe",
     });
   });
 
@@ -313,7 +313,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
     const { respuesta, texto } = await pedir(`?grupo=${GRUPO_CAMIP}`);
     expect(respuesta.status).toBe(400);
     expect(JSON.parse(texto).error).toBe(
-      "El parámetro grupo va solo con por=grupo (el CSV de compras cercanas)",
+      "El grupo solo va en el CSV de compras cercanas",
     );
   });
 

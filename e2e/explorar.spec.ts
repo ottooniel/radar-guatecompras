@@ -253,6 +253,8 @@ test("el menú de descarga funciona con teclado y no desborda", async ({
 }) => {
   await page.goto("/analisis");
   const menu = page.locator("summary", { hasText: "Descargar CSV" });
+  // Visible antes de enfocar: el contenido transmitido se mueve tras «load».
+  await expect(menu).toBeVisible();
   await menu.focus();
   await page.keyboard.press("Enter");
   const porProceso = page.getByRole("link", { name: "Una fila por proceso" });

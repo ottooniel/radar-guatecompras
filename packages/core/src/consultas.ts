@@ -320,6 +320,18 @@ export function mensajePalabrasVacias(q: string): string {
   return `“${q}” son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo “escritorios”.`;
 }
 
+/**
+ * ¿Está el NOG en Radar? Una búsqueda por llave: la página lo pregunta antes
+ * de empezar a transmitir, para responder 404 aunque haya esqueleto de carga.
+ */
+export async function existeNog(db: Pool, nog: string): Promise<boolean> {
+  const resultado = await db.query(
+    "SELECT 1 FROM tenders WHERE nog = $1::bigint",
+    [nog],
+  );
+  return resultado.rowCount !== 0;
+}
+
 export async function obtenerFicha(
   db: Pool,
   nog: string,

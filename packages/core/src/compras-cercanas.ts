@@ -360,12 +360,15 @@ export function leerGrupo(
   search: URLSearchParams,
 ): { ok: true; grupo: string | null } | { ok: false; error: string } {
   if (search.getAll("grupo").length > 1) {
-    return { ok: false, error: "El parámetro grupo va una sola vez" };
+    return { ok: false, error: "El enlace trae dos veces el grupo" };
   }
   const parsed = esquemaGrupo.safeParse(search.get("grupo")?.trim() || null);
   return parsed.success
     ? { ok: true, grupo: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa grupo" };
+    : {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Revisa el grupo",
+      };
 }
 
 export const COLUMNAS_CSV_GRUPO = [
@@ -467,6 +470,7 @@ export async function* csvComprasCercanas(
     // Aquí el tope cuenta compras, no procesos.
     { ...meta, total, procesos: rows.length },
     nota,
+    "compras",
   );
   for (let i = 0; i < rows.length; i += lote) {
     const parte = rows.slice(i, i + lote);

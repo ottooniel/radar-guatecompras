@@ -91,7 +91,7 @@ describe("Compras cercanas en Explorar", () => {
 describe("menú Descargar CSV", () => {
   it("avisa el tope antes de bajar, con el tamaño y las 2 filas de notas", () => {
     expect(notasCsv(78_412)).toEqual([
-      "Trae los primeros 50,000 de 78,412. Agrega filtros para bajar el resto.",
+      "Trae los primeros 50,000 procesos de 78,412. Agrega filtros para bajar el resto.",
       "Pesa unos 24 MB.",
       "Las 2 primeras filas son la fecha de corte y los filtros.",
     ]);
