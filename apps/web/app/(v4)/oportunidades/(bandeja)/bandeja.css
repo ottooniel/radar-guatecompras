@@ -56,6 +56,10 @@
   font-weight: 600;
   color: var(--ink);
 }
+.it-t {
+  /* Una palabra larga sin espacios no desborda a 360 px. */
+  overflow-wrap: anywhere;
+}
 .it-t a {
   color: var(--ink);
   text-decoration: none;
@@ -343,6 +347,23 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+.tambien {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.tambien .chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.tambien .chk input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 .bsq .btn {
   justify-self: start;

@@ -120,3 +120,17 @@ it.each([
     ok: false,
   });
 });
+
+it.each([
+  ["vista=foo", "La pestaña “foo” no existe"],
+  ["q=a&q=b", "El enlace trae dos veces la búsqueda"],
+  ["departamento=Chiapas", "El departamento “Chiapas” no es uno de los 22"],
+  ["pagina=0", "La página va de la 1 a la 1000"],
+  [`excluir=${"x".repeat(201)}`, "Lo que excluyes admite hasta 200 caracteres"],
+  ["q=%00", "Revisa la búsqueda"],
+])("bandeja: %s se explica sin nombres de parámetros", (consulta, error) => {
+  expect(leerBandeja(new URLSearchParams(consulta))).toEqual({
+    ok: false,
+    error,
+  });
+});

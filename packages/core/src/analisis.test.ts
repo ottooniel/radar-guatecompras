@@ -15,6 +15,8 @@ import {
   opcionesAnalisis,
   palabrasConResultados,
   palabrasDe,
+  palabrasParaProbar,
+  encabezadoCsv,
   procesosAnalisis,
   resumenAnalisis,
   SQL_PALABRAS,
@@ -83,27 +85,21 @@ describe("filtros de la URL", () => {
 
   it.each([
     ["codigo_igss=abc", "El código IGSS va en números, como 10403"],
-    ["desde=2026-13", "desde debe ser un mes en formato AAAA-MM"],
+    ["desde=2026-13", "El mes desde va como año y mes, por ejemplo 2026-11"],
     [
       "desde=2026-11&hasta=2026-07",
-      "El mes desde no puede ser posterior a hasta",
+      "El mes desde no puede ser posterior al mes hasta",
     ],
-    [
-      "pestana=otra",
-      "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
-    ],
+    ["pestana=otra", "La pestaña “otra” no existe"],
     ["dias=3-9", "Revisa el tramo de días"],
-    [
-      `pagina=${MAX_PAGINA + 1}`,
-      `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`,
-    ],
-    ["pagina=1e1", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=0x10", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["pagina=2.0", `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`],
-    ["unidad=6-1&unidad=6-2", "El parámetro unidad va una sola vez"],
+    [`pagina=${MAX_PAGINA + 1}`, `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=1e1", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=0x10", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=0", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["pagina=2.0", `La página va de la 1 a la ${MAX_PAGINA}`],
+    ["unidad=6-1&unidad=6-2", "El enlace trae dos veces la unidad"],
     ["proveedor=a%20b", "Revisa el proveedor"],
-    ["q=a%00b", "Revisa La pregunta"],
+    ["q=a%00b", "Revisa la pregunta"],
   ])("%s: error legible", (search, mensaje) => {
     const leido = leerAnalisis(new URLSearchParams(search));
     expect(leido.ok).toBe(false);
@@ -178,6 +174,27 @@ describe("sin resultados", () => {
     ]);
   });
 
+  it("solo se prueban solas las de 3 letras o más que no son solo números", () => {
+    expect(
+      palabrasParaProbar("¿Cuánto tarda el IGSS en 2026 adjudicar 10 sillas?"),
+    ).toEqual(["Cuánto", "tarda", "IGSS", "adjudicar", "sillas"]);
+  });
+
+  it("el aviso de corte dice qué cuenta: procesos o compras", () => {
+    const meta = {
+      corte: "24 nov 2026",
+      filtros: "ninguno",
+      total: 9,
+      procesos: 2,
+    };
+    expect(encabezadoCsv(["a"], meta)).toContain(
+      "Se incluyen los primeros 2 de 9 procesos",
+    );
+    expect(encabezadoCsv(["a"], meta, "", "compras")).toContain(
+      "Se incluyen las primeras 2 de 9 compras",
+    );
+  });
+
   const entidades = [
     {
       valor: "2342855",
@@ -224,7 +241,7 @@ describe("formato del CSV", () => {
     });
     expect(leerFormatoCsv(new URLSearchParams("por=otra-cosa"))).toEqual({
       ok: false,
-      error: "por debe ser proceso, adjudicacion o grupo",
+      error: "El formato de CSV “otra-cosa” no existe",
     });
     expect(
       leerFormatoCsv(new URLSearchParams("por=proceso&por=proceso")).ok,

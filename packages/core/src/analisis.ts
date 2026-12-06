@@ -99,10 +99,12 @@ export const CLAVES_FILTRO = [
 ] as const;
 export type ClaveFiltro = (typeof CLAVES_FILTRO)[number];
 
+// Los errores se muestran a quien abrió el enlace (y a la API): en palabras de
+// la página, sin nombres de parámetros.
 const texto = (campo: string, max: number) =>
   z
     .string()
-    .max(max, `${campo} admite hasta ${max} caracteres`)
+    .max(max, `${mayuscula(campo)} admite hasta ${max} caracteres`)
     // Postgres no acepta el carácter nulo en texto.
     .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
     .nullable();
@@ -118,36 +120,56 @@ const mes = (campo: string) =>
     .string()
     .regex(
       /^\d{4}-(0[1-9]|1[0-2])$/,
-      `${campo} debe ser un mes en formato AAAA-MM`,
+      `${mayuscula(campo)} va como año y mes, por ejemplo 2026-11`,
     )
     .nullable();
 
-const PAGINA_INVALIDA = `pagina debe ser un entero entre 1 y ${MAX_PAGINA}`;
+const PAGINA_INVALIDA = `La página va de la 1 a la ${MAX_PAGINA}`;
+
+const NOMBRES_FILTRO: Record<string, string> = {
+  q: "la pregunta",
+  entidad: "la entidad",
+  unidad: "la unidad",
+  modalidad: "la modalidad",
+  rubro: "el rubro",
+  departamento: "el departamento",
+  proveedor: "el proveedor",
+  codigo_igss: "el código IGSS",
+  desde: "el mes desde",
+  hasta: "el mes hasta",
+  dias: "el tramo de días",
+  pestana: "la pestaña",
+  pagina: "la página",
+  ventana: "la ventana de compras cercanas",
+};
+
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toLocaleUpperCase("es") + texto.slice(1);
+}
 
 const esquema = z
   .object({
-    q: texto("La pregunta", 200),
+    q: texto("la pregunta", 200),
     entidad: clave("la entidad", "va su NIT"),
     unidad: clave("la unidad", "va su código GCUC, como 52-2"),
-    modalidad: texto("modalidad", 200),
-    rubro: texto("rubro", 80),
-    departamento: texto("departamento", 60),
+    modalidad: texto("la modalidad", 200),
+    rubro: texto("el rubro", 80),
+    departamento: texto("el departamento", 60),
     proveedor: clave("el proveedor", "va su identificador, como GT-NIT-123"),
     codigo_igss: z
       .string()
       .regex(/^\d{1,7}$/, "El código IGSS va en números, como 10403")
       .nullable(),
-    desde: mes("desde"),
-    hasta: mes("hasta"),
+    desde: mes("el mes desde"),
+    hasta: mes("el mes hasta"),
     dias: z
       .enum(TRAMOS.map((t) => t.clave) as [string, ...string[]], {
         errorMap: () => ({ message: "Revisa el tramo de días" }),
       })
       .nullable(),
     pestana: z.enum(PESTANAS, {
-      errorMap: () => ({
-        message:
-          "pestana debe ser procesos, unidad, proveedor, producto o cercanas",
+      errorMap: (_, ctx) => ({
+        message: `La pestaña “${String(ctx.data)}” no existe`,
       }),
     }),
     // Solo dígitos: Number() aceptaría 1e1 y 0x10.
@@ -159,7 +181,8 @@ const esquema = z
     ventana: z
       .enum(["0", "7"], {
         errorMap: () => ({
-          message: "ventana debe ser 0 (mismo día) o 7 (hasta 7 días)",
+          message:
+            "Las compras cercanas se ven del mismo día o de hasta 7 días",
         }),
       })
       .transform((v) => Number(v) as Ventana),
@@ -173,7 +196,7 @@ const esquema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["desde"],
-        message: "El mes desde no puede ser posterior a hasta",
+        message: "El mes desde no puede ser posterior al mes hasta",
       });
     }
   });
@@ -186,7 +209,10 @@ export function leerAnalisis(search: URLSearchParams): ResultadoAnalisis {
   const todas = [...CLAVES_FILTRO, "dias", "pestana", "pagina", "ventana"];
   for (const nombre of todas) {
     if (search.getAll(nombre).length > 1) {
-      return { ok: false, error: `El parámetro ${nombre} va una sola vez` };
+      return {
+        ok: false,
+        error: `El enlace trae dos veces ${NOMBRES_FILTRO[nombre] ?? nombre}`,
+      };
     }
   }
   const uno = (nombre: string) => search.get(nombre)?.trim() || null;
@@ -492,6 +518,16 @@ export function palabrasDe(q: string): string[] {
 }
 
 /**
+ * Las palabras que vale la pena probar solas: sin las de menos de 3 letras
+ * (de, el, en, 2) ni las que son solo números (años, cantidades).
+ */
+export function palabrasParaProbar(q: string): string[] {
+  return palabrasDe(q).filter(
+    (p) => [...p].length >= 3 && !/^\p{N}+$/u.test(p),
+  );
+}
+
+/**
  * Procesos de cada palabra sola ($1, un arreglo) con los demás filtros ($2 a
  * $10), por el índice de búsqueda. Solo las MAX_PALABRAS primeras que Postgres
  * puede buscar; la de más procesos primero.
@@ -517,8 +553,8 @@ export async function palabrasConResultados(
   db: Pool,
   filtros: FiltrosAnalisis,
 ): Promise<{ palabra: string; n: number }[]> {
-  const palabras = palabrasDe(filtros.q ?? "");
-  if (palabras.length < 2) {
+  const palabras = palabrasParaProbar(filtros.q ?? "");
+  if (palabras.length === 0) {
     return [];
   }
   const { rows } = await db.query<{ palabra: string; n: number }>(
@@ -991,8 +1027,8 @@ export const FORMATOS_CSV = ["proceso", "adjudicacion", "grupo"] as const;
 export type FormatoCsv = (typeof FORMATOS_CSV)[number];
 
 const esquemaFormato = z.enum(FORMATOS_CSV, {
-  errorMap: () => ({
-    message: "por debe ser proceso, adjudicacion o grupo",
+  errorMap: (_, ctx) => ({
+    message: `El formato de CSV “${String(ctx.data)}” no existe`,
   }),
 });
 
@@ -1000,14 +1036,17 @@ export function leerFormatoCsv(
   search: URLSearchParams,
 ): { ok: true; por: FormatoCsv } | { ok: false; error: string } {
   if (search.getAll("por").length > 1) {
-    return { ok: false, error: "El parámetro por va una sola vez" };
+    return { ok: false, error: "El enlace trae dos veces el formato del CSV" };
   }
   const parsed = esquemaFormato.safeParse(
     search.get("por")?.trim() || "proceso",
   );
   return parsed.success
     ? { ok: true, por: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa por" };
+    : {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Revisa el formato del CSV",
+      };
 }
 
 /** NIT tal como lo escribe la SAT: «GT-NIT-620015K» → «620015K». */
@@ -1408,10 +1447,12 @@ export function encabezadoCsv(
   columnas: readonly string[],
   meta: MetaCsv,
   nota = "",
+  /** Qué cuenta el tope: «compras» en el CSV por grupo. */
+  unidad: "procesos" | "compras" = "procesos",
 ): string {
   const cortado =
     meta.total > meta.procesos
-      ? ` Se incluyen los primeros ${meta.procesos.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} procesos: agrega filtros para bajar el resto.`
+      ? ` Se incluyen ${unidad === "compras" ? "las primeras" : "los primeros"} ${meta.procesos.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} ${unidad}: agrega filtros para bajar el resto.`
       : "";
   return `﻿${lineasCsv([
     [

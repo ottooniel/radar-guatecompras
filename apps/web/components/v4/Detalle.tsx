@@ -253,6 +253,8 @@ const CERRADAS: Record<string, string> = {
   Desierto: "Desierta",
   Prescindido: "Prescindida",
   Evaluación: "En evaluación",
+  Cancelado: "Cancelada",
+  Finalizado: "Finalizada",
 };
 
 /**
@@ -266,7 +268,10 @@ function textoEstado(estado: string | null): string {
   if (estado === "Vigente") {
     return estado;
   }
-  return `${CERRADAS[estado] ?? estado} · ya no recibe ofertas`;
+  // Un estado nuevo también va en femenino: «Suspendido» → «Suspendida».
+  const texto =
+    CERRADAS[estado] ?? estado.replace(/^(\p{L}+[ai]d)o(?!\p{L})/u, "$1a");
+  return `${texto} · ya no recibe ofertas`;
 }
 
 function Cierre({

@@ -44,10 +44,7 @@ export async function GET(request: Request): Promise<Response> {
     return jsonError(400, grupo.error);
   }
   if (grupo.grupo !== null && formato.por !== "grupo") {
-    return jsonError(
-      400,
-      "El parámetro grupo va solo con por=grupo (el CSV de compras cercanas)",
-    );
+    return jsonError(400, "El grupo solo va en el CSV de compras cercanas");
   }
   // El tramo de días sí cambia qué procesos entran.
   const descripcion = CLAVES_FILTRO.flatMap((c) => {
