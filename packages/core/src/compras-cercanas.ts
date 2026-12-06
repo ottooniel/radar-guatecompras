@@ -323,7 +323,7 @@ export async function gruposDeNog(
  */
 export function gruposParaFicha(grupos: GrupoCercano[]): GrupoCercano[] {
   const porProveedor = new Map<string, GrupoCercano>();
-  for (const g of [...grupos].sort((a, b) => a.ventana - b.ventana)) {
+  for (const g of grupos.toSorted((a, b) => a.ventana - b.ventana)) {
     if (!porProveedor.has(g.proveedor.id)) {
       porProveedor.set(g.proveedor.id, g);
     }

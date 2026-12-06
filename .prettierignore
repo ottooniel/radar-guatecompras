@@ -11,3 +11,4 @@ packages/etl/migrations/0001_inicial.sql
 **/next-env.d.ts
 apps/web/app/tokens.css
 docs/diseno-v4
+skills-lock.json

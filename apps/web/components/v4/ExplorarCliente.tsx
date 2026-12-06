@@ -48,6 +48,11 @@ export function Pregunta({
         onKeyDown={(evento) => {
           if (evento.key === "Enter" && !evento.shiftKey) {
             evento.preventDefault();
+            // Con IME (japonés, chino, coreano) Enter confirma la composición:
+            // no se envía. keyCode 229 cubre el orden de eventos de Safari.
+            if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
+              return;
+            }
             formulario.current?.requestSubmit();
           }
         }}
