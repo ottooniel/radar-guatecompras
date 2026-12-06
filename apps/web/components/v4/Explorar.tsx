@@ -122,7 +122,7 @@ export function notasCsv(total: number): string[] {
   return [
     ...(total > MAX_FILAS_CSV
       ? [
-          `Trae los primeros ${numero(MAX_FILAS_CSV)} de ${numero(total)}. Agrega filtros para bajar el resto.`,
+          `Trae los primeros ${numero(MAX_FILAS_CSV)} procesos de ${numero(total)}. Agrega filtros para bajar el resto.`,
         ]
       : []),
     mb < 1
@@ -569,8 +569,8 @@ export function Explorar({
         <p>
           Los dos CSV (una fila por proceso o una por proveedor adjudicado)
           incluyen todos los procesos adjudicados que cumplen los filtros,
-          tengan o no cierre de ofertas deducido. {ACLARACION_PAGO}{" "}
-          {ACLARACION_PDF}
+          tengan o no cierre de ofertas deducido, hasta {numero(MAX_FILAS_CSV)}{" "}
+          procesos por archivo. {ACLARACION_PAGO} {ACLARACION_PDF}
         </p>
         <p>
           «Compras cercanas» agrupa compras directas con oferta electrónica

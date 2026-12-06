@@ -15,6 +15,8 @@ import {
   opcionesAnalisis,
   palabrasConResultados,
   palabrasDe,
+  palabrasParaProbar,
+  encabezadoCsv,
   procesosAnalisis,
   resumenAnalisis,
   SQL_PALABRAS,
@@ -172,6 +174,27 @@ describe("sin resultados", () => {
     ]);
   });
 
+  it("solo se prueban solas las de 3 letras o más que no son solo números", () => {
+    expect(
+      palabrasParaProbar("¿Cuánto tarda el IGSS en 2026 adjudicar 10 sillas?"),
+    ).toEqual(["Cuánto", "tarda", "IGSS", "adjudicar", "sillas"]);
+  });
+
+  it("el aviso de corte dice qué cuenta: procesos o compras", () => {
+    const meta = {
+      corte: "24 nov 2026",
+      filtros: "ninguno",
+      total: 9,
+      procesos: 2,
+    };
+    expect(encabezadoCsv(["a"], meta)).toContain(
+      "Se incluyen los primeros 2 de 9 procesos",
+    );
+    expect(encabezadoCsv(["a"], meta, "", "compras")).toContain(
+      "Se incluyen las primeras 2 de 9 compras",
+    );
+  });
+
   const entidades = [
     {
       valor: "2342855",
@@ -218,7 +241,7 @@ describe("formato del CSV", () => {
     });
     expect(leerFormatoCsv(new URLSearchParams("por=otra-cosa"))).toEqual({
       ok: false,
-      error: "por debe ser proceso, adjudicacion o grupo",
+      error: "El formato de CSV “otra-cosa” no existe",
     });
     expect(
       leerFormatoCsv(new URLSearchParams("por=proceso&por=proceso")).ok,

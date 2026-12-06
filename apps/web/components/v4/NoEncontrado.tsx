@@ -12,7 +12,7 @@ const CON_NOG = /^\/(oportunidades|analisis\/proceso)\/([1-9]\d{0,17})\/?$/;
  * buscarlo en Guatecompras; si no, la página no existe. Cliente: not-found
  * no recibe los parámetros de la ruta.
  */
-export function NoEncontrado() {
+export function NoEncontrado({ meses }: { meses: number | null }) {
   const coincidencia = CON_NOG.exec(usePathname());
   if (coincidencia === null) {
     return (
@@ -32,7 +32,7 @@ export function NoEncontrado() {
     <div className="estado">
       <h1 className="t-page">El NOG {nog} no está en Radar</h1>
       <p className="mut">
-        Radar guarda los últimos 5 meses y carga una vez al día.
+        Radar guarda {guarda(meses)} y carga una vez al día.
       </p>
       <p>
         <a
@@ -56,4 +56,13 @@ export function NoEncontrado() {
       </p>
     </div>
   );
+}
+
+/** Con `null` (la base no responde) o 0, sin número. */
+export function guarda(meses: number | null): string {
+  return meses === null || meses === 0
+    ? "los últimos meses"
+    : meses === 1
+      ? "el último mes"
+      : `los últimos ${meses} meses`;
 }

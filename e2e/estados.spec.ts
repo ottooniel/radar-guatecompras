@@ -164,7 +164,8 @@ for (const [nombre, ruta, volver] of [
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Radar guarda los últimos 5 meses y carga una vez al día.",
+        // El fixture tiene un solo mes cargado.
+        "Radar guarda el último mes y carga una vez al día.",
       ),
     ).toBeVisible();
     await expect(

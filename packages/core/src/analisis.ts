@@ -518,6 +518,16 @@ export function palabrasDe(q: string): string[] {
 }
 
 /**
+ * Las palabras que vale la pena probar solas: sin las de menos de 3 letras
+ * (de, el, en, 2) ni las que son solo números (años, cantidades).
+ */
+export function palabrasParaProbar(q: string): string[] {
+  return palabrasDe(q).filter(
+    (p) => [...p].length >= 3 && !/^\p{N}+$/u.test(p),
+  );
+}
+
+/**
  * Procesos de cada palabra sola ($1, un arreglo) con los demás filtros ($2 a
  * $10), por el índice de búsqueda. Solo las MAX_PALABRAS primeras que Postgres
  * puede buscar; la de más procesos primero.
@@ -543,8 +553,8 @@ export async function palabrasConResultados(
   db: Pool,
   filtros: FiltrosAnalisis,
 ): Promise<{ palabra: string; n: number }[]> {
-  const palabras = palabrasDe(filtros.q ?? "");
-  if (palabras.length < 2) {
+  const palabras = palabrasParaProbar(filtros.q ?? "");
+  if (palabras.length === 0) {
     return [];
   }
   const { rows } = await db.query<{ palabra: string; n: number }>(
@@ -1017,8 +1027,8 @@ export const FORMATOS_CSV = ["proceso", "adjudicacion", "grupo"] as const;
 export type FormatoCsv = (typeof FORMATOS_CSV)[number];
 
 const esquemaFormato = z.enum(FORMATOS_CSV, {
-  errorMap: () => ({
-    message: "por debe ser proceso, adjudicacion o grupo",
+  errorMap: (_, ctx) => ({
+    message: `El formato de CSV “${String(ctx.data)}” no existe`,
   }),
 });
 
@@ -1026,14 +1036,17 @@ export function leerFormatoCsv(
   search: URLSearchParams,
 ): { ok: true; por: FormatoCsv } | { ok: false; error: string } {
   if (search.getAll("por").length > 1) {
-    return { ok: false, error: "El parámetro por va una sola vez" };
+    return { ok: false, error: "El enlace trae dos veces el formato del CSV" };
   }
   const parsed = esquemaFormato.safeParse(
     search.get("por")?.trim() || "proceso",
   );
   return parsed.success
     ? { ok: true, por: parsed.data }
-    : { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa por" };
+    : {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Revisa el formato del CSV",
+      };
 }
 
 /** NIT tal como lo escribe la SAT: «GT-NIT-620015K» → «620015K». */
@@ -1434,10 +1447,12 @@ export function encabezadoCsv(
   columnas: readonly string[],
   meta: MetaCsv,
   nota = "",
+  /** Qué cuenta el tope: «compras» en el CSV por grupo. */
+  unidad: "procesos" | "compras" = "procesos",
 ): string {
   const cortado =
     meta.total > meta.procesos
-      ? ` Se incluyen los primeros ${meta.procesos.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} procesos: agrega filtros para bajar el resto.`
+      ? ` Se incluyen ${unidad === "compras" ? "las primeras" : "los primeros"} ${meta.procesos.toLocaleString("en-US")} de ${meta.total.toLocaleString("en-US")} ${unidad}: agrega filtros para bajar el resto.`
       : "";
   return `﻿${lineasCsv([
     [
