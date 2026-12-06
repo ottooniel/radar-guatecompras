@@ -71,7 +71,7 @@ function indicadorCompraDirecta(
 }
 
 function indicadorUmbral(montos: readonly string[]): Indicador {
-  const ordenados = [...montos].sort((a, b) => compararCentavos(a, b));
+  const ordenados = montos.toSorted((a, b) => compararCentavos(a, b));
   const textos = ordenados.map((monto) => formatoMonto(monto) ?? monto);
   let texto: string;
   if (textos.length === 0) {

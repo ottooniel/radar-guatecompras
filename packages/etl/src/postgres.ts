@@ -15,6 +15,7 @@ export async function conectar(databaseUrl: string): Promise<Client> {
     const detalle = error instanceof Error ? error.message : String(error);
     throw new Error(
       `No se pudo conectar a Postgres. Revisa DATABASE_URL y que el servicio esté arriba. ${detalle}`,
+      { cause: error },
     );
   }
   return client;
