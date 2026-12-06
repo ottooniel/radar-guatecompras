@@ -12,6 +12,7 @@ import {
   obtenerFicha,
 } from "@radar-guatecompras/core/consultas";
 import { cerrarPool, obtenerPool } from "./db";
+import { CACHE_PUBLICO } from "./http";
 import type { BusquedaValida } from "@radar-guatecompras/core/parametros";
 
 if (process.env.CI === "true" && (process.env.DATABASE_URL ?? "") === "") {
@@ -187,12 +188,14 @@ describe.skipIf(databaseUrl === undefined)(
     it("la API valida limit, pagina y devuelve el NOG", async () => {
       const alto = await buscarApi(peticion("/api/search?limit=500"));
       expect(alto.status).toBe(400);
+      expect(alto.headers.get("cache-control")).toBe("no-store");
       expect(await alto.json()).toEqual({
         error: "limit debe ser un entero entre 1 y 50",
       });
 
       const diesel = await buscarApi(peticion("/api/search?q=diesel&limit=5"));
       expect(diesel.status).toBe(200);
+      expect(diesel.headers.get("cache-control")).toBe(CACHE_PUBLICO);
       const cuerpo = (await diesel.json()) as {
         total: number;
         limit: number;
@@ -212,16 +215,19 @@ describe.skipIf(databaseUrl === undefined)(
         params: Promise.resolve({ nog: "abc" }),
       });
       expect(mala.status).toBe(400);
+      expect(mala.headers.get("cache-control")).toBe("no-store");
 
       const ausente = await fichaApi(peticion("/api/tenders/900000099"), {
         params: Promise.resolve({ nog: "900000099" }),
       });
       expect(ausente.status).toBe(404);
+      expect(ausente.headers.get("cache-control")).toBe("no-store");
 
       const ok = await fichaApi(peticion("/api/tenders/900000001"), {
         params: Promise.resolve({ nog: "900000001" }),
       });
       expect(ok.status).toBe(200);
+      expect(ok.headers.get("cache-control")).toBe(CACHE_PUBLICO);
       const detalle = (await ok.json()) as {
         nog: string;
         cierre_ofertas: string | null;

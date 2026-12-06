@@ -5,6 +5,7 @@ import {
 import { COLUMNAS_CSV_GRUPO } from "@radar-guatecompras/core/compras-cercanas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cerrarPool } from "@/lib/db";
+import { CACHE_PUBLICO } from "@/lib/http";
 import { crearBaseConFixture } from "../../../../../../test/base-fixture";
 import { GET } from "./route";
 
@@ -93,6 +94,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
       "?codigo_igss=10578&pestana=unidad",
     );
     expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get("cache-control")).toBe(CACHE_PUBLICO);
     expect(respuesta.headers.get("content-type")).toBe(
       "text/csv; charset=utf-8",
     );
@@ -133,6 +135,7 @@ describe.skipIf(databaseUrl === undefined)("GET /analisis/csv", () => {
   it("filtro inválido: 400 con el error", async () => {
     const { respuesta } = await pedir("?codigo_igss=abc");
     expect(respuesta.status).toBe(400);
+    expect(respuesta.headers.get("cache-control")).toBe("no-store");
   });
 
   it("?por=otra-cosa: 400 con un mensaje legible", async () => {

@@ -1,6 +1,6 @@
 import { fichaAJson, obtenerFicha } from "@radar-guatecompras/core/consultas";
 import { obtenerPool } from "@/lib/db";
-import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
+import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 import { leerNog } from "@radar-guatecompras/core/parametros";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function GET(
         "No existe un proceso con ese NOG en los meses cargados",
       );
     }
-    return jsonOk(fichaAJson(ficha));
+    return jsonCacheable(fichaAJson(ficha));
   } catch (error) {
     registrarFallo("GET /api/tenders/[nog]", error);
     return jsonError(500, "No se pudo consultar la base");

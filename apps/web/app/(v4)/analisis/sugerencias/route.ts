@@ -1,7 +1,7 @@
 import { opcionesAnalisis, sugerir } from "@radar-guatecompras/core/analisis";
 import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import { obtenerPool } from "@/lib/db";
-import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
+import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<Response> {
     const opciones = await opcionesAnalisis(obtenerPool());
     const lista = opciones[LISTAS[campo as keyof typeof LISTAS]];
     const nombre = campo === "proveedor" ? aProveedor : aTitulo;
-    return jsonOk(
+    return jsonCacheable(
       sugerir(lista, q).map((o) => ({
         valor: o.valor,
         nombre: nombre(o.nombre) || o.valor,

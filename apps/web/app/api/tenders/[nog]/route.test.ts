@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cerrarPool } from "@/lib/db";
+import { CACHE_PUBLICO } from "@/lib/http";
 import { crearBaseConFixture } from "../../../../../../test/base-fixture";
 import { GET } from "./route";
 
@@ -33,6 +34,7 @@ describe.skipIf(databaseUrl === undefined)("GET /api/tenders/[nog]", () => {
       { params: Promise.resolve({ nog }) },
     );
     expect(respuesta.status).toBe(200);
+    expect(respuesta.headers.get("cache-control")).toBe(CACHE_PUBLICO);
     const cuerpo = (await respuesta.json()) as Record<string, unknown>;
     expect(cuerpo.cierre_estado).toBe(estado);
     if (estado === "deducido") {
@@ -42,5 +44,16 @@ describe.skipIf(databaseUrl === undefined)("GET /api/tenders/[nog]", () => {
     }
     expect(cuerpo).not.toHaveProperty("fecha_cierre");
     expect(cuerpo).not.toHaveProperty("fecha_cierre_publicada");
+  });
+
+  it("un NOG que no es entero responde 400 sin caché", async () => {
+    const respuesta = await GET(
+      new Request("http://localhost/api/tenders/abc"),
+      {
+        params: Promise.resolve({ nog: "abc" }),
+      },
+    );
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.headers.get("cache-control")).toBe("no-store");
   });
 });

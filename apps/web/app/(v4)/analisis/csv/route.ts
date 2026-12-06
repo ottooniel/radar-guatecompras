@@ -13,7 +13,7 @@ import {
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
 import { obtenerPool } from "@/lib/db";
-import { jsonError, registrarFallo } from "@/lib/http";
+import { CACHE_PUBLICO, jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -120,7 +120,7 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="${nombre}-${dia}.csv"`,
-        "cache-control": "no-store",
+        "cache-control": CACHE_PUBLICO,
       },
     });
   } catch (error) {
