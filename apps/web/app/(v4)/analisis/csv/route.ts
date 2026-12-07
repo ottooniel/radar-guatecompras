@@ -13,7 +13,7 @@ import {
 import { leerActualizacion } from "@radar-guatecompras/core/consultas";
 import { formatoFecha } from "@radar-guatecompras/core/formato";
 import { obtenerPool } from "@/lib/db";
-import { CACHE_PUBLICO, jsonError, registrarFallo } from "@/lib/http";
+import { jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -120,7 +120,9 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="${nombre}-${dia}.csv"`,
-        "cache-control": CACHE_PUBLICO,
+        // no-store: si un lote falla, el cuerpo se corta y la cabecera ya
+        // salió. Un CSV cortado en el CDN es peor que no cachearlo.
+        "cache-control": "no-store",
       },
     });
   } catch (error) {

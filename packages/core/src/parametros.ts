@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recortar } from "./formato";
 import { DEPARTAMENTOS } from "./lugares";
 
 export const TAMANO_PAGINA = 20;
@@ -33,13 +34,21 @@ export interface BusquedaValida {
 export type ResultadoParametros =
   { ok: true; busqueda: BusquedaValida } | { ok: false; error: string };
 
+// Postgres no acepta el carácter nulo en texto: mismo mensaje que la bandeja.
+const libre = (max: number, campo: string) =>
+  z
+    .string()
+    .max(max)
+    .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
+    .optional();
+
 const esquema = z
   .object({
-    q: z.string().max(200).optional(),
-    departamento: z.string().max(120).optional(),
-    estado: z.string().max(160).optional(),
-    modalidad: z.string().max(200).optional(),
-    categoria: z.string().max(80).optional(),
+    q: libre(200, "la búsqueda"),
+    departamento: libre(120, "el departamento"),
+    estado: libre(160, "el estado"),
+    modalidad: libre(200, "la modalidad"),
+    categoria: libre(80, "la categoría"),
     desde: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -153,7 +162,11 @@ function tomarParametros(
 function mensajesZod(error: z.ZodError): string {
   const mensajes = error.issues.map((issue) => {
     const campo = issue.path[0];
-    if (issue.code === "custom" && issue.message.startsWith("La fecha desde")) {
+    if (
+      issue.code === "custom" &&
+      (issue.message.startsWith("La fecha desde") ||
+        issue.message.startsWith("Revisa "))
+    ) {
       return issue.message;
     }
     switch (campo) {
@@ -255,22 +268,24 @@ const NOMBRES_BANDEJA: Record<string, string> = {
 const esquemaBandeja = z.object({
   q: palabrasDe("la búsqueda"),
   excluir: palabrasDe("lo que excluyes"),
-  departamentos: z.array(
-    z.string().transform((valor, ctx) => {
-      const oficial = DEPARTAMENTOS.find((d) => plano(d) === plano(valor));
-      if (oficial === undefined) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `El departamento “${valor}” no es uno de los 22`,
-        });
-        return z.NEVER;
-      }
-      return oficial;
-    }),
-  ),
+  departamentos: z
+    .array(
+      z.string().transform((valor, ctx) => {
+        const oficial = DEPARTAMENTOS.find((d) => plano(d) === plano(valor));
+        if (oficial === undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `El departamento “${recortar(valor)}” no es uno de los 22`,
+          });
+          return z.NEVER;
+        }
+        return oficial;
+      }),
+    )
+    .max(22, "Se pueden elegir hasta 22 departamentos"),
   vista: z.enum(VISTAS_BANDEJA, {
     errorMap: (_, ctx) => ({
-      message: `La pestaña “${String(ctx.data)}” no existe`,
+      message: `La pestaña “${recortar(String(ctx.data))}” no existe`,
     }),
   }),
   nogs: z

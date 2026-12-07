@@ -8,6 +8,7 @@ import { cache } from "react";
 import { Detalle } from "@/components/v4/Detalle";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
+import { urlCanonica } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./detalle.css";
 
@@ -70,17 +71,7 @@ function volverA(search: URLSearchParams): { href: string; texto: string } {
   };
 }
 
-/** Con los encabezados de la petición: sin variables de entorno. */
+/** Un Host raro no entra al mensaje: queda la ruta sola. */
 async function urlAbsoluta(ruta: string): Promise<string> {
-  const encabezados = await headers();
-  const host =
-    encabezados.get("x-forwarded-host") ?? encabezados.get("host") ?? "";
-  const protocolo =
-    encabezados.get("x-forwarded-proto")?.split(",")[0]?.trim() ??
-    (/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https");
-  // Un Host raro no entra al mensaje: queda la ruta sola.
-  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host) || !/^https?$/.test(protocolo)) {
-    return ruta;
-  }
-  return `${protocolo}://${host}${ruta}`;
+  return urlCanonica(ruta, await headers()) ?? ruta;
 }

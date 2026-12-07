@@ -1,17 +1,16 @@
-import { formatoFecha } from "@radar-guatecompras/core/formato";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EJEMPLO_BUSQUEDA } from "@/components/v4/Explorar";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerAhora } from "@/lib/ahora";
-import { cargaAtrasada, textoActualizado, textoMeses } from "@/lib/fechas";
+import { cargaAtrasada, textoMeses } from "@/lib/fechas";
 import { leerCifrasInicio } from "@/lib/inicio";
 import "../tokens.css";
 import "../v4.css";
 import "./inicio.css";
 
 const DESCRIPCION =
-  "Compras abiertas del Estado de Guatemala para ofertar a tiempo, y cifras de adjudicación con su NOG. Datos abiertos de Guatecompras, actualizados cada mañana.";
+  "Compras abiertas del Estado de Guatemala para ofertar a tiempo, y cifras de adjudicación con su número de Guatecompras. Datos abiertos de Guatecompras, actualizados cada mañana.";
 
 export const metadata: Metadata = {
   title: { absolute: "Radar Guatecompras: las compras públicas de Guatemala" },
@@ -39,8 +38,8 @@ export default async function PaginaInicio() {
         <Circuito />
         <h1>Las compras públicas de Guatemala, a tiempo y en claro</h1>
         <p>
-          Datos abiertos de Guatecompras, actualizados cada mañana.{" "}
-          {textoActualizado(actualizacion, ahora)} ¿Qué vienes a hacer?
+          Datos abiertos de Guatecompras, actualizados cada mañana. ¿Qué vienes
+          a hacer?
         </p>
       </section>
 
@@ -70,7 +69,9 @@ export default async function PaginaInicio() {
             Analizo compras
           </p>
           {/* V4: vuelve «Pregunta en español». */}
-          <h2 id="h-an">Busca por palabras y obtén cifras con su NOG</h2>
+          <h2 id="h-an">
+            Busca por palabras y obtén cifras con su número de Guatecompras
+          </h2>
           <p className="d">
             Tiempos de adjudicación, número de ofertas y rangos de montos, por
             entidad, unidad, producto o proveedor.
@@ -103,13 +104,10 @@ export default async function PaginaInicio() {
           Acerca de los datos
         </h2>
         <p>
+          {/* La fecha de los datos va una sola vez: al pie (MarcoV4). */}
           Radar usa los datos abiertos OCDS de Guatecompras y los carga cada
-          mañana
-          {actualizacion === null
-            ? "."
-            : `; la última carga terminó el ${formatoFecha(actualizacion)}`}{" "}
-          Guarda los últimos 5 meses; para fechas anteriores, descarga los
-          archivos del OCDS de Guatecompras.
+          mañana. Guarda los últimos 5 meses; para fechas anteriores, descarga
+          los archivos del OCDS de Guatecompras.
         </p>
         <p>
           El rubro se deduce de la descripción de cada compra; no es la

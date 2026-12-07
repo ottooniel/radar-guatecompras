@@ -1,4 +1,8 @@
-/** 15 minutos en el CDN y una hora sirviendo la respuesta vieja mientras revalida. */
+/**
+ * 15 minutos en el CDN y una hora sirviendo la respuesta vieja mientras
+ * revalida. Solo para respuestas completas: el CSV va por partes y no se
+ * cachea (si un lote falla, el cuerpo queda cortado con la cabecera ya enviada).
+ */
 export const CACHE_PUBLICO =
   "public, s-maxage=900, stale-while-revalidate=3600";
 

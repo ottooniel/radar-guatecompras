@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { urlCanonica } from "@/lib/env";
 import { redireccionV3 } from "@/lib/redirecciones";
 
 /**
@@ -12,14 +13,19 @@ export function proxy(request: NextRequest): NextResponse {
   const nog = nogBuscado(pathname, searchParams);
   if (nog !== null) {
     return NextResponse.redirect(
-      new URL(`/oportunidades/${nog}`, request.url),
+      absoluta(`/oportunidades/${nog}`, request.url),
       307,
     );
   }
   const destino = redireccionV3(pathname, searchParams);
   return destino === null
     ? NextResponse.next()
-    : NextResponse.redirect(new URL(destino, request.url), 308);
+    : NextResponse.redirect(absoluta(destino, request.url), 308);
+}
+
+/** En producción, con SITIO_URL y no con el Host de la petición. */
+function absoluta(ruta: string, peticion: string): string {
+  return urlCanonica(ruta, peticion) ?? new URL(ruta, peticion).toString();
 }
 
 /** `q` es solo un NOG (7 a 9 dígitos) en /oportunidades. */

@@ -5,6 +5,10 @@ for (const [viejo, nuevo] of [
   ["/proceso/29921414", "/analisis/proceso/29921414"],
   [
     "/?q=cloro&departamento=Guatemala&estado=Vigente&pagina=2",
+    "/oportunidades?q=cloro&departamento=Guatemala",
+  ],
+  [
+    "/?q=cloro&departamento=Guatemala&estado=Adjudicado&pagina=2",
     "/analisis?q=cloro&departamento=Guatemala",
   ],
 ] as const) {

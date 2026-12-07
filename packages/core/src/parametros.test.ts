@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { leerAnalisis } from "./analisis";
+import { recortar } from "./formato";
 import { leerBandeja, leerBusqueda, leerNog } from "./parametros";
 
 it("la página fija 20 resultados e ignora limit", () => {
@@ -133,4 +135,52 @@ it.each([
     ok: false,
     error,
   });
+});
+
+it("la API rechaza el carácter nulo en los campos de texto libre", () => {
+  const casos: [string, string][] = [
+    ["q", "Revisa la búsqueda"],
+    ["departamento", "Revisa el departamento"],
+    ["estado", "Revisa el estado"],
+    ["modalidad", "Revisa la modalidad"],
+    ["categoria", "Revisa la categoría"],
+  ];
+  for (const [campo, error] of casos) {
+    const search = new URLSearchParams();
+    search.set(campo, "cloro\0");
+    expect(leerBusqueda(search, "api")).toEqual({ ok: false, error });
+  }
+  expect(leerBandeja(new URLSearchParams({ q: "cloro\0" }))).toEqual({
+    ok: false,
+    error: "Revisa la búsqueda",
+  });
+});
+
+it("bandeja: hasta 22 departamentos", () => {
+  const search = new URLSearchParams();
+  for (let i = 0; i < 23; i += 1) {
+    search.append("departamento", "Guatemala");
+  }
+  expect(leerBandeja(search)).toEqual({
+    ok: false,
+    error: "Se pueden elegir hasta 22 departamentos",
+  });
+});
+
+it("los mensajes que repiten la URL cortan el valor a 40 caracteres", () => {
+  const largo = "x".repeat(300);
+  const cortado = `${"x".repeat(40)}…`;
+  expect(leerBandeja(new URLSearchParams({ departamento: largo }))).toEqual({
+    ok: false,
+    error: `El departamento “${cortado}” no es uno de los 22`,
+  });
+  expect(leerBandeja(new URLSearchParams({ vista: largo }))).toEqual({
+    ok: false,
+    error: `La pestaña “${cortado}” no existe`,
+  });
+  expect(leerAnalisis(new URLSearchParams({ pestana: largo }))).toEqual({
+    ok: false,
+    error: `La pestaña “${cortado}” no existe`,
+  });
+  expect(recortar("corto")).toBe("corto");
 });

@@ -1,3 +1,9 @@
+/** Un valor de la URL repetido en un mensaje: a lo más 40 caracteres y «…». */
+export function recortar(valor: string, max = 40): string {
+  const letras = Array.from(valor);
+  return letras.length > max ? `${letras.slice(0, max).join("")}…` : valor;
+}
+
 /** Desde aquí un monto queda «cerca» del límite de compra directa. */
 export const UMBRAL_MIN_GTQ = 85_000;
 const UMBRAL_MIN_CENTAVOS = BigInt(UMBRAL_MIN_GTQ) * 100n;

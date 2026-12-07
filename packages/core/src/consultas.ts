@@ -1,5 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { armarIndicadores, type ProporcionComprador } from "./indicadores";
+import { recortar } from "./formato";
 import { esModalidadAbierta } from "./modalidades";
 import type { BusquedaValida } from "./parametros";
 
@@ -317,7 +318,7 @@ async function consultarOpciones(db: Pool): Promise<OpcionesFiltro> {
 }
 
 export function mensajePalabrasVacias(q: string): string {
-  return `“${q}” son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo “escritorios”.`;
+  return `“${recortar(q)}” son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo “escritorios”.`;
 }
 
 /**

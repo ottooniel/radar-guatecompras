@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { textoPublicada } from "@/lib/fechas";
 import { Guardar } from "./Guardar";
+import { Pendiente } from "./Pendiente";
 
 /** Una compra de la bandeja (O1). `w-only` y `n-only`: ancha y celular. */
 export function FilaCompra({
@@ -37,8 +38,11 @@ export function FilaCompra({
   // Espacios duros como en el diseño: el separador no queda al inicio de línea.
   const meta = (texto: string) =>
     [texto, productos, `NOG\u00a0${compra.nog}`].join("\u00a0· ");
+  // El detalle consulta si el NOG existe antes del esqueleto: sin esto, en
+  // arranque en frío el clic no mostraba nada.
+  const zona = `compra-${compra.nog}`;
   return (
-    <li className="it">
+    <li className="it" id={zona}>
       <div className="it-main">
         <div className="it-top">
           <p className="it-when num">
@@ -53,6 +57,7 @@ export function FilaCompra({
             prefetch={false}
           >
             {titulo}
+            <Pendiente zona={zona} />
           </Link>
         </h3>
         <p className="it-q">{quien(compra)}</p>

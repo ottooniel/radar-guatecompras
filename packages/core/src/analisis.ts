@@ -2,6 +2,7 @@ import { VENTANAS } from "./modalidades";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { MINIMO_PARA_MEDIANA } from "./estimacion";
+import { recortar } from "./formato";
 import { limpiarTitulo } from "./titulo";
 
 /**
@@ -169,7 +170,7 @@ const esquema = z
       .nullable(),
     pestana: z.enum(PESTANAS, {
       errorMap: (_, ctx) => ({
-        message: `La pestaña “${String(ctx.data)}” no existe`,
+        message: `La pestaña “${recortar(String(ctx.data))}” no existe`,
       }),
     }),
     // Solo dígitos: Number() aceptaría 1e1 y 0x10.
@@ -1028,7 +1029,7 @@ export type FormatoCsv = (typeof FORMATOS_CSV)[number];
 
 const esquemaFormato = z.enum(FORMATOS_CSV, {
   errorMap: (_, ctx) => ({
-    message: `El formato de CSV “${String(ctx.data)}” no existe`,
+    message: `El formato de CSV “${recortar(String(ctx.data))}” no existe`,
   }),
 });
 
