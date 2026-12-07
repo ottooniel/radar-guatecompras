@@ -45,6 +45,7 @@ export function Pregunta({
         defaultValue={q}
         placeholder={placeholder}
         aria-describedby="q-h q-n"
+        enterKeyHint="search"
         onKeyDown={(evento) => {
           if (evento.key === "Enter" && !evento.shiftKey) {
             evento.preventDefault();
