@@ -9,12 +9,10 @@ import {
   useState,
   useTransition,
   type FormEvent,
-  type KeyboardEvent,
 } from "react";
 import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 import { Pendiente, useZonaOcupada } from "./Pendiente";
-import { alTeclear } from "./Pestanas";
 
 /**
  * «Qué buscas»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
@@ -426,27 +424,22 @@ export interface PestanaAnalisis {
   activa: boolean;
 }
 
-/** Pestañas como enlaces: flechas, Inicio y Fin (patrón de ARIA). */
+/** Pestañas como enlaces: navegación con aria-current, no tablist. */
 export function PestanasAnalisis({
   pestanas,
 }: {
   pestanas: PestanaAnalisis[];
 }) {
   return (
-    <div className="tabs" role="tablist" aria-label="Agrupar resultados">
+    <nav className="tabs" aria-label="Agrupar resultados">
       {pestanas.map((p) => (
         <Link
           key={p.id}
-          id={`pestana-${p.id}`}
           className="tab"
-          role="tab"
           href={p.href}
           scroll={false}
           prefetch={false}
-          aria-selected={p.activa}
-          aria-controls="panel-analisis"
-          tabIndex={p.activa ? 0 : -1}
-          onKeyDown={alTeclear as (e: KeyboardEvent<HTMLAnchorElement>) => void}
+          aria-current={p.activa ? "page" : undefined}
         >
           <Pendiente zona="resultados" />
           <span className="tl-s">{p.corta}</span>
@@ -454,7 +447,7 @@ export function PestanasAnalisis({
           <span className="n">{p.n.toLocaleString("en-US")}</span>
         </Link>
       ))}
-    </div>
+    </nav>
   );
 }
 

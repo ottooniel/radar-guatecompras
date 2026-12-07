@@ -53,12 +53,16 @@ test("bandeja en red lenta: la pestaña marca la lista al instante", async ({
 }) => {
   await page.goto("/oportunidades");
   await expect(
-    page.getByRole("tab", { name: /Guardadas\s*\d+/ }),
+    page
+      .getByRole("navigation", { name: "Qué compras ver" })
+      .getByRole("link", { name: /Guardadas\s*\d+/ }),
   ).toBeVisible();
   await redLenta(page);
   const ms = await msHastaOcupada(
     page,
-    page.getByRole("tab", { name: /Nuevas/ }),
+    page
+      .getByRole("navigation", { name: "Qué compras ver" })
+      .getByRole("link", { name: /Nuevas/ }),
     "panel-compras",
   );
   expect(ms).toBeLessThan(200);
@@ -74,7 +78,12 @@ test("explorar en red lenta: quitar un filtro marca los resultados al instante",
   page,
 }) => {
   await page.goto("/analisis?unidad=52-154");
-  await expect(page.getByRole("tab").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Agrupar resultados" })
+      .getByRole("link")
+      .first(),
+  ).toBeVisible();
   await redLenta(page);
   const ms = await msHastaOcupada(
     page,
@@ -89,11 +98,18 @@ test("explorar en red lenta: la pestaña marca los resultados al instante", asyn
   page,
 }) => {
   await page.goto("/analisis");
-  await expect(page.getByRole("tab").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Agrupar resultados" })
+      .getByRole("link")
+      .first(),
+  ).toBeVisible();
   await redLenta(page);
   const ms = await msHastaOcupada(
     page,
-    page.getByRole("tab", { name: /unidad/i }),
+    page
+      .getByRole("navigation", { name: "Agrupar resultados" })
+      .getByRole("link", { name: /unidad/i }),
     "resultados",
   );
   expect(ms).toBeLessThan(200);

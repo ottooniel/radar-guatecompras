@@ -182,3 +182,20 @@ body {
   gap: 16px;
   padding: 16px 0;
 }
+
+/* Las pestañas son navegación entre URL (aria-current="page", no
+   role="tab"): misma regla activa que .tab[aria-selected=true] de tokens.css. */
+.tab[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}

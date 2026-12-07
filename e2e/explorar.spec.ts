@@ -9,6 +9,12 @@ async function sinDesplazamiento(page: Page) {
   expect(scroll).toBeLessThanOrEqual(cliente);
 }
 
+/** Las pestañas son enlaces de navegación (aria-current), no role="tab". */
+const pestanas = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Agrupar resultados" })
+    .getByRole("link");
+
 const IGSS =
   "/analisis?entidad=2342855&modalidad=Compra+Directa+con+Oferta+Electr%C3%B3nica+%28Art.+43+LCE+Inciso+b%29&rubro=Salud+e+insumos+hospitalarios";
 
@@ -65,9 +71,8 @@ for (const [nombre, ruta] of [
 
 test("las cinco pestañas muestran su conteo", async ({ page }) => {
   await page.goto("/analisis");
-  const pestanas = page.getByRole("tab");
-  await expect(pestanas).toHaveCount(5);
-  for (const pestana of await pestanas.all()) {
+  await expect(pestanas(page)).toHaveCount(5);
+  for (const pestana of await pestanas(page).all()) {
     await expect(pestana).toBeVisible();
     // Entera a lo ancho, sin scroll de la barra.
     const caja = await pestana.boundingBox();
@@ -80,29 +85,50 @@ test("las cinco pestañas muestran su conteo", async ({ page }) => {
   }
 });
 
-test("las pestañas se mueven con flechas", async ({ page }) => {
+test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
+  page,
+}) => {
   await page.goto("/analisis");
-  await page.getByRole("tab", { selected: true }).focus();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toHaveCount(0);
+  const actual = pestanas(page).and(page.locator('[aria-current="page"]'));
+  await expect(actual).toHaveCount(1);
+  await expect(actual).toContainText("Procesos");
+  await actual.focus();
+  // Las flechas ya no navegan.
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/pestana=unidad/);
-  await expect(page.getByRole("tab", { selected: true })).toContainText(
-    "Unidad",
-  );
-  await expect(page.getByRole("tab", { selected: true })).toBeFocused();
-  await page.keyboard.press("End");
-  await expect(page).toHaveURL(/pestana=cercanas/);
-  await expect(page.getByRole("tab", { selected: true })).toContainText(
-    "Cercanas",
-  );
-  await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/pestana=producto/);
-  await page.keyboard.press("Home");
   await expect(page).not.toHaveURL(/pestana=/);
+  await page.keyboard.press("Tab");
+  await expect(pestanas(page).nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/pestana=unidad/);
+  await expect(actual).toContainText("Unidad");
+  await expect(actual).toHaveCSS("font-weight", "600");
+});
+
+test("la tabla es una región con nombre; enfocable solo si desborda", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const region = page.getByRole("region", { name: "Procesos" });
+  await expect(region).toBeVisible();
+  const desborda = await region.evaluate(
+    (el) => el.scrollWidth > el.clientWidth + 1,
+  );
+  if (desborda) {
+    await expect(region).toHaveAttribute("tabindex", "0");
+  } else {
+    await expect(region).not.toHaveAttribute("tabindex", /.*/);
+  }
+  await page.goto("/analisis?pestana=unidad");
+  await expect(
+    page.getByRole("region", { name: "Procesos por unidad" }),
+  ).toBeVisible();
 });
 
 test("quitar una ficha cambia la URL y los resultados", async ({ page }) => {
   await page.goto("/analisis?unidad=52-154");
-  const procesos = page.getByRole("tab").first().locator(".n");
+  const procesos = pestanas(page).first().locator(".n");
   await expect(procesos).toHaveText("6");
   await page.getByRole("link", { name: "Quitar filtro Unidad" }).click();
   await expect(page).toHaveURL(/\/analisis$/);
@@ -314,7 +340,9 @@ test("compras cercanas: conteo, lista por suma y aviso siempre visible", async (
   page,
 }) => {
   await page.goto("/analisis");
-  const pestana = page.getByRole("tab", { name: /Cercanas|Compras cercanas/ });
+  const pestana = pestanas(page).filter({
+    hasText: /Cercanas|Compras cercanas/,
+  });
   await expect(pestana.locator(".n")).toHaveText("3");
   await pestana.click();
   await expect(page).toHaveURL(/pestana=cercanas/);

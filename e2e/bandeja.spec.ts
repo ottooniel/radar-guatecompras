@@ -4,8 +4,11 @@ import { expect, test, type Page } from "@playwright/test";
 const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
 
 const titulos = (page: Page) => page.locator(".it-t a");
+/** Las pestañas son enlaces de navegación (aria-current), no role="tab". */
 const pestana = (page: Page, nombre: RegExp) =>
-  page.getByRole("tab", { name: nombre });
+  page
+    .getByRole("navigation", { name: "Qué compras ver" })
+    .getByRole("link", { name: nombre });
 
 /** Las cuentas de «Guardadas» salen al hidratar: ya se puede interactuar. */
 async function abrir(page: Page, ruta: string): Promise<void> {
@@ -65,12 +68,21 @@ test("con búsqueda: nuevas, qué se busca y coincidencias", async ({ page }) =>
   await expect(page.locator(".strip")).toHaveCount(0);
 });
 
-test("las pestañas cambian con flechas y el foco se ve", async ({ page }) => {
+test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
+  page,
+}) => {
   await abrir(page, BUSQUEDA);
+  const tira = page.getByRole("navigation", { name: "Qué compras ver" });
   const nuevas = pestana(page, /^Nuevas/);
   const todas = pestana(page, /^Todas/);
   const guardadas = pestana(page, /^Guardadas/);
-  await expect(nuevas).toHaveAttribute("aria-selected", "true");
+  // Sin el patrón de pestañas de ARIA.
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toHaveCount(0);
+  await expect(tira.getByRole("link")).toHaveCount(3);
+  await expect(nuevas).toHaveAttribute("aria-current", "page");
+  await expect(tira.locator("[aria-current]")).toHaveCount(1);
   for (let i = 0; i < 12; i += 1) {
     await page.keyboard.press("Tab");
     if (await nuevas.evaluate((el) => el === document.activeElement)) {
@@ -78,10 +90,11 @@ test("las pestañas cambian con flechas y el foco se ve", async ({ page }) => {
     }
   }
   await expect(nuevas).toBeFocused();
+  // Las flechas ya no navegan: Tab pasa a la siguiente.
   await page.keyboard.press("ArrowRight");
-  await expect(todas).toBeFocused();
-  await expect(todas).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/q=mejoramiento.*vista=todas/);
+  await expect(nuevas).toBeFocused();
+  await expect(page).not.toHaveURL(/vista=todas/);
+  await page.keyboard.press("Tab");
   await expect(todas).toBeFocused();
   for (const [propiedad, valor] of [
     ["outline-style", "solid"],
@@ -90,15 +103,21 @@ test("las pestañas cambian con flechas y el foco se ve", async ({ page }) => {
   ] as const) {
     await expect(todas).toHaveCSS(propiedad, valor);
   }
-  await page.keyboard.press("ArrowLeft");
-  await expect(nuevas).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("ArrowLeft");
-  await expect(guardadas).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Todavía no guardas compras.")).toBeVisible();
-  await page.keyboard.press("Home");
-  await expect(nuevas).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/q=mejoramiento.*vista=todas/);
+  await expect(todas).toHaveAttribute("aria-current", "page");
+  await expect(nuevas).not.toHaveAttribute("aria-current", /.*/);
+  await page.keyboard.press("Shift+Tab");
+  await expect(nuevas).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expect(guardadas).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(guardadas).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("Todavía no guardas compras.")).toBeVisible();
+  // La activa conserva su estilo (mismo que en tokens.css).
+  await expect(guardadas).toHaveCSS("font-weight", "600");
+  await expect(nuevas).toHaveCSS("font-weight", "500");
   await page.keyboard.press("Tab");
   // El foco también se ve fuera de las pestañas.
   const siguiente = page.locator(":focus");

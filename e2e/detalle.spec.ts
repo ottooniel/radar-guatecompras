@@ -126,7 +126,10 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
     .getByRole("button", { name: /^Guardar:/ })
     .first()
     .click();
-  await page.getByRole("tab", { name: /^Guardadas/ }).click();
+  await page
+    .getByRole("navigation", { name: "Qué compras ver" })
+    .getByRole("link", { name: /^Guardadas/ })
+    .click();
   await expect(page.locator(".it-t a")).toHaveCount(1);
   await page.locator(".it-t a").first().click();
   await expect(volver).toHaveText("Volver a Guardadas");

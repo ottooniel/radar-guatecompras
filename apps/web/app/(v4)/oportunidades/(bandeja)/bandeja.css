@@ -330,7 +330,7 @@
   text-decoration: none;
 }
 .rg a.tab:hover,
-.rg a.tab[aria-selected="true"] {
+.rg a.tab[aria-current="page"] {
   color: var(--ink);
 }
 /* Búsqueda por producto y departamento: ocupa el lugar de las alertas
