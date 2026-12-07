@@ -82,16 +82,16 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
   let client: Client;
 
   beforeAll(async () => {
+    // Por si una corrida anterior murió con radar_web en LOGIN.
+    await cerrarLoginRadarWeb(databaseUrl!);
     url = await crearBaseConFixture(databaseUrl!, "radar_permisos_test");
     client = crearCliente(url);
     await client.connect();
-    // Por si una corrida anterior murió con radar_web en LOGIN.
-    await cerrarLoginRadarWeb(client);
   }, 120_000);
 
   afterAll(async () => {
     if (client !== undefined) {
-      await cerrarLoginRadarWeb(client);
+      await cerrarLoginRadarWeb(url);
       await client.end();
     }
   });
@@ -158,7 +158,7 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
 
   it("al entrar como radar_web el timeout es 15s", async () => {
     await client.query("RESET ROLE");
-    await conLoginRadarWeb(client, url, async (urlWeb) => {
+    await conLoginRadarWeb(url, async (urlWeb) => {
       const web = crearCliente(urlWeb);
       try {
         await web.connect();
@@ -197,7 +197,7 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
   });
 
   it("al entrar como radar_web: search_path, sin CREATE, unaccent y consultas", async () => {
-    await conLoginRadarWeb(client, url, async (urlWeb) => {
+    await conLoginRadarWeb(url, async (urlWeb) => {
       const web = crearCliente(urlWeb);
       try {
         await web.connect();
@@ -232,7 +232,7 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
       directorio: directorioMigracionesPorDefecto(),
     });
 
-    await conLoginRadarWeb(client, url, async (urlWeb) => {
+    await conLoginRadarWeb(url, async (urlWeb) => {
       const web = crearCliente(urlWeb);
       try {
         await web.connect();
