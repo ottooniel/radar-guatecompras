@@ -109,6 +109,8 @@ Los indicadores (modalidad, proporción de compra directa del mismo NIT en los m
 
 `pnpm test` cubre esas consultas si `DATABASE_URL` apunta a Postgres. Crean la base `radar_web_test` y la siembran con filas de ejemplo. Las de la ficha y su API cargan el fixture real con el cargador del ETL (`test/base-fixture.ts`) en `radar_core_test` y `radar_api_test`. No tocan la base `radar`.
 
+`packages/etl/src/permisos.test.ts` cambia el rol `radar_web`, que es del clúster: solo corre contra el Postgres local o el de CI y falla si `DATABASE_URL` apunta a otro host.
+
 El ETL, desde la raíz del repo. `--desde` y `--hasta` son inclusivos, con mes de dos dígitos. La URL de Guatecompras usa el mes sin cero (`2026/9`); el comando no.
 
 ```bash

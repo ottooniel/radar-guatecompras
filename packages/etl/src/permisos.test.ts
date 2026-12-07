@@ -24,6 +24,12 @@ import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { enSerie } from "../../../test/en-serie";
 import {
+  cerrarLoginRadarWeb,
+  conLoginRadarWeb,
+  esPostgresLocal,
+  exigirPostgresLocal,
+} from "../../../test/radar-web";
+import {
   aplicarMigraciones,
   directorioMigracionesPorDefecto,
 } from "./migrar.js";
@@ -34,6 +40,38 @@ const databaseUrl = process.env.DATABASE_URL;
 if (process.env.CI === "true" && (databaseUrl ?? "") === "") {
   throw new Error("En CI hace falta DATABASE_URL para probar los permisos");
 }
+// Antes de conectarse: contra Supabase tocaría el radar_web de producción.
+exigirPostgresLocal(databaseUrl);
+
+describe("esPostgresLocal", () => {
+  it("acepta el Postgres local y el servicio de CI", () => {
+    for (const url of [
+      "postgres://radar:radar@localhost:5432/radar",
+      "postgres://radar:radar@127.0.0.1:5432/radar",
+      "postgres://radar:radar@[::1]:5432/radar",
+      "postgres://radar:radar@postgres:5432/radar",
+    ]) {
+      expect(esPostgresLocal(url)).toBe(true);
+    }
+  });
+
+  it("rechaza Supabase, poolers y otros hosts", () => {
+    const pooler =
+      "postgres://x:y@aws-0-us-east-1.pooler.supabase.com:6543/postgres";
+    for (const url of [
+      pooler,
+      "postgres://x:y@db.abc.supabase.co:5432/postgres",
+      "postgres://x:y@localhost:5432/postgres?host=pooler",
+      "postgres://x:y@db.example.com:5432/radar",
+      "no es una url",
+    ]) {
+      expect(esPostgresLocal(url)).toBe(false);
+    }
+    expect(() => exigirPostgresLocal(pooler)).toThrow(
+      /solo corre contra el Postgres local o de CI/,
+    );
+  });
+});
 
 /** Mediodía del 24 nov 2026 en Guatemala, como en la bandeja. */
 const AHORA = new Date("2026-11-24T12:00:00-06:00");
@@ -47,10 +85,15 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     url = await crearBaseConFixture(databaseUrl!, "radar_permisos_test");
     client = crearCliente(url);
     await client.connect();
+    // Por si una corrida anterior murió con radar_web en LOGIN.
+    await cerrarLoginRadarWeb(client);
   }, 120_000);
 
   afterAll(async () => {
-    await client?.end();
+    if (client !== undefined) {
+      await cerrarLoginRadarWeb(client);
+      await client.end();
+    }
   });
 
   it("la migración 0012 se puede correr dos veces", async () => {
@@ -115,25 +158,20 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
 
   it("al entrar como radar_web el timeout es 15s", async () => {
     await client.query("RESET ROLE");
-    await client.query(
-      "ALTER ROLE radar_web WITH LOGIN PASSWORD 'radar-web-prueba'",
-    );
-    const destino = new URL(url);
-    destino.username = "radar_web";
-    destino.password = "radar-web-prueba";
-    const web = crearCliente(destino.toString());
-    try {
-      await web.connect();
-      const visto = await web.query<{ statement_timeout: string }>(
-        "SHOW statement_timeout",
-      );
-      expect(visto.rows[0]?.statement_timeout).toBe("15s");
-      const uno = await web.query<{ ok: number }>("SELECT 1 AS ok");
-      expect(uno.rows[0]?.ok).toBe(1);
-    } finally {
-      await web.end();
-      await client.query("ALTER ROLE radar_web WITH NOLOGIN PASSWORD NULL");
-    }
+    await conLoginRadarWeb(client, url, async (urlWeb) => {
+      const web = crearCliente(urlWeb);
+      try {
+        await web.connect();
+        const visto = await web.query<{ statement_timeout: string }>(
+          "SHOW statement_timeout",
+        );
+        expect(visto.rows[0]?.statement_timeout).toBe("15s");
+        const uno = await web.query<{ ok: number }>("SELECT 1 AS ok");
+        expect(uno.rows[0]?.ok).toBe(1);
+      } finally {
+        await web.end();
+      }
+    });
   });
 
   it("las consultas de la web pasan con SET ROLE radar_web", async () => {
