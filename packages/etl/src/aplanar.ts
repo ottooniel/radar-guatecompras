@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DuckDBInstance, type DuckDBConnection } from "@duckdb/node-api";
+import { OCDS_JSON_MAX_BYTES } from "./descarga.js";
 
 export const TABLAS = [
   "tenders",
@@ -149,7 +150,7 @@ function sqlBase(jsonPath: string): string {
       FROM read_json(
         ${sqlLiteral(jsonPath)},
         columns = {records: 'JSON[]'},
-        maximum_object_size = 2000000000
+        maximum_object_size = ${OCDS_JSON_MAX_BYTES}
       ),
       UNNEST(records) AS t(rec)
     )
