@@ -70,7 +70,7 @@ const esquema = z
       valor.desde > valor.hasta
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["desde"],
         message: "La fecha desde no puede ser posterior a hasta",
       });
@@ -274,7 +274,7 @@ const esquemaBandeja = z.object({
         const oficial = DEPARTAMENTOS.find((d) => plano(d) === plano(valor));
         if (oficial === undefined) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             message: `El departamento “${recortar(valor)}” no es uno de los 22`,
           });
           return z.NEVER;
@@ -284,15 +284,13 @@ const esquemaBandeja = z.object({
     )
     .max(22, "Se pueden elegir hasta 22 departamentos"),
   vista: z.enum(VISTAS_BANDEJA, {
-    errorMap: (_, ctx) => ({
-      message: `La pestaña “${recortar(String(ctx.data))}” no existe`,
-    }),
+    error: (issue) => `La pestaña “${recortar(String(issue.input))}” no existe`,
   }),
   nogs: z
     .array(z.string().regex(/^[1-9]\d{0,17}$/, "Revisa los NOG guardados"))
     .max(MAX_GUARDADAS, `Se pueden ver hasta ${MAX_GUARDADAS} guardadas`),
   pagina: z.coerce
-    .number({ invalid_type_error: PAGINA_INVALIDA })
+    .number({ error: PAGINA_INVALIDA })
     .int(PAGINA_INVALIDA)
     .min(1, PAGINA_INVALIDA)
     .max(1000, PAGINA_INVALIDA),

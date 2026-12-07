@@ -165,13 +165,12 @@ const esquema = z
     hasta: mes("el mes hasta"),
     dias: z
       .enum(TRAMOS.map((t) => t.clave) as [string, ...string[]], {
-        errorMap: () => ({ message: "Revisa el tramo de días" }),
+        error: "Revisa el tramo de días",
       })
       .nullable(),
     pestana: z.enum(PESTANAS, {
-      errorMap: (_, ctx) => ({
-        message: `La pestaña “${recortar(String(ctx.data))}” no existe`,
-      }),
+      error: (issue) =>
+        `La pestaña “${recortar(String(issue.input))}” no existe`,
     }),
     // Solo dígitos: Number() aceptaría 1e1 y 0x10.
     pagina: z
@@ -181,10 +180,7 @@ const esquema = z
       .refine((n) => n <= MAX_PAGINA, PAGINA_INVALIDA),
     ventana: z
       .enum(["0", "7"], {
-        errorMap: () => ({
-          message:
-            "Las compras cercanas se ven del mismo día o de hasta 7 días",
-        }),
+        error: "Las compras cercanas se ven del mismo día o de hasta 7 días",
       })
       .transform((v) => Number(v) as Ventana),
   })
@@ -195,7 +191,7 @@ const esquema = z
       valor.desde > valor.hasta
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["desde"],
         message: "El mes desde no puede ser posterior al mes hasta",
       });
@@ -1028,9 +1024,8 @@ export const FORMATOS_CSV = ["proceso", "adjudicacion", "grupo"] as const;
 export type FormatoCsv = (typeof FORMATOS_CSV)[number];
 
 const esquemaFormato = z.enum(FORMATOS_CSV, {
-  errorMap: (_, ctx) => ({
-    message: `El formato de CSV “${recortar(String(ctx.data))}” no existe`,
-  }),
+  error: (issue) =>
+    `El formato de CSV “${recortar(String(issue.input))}” no existe`,
 });
 
 export function leerFormatoCsv(

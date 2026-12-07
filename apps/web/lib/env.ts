@@ -10,7 +10,7 @@ import { z } from "zod";
 const esquema = z.object({
   DATABASE_URL: z
     .string({
-      required_error:
+      error:
         "Falta DATABASE_URL. En local, copia apps/web/.env.example a apps/web/.env.local.",
     })
     .trim()
