@@ -1,3 +1,4 @@
+import { describirFallo } from "@radar-guatecompras/core/fallos";
 import { aplicarEntorno } from "./entorno.js";
 import { mensajeR2Omitido, secretosR2, subirParquetAR2 } from "./r2.js";
 import { raizDelRepo } from "./rutas.js";
@@ -12,6 +13,7 @@ try {
     await subirParquetAR2({ raiz, secretos });
   }
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // Sin cadenas de conexión ni contraseñas en el log de Actions.
+  console.error(describirFallo(error));
   process.exitCode = 1;
 }

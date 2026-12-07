@@ -30,7 +30,18 @@ jobs:
           MESES: ${{ inputs.meses || '2026-09 2026-11' }}
         run: |
           set -euo pipefail
-          for m in $MESES; do
+          read -ra meses <<< "$MESES"
+          if [ "${#meses[@]}" -eq 0 ]; then
+            echo "::error::No hay meses. Van como YYYY-MM separados por espacio."
+            exit 1
+          fi
+          for m in "${meses[@]}"; do
+            if [[ ! "$m" =~ ^[0-9]{4}-[0-9]{2}$ ]]; then
+              echo "::error::Mes inválido. Van como YYYY-MM separados por espacio, por ejemplo 2026-09 2026-11."
+              exit 1
+            fi
+          done
+          for m in "${meses[@]}"; do
             pnpm exec tsx packages/etl/src/cli-verificar-cierre.ts --mes "$m" | tee -a reporte.txt
           done
           { echo '```'; cat reporte.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

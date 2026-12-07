@@ -9,6 +9,7 @@
     "./conexion": "./src/conexion.ts",
     "./consultas": "./src/consultas.ts",
     "./estimacion": "./src/estimacion.ts",
+    "./fallos": "./src/fallos.ts",
     "./formato": "./src/formato.ts",
     "./indicadores": "./src/indicadores.ts",
     "./lugares": "./src/lugares.ts",

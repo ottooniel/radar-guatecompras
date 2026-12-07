@@ -1,3 +1,4 @@
+import { describirFallo } from "@radar-guatecompras/core/fallos";
 import { leerArgumentos } from "./argumentos.js";
 import { ejecutarEtl } from "./ejecutar.js";
 import { raizDelRepo } from "./rutas.js";
@@ -10,6 +11,7 @@ try {
     raiz: raizDelRepo(process.cwd()),
   });
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // Sin cadenas de conexión ni contraseñas en el log de Actions.
+  console.error(describirFallo(error));
   process.exitCode = 1;
 }
