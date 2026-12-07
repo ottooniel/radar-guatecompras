@@ -82,6 +82,8 @@ Pasos de Otto:
 3. En Vercel, `DATABASE_URL` es la cadena del Transaction pooler: puerto 6543, usuario `radar_web.<proyecto>`, terminada en `?sslmode=no-verify`. Redeploy y probar `/oportunidades`, `/analisis` y el CSV.
 4. El ETL (GitHub Actions) sigue con el usuario `postgres` (Session pooler, puerto 5432, secreto `DATABASE_URL` del repositorio). No es la cadena de la web.
 
+En producción (`VERCEL_ENV=production`) la web se niega a trabajar si no entra como `radar_web`: `/api/salud` responde 503 y las consultas fallan.
+
 Con el puerto 6543 el pool de la web usa una sola conexión por instancia. Las consultas van sin nombre (`query(texto, valores)`). El pooler de transacción no conserva sentencias preparadas con nombre.
 
 `pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
@@ -108,6 +110,8 @@ No hay valor estimado: el monto de la lista es la suma de adjudicaciones en GTQ.
 Los indicadores (modalidad, proporción de compra directa del mismo NIT en los meses cargados, monto adjudicado entre Q85,000 y Q90,000) describen los datos publicados. No son una acusación. «Compra directa» es la modalidad cuyo texto contiene esas palabras, por ejemplo «Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)».
 
 `pnpm test` cubre esas consultas si `DATABASE_URL` apunta a Postgres. Crean la base `radar_web_test` y la siembran con filas de ejemplo. Las de la ficha y su API cargan el fixture real con el cargador del ETL (`test/base-fixture.ts`) en `radar_core_test` y `radar_api_test`. No tocan la base `radar`.
+
+`packages/etl/src/permisos.test.ts` y `apps/web/lib/rol-produccion.test.ts` cambian el rol `radar_web`, que es del clúster: solo corren contra el Postgres local o el de CI y fallan si `DATABASE_URL` apunta a otro host.
 
 El ETL, desde la raíz del repo. `--desde` y `--hasta` son inclusivos, con mes de dos dígitos. La URL de Guatecompras usa el mes sin cero (`2026/9`); el comando no.
 

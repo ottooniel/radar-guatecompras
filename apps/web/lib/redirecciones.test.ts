@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { proxy } from "@/proxy";
 import { redireccionV3 } from "./redirecciones";
 
@@ -66,12 +66,12 @@ describe("redirecciones de la interfaz v3", () => {
       redireccionV3("/", new URLSearchParams(consulta));
     expect(
       destino(
-        "q=diésel&modalidad=Compra+Directa&desde=2026-07-15&hasta=2026-11-02&estado=Vigente&categoria=goods&adjudicacion=1&pagina=3",
+        "q=diésel&modalidad=Compra+Directa&desde=2026-07-15&hasta=2026-11-02&estado=Terminado+adjudicado&categoria=goods&adjudicacion=1&pagina=3",
       ),
     ).toBe(
       "/analisis?q=di%C3%A9sel&modalidad=Compra+Directa&desde=2026-07&hasta=2026-11",
     );
-    expect(destino("estado=Vigente&pagina=2")).toBe("/analisis");
+    expect(destino("estado=Adjudicado&pagina=2")).toBe("/analisis");
     expect(destino("q=+&desde=ayer")).toBe("/analisis");
   });
 
@@ -81,13 +81,67 @@ describe("redirecciones de la interfaz v3", () => {
     expect(destino(`q=${"a".repeat(201)}&departamento=Peten`)).toBe(
       "/analisis?departamento=Peten",
     );
-    expect(destino("desde=2026-11-01&hasta=2026-07-01")).toBe(
-      "/analisis?desde=2026-11",
-    );
+  });
+
+  it("desde posterior a hasta: se intercambian", () => {
+    expect(
+      redireccionV3(
+        "/",
+        new URLSearchParams("desde=2026-11-01&hasta=2026-07-01"),
+      ),
+    ).toBe("/analisis?desde=2026-07&hasta=2026-11");
+  });
+
+  it("estado=Vigente va a la bandeja con q y departamento", () => {
+    const destino = (consulta: string) =>
+      redireccionV3("/", new URLSearchParams(consulta));
+    expect(
+      destino(
+        "q=cloro&departamento=Peten&estado=Vigente&modalidad=Compra+Directa&desde=2026-07-15&pagina=2",
+      ),
+    ).toBe("/oportunidades?q=cloro&departamento=Peten");
+    expect(destino("estado=Vigente")).toBe("/oportunidades");
+    expect(destino("estado=Vigente&departamento=Marte")).toBe("/oportunidades");
+    expect(redirigir("/?estado=Vigente&q=cloro")).toEqual({
+      status: 308,
+      destino: "/oportunidades?q=cloro",
+    });
   });
 
   it("solo la ficha y la raíz", () => {
     expect(redireccionV3("/analisis", new URLSearchParams("q=x"))).toBeNull();
     expect(redireccionV3("/procesos/1", new URLSearchParams())).toBeNull();
+  });
+});
+
+describe("host canónico", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("en producción la redirección usa SITIO_URL y no el Host", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("SITIO_URL", "https://radar.example");
+    for (const ruta of ["/oportunidades?q=25454005", "/proceso/32009046"]) {
+      const respuesta = proxy(
+        new NextRequest(`https://malo.example${ruta}`, {
+          headers: { host: "malo.example" },
+        }),
+      );
+      expect(respuesta.headers.get("location")).toMatch(
+        /^https:\/\/radar\.example\//,
+      );
+    }
+  });
+
+  it("fuera de producción, sin SITIO_URL, sigue el host de la petición", () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("SITIO_URL", "");
+    const respuesta = proxy(
+      new NextRequest("https://vista.example/proceso/32009046"),
+    );
+    expect(respuesta.headers.get("location")).toBe(
+      "https://vista.example/analisis/proceso/32009046",
+    );
   });
 });

@@ -10,7 +10,7 @@ import { z } from "zod";
 const esquema = z.object({
   DATABASE_URL: z
     .string({
-      required_error:
+      error:
         "Falta DATABASE_URL. En local, copia apps/web/.env.example a apps/web/.env.local.",
     })
     .trim()
@@ -35,4 +35,75 @@ export function leerEntorno(
     throw new Error([...new Set(mensajes)].join(". "));
   }
   return parsed.data;
+}
+
+type Fuente = Record<string, string | undefined>;
+
+const SITIO_INVALIDO =
+  "SITIO_URL debe ser el origen del sitio, sin ruta: https://… en producción (http://localhost:3000 en local)";
+
+/**
+ * SITIO_URL: origen canónico (https://dominio, sin ruta). Obligatorio en
+ * producción (VERCEL_ENV=production). Fuera de producción es opcional.
+ */
+export function leerSitioUrl(fuente: Fuente = process.env): URL | null {
+  const produccion = fuente.VERCEL_ENV === "production";
+  const valor = fuente.SITIO_URL?.trim() ?? "";
+  if (valor === "") {
+    if (produccion) {
+      throw new Error(
+        "Falta SITIO_URL. En producción es obligatoria: el origen del sitio, como https://radar.example",
+      );
+    }
+    return null;
+  }
+  let sitio: URL;
+  try {
+    sitio = new URL(valor);
+  } catch {
+    throw new Error(SITIO_INVALIDO);
+  }
+  const protocolos = produccion ? ["https:"] : ["https:", "http:"];
+  if (
+    !protocolos.includes(sitio.protocol) ||
+    sitio.pathname !== "/" ||
+    sitio.search !== "" ||
+    sitio.hash !== "" ||
+    sitio.username !== "" ||
+    sitio.password !== ""
+  ) {
+    throw new Error(SITIO_INVALIDO);
+  }
+  return sitio;
+}
+
+/**
+ * URL absoluta de `ruta` en el sitio. En producción, siempre SITIO_URL: el
+ * Host de la petición no se usa (lo puede poner cualquiera). Fuera de
+ * producción, SITIO_URL si existe y si no el origen de la petición: su URL o
+ * sus encabezados (un Host raro da null).
+ */
+export function urlCanonica(
+  ruta: string,
+  peticion: string | Headers,
+  fuente: Fuente = process.env,
+): string | null {
+  const sitio = leerSitioUrl(fuente);
+  if (sitio !== null) {
+    return new URL(ruta, sitio).toString();
+  }
+  const origen = typeof peticion === "string" ? peticion : origenDe(peticion);
+  return origen === null ? null : new URL(ruta, origen).toString();
+}
+
+function origenDe(encabezados: Headers): string | null {
+  const host =
+    encabezados.get("x-forwarded-host") ?? encabezados.get("host") ?? "";
+  const protocolo =
+    encabezados.get("x-forwarded-proto")?.split(",")[0]?.trim() ??
+    (/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https");
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(host) || !/^https?$/.test(protocolo)) {
+    return null;
+  }
+  return `${protocolo}://${host}`;
 }

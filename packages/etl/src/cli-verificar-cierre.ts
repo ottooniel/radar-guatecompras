@@ -14,7 +14,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { aplanarOcds } from "./aplanar.js";
-import { descargarZip, extraerJsonDelZip } from "./descarga.js";
+import {
+  descargarZip,
+  extraerJsonDelZip,
+  OCDS_JSON_MAX_BYTES,
+} from "./descarga.js";
 import { parsearMes } from "./meses.js";
 
 /** Casos verificados a mano en la ficha pública de Guatecompras. */
@@ -113,7 +117,7 @@ await tabla(
 await tabla(
   "Prefijos de tender.id",
   `SELECT regexp_extract(json_extract_string(rec, '$.compiledRelease.tender.id'), '^([A-Z]+-[A-Z]+)', 1) AS prefijo, count(*) AS n
-   FROM read_json('${join(dir, "mes.json")}', columns = {records: 'JSON[]'}, maximum_object_size = 2000000000),
+   FROM read_json('${join(dir, "mes.json")}', columns = {records: 'JSON[]'}, maximum_object_size = ${OCDS_JSON_MAX_BYTES}),
         UNNEST(records) AS t(rec)
    GROUP BY 1 ORDER BY 2 DESC`,
 );

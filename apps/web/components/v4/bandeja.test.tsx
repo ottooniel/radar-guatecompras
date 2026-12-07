@@ -133,6 +133,8 @@ it("una compra: nueva, publicada, quién, modalidad corta y coincidencias", () =
   );
   const { w, n } = textos(html);
   expect(html).toContain('href="/oportunidades/32146396"');
+  // <Pendiente> atenúa la fila mientras abre el detalle.
+  expect(html).toContain('<li class="it" id="compra-32146396">');
   expect(html).toContain('aria-label="Guardar: Compra de cloro"');
   expect(w).toContain("|Nueva · |Publicada ayer|");
   expect(w).toContain(

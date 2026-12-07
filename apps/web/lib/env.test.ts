@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { leerEntorno } from "./env";
+import { describe, expect, it } from "vitest";
+import { leerEntorno, leerSitioUrl, urlCanonica } from "./env";
 
 it("acepta una cadena de Postgres y le quita espacios", () => {
   expect(
@@ -24,4 +24,55 @@ it("explica qué falta sin repetir el valor", () => {
   }
   expect(mensaje).toMatch(/debe empezar con postgres/);
   expect(mensaje).not.toContain("clave-secreta");
+});
+
+describe("SITIO_URL y urlCanonica", () => {
+  const malo = new Headers({ host: "malo.example" });
+
+  it("en producción usa SITIO_URL aunque el Host sea otro", () => {
+    const fuente = {
+      VERCEL_ENV: "production",
+      SITIO_URL: "https://radar.example",
+    };
+    expect(urlCanonica("/oportunidades/32366973", malo, fuente)).toBe(
+      "https://radar.example/oportunidades/32366973",
+    );
+    expect(
+      urlCanonica("/analisis", "https://malo.example/proceso/1", fuente),
+    ).toBe("https://radar.example/analisis");
+  });
+
+  it("en producción falta SITIO_URL: error claro al usarla", () => {
+    expect(() => urlCanonica("/", malo, { VERCEL_ENV: "production" })).toThrow(
+      /Falta SITIO_URL/,
+    );
+  });
+
+  it("en producción exige https y sin ruta", () => {
+    for (const SITIO_URL of [
+      "http://radar.example",
+      "https://radar.example/app",
+      "https://radar.example/?a=1",
+      "radar.example",
+    ]) {
+      expect(() =>
+        leerSitioUrl({ VERCEL_ENV: "production", SITIO_URL }),
+      ).toThrow(/SITIO_URL debe ser/);
+    }
+  });
+
+  it("fuera de producción: SITIO_URL si existe, si no la petición", () => {
+    expect(
+      urlCanonica("/x", malo, { SITIO_URL: "http://localhost:3000" }),
+    ).toBe("http://localhost:3000/x");
+    expect(urlCanonica("/x", malo, { VERCEL_ENV: "preview" })).toBe(
+      "https://malo.example/x",
+    );
+    expect(urlCanonica("/x", new Headers({ host: "localhost:3000" }), {})).toBe(
+      "http://localhost:3000/x",
+    );
+    expect(
+      urlCanonica("/x", new Headers({ host: "malo.example/<script>" }), {}),
+    ).toBeNull();
+  });
 });

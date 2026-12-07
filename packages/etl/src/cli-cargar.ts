@@ -1,3 +1,4 @@
+import { describirFallo } from "@radar-guatecompras/core/fallos";
 import { leerRangoOpcional } from "./argumentos.js";
 import { cargarOcds } from "./cargar.js";
 import { aplicarEntorno, exigirDatabaseUrl } from "./entorno.js";
@@ -14,6 +15,7 @@ try {
     hasta: rango?.hasta,
   });
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // Sin cadenas de conexión ni contraseñas en el log de Actions.
+  console.error(describirFallo(error));
   process.exitCode = 1;
 }

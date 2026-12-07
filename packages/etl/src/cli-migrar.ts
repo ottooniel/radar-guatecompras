@@ -1,3 +1,4 @@
+import { describirFallo } from "@radar-guatecompras/core/fallos";
 import { aplicarEntorno, exigirDatabaseUrl } from "./entorno.js";
 import {
   aplicarMigraciones,
@@ -20,6 +21,7 @@ try {
     }
   }
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // Sin cadenas de conexión ni contraseñas en el log de Actions.
+  console.error(describirFallo(error));
   process.exitCode = 1;
 }

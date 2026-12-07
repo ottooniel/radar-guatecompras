@@ -797,7 +797,7 @@ function TablaProcesos({
           </thead>
           <tbody>
             {tabla.filas.map((f) => (
-              <tr key={f.nog}>
+              <tr key={f.nog} id={`proceso-${f.nog}`}>
                 <td>
                   <Link
                     className="hit"
@@ -806,6 +806,7 @@ function TablaProcesos({
                     aria-label={`${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
                   >
                     {f.nog}
+                    <Pendiente zona={`proceso-${f.nog}`} />
                   </Link>
                 </td>
                 <td className="t">
@@ -1144,13 +1145,14 @@ export function TablaCercanas({
                         </summary>
                         <ul>
                           {g.compras.map((c) => (
-                            <li key={c.nog}>
+                            <li key={c.nog} id={`cc-${g.id}-${c.nog}`}>
                               <Link
                                 className="hit num"
                                 href={`/analisis/proceso/${c.nog}${volver === "" ? "" : `?${volver}`}`}
                                 prefetch={false}
                               >
                                 {c.tipoNumero === "NPG" ? "NPG" : "NOG"} {c.nog}
+                                <Pendiente zona={`cc-${g.id}-${c.nog}`} />
                               </Link>
                               <span className="num">
                                 {formatoMonto(c.montoGtq) ?? c.montoGtq}
