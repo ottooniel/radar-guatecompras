@@ -8,7 +8,7 @@ import {
   gruposDeNog,
 } from "@radar-guatecompras/core/compras-cercanas";
 import { obtenerPool } from "@/lib/db";
-import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
+import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const pool = obtenerPool();
     if (nog !== null) {
-      return jsonOk({ nog, grupos: await gruposDeNog(pool, nog) });
+      return jsonCacheable({ nog, grupos: await gruposDeNog(pool, nog) });
     }
     const { total, grupos } = await gruposCercanos(
       pool,
@@ -42,7 +42,7 @@ export async function GET(request: Request): Promise<Response> {
     );
     // total: todos los grupos que cumplen los filtros, aunque se muestren
     // menos; aviso, si no se pueden ver todos (más de 500).
-    return jsonOk({
+    return jsonCacheable({
       ventana: filtros.ventana,
       total,
       mostrados: grupos.length,

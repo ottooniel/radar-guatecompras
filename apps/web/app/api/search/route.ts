@@ -4,7 +4,7 @@ import {
   mensajePalabrasVacias,
 } from "@radar-guatecompras/core/consultas";
 import { obtenerPool } from "@/lib/db";
-import { jsonError, jsonOk, registrarFallo } from "@/lib/http";
+import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 import { leerBusqueda } from "@radar-guatecompras/core/parametros";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET(request: Request): Promise<Response> {
       pagina.consultaVacia && leido.busqueda.q !== null
         ? mensajePalabrasVacias(leido.busqueda.q)
         : null;
-    return jsonOk(busquedaAJson(pagina, leido.busqueda, aviso));
+    return jsonCacheable(busquedaAJson(pagina, leido.busqueda, aviso));
   } catch (error) {
     registrarFallo("GET /api/search", error);
     return jsonError(500, "No se pudo consultar la base");

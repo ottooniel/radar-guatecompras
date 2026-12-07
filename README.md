@@ -71,11 +71,18 @@ Un valor que Explorar rechazaría (muy largo, mes desde después de hasta) tambi
 
 ### Despliegue
 
-En local, `apps/web/.env.local` usa la cadena de docker compose (puerto 5432).
+En local, `apps/web/.env.local` usa la cadena de docker compose (puerto 5432, usuario `radar`).
 
-En Vercel, `DATABASE_URL` debe ser la cadena del Transaction pooler de Supabase: puerto 6543, usuario `postgres.<proyecto>`, terminada en `?sslmode=no-verify`. Con ese puerto el pool de la web usa una sola conexión por instancia. Las consultas van sin nombre (`query(texto, valores)`). El pooler de transacción no conserva sentencias preparadas con nombre.
+`0012_permisos.sql` activa RLS en las tablas de `public` (sin `FORCE`: el dueño sigue pasando) y crea el rol `radar_web` con `NOLOGIN`, `SELECT` en lo que lee la web y `statement_timeout` de 15 s. No trae contraseña. `subscriptions`, `alerts_sent` y `schema_migrations` quedan fuera. En Supabase el RLS y los `REVOKE` a `anon` y `authenticated` ya están hechos; la migración los repite.
 
-El ETL en GitHub Actions sigue con el Session pooler (puerto 5432), el secreto `DATABASE_URL` del repositorio. No es la cadena de la web.
+Pasos de Otto:
+
+1. Antes de mergear: correr el ETL desde esta rama. Aplica `0012` en Supabase y tiene que salir verde.
+2. En el SQL Editor: `ALTER ROLE radar_web WITH LOGIN PASSWORD '<nueva>';`
+3. En Vercel, `DATABASE_URL` es la cadena del Transaction pooler: puerto 6543, usuario `radar_web.<proyecto>`, terminada en `?sslmode=no-verify`. Redeploy y probar `/oportunidades`, `/analisis` y el CSV.
+4. El ETL (GitHub Actions) sigue con el usuario `postgres` (Session pooler, puerto 5432, secreto `DATABASE_URL` del repositorio). No es la cadena de la web.
+
+Con el puerto 6543 el pool de la web usa una sola conexión por instancia. Las consultas van sin nombre (`query(texto, valores)`). El pooler de transacción no conserva sentencias preparadas con nombre.
 
 `pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
@@ -116,7 +123,7 @@ Por cada mes baja el SHA publicado, lo compara con `data/manifest.json` y solo v
 
 `data/quality/YYYY-MM.json` trae filas por tabla, NOG duplicados, NOG nulos (el `tender.id` falta o no es un entero), fechas que no parsean (y el detalle por campo), procesos sin departamento, sin ítems y vigentes sin fecha de cierre.
 
-El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: están en `.env.example`. Los archivos `.env*` reales no se versionan. Las descargas (`data/`, `*.parquet`) tampoco. El fixture de 200 records en `packages/etl/test/fixtures/` sí va en el repo: es un extracto de los datos abiertos de noviembre 2026, bajo la misma licencia CC BY 4.0. El test que pega a la red (`RUN_LIVE=1`) no corre en `pnpm test`. Si `DATABASE_URL` apunta a Postgres, `pnpm test` también prueba la carga.
+El ETL de Parquet no necesita variables de entorno. La carga a Postgres sí: están en `.env.example`. Los archivos `.env*` reales no se versionan. Las descargas (`data/`, `*.parquet`) tampoco. El fixture de 200 records en `packages/etl/test/fixtures/` sí va en el repo: es un extracto de los datos abiertos de noviembre 2026, bajo la misma licencia CC BY 4.0. El fixture tiene contactos falsos; los datos originales son públicos (OCDS Guatecompras, CC BY 4.0). El test que pega a la red (`RUN_LIVE=1`) no corre en `pnpm test`. Si `DATABASE_URL` apunta a Postgres, `pnpm test` también prueba la carga.
 
 ### CSV de Análisis
 

@@ -1,0 +1,203 @@
+import { Pool, type Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  TRAMOS,
+  csvAnalisis,
+  histogramaDias,
+  leerAnalisis,
+  opcionesAnalisis,
+  procesosAnalisis,
+  resumenAnalisis,
+  sugerir,
+  vaciarCacheOpcionesAnalisis,
+} from "@radar-guatecompras/core/analisis";
+import { gruposCercanos } from "@radar-guatecompras/core/compras-cercanas";
+import {
+  buscarProcesos,
+  existeNog,
+  leerActualizacion,
+  listarOpciones,
+  obtenerFicha,
+  vaciarCacheOpciones,
+} from "@radar-guatecompras/core/consultas";
+import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
+import { crearBaseConFixture } from "../../../test/base-fixture";
+import { enSerie } from "../../../test/en-serie";
+import {
+  aplicarMigraciones,
+  directorioMigracionesPorDefecto,
+} from "./migrar.js";
+import { crearCliente } from "./postgres.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (process.env.CI === "true" && (databaseUrl ?? "") === "") {
+  throw new Error("En CI hace falta DATABASE_URL para probar los permisos");
+}
+
+/** Mediodía del 24 nov 2026 en Guatemala, como en la bandeja. */
+const AHORA = new Date("2026-11-24T12:00:00-06:00");
+const NOG = "32366973";
+
+describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
+  let url = "";
+  let client: Client;
+
+  beforeAll(async () => {
+    url = await crearBaseConFixture(databaseUrl!, "radar_permisos_test");
+    client = crearCliente(url);
+    await client.connect();
+  }, 120_000);
+
+  afterAll(async () => {
+    await client?.end();
+  });
+
+  it("la migración 0012 se puede correr dos veces", async () => {
+    await client.query("RESET ROLE");
+    await client.query(
+      "DELETE FROM schema_migrations WHERE version = '0012_permisos.sql'",
+    );
+    const segunda = await aplicarMigraciones({
+      databaseUrl: url,
+      directorio: directorioMigracionesPorDefecto(),
+    });
+    expect(segunda).toEqual(["0012_permisos.sql"]);
+    const tercera = await aplicarMigraciones({
+      databaseUrl: url,
+      directorio: directorioMigracionesPorDefecto(),
+    });
+    expect(tercera).toEqual([]);
+  });
+
+  it("el dueño sigue escribiendo y radar_web solo lee lo público", async () => {
+    await client.query("RESET ROLE");
+    await client.query("BEGIN");
+    await client.query(
+      "INSERT INTO tenders (nog, ocid, source_month) VALUES (1, 'ocds-prueba', '2026-11')",
+    );
+    await client.query("ROLLBACK");
+
+    await client.query("SET ROLE radar_web");
+    const leidas = await client.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM tenders",
+    );
+    expect(leidas.rows[0]?.n).toBe(200);
+    await expect(
+      client.query(
+        "INSERT INTO tenders (nog, ocid, source_month) VALUES (2, 'ocds-prueba', '2026-11')",
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      client.query("SELECT 1 FROM subscriptions"),
+    ).rejects.toMatchObject({
+      code: "42501",
+    });
+    await expect(
+      client.query("SELECT 1 FROM alerts_sent"),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      client.query("SELECT 1 FROM schema_migrations"),
+    ).rejects.toMatchObject({ code: "42501" });
+
+    // ALTER ROLE SET se aplica al entrar, no con SET ROLE. Postgres deja el
+    // timeout de la sesión (el dueño) y guarda 15s en el rol.
+    const enSesion = await client.query<{ statement_timeout: string }>(
+      "SHOW statement_timeout",
+    );
+    expect(enSesion.rows[0]?.statement_timeout).toBe("0");
+    await client.query("RESET ROLE");
+    const guardado = await client.query<{ rolconfig: string[] | null }>(
+      "SELECT rolconfig FROM pg_roles WHERE rolname = 'radar_web'",
+    );
+    expect(guardado.rows[0]?.rolconfig).toContain("statement_timeout=15s");
+  });
+
+  it("al entrar como radar_web el timeout es 15s", async () => {
+    await client.query("RESET ROLE");
+    await client.query(
+      "ALTER ROLE radar_web WITH LOGIN PASSWORD 'radar-web-prueba'",
+    );
+    const destino = new URL(url);
+    destino.username = "radar_web";
+    destino.password = "radar-web-prueba";
+    const web = crearCliente(destino.toString());
+    try {
+      await web.connect();
+      const visto = await web.query<{ statement_timeout: string }>(
+        "SHOW statement_timeout",
+      );
+      expect(visto.rows[0]?.statement_timeout).toBe("15s");
+      const uno = await web.query<{ ok: number }>("SELECT 1 AS ok");
+      expect(uno.rows[0]?.ok).toBe(1);
+    } finally {
+      await web.end();
+      await client.query("ALTER ROLE radar_web WITH NOLOGIN PASSWORD NULL");
+    }
+  });
+
+  it("las consultas de la web pasan con SET ROLE radar_web", async () => {
+    await client.query("SET ROLE radar_web");
+    const db = enSerie<Pool>(client);
+    const leido = leerAnalisis(new URLSearchParams());
+    expect(leido.ok).toBe(true);
+    if (!leido.ok) {
+      return;
+    }
+    const { filtros } = leido;
+
+    vaciarCacheOpciones();
+    const portada = await listarOpciones(db);
+    expect(portada.departamentos.length).toBeGreaterThan(0);
+
+    const busqueda = await buscarProcesos(db, {
+      q: null,
+      departamento: null,
+      estado: null,
+      modalidad: null,
+      categoria: null,
+      desde: null,
+      hasta: null,
+      soloAdjudicacion: false,
+      pagina: 1,
+      limit: 5,
+    });
+    expect(busqueda.total).toBeGreaterThan(0);
+
+    expect(await existeNog(db, NOG)).toBe(true);
+    expect(await obtenerFicha(db, NOG)).not.toBeNull();
+
+    const resumen = await resumenAnalisis(db, filtros);
+    expect(resumen.n).toBeGreaterThan(0);
+    expect(
+      (await procesosAnalisis(db, filtros, 5)).filas.length,
+    ).toBeGreaterThan(0);
+    expect(await histogramaDias(db, filtros)).toHaveLength(TRAMOS.length);
+
+    const csv = csvAnalisis(db, filtros, "proceso", {
+      corte: "24 nov 2026",
+      filtros: "ninguno",
+    });
+    const primera = await csv.next();
+    expect(primera.value).toContain("Radar Guatecompras");
+    await csv.return(undefined);
+
+    expect((await gruposCercanos(db, filtros, 0, 5)).grupos).toBeDefined();
+
+    vaciarCacheOpcionesAnalisis();
+    const opciones = await opcionesAnalisis(db);
+    expect(opciones.entidades.length).toBeGreaterThan(0);
+    expect(Array.isArray(sugerir(opciones.entidades, "a"))).toBe(true);
+
+    expect(await leerActualizacion(db)).not.toBeNull();
+    const salud = await db.query("SELECT 1 AS ok FROM tenders LIMIT 1");
+    expect(salud.rows[0]?.ok).toBe(1);
+
+    const abiertas = await buscarAbiertas(db, {
+      pagina: 1,
+      limit: 5,
+      ahora: AHORA,
+    });
+    expect(abiertas.total).toBeGreaterThan(0);
+  });
+});

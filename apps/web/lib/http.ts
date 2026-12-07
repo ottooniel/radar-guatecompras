@@ -1,6 +1,17 @@
+/** 15 minutos en el CDN y una hora sirviendo la respuesta vieja mientras revalida. */
+export const CACHE_PUBLICO =
+  "public, s-maxage=900, stale-while-revalidate=3600";
+
 export function jsonOk(cuerpo: unknown): Response {
   return Response.json(cuerpo, {
     headers: { "cache-control": "no-store" },
+  });
+}
+
+/** Datos publicados: el CDN puede guardarlos. Los errores siguen en no-store. */
+export function jsonCacheable(cuerpo: unknown): Response {
+  return Response.json(cuerpo, {
+    headers: { "cache-control": CACHE_PUBLICO },
   });
 }
 
