@@ -42,6 +42,7 @@ import {
 import { modalidadSinArticulo } from "./FilaCompra";
 import { Icono } from "./iconos";
 import { Pendiente } from "./Pendiente";
+import { TablaDesplazable } from "./TablaDesplazable";
 import {
   AVISO_CERCANAS,
   diaCorto,
@@ -510,11 +511,7 @@ export function Explorar({
                 }),
               }))}
             />
-            <div
-              id="panel-analisis"
-              role="tabpanel"
-              aria-labelledby={`pestana-${filtros.pestana}`}
-            >
+            <div id="panel-analisis">
               {tabla.tipo === "procesos" ? (
                 <TablaProcesos
                   filtros={filtros}
@@ -780,7 +777,7 @@ function TablaProcesos({
   const mas = tabla.total > tabla.filas.length && filtros.pagina < MAX_PAGINA;
   return (
     <>
-      <div className="scroll tw2">
+      <TablaDesplazable etiqueta="Procesos">
         <table className="tbl recs">
           <caption className="sr">Procesos</caption>
           <thead>
@@ -843,7 +840,7 @@ function TablaProcesos({
             ))}
           </tbody>
         </table>
-      </div>
+      </TablaDesplazable>
       <div className="cap">
         <span>
           Mostrando {numero(tabla.filas.length)} de {numero(tabla.total)}
@@ -924,7 +921,7 @@ function TablaGrupos({
   }
   return (
     <>
-      <div className="scroll tw2">
+      <TablaDesplazable etiqueta={`Procesos por ${g.uno}`}>
         <table className="tbl recs">
           <caption className="sr">{`Procesos por ${g.uno}`}</caption>
           <thead>
@@ -1036,7 +1033,7 @@ function TablaGrupos({
             )}
           </tbody>
         </table>
-      </div>
+      </TablaDesplazable>
       <div className="cap">
         <span>
           Mostrando {numero(agrupados.grupos.length)} de{" "}
@@ -1117,7 +1114,7 @@ export function TablaCercanas({
         </p>
       ) : (
         <>
-          <div className="scroll tw2">
+          <TablaDesplazable etiqueta="Compras cercanas">
             <table className="tbl recs">
               <caption className="sr">Compras cercanas</caption>
               <thead>
@@ -1205,7 +1202,7 @@ export function TablaCercanas({
                 </tbody>
               ))}
             </table>
-          </div>
+          </TablaDesplazable>
           <div className="cap">
             <span>
               {avisoTopeCercanas(tabla.total, tabla.grupos.length) ?? (

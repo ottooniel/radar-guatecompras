@@ -3,7 +3,7 @@
 import type { VistaBandeja } from "@radar-guatecompras/core/parametros";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, type KeyboardEvent } from "react";
+import { useEffect } from "react";
 import { useGuardadas } from "./guardadas";
 import { Pendiente } from "./Pendiente";
 
@@ -19,34 +19,6 @@ const TEXTOS: Record<VistaBandeja, { texto: string; extra: string }> = {
   todas: { texto: "Todas", extra: " las abiertas" },
   guardadas: { texto: "Guardadas", extra: "" },
 };
-
-/** Flechas, Inicio y Fin entre pestañas (patrón de pestañas de ARIA). */
-export function alTeclear(evento: KeyboardEvent<HTMLAnchorElement>): void {
-  if (evento.key === " ") {
-    evento.preventDefault();
-    evento.currentTarget.click();
-    return;
-  }
-  const pestanas = [
-    ...(evento.currentTarget
-      .closest("[role=tablist]")
-      ?.querySelectorAll<HTMLElement>("[role=tab]") ?? []),
-  ];
-  const i = pestanas.indexOf(evento.currentTarget);
-  const n = pestanas.length;
-  const destinos: Record<string, number> = {
-    ArrowRight: (i + 1) % n,
-    ArrowLeft: (i - 1 + n) % n,
-    Home: 0,
-    End: n - 1,
-  };
-  const destino = pestanas[destinos[evento.key] ?? -1];
-  if (destino !== undefined) {
-    evento.preventDefault();
-    destino.focus();
-    destino.click();
-  }
-}
 
 export function Pestanas({
   pestanas,
@@ -76,23 +48,19 @@ export function Pestanas({
   }, [activa, actuales, pedidas, base, router]);
 
   return (
-    <div className="tabs" role="tablist" aria-label="Qué compras ver">
+    // Cada pestaña es otra URL: navegación con aria-current, no tablist.
+    <nav className="tabs" aria-label="Qué compras ver">
       {pestanas.map(({ vista, href, n }) => {
         const { texto, extra } = TEXTOS[vista];
         const cuenta = n ?? guardadas?.length;
         return (
           <Link
             key={vista}
-            id={`pestana-${vista}`}
             className="tab"
-            role="tab"
             href={vista === "guardadas" ? conNogs(href, actuales ?? "") : href}
             scroll={false}
             prefetch={false}
-            aria-selected={vista === activa}
-            aria-controls="panel-compras"
-            tabIndex={vista === activa ? 0 : -1}
-            onKeyDown={alTeclear}
+            aria-current={vista === activa ? "page" : undefined}
           >
             <Pendiente zona="panel-compras" />
             {texto}
@@ -103,7 +71,7 @@ export function Pestanas({
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
 
