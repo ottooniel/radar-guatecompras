@@ -79,11 +79,7 @@ export function Bandeja({
             />
             <p className="sort t-sm mut3">Más recientes primero</p>
           </div>
-          <div
-            id="panel-compras"
-            role="tabpanel"
-            aria-labelledby={`pestana-${vista}`}
-          >
+          <div id="panel-compras">
             {guardadas !== null && (
               <p className="t-sm mut guardadas-nota">
                 Se guardan solo en este navegador.

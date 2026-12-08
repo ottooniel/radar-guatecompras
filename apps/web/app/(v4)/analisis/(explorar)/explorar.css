@@ -291,7 +291,7 @@
 .rg .exp a.tab {
   color: var(--ink-2);
 }
-.rg .exp a.tab[aria-selected="true"],
+.rg .exp a.tab[aria-current="page"],
 .rg .exp a.tab:hover {
   color: var(--ink);
 }
@@ -305,7 +305,7 @@
 .exp .tabs .tab .n {
   margin-left: 4px;
 }
-.exp .tabs .tab[aria-selected="true"]::after {
+.exp .tabs .tab[aria-current="page"]::after {
   left: 8px;
   right: 8px;
 }
@@ -475,7 +475,7 @@
   .exp .tabs .tab .n {
     margin-left: 6px;
   }
-  .exp .tabs .tab[aria-selected="true"]::after {
+  .exp .tabs .tab[aria-current="page"]::after {
     left: 12px;
     right: 12px;
   }
