@@ -117,11 +117,19 @@ describe("histograma", () => {
   });
 });
 
+/** La etiqueta de apertura del elemento con ese id, sin depender del orden. */
+function etiqueta(html: string, id: string): string {
+  const inicio = html.lastIndexOf("<", html.indexOf(`id="${id}"`));
+  return html.slice(inicio, html.indexOf(">", inicio) + 1);
+}
+
 describe("Pregunta", () => {
-  it("el teclado del celular muestra «buscar» en Enter, sin cambiar el tipo", () => {
+  it("el teclado del celular muestra «buscar» en Enter", () => {
     const html = renderToStaticMarkup(
       <Pregunta q="" placeholder="Ej.: guantes" ocultos={[]} />,
     );
-    expect(html).toMatch(/<textarea[^>]*enterKeyHint="search"/);
+    const q = etiqueta(html, "q");
+    expect(q.startsWith("<textarea")).toBe(true);
+    expect(q).toContain('enterKeyHint="search"');
   });
 });

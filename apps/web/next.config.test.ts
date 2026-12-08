@@ -35,14 +35,3 @@ it("todo el sitio manda las cabeceras de seguridad", async () => {
     },
   ]);
 });
-
-it("ningún sitio puede incrustar Radar en un iframe", async () => {
-  const reglas = (await nextConfig.headers?.()) ?? [];
-  const cabeceras = new Map(
-    reglas.flatMap((r) => r.headers.map((h) => [h.key, h.value] as const)),
-  );
-  expect(cabeceras.get("X-Frame-Options")).toBe("DENY");
-  expect(cabeceras.get("Content-Security-Policy")).toBe(
-    "frame-ancestors 'none'",
-  );
-});

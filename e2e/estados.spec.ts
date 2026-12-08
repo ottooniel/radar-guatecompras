@@ -227,15 +227,30 @@ for (const [ruta, detalle] of [
 
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  for (const ruta of ["/analisis", "/oportunidades"]) {
+  for (const ruta of [
+    "/analisis",
+    "/oportunidades",
+    "/oportunidades/25454005",
+    "/analisis/proceso/29921414",
+  ]) {
     test(`${ruta} avisa que necesita JavaScript`, async ({ page }) => {
       await page.goto(ruta);
       // getByText no busca dentro de <noscript>: se toma el párrafo directo.
-      const aviso = page.locator(".sk-carga noscript p");
+      const aviso = page.locator("noscript .aviso-js");
       await expect(aviso).toHaveText("Esta página necesita JavaScript.");
       await expect(aviso).toBeVisible();
+      // Ni el esqueleto, ni «Cargando…», ni aria-busy quedan a la vista.
+      await expect(page.locator(".sk-carga")).toBeHidden();
+      await expect(page.getByRole("status")).toHaveCount(0);
     });
   }
+  test("una dirección que no existe se ve completa", async ({ page }) => {
+    const respuesta = await page.goto("/no-existe");
+    expect(respuesta?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "Página no encontrada" }),
+    ).toBeVisible();
+  });
   test("Inicio no muestra el aviso", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();

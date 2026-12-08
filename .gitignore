@@ -18,3 +18,6 @@ data/
 # Skills de agentes (se restauran con skills-lock.json)
 .agents/
 .claude/skills/
+
+# Lo crea `next build`/`next dev`; no se versiona.
+apps/web/AGENTS.md

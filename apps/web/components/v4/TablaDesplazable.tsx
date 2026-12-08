@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * Contenedor de tabla con scroll horizontal: región con nombre y, solo si de
- * verdad desborda, `tabIndex=0` para que el teclado pueda desplazarla (Safari
- * no enfoca solo los contenedores con scroll). Por debajo de 1200 px la tabla
- * se ve como tarjetas y no desborda: ahí no queda una parada de foco vacía.
+ * Contenedor de tabla con scroll horizontal. Solo si de verdad desborda es
+ * una región con nombre y `tabIndex=0`, para que el teclado pueda desplazarla
+ * (Safari no enfoca solo los contenedores con scroll). Sin desborde (tarjetas
+ * por debajo de 1200 px, o una tabla que cabe) es un div sin rol: no queda una
+ * región de más ni una parada de foco de más.
+ * La tabla ya tiene su caption.
  */
 export function TablaDesplazable({
   etiqueta,
@@ -39,8 +41,8 @@ export function TablaDesplazable({
     <div
       ref={ref}
       className="scroll tw2"
-      role="region"
-      aria-label={etiqueta}
+      role={desborda ? "region" : undefined}
+      aria-label={desborda ? etiqueta : undefined}
       tabIndex={desborda ? 0 : undefined}
     >
       {children}

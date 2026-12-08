@@ -12,6 +12,7 @@ import type {
 } from "@radar-guatecompras/core/proceso-analisis";
 import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
 import { modalidadSinArticulo, quien } from "./FilaCompra";
@@ -738,7 +739,12 @@ function Puntos({
           {/* La etiqueta no se sale por los lados; la marca sí va en el punto. */}
           <span
             className="lbl"
-            style={{ left: `${Math.min(Math.max(gana, 16), 84)}%` }}
+            style={
+              {
+                "--l": `${Math.min(Math.max(gana, 16), 84)}%`,
+                "--x": `${gana}%`,
+              } as CSSProperties
+            }
           >
             Adjudicada, {redondo(ganadora.montoGtq)}
           </span>

@@ -107,6 +107,10 @@ describe("bloque de parecidas", () => {
     expect(observados(html)).toEqual([]);
     // Monto exacto en la tabla, con centavos.
     expect(t).toContain("Q5,900.50");
+    expect(html).toContain(
+      '<caption class="sr">Compras parecidas adjudicadas</caption>',
+    );
+    expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
     expect(t).not.toContain("mediana ·");
   });
 
@@ -302,6 +306,17 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
 }
 
 describe("detalle", () => {
+  it("las tablas tienen caption para lectores y th con scope", () => {
+    const html = detalle();
+    expect(html).toContain(
+      '<caption class="sr">Productos de esta compra</caption>',
+    );
+    expect(html).toContain(
+      '<caption class="sr">Compras parecidas adjudicadas</caption>',
+    );
+    expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
+  });
+
   it("abierta: ofertar, cierre por consultar, plazo y WhatsApp", () => {
     const html = detalle();
     const t = texto(html);

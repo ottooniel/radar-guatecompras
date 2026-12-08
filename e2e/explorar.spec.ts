@@ -107,25 +107,47 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await expect(actual).toHaveCSS("font-weight", "600");
 });
 
-test("la tabla es una región con nombre; enfocable solo si desborda", async ({
-  page,
-}) => {
-  await page.goto("/analisis");
-  const region = page.getByRole("region", { name: "Procesos" });
-  await expect(region).toBeVisible();
-  const desborda = await region.evaluate(
-    (el) => el.scrollWidth > el.clientWidth + 1,
-  );
-  if (desborda) {
+for (const [pestana, nombre] of [
+  ["", "Procesos"],
+  ["unidad", "Procesos por unidad"],
+  ["proveedor", "Procesos por proveedor"],
+  ["producto", "Procesos por producto"],
+  ["cercanas", "Compras cercanas"],
+] as const) {
+  test(`tabla «${nombre}»: caption, y región enfocable solo si desborda`, async ({
+    page,
+  }) => {
+    await page.goto(
+      pestana === "" ? "/analisis" : `/analisis?pestana=${pestana}`,
+    );
+    const tabla = page.getByRole("table", { name: nombre });
+    await expect(tabla).toBeAttached();
+    const contenedor = page.locator(".scroll.tw2");
+    // Con el fixture ninguna tabla desborda: sin rol ni parada de foco.
+    await expect(contenedor).not.toHaveAttribute("role", /.*/);
+    await expect(contenedor).not.toHaveAttribute("tabindex", /.*/);
+    // Por debajo de 1200 px son tarjetas: el contenedor nunca hace scroll.
+    if (page.viewportSize()!.width < 1200) {
+      return;
+    }
+    // Se fuerza el desborde: pasa a región con nombre y se enfoca.
+    await tabla.evaluate((t) => {
+      (t as HTMLElement).style.minWidth = "4000px";
+    });
+    const region = page.getByRole("region", { name: nombre });
     await expect(region).toHaveAttribute("tabindex", "0");
-  } else {
-    await expect(region).not.toHaveAttribute("tabindex", /.*/);
-  }
-  await page.goto("/analisis?pestana=unidad");
-  await expect(
-    page.getByRole("region", { name: "Procesos por unidad" }),
-  ).toBeVisible();
-});
+    await region.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => region.evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(0);
+    // Y vuelve a div sin rol cuando deja de desbordar.
+    await tabla.evaluate((t) => {
+      (t as HTMLElement).style.minWidth = "";
+    });
+    await expect(contenedor).not.toHaveAttribute("role", /.*/);
+  });
+}
 
 test("quitar una ficha cambia la URL y los resultados", async ({ page }) => {
   await page.goto("/analisis?unidad=52-154");
