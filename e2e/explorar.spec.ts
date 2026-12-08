@@ -183,15 +183,16 @@ test("sin resultados con varias palabras: ofrece la que sí da", async ({
 
 test("tocar una barra filtra la tabla", async ({ page }) => {
   await page.goto("/analisis");
-  const barra = page.getByRole("button", { name: /^8 a 14 días/ });
+  const barra = page.getByRole("button", { name: /8–14 días/ });
   await barra.click();
   await expect(page).toHaveURL(/dias=8-14/);
   await expect(
     page.getByRole("status").filter({ hasText: "8 a 14 días" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /^8 a 14 días/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /8–14 días/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.getByRole("link", { name: "Quitar este filtro" }).click();
   await expect(page).not.toHaveURL(/dias=/);
 });

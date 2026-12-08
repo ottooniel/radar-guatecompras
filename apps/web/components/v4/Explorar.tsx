@@ -727,7 +727,6 @@ function SeccionHistograma({
                 : `${tramo.desde}–${tramo.hasta}`,
             n,
             v: n / maximo,
-            aria: `${textoTramo(tramo)} días: ${n === 1 ? "1 proceso" : `${numero(n)} procesos`}${med ? ", incluye la mediana" : ""}. ${seleccionada ? "Quitar el filtro de la tabla" : "Filtrar la tabla"}`,
           };
         })}
       />
