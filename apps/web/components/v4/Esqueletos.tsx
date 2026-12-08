@@ -6,28 +6,33 @@ function Barra({ ancho, alto }: { ancho: string; alto?: number }) {
   return <span className="sk" style={estilo} />;
 }
 
-/** Marco común: aria-busy, «Cargando…» para lectores y las barras ocultas. */
+/** Marco común: aria-busy, «Cargando…» para lectores, las barras ocultas y el aviso sin JavaScript. */
 function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
   return (
-    <div className="sk-carga" aria-busy="true">
-      {titulo !== undefined && (
-        // No es h1: durante la carga el único h1 es el de la página.
-        <p className="t-page" aria-hidden="true">
-          {titulo}
-        </p>
-      )}
-      <p className="sr" role="status">
-        Cargando…
-      </p>
-      {/* Sin JavaScript, el contenido transmitido no reemplaza este
-          esqueleto (loading.tsx): se avisa en vez de cargar para siempre. */}
+    <>
+      {/* Sin JavaScript, el contenido transmitido no reemplaza este esqueleto
+          (loading.tsx): se esconde el esqueleto con su «Cargando…» y
+          aria-busy, y queda solo el aviso. */}
       <noscript>
-        <p className="t-sm">Esta página necesita JavaScript.</p>
+        <style>{".rg .sk-carga{display:none}"}</style>
+        {titulo !== undefined && <p className="t-page">{titulo}</p>}
+        <p className="t-sm aviso-js">Esta página necesita JavaScript.</p>
       </noscript>
-      <div className="skl" aria-hidden="true">
-        {children}
+      <div className="sk-carga" aria-busy="true">
+        {titulo !== undefined && (
+          // No es h1: durante la carga el único h1 es el de la página.
+          <p className="t-page" aria-hidden="true">
+            {titulo}
+          </p>
+        )}
+        <p className="sr" role="status">
+          Cargando…
+        </p>
+        <div className="skl" aria-hidden="true">
+          {children}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
