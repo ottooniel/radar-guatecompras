@@ -23,9 +23,6 @@ export function MarcoV4({
   const fecha = actualizacion === null ? null : formatoDia(actualizacion);
   return (
     <div className="rg" data-mod={modulo}>
-      <a className="saltar" href="#contenido">
-        Saltar al contenido
-      </a>
       <Encabezado />
       <main className="page" id="contenido" tabIndex={-1}>
         {atrasada && fecha !== null && (

@@ -298,12 +298,13 @@ for (const [ancho, fuentes] of [
   });
 }
 
-// En una columna (por debajo de 620) la etiqueta se acomoda a la franja.
-for (const ancho of [380, 420, 460, 600]) {
+// En una columna (por debajo de 620) la etiqueta se acomoda a la franja; desde
+// 620 va centrada en el punto, con el tope de 16 a 84 %.
+for (const ancho of [380, 420, 460, 600, 620, 640, 768]) {
   test(`etiqueta «Adjudicada» dentro de su franja a ${ancho}`, async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "390", "mide por debajo de 620");
+    test.skip(info.project.name !== "390", "mide entre 380 y 768");
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto("/analisis/proceso/29921414");
     await page.waitForLoadState("networkidle");
@@ -330,5 +331,18 @@ for (const ancho of [344, 359]) {
     await expect(marca).toHaveAccessibleName("Radar");
     const texto = await marca.locator(":scope > span").boundingBox();
     expect(texto!.width).toBeLessThanOrEqual(1);
+  });
+}
+
+// «Guatecompras» solo se ve desde 720 (tokens.css); el nombre sigue al texto.
+for (const [ancho, nombre] of [
+  [719, "Radar"],
+  [720, "Radar Guatecompras"],
+] as const) {
+  test(`marca a ${ancho}: «${nombre}»`, async ({ page }, info) => {
+    test.skip(info.project.name !== "390", "mide alrededor de 720");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto("/analisis");
+    await expect(page.locator(".rg .brand")).toHaveAccessibleName(nombre);
   });
 }

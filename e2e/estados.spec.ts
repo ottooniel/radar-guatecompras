@@ -1,4 +1,3 @@
-import { esperarHidratacion } from "./hidratacion";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -195,10 +194,6 @@ for (const [nombre, ruta, volver] of [
       page.getByRole("link", { name: "Volver", exact: true }),
     ).toHaveAttribute("href", volver);
     await expect(page.locator(".rg .top")).toHaveCount(1);
-    // axe toma «Saltar al contenido» como enlace de salto solo si #contenido
-    // ya está; con la máquina cargada corría antes de que React terminara.
-    await esperarHidratacion(page);
-    await expect(page.locator("#contenido")).toBeAttached();
     const { violations } = await new AxeBuilder({ page })
       .exclude("nextjs-portal")
       .analyze();
@@ -264,4 +259,18 @@ test.describe("sin JavaScript", () => {
       page.getByText("Esta página necesita JavaScript."),
     ).toHaveCount(0);
   });
+});
+
+test("«Saltar al contenido» aparece arriba al enfocarlo y lleva al main", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const saltar = page.getByRole("link", { name: "Saltar al contenido" });
+  await expect(saltar).not.toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(saltar).toBeFocused();
+  const caja = await saltar.boundingBox();
+  expect([caja!.x, caja!.y]).toEqual([16, 6]);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main#contenido")).toBeFocused();
 });
