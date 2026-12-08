@@ -227,14 +227,15 @@ for (const [ruta, detalle] of [
 
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  for (const ruta of [
-    "/analisis",
-    "/oportunidades",
-    "/oportunidades/25454005",
-    "/analisis/proceso/29921414",
-  ]) {
+  for (const [ruta, titulo] of [
+    ["/analisis", "Analiza compras públicas"],
+    ["/oportunidades", "Compras abiertas para tu negocio"],
+    ["/oportunidades/25454005", "Detalle de la compra"],
+    ["/analisis/proceso/29921414", "Ficha del proceso"],
+  ] as const) {
     test(`${ruta} avisa que necesita JavaScript`, async ({ page }) => {
       await page.goto(ruta);
+      await expect(page.locator("noscript h1")).toHaveText(titulo);
       // getByText no busca dentro de <noscript>: se toma el párrafo directo.
       const aviso = page.locator("noscript .aviso-js");
       await expect(aviso).toHaveText("Esta página necesita JavaScript.");
@@ -258,4 +259,18 @@ test.describe("sin JavaScript", () => {
       page.getByText("Esta página necesita JavaScript."),
     ).toHaveCount(0);
   });
+});
+
+test("«Saltar al contenido» aparece arriba al enfocarlo y lleva al main", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const saltar = page.getByRole("link", { name: "Saltar al contenido" });
+  await expect(saltar).not.toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(saltar).toBeFocused();
+  const caja = await saltar.boundingBox();
+  expect([caja!.x, caja!.y]).toEqual([16, 6]);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main#contenido")).toBeFocused();
 });

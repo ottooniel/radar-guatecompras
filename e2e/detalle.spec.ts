@@ -297,3 +297,52 @@ for (const [ancho, fuentes] of [
     );
   });
 }
+
+// En una columna (por debajo de 620) la etiqueta se acomoda a la franja; desde
+// 620 va centrada en el punto, con el tope de 16 a 84 %.
+for (const ancho of [380, 420, 460, 600, 620, 640, 768]) {
+  test(`etiqueta «Adjudicada» dentro de su franja a ${ancho}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "mide entre 380 y 768");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto("/analisis/proceso/29921414");
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    const franja = await page.locator(".puntos").boundingBox();
+    const etiqueta = await page.locator(".puntos .lbl").boundingBox();
+    expect(etiqueta!.x).toBeGreaterThanOrEqual(franja!.x - 0.5);
+    expect(etiqueta!.x + etiqueta!.width).toBeLessThanOrEqual(
+      franja!.x + franja!.width + 0.5,
+    );
+  });
+}
+
+// Por debajo de 360 la marca queda solo con el logo; el enlace conserva el
+// mismo nombre que a 390 (por debajo de 720, tokens.css muestra «Radar»).
+for (const ancho of [344, 359]) {
+  test(`marca solo con logo y con nombre a ${ancho}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "mide por debajo de 390");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto("/analisis");
+    const marca = page.locator(".rg .brand");
+    await expect(marca).toHaveAccessibleName("Radar");
+    const texto = await marca.locator(":scope > span").boundingBox();
+    expect(texto!.width).toBeLessThanOrEqual(1);
+  });
+}
+
+// «Guatecompras» solo se ve desde 720 (tokens.css); el nombre sigue al texto.
+for (const [ancho, nombre] of [
+  [719, "Radar"],
+  [720, "Radar Guatecompras"],
+] as const) {
+  test(`marca a ${ancho}: «${nombre}»`, async ({ page }, info) => {
+    test.skip(info.project.name !== "390", "mide alrededor de 720");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto("/analisis");
+    await expect(page.locator(".rg .brand")).toHaveAccessibleName(nombre);
+  });
+}

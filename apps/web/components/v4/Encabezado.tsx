@@ -31,6 +31,11 @@ export function Encabezado() {
   const analisis = enVista(ruta, "/analisis");
   return (
     <header className="top">
+      {/* Dentro del banner: axe (regla region) no depende de reconocerlo como
+          enlace de salto. Es absoluto, no cuenta en el flex del encabezado. */}
+      <a className="saltar" href="#contenido">
+        Saltar al contenido
+      </a>
       <Link className="brand" href="/">
         <Logo />
         <span>

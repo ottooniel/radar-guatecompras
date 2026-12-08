@@ -1,3 +1,4 @@
+import { esperarHidratacion } from "./hidratacion";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -90,6 +91,7 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   page,
 }) => {
   await page.goto("/analisis");
+  await esperarHidratacion(page, ".tabs");
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("tabpanel")).toHaveCount(0);
   const actual = pestanas(page).and(page.locator('[aria-current="page"]'));
@@ -496,6 +498,7 @@ test("el menú de descarga flota: no mueve ni estira los otros botones", async (
   page,
 }) => {
   await page.goto("/analisis");
+  await esperarHidratacion(page, "details.dl");
   const guardar = page.getByRole("button", { name: "Guardar búsqueda" });
   const kpis = page.getByRole("region", { name: "Cifras principales" });
   const antes = [await guardar.boundingBox(), await kpis.boundingBox()];

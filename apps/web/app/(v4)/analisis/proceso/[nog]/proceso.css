@@ -221,10 +221,11 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* Angosto (WCAG 1.4.10): centrada en el punto, la etiqueta se salía de la
-   franja y, según la fuente, de la página. Aquí el punto x% de la etiqueta
-   cae en el x% de la franja: queda siempre dentro y apunta a la marca. */
-@container (max-width: 379px) {
+/* Una columna (por debajo de 620, WCAG 1.4.10): centrada en el punto, la
+   etiqueta se salía de la franja hasta unos 460 px y, según la fuente, de la
+   página. Aquí el punto x% de la etiqueta cae en el x% de la franja: queda
+   siempre dentro y apunta a la marca. */
+@container (max-width: 619px) {
   .proc .puntos .lbl {
     left: var(--x);
     transform: translateX(calc(-1 * var(--x)));
