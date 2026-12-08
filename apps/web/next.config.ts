@@ -4,11 +4,17 @@ const CABECERAS_SEGURIDAD = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
-  // Lo mismo que X-Frame-Options para navegadores que ya solo miran CSP.
+  // Única CSP del sitio: solo prohíbe que otro sitio nos meta en un iframe
+  // (lo mismo que X-Frame-Options, para navegadores que ya solo miran CSP).
+  // No hay CSP de scripts todavía; si se agrega, va aquí o en proxy.ts.
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-  // Aísla la ventana de otras pestañas sin romper los enlaces externos.
+  // Una ventana de otro sitio que abra Radar no puede tocar la nuestra por
+  // window.opener. «allow-popups» deja que las ventanas que abrimos nosotros
+  // (Guatecompras, WhatsApp) sigan funcionando si algún día se quita
+  // noopener; same-origin las cortaría sin avisar.
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
-  // Otros sitios no pueden incrustar nuestras respuestas (CSV, API).
+  // Otro sitio no puede cargar nuestras respuestas con <script>, <img> o
+  // fetch no-cors (CSV, API, estáticos). Las páginas propias no cambian.
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   {
     key: "Permissions-Policy",

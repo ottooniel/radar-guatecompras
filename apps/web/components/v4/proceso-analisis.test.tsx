@@ -115,6 +115,14 @@ const filas = (html: string) =>
   [...html.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((m) => m[1] ?? "");
 
 describe("ficha de proceso en análisis", () => {
+  it("la tabla de ofertas tiene caption para lectores y th con scope", () => {
+    const html = pintar({});
+    expect(html).toContain(
+      '<caption class="sr">Ofertas de este proceso</caption>',
+    );
+    expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
+  });
+
   it("la línea de tiempo no tiene fila del acta con fecha", () => {
     const html = pintar({});
     const actas = filas(html).filter((fila) => fila.includes("Acta"));
@@ -205,6 +213,11 @@ describe("ficha de proceso en análisis", () => {
       },
     });
     expect(html).toContain("y 2 más · </span>");
+    // Tabla con caption solo para lectores y encabezados con scope.
+    expect(html).toContain(
+      '<caption class="sr">Mismo producto en otras unidades</caption>',
+    );
+    expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
     expect(html).toContain("Analizar el código 10578");
     const sinMas = pintar({
       codigoIgss: "10578",
