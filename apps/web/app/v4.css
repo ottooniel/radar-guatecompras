@@ -125,6 +125,19 @@ body {
   }
 }
 
+/* A 320 (WCAG 1.4.10) aún sobraban 29 px: la marca queda solo con el logo
+   y su texto pasa a ser solo para lectores (el enlace conserva su nombre). */
+@container (max-width: 339px) {
+  .rg .brand > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Navegación pendiente (Pendiente.tsx): la zona que va a cambiar se atenúa. */
 .rg [aria-busy="true"] {
   opacity: 0.55;

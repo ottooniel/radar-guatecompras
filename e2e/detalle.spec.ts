@@ -249,31 +249,38 @@ test("un título de 60 caracteres sin espacios no desborda a 360", async ({
   expect(scroll).toBeLessThanOrEqual(cliente);
 });
 
-for (const ancho of [360]) {
-  for (const fuentes of ["finales", "de respaldo"]) {
-    test(`encabezado sin desborde a ${ancho} con fuentes ${fuentes}`, async ({
-      page,
-    }, info) => {
-      test.skip(info.project.name !== "390", "mide por debajo de 390");
-      if (fuentes === "de respaldo") {
-        // Red lenta: la página se ve con la fuente de respaldo un rato.
-        await page.route(/\.woff2$/, (ruta) => ruta.abort());
-      }
-      await page.setViewportSize({ width: ancho, height: 900 });
-      for (const ruta of [
-        `/oportunidades/${ABIERTA}`,
-        "/analisis",
-        "/analisis/proceso/29921414",
-      ]) {
-        await page.goto(ruta);
-        await page.waitForLoadState("networkidle");
-        await page.evaluate(() => document.fonts.ready);
-        const { scroll, cliente } = await page.evaluate(() => ({
-          scroll: document.documentElement.scrollWidth,
-          cliente: document.documentElement.clientWidth,
-        }));
-        expect(scroll, ruta).toBeLessThanOrEqual(cliente);
-      }
-    });
-  }
+// A 320 solo con las fuentes finales: con las de respaldo el monto grande de
+// la ficha de proceso (no el encabezado) desborda unos px.
+for (const [ancho, fuentes] of [
+  [320, "finales"],
+  [360, "finales"],
+  [360, "de respaldo"],
+] as const) {
+  test(`encabezado sin desborde a ${ancho} con fuentes ${fuentes}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "mide por debajo de 390");
+    if (fuentes === "de respaldo") {
+      // Red lenta: la página se ve con la fuente de respaldo un rato.
+      await page.route(/\.woff2$/, (ruta) => ruta.abort());
+    }
+    await page.setViewportSize({ width: ancho, height: 900 });
+    for (const ruta of [
+      `/oportunidades/${ABIERTA}`,
+      "/analisis",
+      "/analisis/proceso/29921414",
+      "/analisis?pestana=cercanas",
+      "/oportunidades",
+      "/",
+    ]) {
+      await page.goto(ruta);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      const { scroll, cliente } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        cliente: document.documentElement.clientWidth,
+      }));
+      expect(scroll, ruta).toBeLessThanOrEqual(cliente);
+    }
+  });
 }
