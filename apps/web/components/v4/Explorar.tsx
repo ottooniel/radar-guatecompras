@@ -481,7 +481,9 @@ export function Explorar({
             enlace={enlace}
           />
 
-          <section aria-label="Tabla de resultados">
+          {/* Sin nombre: no es región; la región, si hace falta, es la tabla
+              que desborda (TablaDesplazable). */}
+          <section>
             <PestanasAnalisis
               pestanas={[
                 ["procesos", "Procesos", "Procesos", resumen.n],

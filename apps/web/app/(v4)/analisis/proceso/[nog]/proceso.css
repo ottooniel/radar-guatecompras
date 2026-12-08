@@ -61,6 +61,15 @@
 }
 .proc .kpi .t-fig {
   font-size: 26px;
+  /* Último recurso para montos de millones: cortar antes que desbordar. */
+  overflow-wrap: anywhere;
+}
+/* Por debajo de 360 (WCAG 1.4.10) el monto no cabe en media columna con la
+   fuente de respaldo: una cifra por fila. */
+@container (max-width: 359px) {
+  .proc .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .proc .kpi .t-fig.rng {
   font-size: 20px;
@@ -206,10 +215,20 @@
 .proc .puntos .lbl {
   position: absolute;
   top: 8px;
+  left: var(--l);
   transform: translateX(-50%);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+}
+/* Angosto (WCAG 1.4.10): centrada en el punto, la etiqueta se salía de la
+   franja y, según la fuente, de la página. Aquí el punto x% de la etiqueta
+   cae en el x% de la franja: queda siempre dentro y apunta a la marca. */
+@container (max-width: 379px) {
+  .proc .puntos .lbl {
+    left: var(--x);
+    transform: translateX(calc(-1 * var(--x)));
+  }
 }
 .proc .puntos .mk {
   position: absolute;

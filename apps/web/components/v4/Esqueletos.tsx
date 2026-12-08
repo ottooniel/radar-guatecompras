@@ -15,7 +15,9 @@ function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
           aria-busy, y queda solo el aviso. */}
       <noscript>
         <style>{".rg .sk-carga{display:none}"}</style>
-        {titulo !== undefined && <p className="t-page">{titulo}</p>}
+        {/* Sin JavaScript este es el único título: h1. Con JavaScript el
+            navegador no lo lee (noscript es texto). */}
+        {titulo !== undefined && <h1 className="t-page">{titulo}</h1>}
         <p className="t-sm aviso-js">Esta página necesita JavaScript.</p>
       </noscript>
       <div className="sk-carga" aria-busy="true">

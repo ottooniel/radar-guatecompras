@@ -21,8 +21,10 @@ export default async function prepararRadarWeb(): Promise<void> {
   try {
     await admin.connect();
   } catch (error) {
+    // ECONNREFUSED llega como AggregateError con message vacío: va el code.
+    const { code, message } = error as { code?: string; message?: string };
     console.warn(
-      `globalSetup: no se pudo conectar a Postgres (${(error as Error).message}); radar_web no se preparó.`,
+      `globalSetup: no se pudo conectar a Postgres (${code || message || String(error)}); radar_web no se preparó.`,
     );
     await admin.end().catch(() => undefined);
     return;

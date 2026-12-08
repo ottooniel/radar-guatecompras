@@ -249,10 +249,12 @@ test("un título de 60 caracteres sin espacios no desborda a 360", async ({
   expect(scroll).toBeLessThanOrEqual(cliente);
 });
 
-// A 320 solo con las fuentes finales: con las de respaldo el monto grande de
-// la ficha de proceso (no el encabezado) desborda unos px.
+// 344 y 359 quedan justo por debajo del corte de la marca (v4.css, 359 px).
 for (const [ancho, fuentes] of [
   [320, "finales"],
+  [320, "de respaldo"],
+  [344, "finales"],
+  [359, "finales"],
   [360, "finales"],
   [360, "de respaldo"],
 ] as const) {
@@ -282,5 +284,16 @@ for (const [ancho, fuentes] of [
       }));
       expect(scroll, ruta).toBeLessThanOrEqual(cliente);
     }
+    // La etiqueta «Adjudicada, Q…» queda dentro de su franja con cualquier
+    // fuente: un margen de px de la página no basta como prueba.
+    await page.goto("/analisis/proceso/29921414");
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    const franja = await page.locator(".puntos").boundingBox();
+    const etiqueta = await page.locator(".puntos .lbl").boundingBox();
+    expect(etiqueta!.x).toBeGreaterThanOrEqual(franja!.x - 0.5);
+    expect(etiqueta!.x + etiqueta!.width).toBeLessThanOrEqual(
+      franja!.x + franja!.width + 0.5,
+    );
   });
 }

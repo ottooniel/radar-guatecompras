@@ -125,9 +125,10 @@ body {
   }
 }
 
-/* A 320 (WCAG 1.4.10) aún sobraban 29 px: la marca queda solo con el logo
-   y su texto pasa a ser solo para lectores (el enlace conserva su nombre). */
-@container (max-width: 339px) {
+/* Por debajo de 360 (WCAG 1.4.10) sobraban hasta 29 px, según la fuente:
+   la marca queda solo con el logo y su texto pasa a ser solo para lectores
+   (el enlace conserva su nombre). */
+@container (max-width: 359px) {
   .rg .brand > span {
     position: absolute;
     width: 1px;

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * una región con nombre y `tabIndex=0`, para que el teclado pueda desplazarla
  * (Safari no enfoca solo los contenedores con scroll). Sin desborde (tarjetas
  * por debajo de 1200 px, o una tabla que cabe) es un div sin rol: no queda una
- * región vacía anidada en «Tabla de resultados» ni una parada de foco de más.
+ * región de más ni una parada de foco de más.
  * La tabla ya tiene su caption.
  */
 export function TablaDesplazable({
