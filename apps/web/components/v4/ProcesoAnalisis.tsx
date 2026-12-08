@@ -230,12 +230,15 @@ export function ProcesoAnalisis({
                   />
                 )}
                 <table className="tbl bids">
+                  <caption className="sr">Ofertas de este proceso</caption>
                   <thead>
                     <tr>
-                      <th>Por precio</th>
-                      <th>Oferente</th>
-                      <th className="r">Monto ofertado</th>
-                      <th>Resultado</th>
+                      <th scope="col">Por precio</th>
+                      <th scope="col">Oferente</th>
+                      <th scope="col" className="r">
+                        Monto ofertado
+                      </th>
+                      <th scope="col">Resultado</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -328,11 +331,14 @@ export function ProcesoAnalisis({
                     {periodo(proceso.meses)}.
                   </p>
                   <table className="tbl mini">
+                    <caption className="sr">
+                      Mismo producto en otras unidades
+                    </caption>
                     <thead>
                       <tr>
-                        <th>Unidad</th>
-                        <th>Ofertas</th>
-                        <th>Adjudicado</th>
+                        <th scope="col">Unidad</th>
+                        <th scope="col">Ofertas</th>
+                        <th scope="col">Adjudicado</th>
                       </tr>
                     </thead>
                     <tbody>

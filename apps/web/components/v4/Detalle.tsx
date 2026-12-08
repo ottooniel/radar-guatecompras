@@ -149,11 +149,14 @@ export function Detalle({
               </p>
             ) : (
               <table className="tbl prod">
+                <caption className="sr">Productos de esta compra</caption>
                 <thead>
                   <tr>
-                    <th>Producto</th>
-                    <th className="r">Cantidad</th>
-                    <th>Unidad</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" className="r">
+                      Cantidad
+                    </th>
+                    <th scope="col">Unidad</th>
                   </tr>
                 </thead>
                 <tbody>

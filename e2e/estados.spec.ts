@@ -208,3 +208,23 @@ for (const [ruta, detalle] of [
     expect(violations).toEqual([]);
   });
 }
+
+test.describe("sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  for (const ruta of ["/analisis", "/oportunidades"]) {
+    test(`${ruta} avisa que necesita JavaScript`, async ({ page }) => {
+      await page.goto(ruta);
+      // getByText no busca dentro de <noscript>: se toma el párrafo directo.
+      const aviso = page.locator(".sk-carga noscript p");
+      await expect(aviso).toHaveText("Esta página necesita JavaScript.");
+      await expect(aviso).toBeVisible();
+    });
+  }
+  test("Inicio no muestra el aviso", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(
+      page.getByText("Esta página necesita JavaScript."),
+    ).toHaveCount(0);
+  });
+});
