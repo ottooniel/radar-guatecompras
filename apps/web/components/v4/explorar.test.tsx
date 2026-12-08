@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const { notasCsv, TablaCercanas } = await import("./Explorar");
-const { Histograma } = await import("./ExplorarCliente");
+const { Histograma, Pregunta } = await import("./ExplorarCliente");
 
 const FILTROS = {
   q: null,
@@ -114,5 +114,14 @@ describe("histograma", () => {
   it("su aria-label empieza con el título visible", () => {
     const html = renderToStaticMarkup(<Histograma barras={[]} />);
     expect(html).toMatch(/aria-label="Días en evaluación: /);
+  });
+});
+
+describe("Pregunta", () => {
+  it("el teclado del celular muestra «buscar» en Enter, sin cambiar el tipo", () => {
+    const html = renderToStaticMarkup(
+      <Pregunta q="" placeholder="Ej.: guantes" ocultos={[]} />,
+    );
+    expect(html).toMatch(/<textarea[^>]*enterKeyHint="search"/);
   });
 });
