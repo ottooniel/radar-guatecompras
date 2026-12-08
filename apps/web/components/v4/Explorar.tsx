@@ -727,7 +727,6 @@ function SeccionHistograma({
                 : `${tramo.desde}–${tramo.hasta}`,
             n,
             v: n / maximo,
-            aria: `${textoTramo(tramo)} días: ${n === 1 ? "1 proceso" : `${numero(n)} procesos`}${med ? ", incluye la mediana" : ""}. ${seleccionada ? "Quitar el filtro de la tabla" : "Filtrar la tabla"}`,
           };
         })}
       />
@@ -783,16 +782,25 @@ function TablaProcesos({
     <>
       <div className="scroll tw2">
         <table className="tbl recs">
+          <caption className="sr">Procesos</caption>
           <thead>
             <tr>
-              <th>NOG</th>
-              <th>Qué se compró</th>
-              <th>Unidad</th>
-              <th>Cierre</th>
-              <th className="r">Días en evaluación</th>
-              <th className="r">Ofertas</th>
-              <th className="r">Rango de ofertas</th>
-              <th className="r">Adjudicado</th>
+              <th scope="col">NOG</th>
+              <th scope="col">Qué se compró</th>
+              <th scope="col">Unidad</th>
+              <th scope="col">Cierre</th>
+              <th scope="col" className="r">
+                Días en evaluación
+              </th>
+              <th scope="col" className="r">
+                Ofertas
+              </th>
+              <th scope="col" className="r">
+                Rango de ofertas
+              </th>
+              <th scope="col" className="r">
+                Adjudicado
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -918,29 +926,50 @@ function TablaGrupos({
     <>
       <div className="scroll tw2">
         <table className="tbl recs">
+          <caption className="sr">{`Procesos por ${g.uno}`}</caption>
           <thead>
             {por === "unidad" ? (
               <tr>
-                <th>Unidad</th>
-                <th className="r">Procesos</th>
-                <th className="r">Días en evaluación, mediana</th>
-                <th className="r">Ofertas, mediana</th>
-                <th className="r">Monto adjudicado, mediana</th>
+                <th scope="col">Unidad</th>
+                <th scope="col" className="r">
+                  Procesos
+                </th>
+                <th scope="col" className="r">
+                  Días en evaluación, mediana
+                </th>
+                <th scope="col" className="r">
+                  Ofertas, mediana
+                </th>
+                <th scope="col" className="r">
+                  Monto adjudicado, mediana
+                </th>
               </tr>
             ) : por === "proveedor" ? (
               <tr>
-                <th>Proveedor</th>
-                <th className="r">Procesos adjudicados</th>
-                <th className="r">Ofertas presentadas</th>
-                <th className="r">Monto adjudicado, total</th>
+                <th scope="col">Proveedor</th>
+                <th scope="col" className="r">
+                  Procesos adjudicados
+                </th>
+                <th scope="col" className="r">
+                  Ofertas presentadas
+                </th>
+                <th scope="col" className="r">
+                  Monto adjudicado, total
+                </th>
               </tr>
             ) : (
               <tr>
-                <th>Código IGSS</th>
-                <th>Producto</th>
-                <th className="r">Procesos</th>
-                <th className="r">Días en evaluación, mediana</th>
-                <th className="r">Ofertas, mediana</th>
+                <th scope="col">Código IGSS</th>
+                <th scope="col">Producto</th>
+                <th scope="col" className="r">
+                  Procesos
+                </th>
+                <th scope="col" className="r">
+                  Días en evaluación, mediana
+                </th>
+                <th scope="col" className="r">
+                  Ofertas, mediana
+                </th>
               </tr>
             )}
           </thead>
@@ -1090,15 +1119,18 @@ export function TablaCercanas({
         <>
           <div className="scroll tw2">
             <table className="tbl recs">
+              <caption className="sr">Compras cercanas</caption>
               <thead>
                 <tr>
-                  <th>Unidad</th>
-                  <th>Proveedor</th>
-                  <th>Producto</th>
-                  <th>Compras</th>
-                  <th>Monto de cada compra</th>
-                  <th>{ENTRE}</th>
-                  <th className="r">Suma</th>
+                  <th scope="col">Unidad</th>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col">Compras</th>
+                  <th scope="col">Monto de cada compra</th>
+                  <th scope="col">{ENTRE}</th>
+                  <th scope="col" className="r">
+                    Suma
+                  </th>
                 </tr>
               </thead>
               {tabla.grupos.map((g) => (

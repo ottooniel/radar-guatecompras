@@ -19,6 +19,11 @@ function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
       <p className="sr" role="status">
         Cargando…
       </p>
+      {/* Sin JavaScript, el contenido transmitido no reemplaza este
+          esqueleto (loading.tsx): se avisa en vez de cargar para siempre. */}
+      <noscript>
+        <p className="t-sm">Esta página necesita JavaScript.</p>
+      </noscript>
       <div className="skl" aria-hidden="true">
         {children}
       </div>

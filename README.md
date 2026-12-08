@@ -58,6 +58,8 @@ En local la cadena es la de docker compose, `postgres://radar:radar@localhost:54
 
 Todo menos `/` va con `noindex` hasta el lanzamiento.
 
+Inicio funciona sin JavaScript. Las demás rutas usan `loading.tsx` (esqueleto al instante en red lenta) y el contenido llega por streaming: sin JavaScript se quedan en el esqueleto, que en ese caso dice «Esta página necesita JavaScript.». Es una decisión: se prefirió la respuesta inmediata en red lenta.
+
 La búsqueda y la ficha de la interfaz v3 se retiraron (dic 2026). `apps/web/proxy.ts` redirige con 308 los enlaces que ya circulan (`apps/web/lib/redirecciones.ts`):
 
 | Enlace viejo                                             | Va a                                                          |

@@ -21,6 +21,12 @@ it("todo el sitio manda las cabeceras de seguridad", async () => {
           value: "strict-origin-when-cross-origin",
         },
         { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        {
+          key: "Cross-Origin-Opener-Policy",
+          value: "same-origin-allow-popups",
+        },
+        { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
         {
           key: "Permissions-Policy",
           value: "camera=(), microphone=(), geolocation=()",
@@ -28,4 +34,15 @@ it("todo el sitio manda las cabeceras de seguridad", async () => {
       ],
     },
   ]);
+});
+
+it("ningún sitio puede incrustar Radar en un iframe", async () => {
+  const reglas = (await nextConfig.headers?.()) ?? [];
+  const cabeceras = new Map(
+    reglas.flatMap((r) => r.headers.map((h) => [h.key, h.value] as const)),
+  );
+  expect(cabeceras.get("X-Frame-Options")).toBe("DENY");
+  expect(cabeceras.get("Content-Security-Policy")).toBe(
+    "frame-ancestors 'none'",
+  );
 });

@@ -74,8 +74,14 @@ describe("Compras cercanas en Explorar", () => {
 
   it("la columna dice el rango, no el nombre de antes", () => {
     const html = pintar([grupo("G1", "HOSPITAL GENERAL")]);
-    expect(html).toContain("<th>Entre Q85,000 y Q90,000</th>");
+    expect(html).toContain('<th scope="col">Entre Q85,000 y Q90,000</th>');
     expect(html).not.toMatch(/Cerca del l.mite/);
+  });
+
+  it("la tabla tiene caption para lectores de pantalla y th con scope", () => {
+    const html = pintar([grupo("G1", "HOSPITAL GENERAL")]);
+    expect(html).toContain('<caption class="sr">Compras cercanas</caption>');
+    expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
   });
 
   it("la entidad va bajo la unidad solo si la unidad no la repite", () => {

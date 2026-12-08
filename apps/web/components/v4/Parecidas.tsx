@@ -204,14 +204,21 @@ function Figura<T extends string | number>({
 function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
   return (
     <table className="tbl rec">
+      <caption className="sr">Compras parecidas adjudicadas</caption>
       <thead>
         <tr>
-          <th>Adjudicada</th>
-          <th>Qué se compró</th>
-          <th>Proveedor</th>
-          <th className="r w2">Días en evaluación</th>
-          <th className="r">Ofertas</th>
-          <th className="r">Monto</th>
+          <th scope="col">Adjudicada</th>
+          <th scope="col">Qué se compró</th>
+          <th scope="col">Proveedor</th>
+          <th scope="col" className="r w2">
+            Días en evaluación
+          </th>
+          <th scope="col" className="r">
+            Ofertas
+          </th>
+          <th scope="col" className="r">
+            Monto
+          </th>
         </tr>
       </thead>
       <tbody>
