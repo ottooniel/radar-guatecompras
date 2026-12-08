@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 async function sinDesplazamiento(page: Page) {
@@ -207,17 +208,41 @@ test("sin resultados con varias palabras: ofrece la que sí da", async ({
   await expect(page.locator(".kpi .t-fig").first()).toHaveText("1");
 });
 
+for (const ruta of [
+  "/analisis",
+  "/analisis?pestana=unidad",
+  "/analisis?pestana=cercanas",
+]) {
+  test(`axe sin violaciones en ${ruta}, incluido el nombre de las barras`, async ({
+    page,
+  }) => {
+    await page.goto(ruta);
+    await expect(page.locator(".hb").first()).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      // label-content-name-mismatch es experimental: se pide aparte.
+      .withRules(["label-content-name-mismatch"])
+      .analyze();
+    expect(violations).toEqual([]);
+    const todas = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(todas.violations).toEqual([]);
+  });
+}
+
 test("tocar una barra filtra la tabla", async ({ page }) => {
   await page.goto("/analisis");
-  const barra = page.getByRole("button", { name: /^8 a 14 días/ });
+  const barra = page.getByRole("button", { name: /8–14 días/ });
   await barra.click();
   await expect(page).toHaveURL(/dias=8-14/);
   await expect(
     page.getByRole("status").filter({ hasText: "8 a 14 días" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /^8 a 14 días/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /8–14 días/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.getByRole("link", { name: "Quitar este filtro" }).click();
   await expect(page).not.toHaveURL(/dias=/);
 });

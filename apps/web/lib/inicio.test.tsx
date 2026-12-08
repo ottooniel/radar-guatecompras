@@ -96,6 +96,9 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     expect(hechas).toBeGreaterThan(0);
     expect(primero).toMatch(/Hoy hay \d+ compras abiertas en todo el país\./);
     expect(primero).toContain("Último mes cargado: noviembre de 2026.");
+    // Enter del teclado virtual dice «buscar»; sigue siendo type text.
+    expect(primero).toMatch(/<input[^>]*id="q"[^>]*enterKeyHint="search"/);
+    expect(primero).not.toMatch(/<input[^>]*type="search"/);
     expect(await pintar()).toBe(primero);
     expect(consultas.mock.calls.length).toBe(hechas);
     expect(cache.opciones.at(-1)).toEqual({

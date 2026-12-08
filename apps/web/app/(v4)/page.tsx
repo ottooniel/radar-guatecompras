@@ -86,6 +86,7 @@ export default async function PaginaInicio() {
               name="q"
               maxLength={200}
               placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
+              enterKeyHint="search"
             />
             <button className="btn btn-pri" type="submit">
               Analizar
