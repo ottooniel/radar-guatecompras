@@ -19,6 +19,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    globalSetup: ["test/global-setup.ts"],
     include: [
       "packages/**/*.test.ts",
       "apps/**/*.test.ts",

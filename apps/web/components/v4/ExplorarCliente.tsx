@@ -375,7 +375,6 @@ export interface Barra {
   n: number;
   /** Alto relativo, de 0 a 1. */
   v: number;
-  aria: string;
 }
 
 /** Barras del histograma como botones: tocar una filtra la tabla (URL). */
@@ -397,19 +396,27 @@ export function Histograma({ barras }: { barras: Barra[] }) {
           className={b.mediana ? "hb med" : "hb"}
           style={{ "--v": b.v.toFixed(3) } as React.CSSProperties}
           aria-pressed={b.seleccionada}
-          aria-label={b.aria}
           onClick={() => empezar(() => router.push(b.href, { scroll: false }))}
         >
+          {/* Sin aria-label: el nombre sale del texto visible más los .sr
+              (WCAG 2.5.3, el control por voz usa lo que se ve). */}
           <span className="hv num">
             <span className="md">{b.mediana ? "mediana" : ""}</span>
             {b.n.toLocaleString("en-US")}
+            <span className="sr">{b.n === 1 ? " proceso," : " procesos,"}</span>
           </span>
           <span className="bar">
             <i />
           </span>
           <span className="hl">
             {b.etiqueta}
+            <span className="sr"> días</span>
             <span className="hl-m">{b.mediana ? " · mediana" : ""}</span>
+          </span>
+          <span className="sr">
+            {b.seleccionada
+              ? ". Quitar el filtro de la tabla"
+              : ". Filtrar la tabla"}
           </span>
         </button>
       ))}
