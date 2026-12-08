@@ -398,9 +398,15 @@ export function Histograma({ barras }: { barras: Barra[] }) {
           onClick={() => empezar(() => router.push(b.href, { scroll: false }))}
         >
           {/* Sin aria-label: el nombre sale del texto visible más los .sr
-              (WCAG 2.5.3, el control por voz usa lo que se ve). */}
+              (WCAG 2.5.3, el control por voz usa lo que se ve). Cada .sr es
+              un bloque para el árbol de accesibilidad: el resto de la frase
+              va en uno solo para no dejar un espacio antes del punto. Las
+              dos marcas visibles de «mediana» (arriba en escritorio, junto
+              al rango en celular) van ocultas y la frase la dice una vez. */}
           <span className="hv num">
-            <span className="md">{b.mediana ? "mediana" : ""}</span>
+            <span className="md" aria-hidden="true">
+              {b.mediana ? "mediana" : ""}
+            </span>
             {b.n.toLocaleString("en-US")}
             <span className="sr">{b.n === 1 ? " proceso," : " procesos,"}</span>
           </span>
@@ -409,13 +415,16 @@ export function Histograma({ barras }: { barras: Barra[] }) {
           </span>
           <span className="hl">
             {b.etiqueta}
-            <span className="sr"> días</span>
-            <span className="hl-m">{b.mediana ? " · mediana" : ""}</span>
-          </span>
-          <span className="sr">
-            {b.seleccionada
-              ? ". Quitar el filtro de la tabla"
-              : ". Filtrar la tabla"}
+            <span className="sr">
+              {` días${b.mediana ? ", incluye la mediana" : ""}. ${
+                b.seleccionada
+                  ? "Quitar el filtro de la tabla"
+                  : "Filtrar la tabla"
+              }`}
+            </span>
+            <span className="hl-m" aria-hidden="true">
+              {b.mediana ? " · mediana" : ""}
+            </span>
           </span>
         </button>
       ))}

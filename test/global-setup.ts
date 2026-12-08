@@ -4,9 +4,11 @@ import { esPostgresLocal } from "./radar-web.js";
 /**
  * radar_web es un rol del clúster. En un Postgres recién creado, varias
  * pruebas migran a la vez y dos `CREATE ROLE` chocan en pg_authid
- * (unique_violation), igual que el primer `ALTER ROLE ... SET`, o una prueba le quita LOGIN antes de que exista. Se crea
- * una sola vez aquí, antes de que arranquen los archivos en paralelo; la
- * migración 0012 sigue igual (en producción corre sola).
+ * (unique_violation), igual que el primer `ALTER ROLE ... SET`, o una prueba
+ * le quita LOGIN antes de que exista. Se crea una sola vez aquí, antes de que
+ * arranquen los archivos en paralelo; la migración 0012 sigue igual (en
+ * producción corre sola). Si Postgres no responde, avisa y sigue: las pruebas
+ * sin base corren y las que la usan fallan con su propio error.
  */
 export default async function prepararRadarWeb(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -16,7 +18,15 @@ export default async function prepararRadarWeb(): Promise<void> {
   const destino = new URL(url);
   destino.pathname = "/postgres";
   const admin = crearCliente(destino.toString());
-  await admin.connect();
+  try {
+    await admin.connect();
+  } catch (error) {
+    console.warn(
+      `globalSetup: no se pudo conectar a Postgres (${(error as Error).message}); radar_web no se preparó.`,
+    );
+    await admin.end().catch(() => undefined);
+    return;
+  }
   try {
     await admin.query(`DO $$
       BEGIN

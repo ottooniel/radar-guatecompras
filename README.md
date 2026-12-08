@@ -79,6 +79,8 @@ Un valor que Explorar rechazaría (muy largo, mes desde después de hasta) tambi
 
 En local, `apps/web/.env.local` usa la cadena de docker compose (puerto 5432, usuario `radar`).
 
+Las cabeceras de seguridad viven solo en `apps/web/next.config.ts` (`CABECERAS_SEGURIDAD`), incluida la única CSP del sitio (`frame-ancestors 'none'`, sin CSP de scripts por ahora). HSTS lo pone Vercel en `*.vercel.app`; con un dominio propio hay que revisar que también lo mande. `e2e/cabeceras.spec.ts` las revisa en respuestas reales.
+
 `0012_permisos.sql` activa RLS en las tablas de `public` (sin `FORCE`: el dueño sigue pasando) y crea el rol `radar_web` con `NOLOGIN`, `SELECT` en lo que lee la web y `statement_timeout` de 15 s. No trae contraseña. `subscriptions`, `alerts_sent` y `schema_migrations` quedan fuera. En Supabase el RLS y los `REVOKE` a `anon` y `authenticated` ya están hechos; la migración los repite.
 
 Pasos de Otto:
