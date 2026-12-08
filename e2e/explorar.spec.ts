@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 async function sinDesplazamiento(page: Page) {
@@ -180,6 +181,29 @@ test("sin resultados con varias palabras: ofrece la que sí da", async ({
   await expect(page).toHaveURL(/q=jeringas$/);
   await expect(page.locator(".kpi .t-fig").first()).toHaveText("1");
 });
+
+for (const ruta of [
+  "/analisis",
+  "/analisis?pestana=unidad",
+  "/analisis?pestana=cercanas",
+]) {
+  test(`axe sin violaciones en ${ruta}, incluido el nombre de las barras`, async ({
+    page,
+  }) => {
+    await page.goto(ruta);
+    await expect(page.locator(".hb").first()).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      // label-content-name-mismatch es experimental: se pide aparte.
+      .withRules(["label-content-name-mismatch"])
+      .analyze();
+    expect(violations).toEqual([]);
+    const todas = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(todas.violations).toEqual([]);
+  });
+}
 
 test("tocar una barra filtra la tabla", async ({ page }) => {
   await page.goto("/analisis");
