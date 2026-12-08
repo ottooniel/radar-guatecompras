@@ -7,7 +7,17 @@ function Barra({ ancho, alto }: { ancho: string; alto?: number }) {
 }
 
 /** Marco común: aria-busy, «Cargando…» para lectores, las barras ocultas y el aviso sin JavaScript. */
-function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
+function Carga({
+  titulo,
+  tituloSinJs = titulo,
+  children,
+}: {
+  titulo?: string;
+  /** Título del aviso sin JavaScript cuando la carga no muestra uno (el
+      detalle y la ficha aún no saben el nombre de la compra). */
+  tituloSinJs?: string;
+  children: ReactNode;
+}) {
   return (
     <>
       {/* Sin JavaScript, el contenido transmitido no reemplaza este esqueleto
@@ -17,7 +27,7 @@ function Carga({ titulo, children }: { titulo?: string; children: ReactNode }) {
         <style>{".rg .sk-carga{display:none}"}</style>
         {/* Sin JavaScript este es el único título: h1. Con JavaScript el
             navegador no lo lee (noscript es texto). */}
-        {titulo !== undefined && <h1 className="t-page">{titulo}</h1>}
+        {tituloSinJs !== undefined && <h1 className="t-page">{tituloSinJs}</h1>}
         <p className="t-sm aviso-js">Esta página necesita JavaScript.</p>
       </noscript>
       <div className="sk-carga" aria-busy="true">
@@ -71,7 +81,7 @@ export function EsqueletoBandeja() {
 /** Detalle (O2): volver, estado, título, quién compra y los datos clave. */
 export function EsqueletoDetalle() {
   return (
-    <Carga>
+    <Carga tituloSinJs="Detalle de la compra">
       <Barra ancho="12em" />
       <Barra ancho="10em" />
       <Barra ancho="min(30em, 95%)" alto={28} />
@@ -119,7 +129,7 @@ export function EsqueletoExplorar() {
 /** Proceso (A2): volver, título, entidad y la ficha del proceso. */
 export function EsqueletoProceso() {
   return (
-    <Carga>
+    <Carga tituloSinJs="Ficha del proceso">
       <Barra ancho="10em" />
       <Barra ancho="min(30em, 95%)" alto={28} />
       <Barra ancho="min(20em, 70%)" alto={28} />

@@ -1,3 +1,4 @@
+import { esperarHidratacion } from "./hidratacion";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -194,6 +195,10 @@ for (const [nombre, ruta, volver] of [
       page.getByRole("link", { name: "Volver", exact: true }),
     ).toHaveAttribute("href", volver);
     await expect(page.locator(".rg .top")).toHaveCount(1);
+    // axe toma «Saltar al contenido» como enlace de salto solo si #contenido
+    // ya está; con la máquina cargada corría antes de que React terminara.
+    await esperarHidratacion(page);
+    await expect(page.locator("#contenido")).toBeAttached();
     const { violations } = await new AxeBuilder({ page })
       .exclude("nextjs-portal")
       .analyze();
@@ -227,14 +232,15 @@ for (const [ruta, detalle] of [
 
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
-  for (const ruta of [
-    "/analisis",
-    "/oportunidades",
-    "/oportunidades/25454005",
-    "/analisis/proceso/29921414",
-  ]) {
+  for (const [ruta, titulo] of [
+    ["/analisis", "Analiza compras públicas"],
+    ["/oportunidades", "Compras abiertas para tu negocio"],
+    ["/oportunidades/25454005", "Detalle de la compra"],
+    ["/analisis/proceso/29921414", "Ficha del proceso"],
+  ] as const) {
     test(`${ruta} avisa que necesita JavaScript`, async ({ page }) => {
       await page.goto(ruta);
+      await expect(page.locator("noscript h1")).toHaveText(titulo);
       // getByText no busca dentro de <noscript>: se toma el párrafo directo.
       const aviso = page.locator("noscript .aviso-js");
       await expect(aviso).toHaveText("Esta página necesita JavaScript.");
