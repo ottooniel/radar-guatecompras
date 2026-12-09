@@ -17,10 +17,12 @@ import {
   respuestaSugerencias,
 } from "../src/esquemas.js";
 import { leerBase } from "../src/base.js";
+import { identificadorProveedor } from "../src/nit.js";
 import { crearServidor } from "../src/server.js";
 import {
   CIERRE_VIGENTE,
   FUENTE,
+  textoAnalisis,
   textoCercanas,
   textoFicha,
   textoOportunidades,
@@ -373,5 +375,91 @@ describe("textos y origen local", () => {
     expect(leerBase("http://example.com")).toEqual({
       error: expect.stringContaining("127.0.0.1"),
     });
+  });
+
+  it("las oportunidades grabadas dicen el plazo y las parecidas", () => {
+    const datos = respuestaOportunidades.parse(
+      JSON.parse(jsonDe("oportunidades.json")),
+    );
+    const texto = textoOportunidades(datos);
+    expect(texto).toContain("Plazo habitual: sin datos suficientes.");
+    expect(texto).toContain(
+      "Compras parecidas: ninguna en los meses cargados.",
+    );
+  });
+
+  it("el análisis grabado trae los días y el monto de Zunil", () => {
+    const procesos = respuestaAnalisis.parse(
+      JSON.parse(jsonDe("analisis-procesos.json")),
+    );
+    const textoProcesos = textoAnalisis(procesos);
+    expect(textoProcesos).toContain("Q88,972.80");
+    expect(textoProcesos).toContain("2 días (mediana)");
+    const grupos = respuestaAnalisis.parse(
+      JSON.parse(jsonDe("analisis-proveedor.json")),
+    );
+    expect(textoAnalisis(grupos)).toContain("Q533,836.80");
+  });
+
+  it("las compras cercanas grabadas traen la suma", () => {
+    const datos = respuestaCercanas.parse(JSON.parse(jsonDe("cercanas.json")));
+    const texto = textoCercanas(datos, "https://radar-guatecompras.vercel.app");
+    expect(texto).toContain("Q711,782.40");
+  });
+
+  it("la ficha grabada baja el título y trae los días", () => {
+    const ficha = respuestaFicha.parse(JSON.parse(jsonDe("tender.json")));
+    const texto = textoFicha(ficha, "https://radar-guatecompras.vercel.app");
+    expect(texto).toContain("Adquisición de jeringas");
+    expect(texto).toContain("Días en evaluación: 6 días.");
+    expect(texto).not.toContain("ADQUISICIÓN DE JERINGAS");
+  });
+
+  it("una sola compra va en singular", () => {
+    const datos = respuestaAnalisis.parse(
+      JSON.parse(jsonDe("analisis-proveedor.json")),
+    );
+    const grupo = datos.grupos?.[0];
+    if (grupo === undefined) {
+      throw new Error("la respuesta grabada no trae un grupo");
+    }
+    const texto = textoAnalisis({ ...datos, grupos: [{ ...grupo, n: 1 }] });
+    expect(texto).toContain("1 compra");
+    expect(texto).not.toContain("1 compras");
+  });
+});
+
+describe("NIT del proveedor", () => {
+  it.each([
+    ["735442", "GT-NIT-735442"],
+    ["735442-K", "GT-NIT-735442K"],
+    ["735442K", "GT-NIT-735442K"],
+    ["GT-NIT-735442", "GT-NIT-735442"],
+    ["GT-NIT-0123", "GT-NIT-0123"],
+    ["52-154", "52-154"],
+  ])("normaliza %s en %s", (entrada, salida) => {
+    expect(identificadorProveedor(entrada)).toBe(salida);
+  });
+
+  it("explorar_compras convierte un NIT suelto", async () => {
+    const vistas: URL[] = [];
+    const cliente = await conectar(fetchDe("analisis-proveedor.json", vistas));
+    abiertos.push(cliente);
+    await cliente.callTool({
+      name: "explorar_compras",
+      arguments: { proveedor: "735442", pestana: "proveedor" },
+    });
+    expect(vistas[0]?.searchParams.get("proveedor")).toBe("GT-NIT-735442");
+  });
+
+  it("compras_cercanas convierte un NIT con K", async () => {
+    const vistas: URL[] = [];
+    const cliente = await conectar(fetchDe("cercanas.json", vistas));
+    abiertos.push(cliente);
+    await cliente.callTool({
+      name: "compras_cercanas",
+      arguments: { proveedor: "735442-K" },
+    });
+    expect(vistas[0]?.searchParams.get("proveedor")).toBe("GT-NIT-735442K");
   });
 });

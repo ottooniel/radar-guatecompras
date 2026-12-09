@@ -17,6 +17,8 @@ Cita el NOG y te deja el enlace de Radar y el de Guatecompras.
 
 `compras_cercanas` es un indicador: describe datos publicados. No es una acusación.
 
+La unidad de CAMIP 3 Zunil es el GCUC `52-154`. Un NIT suelto, como `735442` o `735442-K`, se puede usar en el filtro de proveedor: el servidor lo pasa a `GT-NIT-…`.
+
 ## Configuración
 
 Hace falta Node.js 22. El paquete se arranca con `npx -y radar-guatecompras-mcp`. No pide token.

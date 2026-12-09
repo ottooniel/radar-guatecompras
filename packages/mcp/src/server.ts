@@ -19,6 +19,7 @@ import {
   textoOportunidades,
   textoSugerencias,
 } from "./texto.js";
+import { identificadorProveedor } from "./nit.js";
 import { versionPaquete } from "./version.js";
 
 const INSTRUCCIONES = [
@@ -162,7 +163,9 @@ export function crearServidor(opciones: OpcionesCliente = {}): McpServer {
         proveedor: z
           .string()
           .optional()
-          .describe("Identificador del proveedor, como GT-NIT-735442."),
+          .describe(
+            "Identificador del proveedor. Un NIT suelto (735442 o 735442-K) se convierte en GT-NIT-….",
+          ),
         codigo_igss: z
           .string()
           .optional()
@@ -183,7 +186,7 @@ export function crearServidor(opciones: OpcionesCliente = {}): McpServer {
       correr(async () => {
         const datos = await cliente.consultar(
           "/api/analisis",
-          args,
+          { ...args, proveedor: nitDe(args.proveedor) },
           respuestaAnalisis,
         );
         if (!datos.ok) {
@@ -237,7 +240,9 @@ export function crearServidor(opciones: OpcionesCliente = {}): McpServer {
         proveedor: z
           .string()
           .optional()
-          .describe("Identificador, como GT-NIT-735442."),
+          .describe(
+            "Identificador del proveedor. Un NIT suelto (735442 o 735442-K) se convierte en GT-NIT-….",
+          ),
         codigo_igss: z.string().optional(),
         desde: z.string().optional().describe("Mes AAAA-MM."),
         hasta: z.string().optional().describe("Mes AAAA-MM."),
@@ -255,7 +260,7 @@ export function crearServidor(opciones: OpcionesCliente = {}): McpServer {
       correr(async () => {
         const datos = await cliente.consultar(
           "/api/compras-cercanas",
-          args,
+          { ...args, proveedor: nitDe(args.proveedor) },
           respuestaCercanas,
         );
         if (!datos.ok) {
@@ -300,6 +305,10 @@ export function crearServidor(opciones: OpcionesCliente = {}): McpServer {
   );
 
   return servidor;
+}
+
+function nitDe(valor: string | undefined): string | undefined {
+  return valor === undefined ? undefined : identificadorProveedor(valor);
 }
 
 function origenDe(valor: string | undefined): string {
