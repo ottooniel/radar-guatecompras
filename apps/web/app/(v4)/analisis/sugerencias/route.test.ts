@@ -42,16 +42,27 @@ describe("GET /analisis/sugerencias", () => {
   });
 
   it.skipIf(databaseUrl === undefined)(
-    "con la base: 200 cacheable",
+    "el contrato es una lista de valor y nombre",
     async () => {
       const respuesta = await GET(
         new Request(
-          "http://localhost/analisis/sugerencias?campo=entidad&q=muni",
+          "http://localhost/analisis/sugerencias?campo=entidad&q=igss",
         ),
       );
       expect(respuesta.status).toBe(200);
       expect(respuesta.headers.get("cache-control")).toBe(CACHE_PUBLICO);
-      expect(Array.isArray(await respuesta.json())).toBe(true);
+      const json = (await respuesta.json()) as {
+        valor: string;
+        nombre: string;
+      }[];
+      expect(json.length).toBeGreaterThan(0);
+      for (const item of json) {
+        expect(Object.keys(item).sort()).toEqual(["nombre", "valor"]);
+      }
+      expect(json).toContainEqual({
+        valor: "2342855",
+        nombre: "Instituto Guatemalteco de Seguridad Social -IGSS-",
+      });
     },
   );
 });
