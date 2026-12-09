@@ -18,6 +18,9 @@ const NOTA =
 
 const TOPE_LINEAS = 40;
 
+/** Compras de cada grupo que el texto nombra; el resto va en el resultado estructurado. */
+export const COMPRAS_POR_GRUPO_EN_TEXTO = 3;
+
 /** Montos exactos: «Q84,000.00». Un dato que no es un monto se dice con palabras. */
 function quetzales(valor: string | null): string {
   if (valor === null || valor.trim() === "") {
@@ -365,7 +368,7 @@ export function textoCercanas(datos: Cercanas, origen: string): string {
         `Suma ${quetzales(grupo.sumaGtq)}. Mediana ${quetzales(grupo.medianaGtq)}. ${extremos(quetzales(grupo.minimoGtq), quetzales(grupo.maximoGtq))}.`,
       ].join(" "),
     );
-    for (const compra of grupo.compras) {
+    for (const compra of grupo.compras.slice(0, COMPRAS_POR_GRUPO_EN_TEXTO)) {
       lineas.push(
         [
           linea(
@@ -376,6 +379,12 @@ export function textoCercanas(datos: Cercanas, origen: string): string {
           ),
           `Adjudicado ${quetzales(compra.montoGtq)}.`,
         ].join("\n"),
+      );
+    }
+    const ocultas = grupo.compras.length - COMPRAS_POR_GRUPO_EN_TEXTO;
+    if (ocultas > 0) {
+      lineas.push(
+        `Se nombran ${COMPRAS_POR_GRUPO_EN_TEXTO} de ${grupo.compras.length} compras de este grupo; las otras ${ocultas} están en el resultado estructurado.`,
       );
     }
   }
