@@ -59,6 +59,23 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: La versión del tag coincide
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#mcp-v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "El tag $tag no es mcp-vX.Y.Z"
+            exit 1
+          fi
+          pkg="$(node -p "require('./packages/mcp/package.json').version")"
+          server="$(node -p "require('./packages/mcp/server.json').version")"
+          paquete="$(node -p "require('./packages/mcp/server.json').packages[0].version")"
+          if [ "$version" != "$pkg" ] || [ "$version" != "$server" ] || [ "$version" != "$paquete" ]; then
+            echo "El tag $tag no coincide con package.json ($pkg) ni con server.json ($server / $paquete)"
+            exit 1
+          fi
+
       - name: Publicar en npm
         working-directory: packages/mcp
         run: |

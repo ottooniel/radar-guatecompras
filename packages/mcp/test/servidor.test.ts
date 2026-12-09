@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { MENSAJE_MUCHAS, MENSAJE_RED, MENSAJE_TIEMPO } from "../src/cliente.js";
+import {
+  MENSAJE_MUCHAS,
+  MENSAJE_RED,
+  MENSAJE_SIN_ENDPOINT,
+  MENSAJE_TIEMPO,
+} from "../src/cliente.js";
 import {
   respuestaAnalisis,
   respuestaCercanas,
@@ -11,8 +16,15 @@ import {
   respuestaOportunidades,
   respuestaSugerencias,
 } from "../src/esquemas.js";
+import { leerBase } from "../src/base.js";
 import { crearServidor } from "../src/server.js";
-import { CIERRE_VIGENTE, FUENTE } from "../src/texto.js";
+import {
+  CIERRE_VIGENTE,
+  FUENTE,
+  textoCercanas,
+  textoFicha,
+  textoOportunidades,
+} from "../src/texto.js";
 
 /**
  * Las respuestas en test/respuestas son de la API, no inventadas:
@@ -285,6 +297,18 @@ describe("errores", () => {
     expect(textoDe(resultado)).toContain("no tiene la forma esperada");
   });
 
+  it("un 404 en HTML dice que el endpoint todavía no está", async () => {
+    const resultado = await llamar(
+      async () =>
+        new Response("<html>not found</html>", {
+          status: 404,
+          headers: { "content-type": "text/html" },
+        }),
+    );
+    expect(resultado.isError).toBe(true);
+    expect(textoDe(resultado)).toBe(MENSAJE_SIN_ENDPOINT);
+  });
+
   it("rechaza un RADAR_URL http que no es localhost", async () => {
     let llamado = false;
     const resultado = await llamar(async () => {
@@ -294,5 +318,60 @@ describe("errores", () => {
     expect(llamado).toBe(false);
     expect(resultado.isError).toBe(true);
     expect(textoDe(resultado)).toContain("http://localhost");
+  });
+});
+
+describe("textos y origen local", () => {
+  it("una lista vacía de oportunidades lo dice con palabras", () => {
+    const datos = respuestaOportunidades.parse(
+      JSON.parse(jsonDe("oportunidades.json")),
+    );
+    const vacia = { ...datos, compras: [], aviso: null };
+    const texto = textoOportunidades(vacia);
+    expect(texto).toContain("No hay compras abiertas para esa búsqueda.");
+    expect(texto).toContain(FUENTE);
+  });
+
+  it("la ficha grabada escribe el monto como Q6,600.00", () => {
+    const ficha = respuestaFicha.parse(JSON.parse(jsonDe("tender.json")));
+    const texto = textoFicha(ficha, "https://radar-guatecompras.vercel.app");
+    expect(texto).toContain("Q6,600.00");
+    expect(texto).toContain("Q6,525.00");
+    expect(texto).not.toContain("6600.00");
+  });
+
+  it("sin nombre de proveedor dice Proveedor no publicado", () => {
+    const datos = respuestaCercanas.parse(JSON.parse(jsonDe("cercanas.json")));
+    if (!("grupos" in datos)) {
+      throw new Error("la respuesta grabada no trae grupos");
+    }
+    const grupo = datos.grupos[0];
+    if (grupo === undefined) {
+      throw new Error("la respuesta grabada no trae un grupo");
+    }
+    const sinNombre = {
+      ...datos,
+      grupos: [{ ...grupo, proveedor: { ...grupo.proveedor, nombre: null } }],
+    };
+    const texto = textoCercanas(
+      sinNombre,
+      "https://radar-guatecompras.vercel.app",
+    );
+    expect(texto).toContain("Proveedor no publicado");
+    expect(texto).not.toContain(`· ${grupo.proveedor.nit} ·`);
+  });
+
+  it.each([
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://[::1]:3000",
+  ])("acepta %s", (valor) => {
+    expect(leerBase(valor)).toBeInstanceOf(URL);
+  });
+
+  it("sigue rechazando otro http", () => {
+    expect(leerBase("http://example.com")).toEqual({
+      error: expect.stringContaining("127.0.0.1"),
+    });
   });
 });

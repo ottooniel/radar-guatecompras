@@ -21,7 +21,7 @@ Cita el NOG y te deja el enlace de Radar y el de Guatecompras.
 
 Hace falta Node.js 22. El paquete se arranca con `npx -y radar-guatecompras-mcp`. No pide token.
 
-`RADAR_URL` es opcional. Si no la pones, consulta `https://radar-guatecompras.vercel.app`. Para probar contra un Radar local, `http://localhost:3000`. Otro `http` se rechaza.
+`RADAR_URL` es opcional. Si no la pones, consulta `https://radar-guatecompras.vercel.app`. Para probar contra un Radar local, `http://localhost:3000`, `http://127.0.0.1:3000` o `http://[::1]:3000`. Otro `http` se rechaza.
 
 ### Claude Desktop
 

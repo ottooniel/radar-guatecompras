@@ -18,6 +18,21 @@ const NOTA =
 
 const TOPE_LINEAS = 40;
 
+/** Montos exactos: «Q84,000.00». Un dato que no es un monto se dice con palabras. */
+function quetzales(valor: string | null): string {
+  if (valor === null || valor.trim() === "") {
+    return "monto no publicado";
+  }
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(valor.trim());
+  if (match === null) {
+    return "monto no publicado";
+  }
+  const entero = match[2] ?? "0";
+  const fraccion = (match[3] ?? "").padEnd(2, "0").slice(0, 2);
+  const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${match[1] === "-" ? "-" : ""}Q${conMiles}.${fraccion}`;
+}
+
 function nombre(valor: string | null, falta: string): string {
   return valor === null || valor.trim() === "" ? falta : valor;
 }
@@ -53,6 +68,9 @@ export function textoOportunidades(datos: Oportunidades): string {
   if (datos.aviso !== null) {
     lineas.unshift(datos.aviso);
   }
+  if (datos.compras.length === 0) {
+    lineas.push("No hay compras abiertas para esa búsqueda.");
+  }
   return cerrar(lineas, [CIERRE_VIGENTE]);
 }
 
@@ -72,9 +90,18 @@ export function textoOportunidad(datos: Oportunidad): string {
 }
 
 export function textoAnalisis(datos: Analisis): string {
-  const lineas: string[] = [`${datos.resumen.n} procesos adjudicados.`];
+  const sinFilas =
+    (datos.procesos?.length ?? 0) === 0 && (datos.grupos?.length ?? 0) === 0;
+  const lineas: string[] = [];
   if (datos.aviso !== null) {
     lineas.push(datos.aviso);
+  }
+  if (datos.resumen.n === 0) {
+    lineas.push("No hay procesos adjudicados para esos filtros.");
+  } else if (sinFilas) {
+    lineas.push("Esta página no trae filas.");
+  } else {
+    lineas.push(`${datos.resumen.n} procesos adjudicados.`);
   }
   if (datos.procesos !== undefined) {
     for (const proceso of datos.procesos) {
@@ -106,8 +133,11 @@ export function textoFicha(datos: Ficha, origen: string): string {
   ];
   for (const adjudicacion of datos.adjudicaciones) {
     lineas.push(
-      `Adjudicación · ${nombre(adjudicacion.proveedor, "Proveedor no publicado")} · ${nombre(adjudicacion.monto_gtq, "monto no publicado")}`,
+      `Adjudicación · ${nombre(adjudicacion.proveedor, "Proveedor no publicado")} · ${quetzales(adjudicacion.monto_gtq)}`,
     );
+  }
+  if (datos.adjudicaciones.length === 0) {
+    lineas.push("Sin adjudicaciones publicadas.");
   }
   const notas =
     datos.cierre_estado === "vigente" || datos.estado === "Vigente"
@@ -123,7 +153,7 @@ export function textoCercanas(datos: Cercanas, origen: string): string {
   }
   for (const grupo of datos.grupos) {
     lineas.push(
-      `${grupo.id} · ${nombre(grupo.proveedor.nombre, grupo.proveedor.nit)} · ${grupo.n} compras`,
+      `${grupo.id} · ${nombre(grupo.proveedor.nombre, "Proveedor no publicado")} · ${grupo.n} compras`,
     );
     for (const compra of grupo.compras) {
       lineas.push(

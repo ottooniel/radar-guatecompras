@@ -10,6 +10,8 @@ export const MENSAJE_RED = "No se pudo consultar Radar. Intenta de nuevo.";
 export const MENSAJE_TIEMPO = "Radar no respondió a tiempo. Intenta de nuevo.";
 export const MENSAJE_FORMA =
   "La respuesta de Radar no tiene la forma esperada.";
+export const MENSAJE_SIN_ENDPOINT =
+  "La versión de Radar en esa URL todavía no tiene ese endpoint.";
 
 export interface OpcionesCliente {
   base?: string;
@@ -51,7 +53,10 @@ export function crearCliente(opciones: OpcionesCliente = {}) {
       if (respuesta.status === 429) {
         return { ok: false, mensaje: MENSAJE_MUCHAS };
       }
-      if (respuesta.status === 400 || respuesta.status === 404) {
+      if (respuesta.status === 404) {
+        return { ok: false, mensaje: await mensaje404(respuesta) };
+      }
+      if (respuesta.status === 400) {
         return { ok: false, mensaje: await mensajeDeApi(respuesta) };
       }
       if (!respuesta.ok) {
@@ -92,6 +97,22 @@ function agregar(url: URL, parametros: object): void {
       }
     }
   }
+}
+
+async function mensaje404(respuesta: Response): Promise<string> {
+  const tipo = respuesta.headers.get("content-type") ?? "";
+  if (!tipo.includes("json")) {
+    return MENSAJE_SIN_ENDPOINT;
+  }
+  try {
+    const json = (await respuesta.json()) as { error?: unknown };
+    if (typeof json.error === "string" && json.error.trim() !== "") {
+      return json.error;
+    }
+  } catch {
+    return MENSAJE_SIN_ENDPOINT;
+  }
+  return "Radar no encontró ese dato.";
 }
 
 async function mensajeDeApi(respuesta: Response): Promise<string> {

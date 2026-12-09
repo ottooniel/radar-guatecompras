@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "mcpName": "io.github.ottooniel/radar-guatecompras-mcp",
   "description": "Servidor MCP de compras públicas de Guatemala. Consulta la API pública de Radar Guatecompras.",
-  "author": "Ottoniel Menéndez <ottonielm64@gmail.com>",
+  "author": "ottooniel",
   "license": "MIT",
   "repository": {
     "type": "git",
