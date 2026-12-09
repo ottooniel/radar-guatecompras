@@ -4,7 +4,10 @@ import {
   buscarAbiertas,
   type CompraAbierta,
 } from "@radar-guatecompras/core/oportunidades";
-import { leerBandeja } from "@radar-guatecompras/core/parametros";
+import {
+  leerBandeja,
+  type VistaBandeja,
+} from "@radar-guatecompras/core/parametros";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
 import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
@@ -70,7 +73,9 @@ export async function GET(request: Request): Promise<Response> {
         pagina: busqueda.pagina,
         limit: limite.limit,
       },
-      total: pagina.total,
+      // total es el de la vista pedida. buscarAbiertas.total cuenta todas
+      // las que coinciden, también cuando la lista es solo las nuevas.
+      total: totalDeVista(busqueda.vista, pagina),
       nuevas: pagina.nuevas,
       meses: pagina.meses,
       aviso,
@@ -79,6 +84,24 @@ export async function GET(request: Request): Promise<Response> {
   } catch (error) {
     registrarFallo("GET /api/oportunidades", error);
     return jsonError(500, "No se pudo consultar la base");
+  }
+}
+
+function totalDeVista(
+  vista: VistaBandeja,
+  pagina: { total: number; nuevas: number },
+): number {
+  switch (vista) {
+    case "nuevas":
+      return pagina.nuevas;
+    case "todas":
+      return pagina.total;
+    case "guardadas":
+      return pagina.total;
+    default: {
+      const agotado: never = vista;
+      throw new Error(`Vista no contemplada: ${String(agotado)}`);
+    }
   }
 }
 

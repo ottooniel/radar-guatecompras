@@ -110,9 +110,9 @@ La API JSON que usa el MCP. Una respuesta completa lleva `jsonCacheable` (15 min
 
 `pestana=cercanas`, `dias` o `ventana` en `/api/analisis` responden 400 y remiten a `/api/compras-cercanas`. Un filtro inválido responde 400 con el mismo texto que la página. `limit` fuera de rango también es 400.
 
-En oportunidades, con búsqueda la vista por omisión es `nuevas`; sin búsqueda, `todas`. `total` cuenta todas las que coinciden y `nuevas`, las de la ventana de «nueva»; la lista sigue la vista. `aviso` es el mensaje de palabras comunes, o `null`. Cada compra trae `titulo` con el mismo formato que la bandeja, `plazo` y `parecidas` (las cifras de la bandeja, con `n`), `url_radar` (`SITIO_URL` + `/oportunidades/{nog}`) y `url_guatecompras`. La mediana, `p25` y `p75` van solo con 5 casos o más; con menos quedan en `null` y se usan `n`, `minimo` y `maximo`. En el detalle, con menos de 5 también va `observados`.
+En oportunidades, con búsqueda la vista por omisión es `nuevas`; sin búsqueda, `todas`. `total` cuenta esa vista: en «nuevas» es cuántas compras nuevas coinciden, no todas las abiertas. `nuevas` sigue siendo ese conteo también en «todas», donde puede ser menor que `total`. `aviso` es el mensaje de palabras comunes, o `null`. Cada compra trae `titulo` con el mismo formato que la bandeja, `plazo` y `parecidas` (las cifras de la bandeja, con `n`), `url_radar` (`SITIO_URL` + `/oportunidades/{nog}`) y `url_guatecompras`. La mediana, `p25` y `p75` van solo con 5 casos o más; con menos quedan en `null` y se usan `n`, `minimo` y `maximo`. En el detalle, con menos de 5 también va `observados`.
 
-En análisis, `resumen` es el de Explorar: `n`, días de cierre a adjudicación, ofertas y monto (mediana, `p25` y `p75` solo con 5 o más) y los conteos de `grupos` (`unidad`, `proveedor`, `producto`). La consulta pide el acumulado y la respuesta corta las páginas anteriores. Cada proceso trae `url_radar` a `/analisis/proceso/{nog}`. `nota` es: «Adjudicado no es pagado. Radar no lee los PDF de Guatecompras. Los indicadores describen datos publicados; no son una acusación.»
+En análisis, `resumen` es el de Explorar: `n`, días de cierre a adjudicación, ofertas y monto (mediana, `p25` y `p75` solo con 5 o más) y los conteos de `grupos` (`unidad`, `proveedor`, `producto`). La consulta pide el acumulado y la respuesta corta las páginas anteriores. Cada proceso trae `url_radar` a `/analisis/proceso/{nog}`. Una modalidad que no está entre las de los meses cargados responde 400. `nota` es: «Adjudicado no es pagado. Radar no lee los PDF de Guatecompras. Los indicadores describen datos publicados; no son una acusación.»
 
 Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción hay más meses. `plazo` y `parecidas` se abrevian aquí: en la respuesta van `n`, `mediana`, `p25`, `p75`, `minimo` y `maximo`.
 
@@ -126,7 +126,7 @@ Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción h
     "pagina": 1,
     "limit": 10
   },
-  "total": 26,
+  "total": 4,
   "nuevas": 4,
   "meses": 1,
   "aviso": null,
@@ -217,11 +217,12 @@ Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción h
 
 El cierre de `29921414` en la ficha es el que ya cubre la prueba de `/api/tenders`: `cierre_estado` `deducido`. El grupo de compras cercanas es el de CAMIP 3 Zunil (unidad `52-154`, NIT `735442`, código IGSS `10578`).
 
-Los tres endpoints que ya existían, con el mismo contrato:
+Los endpoints que ya existían y no cambian de contrato:
 
 - `GET /api/search` usa los filtros de la búsqueda v3: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
 - `GET /api/compras-cercanas` devuelve los grupos de «Compras cercanas» de mayor suma: acepta los filtros de `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`), `ventana` (`0`, mismo día, si falta; o `7`) y `pagina` (10 grupos por página, acumulados). Responde `{ ventana, total, mostrados, aviso, grupos }`: `total` cuenta todos los grupos que cumplen los filtros; se ven hasta 500 (página 50), y entonces `aviso` dice «Mostrando 500 de N grupos, ordenados por suma. El CSV los trae todos.» (si no, `null`); cada grupo trae unidad, entidad, proveedor (NIT sin prefijo), código IGSS (o `null`), número de compras, suma, primera y última fecha, montos mínimo, máximo y mediana, compras entre Q85,000 y el límite y las primeras 20 compras. Con `?nog=` devuelve `{ nog, grupos }`, los grupos de ese NOG en las dos ventanas. Un filtro inválido responde 400 con el error. Es un indicador, no una acusación.
+- `GET /analisis/sugerencias` responde una lista `[{ valor, nombre }]`. `campo` es `entidad`, `unidad` o `proveedor`. `q` admite hasta 120 caracteres. Otro `campo` responde 400. El cuerpo no lleva más campos.
 
 El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
 

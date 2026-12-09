@@ -5,6 +5,7 @@ import {
   leerAnalisis,
   valores,
 } from "@radar-guatecompras/core/analisis";
+import { MODALIDAD_COMPRA_DIRECTA } from "@radar-guatecompras/core/modalidades";
 import { cerrarPool } from "@/lib/db";
 import { CACHE_PUBLICO } from "@/lib/http";
 import { NOTA_ANALISIS } from "@/lib/json-api";
@@ -100,6 +101,20 @@ describe.skipIf(databaseUrl === undefined)(
       expect(json.grupos[0].nombre).toEqual(expect.any(String));
       expect(json.resumen.dias.n).toBeGreaterThanOrEqual(5);
       expect(json.resumen.dias.mediana).toEqual(expect.any(Number));
+    });
+
+    it("una modalidad que no está cargada responde 400", async () => {
+      const mala = await pedir("?modalidad=No+es+una+modalidad");
+      expect(mala.status).toBe(400);
+      expect(mala.cache).toBe("no-store");
+      expect(mala.json.error).toMatch(/no está en los meses cargados/);
+
+      const buena = await pedir(
+        `?modalidad=${encodeURIComponent(MODALIDAD_COMPRA_DIRECTA)}`,
+      );
+      expect(buena.status).toBe(200);
+      expect(buena.json.filtros.modalidad).toBe(MODALIDAD_COMPRA_DIRECTA);
+      expect(buena.json.resumen.n).toBeGreaterThan(0);
     });
 
     it("la página 2 no repite filas de la 1", async () => {

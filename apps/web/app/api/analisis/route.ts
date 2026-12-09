@@ -1,6 +1,7 @@
 import {
   agruparPor,
   leerAnalisis,
+  opcionesAnalisis,
   procesosAnalisis,
   resumenAnalisis,
   type Agrupacion,
@@ -10,7 +11,7 @@ import {
   type ResumenAnalisis,
 } from "@radar-guatecompras/core/analisis";
 import { mensajePalabrasVacias } from "@radar-guatecompras/core/consultas";
-import { urlGuatecompras } from "@radar-guatecompras/core/formato";
+import { recortar, urlGuatecompras } from "@radar-guatecompras/core/formato";
 import { obtenerPool } from "@/lib/db";
 import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 import {
@@ -54,6 +55,15 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const pool = obtenerPool();
+    if (filtros.modalidad !== null) {
+      const opciones = await opcionesAnalisis(pool);
+      if (!opciones.modalidades.includes(filtros.modalidad)) {
+        return jsonError(
+          400,
+          `La modalidad “${recortar(filtros.modalidad)}” no está en los meses cargados`,
+        );
+      }
+    }
     const limite = POR_PAGINA_API * filtros.pagina;
     if (filtros.pestana === "procesos") {
       const [resumen, lista] = await Promise.all([

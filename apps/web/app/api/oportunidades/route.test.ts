@@ -105,8 +105,8 @@ describe.skipIf(databaseUrl === undefined)(
       expect(json.compras.map((c: { nog: string }) => c.nog)).toEqual(
         NOGS_NUEVAS,
       );
-      // total cuenta todas las que coinciden; la lista, solo las nuevas.
-      expect(json.total).toBe(26);
+      // total es el de la vista: aquí, las cuatro nuevas.
+      expect(json.total).toBe(NOGS_NUEVAS.length);
       expect(json.nuevas).toBe(NOGS_NUEVAS.length);
       const una = json.compras[0];
       expect(una).toMatchObject({
@@ -124,6 +124,23 @@ describe.skipIf(databaseUrl === undefined)(
       expect(
         una.parecidas === null || typeof una.parecidas.n === "number",
       ).toBe(true);
+    });
+
+    it("total cuenta la vista pedida, no todas las abiertas", async () => {
+      // Retalhuleu tiene una abierta en el fixture y ninguna es nueva.
+      const nuevas = await pedir("?departamento=Retalhuleu");
+      expect(nuevas.json.filtros.vista).toBe("nuevas");
+      expect(nuevas.json.compras).toEqual([]);
+      expect(nuevas.json.total).toBe(0);
+      expect(nuevas.json.nuevas).toBe(0);
+
+      const todas = await pedir("?departamento=Retalhuleu&vista=todas");
+      expect(todas.json.filtros.vista).toBe("todas");
+      expect(todas.json.compras.map((c: { nog: string }) => c.nog)).toEqual([
+        "28873629",
+      ]);
+      expect(todas.json.total).toBe(1);
+      expect(todas.json.nuevas).toBe(0);
     });
 
     it("excluir quita la compra de vitamina", async () => {
