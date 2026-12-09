@@ -8,6 +8,8 @@ vi.mock("@/lib/db", () => ({
   }),
 }));
 
+import { GET as detalleOportunidad } from "./oportunidades/[nog]/route";
+import { GET as oportunidades } from "./oportunidades/route";
 import { GET as buscar } from "./search/route";
 import { GET as ficha } from "./tenders/[nog]/route";
 
@@ -17,6 +19,22 @@ it("la búsqueda responde 500 si la base falla", async () => {
   );
   expect(respuesta.status).toBe(500);
   expect(await respuesta.json()).toEqual({
+    error: "No se pudo consultar la base",
+  });
+});
+
+it("las oportunidades responden 500 si la base falla", async () => {
+  const lista = await oportunidades(
+    new Request("http://localhost/api/oportunidades"),
+  );
+  expect(lista.status).toBe(500);
+  expect(await lista.json()).toEqual({ error: "No se pudo consultar la base" });
+  const detalle = await detalleOportunidad(
+    new Request("http://localhost/api/oportunidades/29956382"),
+    { params: Promise.resolve({ nog: "29956382" }) },
+  );
+  expect(detalle.status).toBe(500);
+  expect(await detalle.json()).toEqual({
     error: "No se pudo consultar la base",
   });
 });
