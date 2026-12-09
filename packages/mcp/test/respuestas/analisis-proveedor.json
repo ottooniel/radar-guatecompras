@@ -1,0 +1,59 @@
+{
+  "filtros": {
+    "q": null,
+    "entidad": "2342855",
+    "unidad": "52-154",
+    "modalidad": null,
+    "rubro": null,
+    "departamento": null,
+    "proveedor": "GT-NIT-735442",
+    "codigo_igss": "10578",
+    "desde": null,
+    "hasta": null,
+    "pestana": "proveedor",
+    "pagina": 1
+  },
+  "resumen": {
+    "n": 6,
+    "dias": {
+      "n": 6,
+      "mediana": 2,
+      "p25": 2,
+      "p75": 2,
+      "minimo": 2,
+      "maximo": 2
+    },
+    "ofertas": {
+      "n": 6,
+      "mediana": 1,
+      "p25": 1,
+      "p75": 1,
+      "minimo": 1,
+      "maximo": 1
+    },
+    "monto": {
+      "n": 6,
+      "mediana": 88972.8,
+      "p25": 88972.8,
+      "p75": 88972.8,
+      "minimo": 88972.8,
+      "maximo": 88972.8
+    },
+    "grupos": { "unidad": 1, "proveedor": 1, "producto": 1 }
+  },
+  "aviso": null,
+  "nota": "Adjudicado no es pagado. Radar no lee los PDF de Guatecompras. Los indicadores describen datos publicados; no son una acusación.",
+  "total": 1,
+  "sin_grupo": 0,
+  "grupos": [
+    {
+      "clave": "GT-NIT-735442",
+      "nombre": "Centro distribuidor sociedad anonima",
+      "n": 6,
+      "dias": null,
+      "ofertas": null,
+      "monto": "533836.80",
+      "ofertas_presentadas": 6
+    }
+  ]
+}

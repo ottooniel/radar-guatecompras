@@ -1,0 +1,104 @@
+{
+  "filtros": {
+    "q": "mejoramiento vitamina supervision",
+    "excluir": null,
+    "departamento": [],
+    "vista": "nuevas",
+    "pagina": 1,
+    "limit": 4
+  },
+  "total": 26,
+  "nuevas": 4,
+  "meses": 1,
+  "aviso": null,
+  "compras": [
+    {
+      "nog": "29956382",
+      "titulo": "Mejoramiento camino rural 4ta. Calle, comunidad apantillos, Guanagazapa, Escuintla",
+      "entidad": "Municipalidad de Guanagazapa, Escuintla",
+      "unidad": "Dmp Guanagazapa",
+      "departamento": "ESCUINTLA",
+      "modalidad": "Cotización (Art. 38 LCE)",
+      "fecha_publicacion": "2026-11-23T21:59:13.000Z",
+      "nueva": true,
+      "coincide": ["mejoramiento"],
+      "plazo": null,
+      "parecidas": {
+        "n": 0,
+        "mediana": null,
+        "p25": null,
+        "p75": null,
+        "minimo": null,
+        "maximo": null
+      },
+      "url_radar": "http://localhost:3000/oportunidades/29956382",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29956382"
+    },
+    {
+      "nog": "32146396",
+      "titulo": "Vitamina B12 solución inyectable 5,000 mcg, vial o ampolla 2 ml - 5 ml; código IGSS 425;",
+      "entidad": "Instituto Guatemalteco de Seguridad Social -IGSS-",
+      "unidad": "Consultorio de finca santa leonarda de Villa Canales",
+      "departamento": "GUATEMALA",
+      "modalidad": "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+      "fecha_publicacion": "2026-11-23T20:05:09.000Z",
+      "nueva": true,
+      "coincide": ["vitamina"],
+      "plazo": null,
+      "parecidas": {
+        "n": 0,
+        "mediana": null,
+        "p25": null,
+        "p75": null,
+        "minimo": null,
+        "maximo": null
+      },
+      "url_radar": "http://localhost:3000/oportunidades/32146396",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=32146396"
+    },
+    {
+      "nog": "29948258",
+      "titulo": "Mejoramiento camino rural final subida el cubano, canton miramar, Guanagazapa, Escuintla",
+      "entidad": "Municipalidad de Guanagazapa, Escuintla",
+      "unidad": "Dmp Guanagazapa",
+      "departamento": "ESCUINTLA",
+      "modalidad": "Cotización (Art. 38 LCE)",
+      "fecha_publicacion": "2026-11-23T16:31:37.000Z",
+      "nueva": true,
+      "coincide": ["mejoramiento"],
+      "plazo": null,
+      "parecidas": {
+        "n": 0,
+        "mediana": null,
+        "p25": null,
+        "p75": null,
+        "minimo": null,
+        "maximo": null
+      },
+      "url_radar": "http://localhost:3000/oportunidades/29948258",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29948258"
+    },
+    {
+      "nog": "29870968",
+      "titulo": "Mejoramiento camino rural sector san pablito galeano aldea lolemi San Pablo Jocopilas, Suchitepéquez",
+      "entidad": "Municipalidad de San Pablo Jocopilas, Suchitepéquez",
+      "unidad": "Municipalidad de San Pablo Jocopilas Suchitepéquez",
+      "departamento": "SUCHITEPEQUEZ",
+      "modalidad": "Cotización (Art. 38 LCE)",
+      "fecha_publicacion": "2026-11-23T16:19:08.000Z",
+      "nueva": true,
+      "coincide": ["mejoramiento"],
+      "plazo": null,
+      "parecidas": {
+        "n": 0,
+        "mediana": null,
+        "p25": null,
+        "p75": null,
+        "minimo": null,
+        "maximo": null
+      },
+      "url_radar": "http://localhost:3000/oportunidades/29870968",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29870968"
+    }
+  ]
+}

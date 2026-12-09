@@ -118,7 +118,7 @@ export function textoFicha(datos: Ficha, origen: string): string {
 
 export function textoCercanas(datos: Cercanas, origen: string): string {
   const lineas: string[] = [];
-  if ("aviso" in datos && datos.aviso !== null) {
+  if (datos.aviso) {
     lineas.push(datos.aviso);
   }
   for (const grupo of datos.grupos) {

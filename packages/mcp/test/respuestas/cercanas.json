@@ -1,0 +1,92 @@
+{
+  "ventana": 0,
+  "total": 1,
+  "mostrados": 1,
+  "aviso": null,
+  "grupos": [
+    {
+      "id": "U52-154-P735442-C10578-20261118",
+      "ventana": 0,
+      "unidad": {
+        "gcuc": "52-154",
+        "nombre": "CENTRO DE ATENCIÓN MÉDICA INTEGRAL PARA PENSIONADOS \"CAMIP 3 ZUNIL\""
+      },
+      "entidad": {
+        "nit": "2342855",
+        "nombre": "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-"
+      },
+      "proveedor": {
+        "id": "GT-NIT-735442",
+        "nit": "735442",
+        "nombre": "CENTRO DISTRIBUIDOR SOCIEDAD ANONIMA"
+      },
+      "codigoIgss": "10578",
+      "n": 8,
+      "sumaGtq": "711782.40",
+      "desde": "2026-11-18",
+      "hasta": "2026-11-18",
+      "minimoGtq": "88972.80",
+      "maximoGtq": "88972.80",
+      "medianaGtq": "88972.80",
+      "cerca": 8,
+      "compras": [
+        {
+          "nog": "32132468",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5230/2026."
+        },
+        {
+          "nog": "32132794",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5231/2026."
+        },
+        {
+          "nog": "32132999",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5232/2026."
+        },
+        {
+          "nog": "32190425",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5235/2026."
+        },
+        {
+          "nog": "32190808",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5236/2026."
+        },
+        {
+          "nog": "32191847",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCION INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5237/2026."
+        },
+        {
+          "nog": "32219075",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCIÓN INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5233/2026."
+        },
+        {
+          "nog": "32219164",
+          "tipoNumero": "NOG",
+          "montoGtq": "88972.80",
+          "fecha": "2026-11-18",
+          "titulo": "CÓDIGO IGSS 10,578 LIRAGLUTIDE SOLUCIÓN INYECTABLE 6 MG/ML EN DISPOSITIVO PRELLENADO 3 ML. SOLICITUD: 5234/2026."
+        }
+      ]
+    }
+  ]
+}

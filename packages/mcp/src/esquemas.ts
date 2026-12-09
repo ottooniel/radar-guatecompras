@@ -280,19 +280,25 @@ const grupoCercano = z.object({
   compras: z.array(compraCercana),
 });
 
-export const respuestaCercanas = z.union([
-  z.object({
-    nog: z.string(),
+export const respuestaCercanas = z
+  .object({
+    nog: z.string().optional(),
+    ventana: entero.optional(),
+    total: entero.optional(),
+    mostrados: entero.optional(),
+    aviso: texto.optional(),
     grupos: z.array(grupoCercano),
-  }),
-  z.object({
-    ventana: entero,
-    total: entero,
-    mostrados: entero,
-    aviso: texto,
-    grupos: z.array(grupoCercano),
-  }),
-]);
+  })
+  .superRefine((valor, ctx) => {
+    const deNog = valor.nog !== undefined;
+    const deLista = valor.ventana !== undefined && valor.total !== undefined;
+    if (deNog === deLista) {
+      ctx.addIssue({
+        code: "custom",
+        message: "La respuesta debe ser la lista o los grupos de un NOG",
+      });
+    }
+  });
 
 export const respuestaSugerencias = z.object({
   sugerencias: z.array(
