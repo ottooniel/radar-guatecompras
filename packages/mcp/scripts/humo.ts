@@ -4,8 +4,8 @@ import { crearServidor } from "../src/server.js";
 
 /**
  * Una consulta real por herramienta. No corre en CI.
- * RADAR_URL por omisión es producción. Para los endpoints de 16a, antes
- * del deploy: RADAR_URL=http://localhost:3000 pnpm --filter @radar-guatecompras/mcp humo
+ * RADAR_URL por omisión es producción. Para los endpoints nuevos, antes
+ * del deploy: RADAR_URL=http://localhost:3000 pnpm --filter radar-guatecompras-mcp humo
  */
 
 const CONSULTAS: [string, Record<string, unknown>][] = [

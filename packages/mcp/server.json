@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ottooniel/radar-guatecompras-mcp",
+  "description": "Servidor MCP de compras públicas de Guatemala. Consulta la API pública de Radar Guatecompras.",
+  "repository": {
+    "url": "https://github.com/ottooniel/radar-guatecompras",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "radar-guatecompras-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "RADAR_URL",
+          "description": "Origen de la API de Radar. Si no la pones, usa https://radar-guatecompras.vercel.app. Para probar en local, http://localhost:3000. Otro http se rechaza.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "placeholder": "https://radar-guatecompras.vercel.app"
+        }
+      ]
+    }
+  ]
+}
