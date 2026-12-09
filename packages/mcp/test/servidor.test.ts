@@ -442,6 +442,27 @@ describe("textos para el modelo", () => {
     expect(texto).toContain("Todas por Q88,972.80.");
   });
 
+  it("cercanas nombra solo 3 compras por grupo y dice cuántas faltan", () => {
+    const datos = respuestaCercanas.parse(JSON.parse(jsonDe("cercanas.json")));
+    if (!("grupos" in datos)) {
+      throw new Error("la respuesta grabada no trae grupos");
+    }
+    const texto = textoCercanas(datos, "https://radar-guatecompras.vercel.app");
+    const grupo = datos.grupos[0];
+    if (grupo === undefined) {
+      throw new Error("la respuesta grabada no trae un grupo");
+    }
+    expect(grupo.compras.length).toBeGreaterThan(3);
+    const nombradas = grupo.compras.filter((compra) =>
+      texto.includes(`NOG ${compra.nog} ·`),
+    );
+    expect(nombradas).toHaveLength(3);
+    expect(texto).toContain(
+      `Se nombran 3 de ${grupo.compras.length} compras de este grupo; las otras ${grupo.compras.length - 3} están en el resultado estructurado.`,
+    );
+    expect(texto).toContain("Q711,782.40");
+  });
+
   it("los grupos separan la cifra del monto", () => {
     const datos = respuestaAnalisis.parse(
       JSON.parse(jsonDe("analisis-proveedor.json")),
