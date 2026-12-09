@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * Compras cercanas para el MCP (README): los filtros de /analisis (validados
+ * Compras cercanas para el MCP (docs/referencia.md): los filtros de /analisis (validados
  * con zod en leerAnalisis), ventana=0|7 y pagina (10 grupos por página, en
  * acumulado como en Explorar). Con ?nog=, los grupos de ese NOG.
  */

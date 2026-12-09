@@ -1299,7 +1299,7 @@ async function lotesAdjudicaciones(
 /**
  * El CSV de Explorar por partes: primero las dos líneas de arriba y el
  * encabezado, después las filas de `lote` procesos a la vez. Así la web lo
- * manda en streaming sin armar el texto entero en memoria (ver README). Todos
+ * manda en streaming sin armar el texto entero en memoria (ver docs/referencia.md). Todos
  * los adjudicados que cumplen los filtros, hasta `limite` procesos (cierre
  * más reciente primero; sin cierre, al final).
  */

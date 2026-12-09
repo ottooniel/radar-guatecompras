@@ -21,7 +21,7 @@ export const runtime = "nodejs";
 /**
  * CSV de Explorar: los mismos filtros de /analisis, una fila por proceso o,
  * con ?por=adjudicacion, una por proveedor adjudicado. Fecha de corte,
- * universo y filtros arriba (formato en el README). Va por partes
+ * universo y filtros arriba (formato en docs/referencia.md). Va por partes
  * (ReadableStream): hasta 50,000 procesos pasan de los 4.5 MB que Vercel
  * acepta en una respuesta que no va en streaming.
  */
