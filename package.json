@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit && pnpm --filter \"./packages/**\" --filter \"./apps/**\" typecheck",
     "test": "vitest run",
     "e2e": "tsx e2e/sembrar.ts && playwright test",
-    "build": "pnpm --filter @radar-guatecompras/web build"
+    "build": "pnpm --filter @radar-guatecompras/web build && pnpm --filter radar-guatecompras-mcp build"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

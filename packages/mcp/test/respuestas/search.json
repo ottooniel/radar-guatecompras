@@ -1,0 +1,28 @@
+{
+  "filtros": {
+    "q": "jeringas",
+    "departamento": null,
+    "estado": null,
+    "modalidad": null,
+    "categoria": null,
+    "desde": null,
+    "hasta": null,
+    "solo_adjudicacion": false
+  },
+  "total": 2165,
+  "pagina": 1,
+  "limit": 1,
+  "resultados": [
+    {
+      "nog": "32781431",
+      "titulo": "ADQUISICIÓN DE JERINGAS Y AGUJAS DE DIFERENTE CALIBRE, PARA DISTRIBUIR A LOS DISTRITOS DE LA DIRECCIÓN DEPARTAMENTAL DE REDES INTEGRADAS DE SERVICIOS DE SALUD DE GUATEMALA, ÁREA NOR OCCIDENTE",
+      "comprador": "MINISTERIO DE SALUD PÚBLICA",
+      "departamento": "GUATEMALA",
+      "estado": "Adjudicado",
+      "modalidad": "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+      "categoria": "goods",
+      "fecha_publicacion": "2026-11-17T21:24:31.000Z",
+      "monto_adjudicado_gtq": "13125.00"
+    }
+  ]
+}

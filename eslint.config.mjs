@@ -137,6 +137,24 @@ const limitesDeImport = [
       ],
     },
   },
+  {
+    name: "radar/mcp-sin-monorepo",
+    files: ["packages/mcp/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@radar-guatecompras/*", "@/*", "**/apps/**"],
+              message:
+                "El MCP publicado no importa el monorepo: solo llama a la API.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
 export default defineConfig([

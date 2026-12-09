@@ -2,7 +2,7 @@
 
 ## Qué es
 
-Alertas de concursos del Estado para MIPYMES, con búsqueda en español y respuestas citadas al NOG. Este monorepo tiene el ETL de datos abiertos, la aplicación web de búsqueda, el servidor MCP y los tipos compartidos. El MCP sigue en esqueleto. El ETL descarga los paquetes OCDS mensuales y los aplana a Parquet.
+Alertas de concursos del Estado para MIPYMES, con búsqueda en español y respuestas citadas al NOG. Este monorepo tiene el ETL de datos abiertos, la aplicación web de búsqueda, el servidor MCP y los tipos compartidos. El paquete `radar-guatecompras-mcp` está en `packages/mcp` y se publica con el tag `mcp-v*`, no desde `main`. El ETL descarga los paquetes OCDS mensuales y los aplana a Parquet.
 
 ## Fuente de datos y licencia
 
@@ -34,7 +34,7 @@ El comando es experimental y pide Node 22.20 o superior. Para revisar el código
 
 ## Motor (`packages/core`)
 
-La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web, el envío de alertas y el servidor MCP usan el mismo motor. Se importan por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
+La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web y el envío de alertas usan el mismo motor. El servidor MCP no importa el motor: llama a la API pública. La web los importa por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
 
 ## Web
 

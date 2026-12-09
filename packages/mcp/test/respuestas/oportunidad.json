@@ -1,0 +1,48 @@
+{
+  "nog": "29956382",
+  "titulo": "Mejoramiento camino rural 4ta. Calle, comunidad apantillos, Guanagazapa, Escuintla",
+  "entidad": "Municipalidad de Guanagazapa, Escuintla",
+  "unidad": "Dmp Guanagazapa",
+  "departamento": "ESCUINTLA",
+  "modalidad": "Cotización (Art. 38 LCE)",
+  "estado": "Vigente",
+  "fecha_publicacion": "2026-11-23T21:59:13.000Z",
+  "cierre_ofertas": null,
+  "cierre_estado": "vigente",
+  "categoria_aprox": "Construcción y materiales afines",
+  "meses": 1,
+  "plazo": null,
+  "parecidas": {
+    "n": 0,
+    "montos": {
+      "n": 0,
+      "mediana": null,
+      "p25": null,
+      "p75": null,
+      "minimo": null,
+      "maximo": null,
+      "observados": []
+    },
+    "ofertas": {
+      "n": 0,
+      "mediana": null,
+      "p25": null,
+      "p75": null,
+      "minimo": null,
+      "maximo": null,
+      "observados": []
+    },
+    "dias_evaluacion": {
+      "n": 0,
+      "mediana": null,
+      "p25": null,
+      "p75": null,
+      "minimo": null,
+      "maximo": null,
+      "observados": []
+    },
+    "compras": []
+  },
+  "url_radar": "http://localhost:3000/oportunidades/29956382",
+  "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29956382"
+}

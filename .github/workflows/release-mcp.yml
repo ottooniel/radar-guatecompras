@@ -1,0 +1,83 @@
+name: Publicar MCP
+
+on:
+  push:
+    tags:
+      - "mcp-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    name: lint, typecheck, test, build y npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DATABASE_URL: postgres://radar:radar@localhost:5432/radar
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: radar
+          POSTGRES_DB: radar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U radar -d radar"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: La versión del tag coincide
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#mcp-v}"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "El tag $tag no es mcp-vX.Y.Z"
+            exit 1
+          fi
+          pkg="$(node -p "require('./packages/mcp/package.json').version")"
+          server="$(node -p "require('./packages/mcp/server.json').version")"
+          paquete="$(node -p "require('./packages/mcp/server.json').packages[0].version")"
+          if [ "$version" != "$pkg" ] || [ "$version" != "$server" ] || [ "$version" != "$paquete" ]; then
+            echo "El tag $tag no coincide con package.json ($pkg) ni con server.json ($server / $paquete)"
+            exit 1
+          fi
+
+      - name: Publicar en npm
+        working-directory: packages/mcp
+        run: |
+          npm install -g npm@11.6.2
+          npm publish --provenance --access public
