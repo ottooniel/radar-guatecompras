@@ -21,7 +21,9 @@ import { identificadorProveedor } from "../src/nit.js";
 import { crearServidor } from "../src/server.js";
 import {
   CIERRE_VIGENTE,
+  extremos,
   FUENTE,
+  mitad,
   textoAnalisis,
   textoCercanas,
   textoFicha,
@@ -426,6 +428,59 @@ describe("textos y origen local", () => {
     const texto = textoAnalisis({ ...datos, grupos: [{ ...grupo, n: 1 }] });
     expect(texto).toContain("1 compra");
     expect(texto).not.toContain("1 compras");
+  });
+});
+
+describe("textos para el modelo", () => {
+  const IGSS = "Instituto guatemalteco de seguridad social -IGSS-";
+
+  it("cercanas separa la cifra y no repite un rango igual", () => {
+    const datos = respuestaCercanas.parse(JSON.parse(jsonDe("cercanas.json")));
+    const texto = textoCercanas(datos, "https://radar-guatecompras.vercel.app");
+    expect(texto).toContain("8 compras. Suma");
+    expect(texto.toLowerCase()).not.toContain("de q88,972.80 a q88,972.80");
+    expect(texto).toContain("Todas por Q88,972.80.");
+  });
+
+  it("los grupos separan la cifra del monto", () => {
+    const datos = respuestaAnalisis.parse(
+      JSON.parse(jsonDe("analisis-proveedor.json")),
+    );
+    expect(textoAnalisis(datos)).toContain("6 compras. Monto: Q533,836.80.");
+  });
+
+  it("el resumen no escribe «entre 2 días y 2 días»", () => {
+    const datos = respuestaAnalisis.parse(
+      JSON.parse(jsonDe("analisis-procesos.json")),
+    );
+    const texto = textoAnalisis(datos);
+    expect(texto).toContain("2 días (mediana). La mitad, 2 días.");
+    expect(texto).not.toContain("entre 2 días y 2 días");
+  });
+
+  it("la entidad de cercanas y de la ficha no va en mayúsculas", () => {
+    const cercanas = respuestaCercanas.parse(
+      JSON.parse(jsonDe("cercanas.json")),
+    );
+    const textoC = textoCercanas(
+      cercanas,
+      "https://radar-guatecompras.vercel.app",
+    );
+    expect(textoC).toContain(IGSS);
+    expect(textoC).not.toContain("INSTITUTO GUATEMALTECO");
+    expect(textoC).not.toContain("CENTRO DISTRIBUIDOR");
+    const ficha = respuestaFicha.parse(JSON.parse(jsonDe("tender.json")));
+    const textoF = textoFicha(ficha, "https://radar-guatecompras.vercel.app");
+    expect(textoF).toContain("Ministerio de salud pública");
+    expect(textoF).not.toContain("MINISTERIO DE SALUD");
+    expect(textoF).not.toContain("CAREMED");
+  });
+
+  it("un rango de valores iguales da la frase corta", () => {
+    expect(mitad("2 días", "2 días")).toBe("La mitad, 2 días");
+    expect(mitad("2 días", "5 días")).toBe("La mitad, entre 2 días y 5 días");
+    expect(extremos("Q88,972.80", "Q88,972.80")).toBe("Todas por Q88,972.80");
+    expect(extremos("Q1.00", "Q2.00")).toBe("De Q1.00 a Q2.00");
   });
 });
 

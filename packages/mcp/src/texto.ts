@@ -57,6 +57,18 @@ function tituloLegible(valor: string | null): string | null {
     .replace(/\blce\b/giu, "LCE");
 }
 
+/** «La mitad, entre X y Y», o «La mitad, X» si las dos puntas son iguales. */
+export function mitad(desde: string, hasta: string): string {
+  return desde === hasta
+    ? `La mitad, ${desde}`
+    : `La mitad, entre ${desde} y ${hasta}`;
+}
+
+/** «De X a Y», o «Todas por X» si el mínimo y el máximo son iguales. */
+export function extremos(desde: string, hasta: string): string {
+  return desde === hasta ? `Todas por ${desde}` : `De ${desde} a ${hasta}`;
+}
+
 function linea(
   nog: string,
   titulo: string | null,
@@ -110,7 +122,7 @@ function frasePlazo(plazo: Plazo | null): string {
   }
   const desde = numero(plazo.p25) ?? mediana;
   const hasta = numero(plazo.p75) ?? mediana;
-  return `Plazo habitual: ${dias(mediana)} (mediana). La mitad, entre ${Math.round(desde)} y ${Math.round(hasta)}. Estimado con ${compras(plazo.n)}.`;
+  return `Plazo habitual: ${dias(mediana)} (mediana). ${mitad(dias(desde), dias(hasta))}. Estimado con ${compras(plazo.n)}.`;
 }
 
 type ParecidasLista = {
@@ -131,9 +143,15 @@ function fraseParecidas(parecidas: ParecidasLista | null): string {
   }
   const mediana = textoMonto(parecidas.mediana);
   if (parecidas.n < MINIMO_MEDIANA || mediana === null) {
-    return `Compras parecidas: ${compras(parecidas.n)}. De ${quetzales(textoMonto(parecidas.minimo))} a ${quetzales(textoMonto(parecidas.maximo))}. Pocas para una mediana.`;
+    const minimo = textoMonto(parecidas.minimo);
+    const maximo = textoMonto(parecidas.maximo);
+    const montos =
+      minimo === null || maximo === null
+        ? "Montos no publicados"
+        : extremos(quetzales(minimo), quetzales(maximo));
+    return `Compras parecidas: ${compras(parecidas.n)}. ${montos}. Pocas para una mediana.`;
   }
-  return `Compras parecidas: ${compras(parecidas.n)}. Mediana ${quetzales(mediana)}. La mitad, entre ${quetzales(textoMonto(parecidas.p25))} y ${quetzales(textoMonto(parecidas.p75))}.`;
+  return `Compras parecidas: ${compras(parecidas.n)}. Mediana ${quetzales(mediana)}. ${mitad(quetzales(textoMonto(parecidas.p25)), quetzales(textoMonto(parecidas.p75)))}.`;
 }
 
 type Cifra = {
@@ -154,7 +172,7 @@ function fraseMediana(
   }
   const desde = numero(cifra.p25) ?? mediana;
   const hasta = numero(cifra.p75) ?? mediana;
-  return `${etiqueta}: ${formato(mediana)} (mediana). La mitad, entre ${formato(desde)} y ${formato(hasta)}.`;
+  return `${etiqueta}: ${formato(mediana)} (mediana). ${mitad(formato(desde), formato(hasta))}.`;
 }
 
 function guatecompras(nog: string): string {
@@ -284,7 +302,7 @@ export function textoAnalisis(datos: Analisis): string {
   if (datos.grupos !== undefined) {
     for (const grupo of datos.grupos) {
       const partes = [
-        `${grupo.clave} · ${nombre(grupo.nombre, "Nombre no publicado")} · ${compras(grupo.n)}`,
+        `${grupo.clave} · ${nombre(grupo.nombre, "Nombre no publicado")} · ${compras(grupo.n)}.`,
         grupo.monto === null
           ? "Monto: no se publicó."
           : `Monto: ${quetzales(grupo.monto)}.`,
@@ -309,7 +327,7 @@ export function textoFicha(datos: Ficha, origen: string): string {
     linea(
       datos.nog,
       datos.titulo,
-      datos.comprador.nombre,
+      tituloLegible(datos.comprador.nombre),
       `${origen}/analisis/proceso/${datos.nog}`,
     ),
     guatecompras(datos.nog),
@@ -322,7 +340,7 @@ export function textoFicha(datos: Ficha, origen: string): string {
   ];
   for (const adjudicacion of datos.adjudicaciones) {
     lineas.push(
-      `Adjudicación · ${nombre(adjudicacion.proveedor, "Proveedor no publicado")} · ${quetzales(adjudicacion.monto_gtq)}`,
+      `Adjudicación · ${nombre(tituloLegible(adjudicacion.proveedor), "Proveedor no publicado")} · ${quetzales(adjudicacion.monto_gtq)}`,
     );
   }
   if (datos.adjudicaciones.length === 0) {
@@ -343,8 +361,8 @@ export function textoCercanas(datos: Cercanas, origen: string): string {
   for (const grupo of datos.grupos) {
     lineas.push(
       [
-        `${grupo.id} · ${nombre(grupo.proveedor.nombre, "Proveedor no publicado")} · ${compras(grupo.n)}`,
-        `Suma ${quetzales(grupo.sumaGtq)}. Mediana ${quetzales(grupo.medianaGtq)}. De ${quetzales(grupo.minimoGtq)} a ${quetzales(grupo.maximoGtq)}.`,
+        `${grupo.id} · ${nombre(tituloLegible(grupo.proveedor.nombre), "Proveedor no publicado")} · ${compras(grupo.n)}.`,
+        `Suma ${quetzales(grupo.sumaGtq)}. Mediana ${quetzales(grupo.medianaGtq)}. ${extremos(quetzales(grupo.minimoGtq), quetzales(grupo.maximoGtq))}.`,
       ].join(" "),
     );
     for (const compra of grupo.compras) {
@@ -353,7 +371,7 @@ export function textoCercanas(datos: Cercanas, origen: string): string {
           linea(
             compra.nog,
             compra.titulo,
-            grupo.entidad.nombre,
+            tituloLegible(grupo.entidad.nombre),
             `${origen}/analisis/proceso/${compra.nog}`,
           ),
           `Adjudicado ${quetzales(compra.montoGtq)}.`,
