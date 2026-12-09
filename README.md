@@ -96,7 +96,128 @@ Con el puerto 6543 el pool de la web usa una sola conexión por instancia. Las c
 
 `pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
-La API JSON queda lista para el MCP de una fase posterior:
+La API JSON que usa el MCP. Una respuesta completa lleva `jsonCacheable` (15 minutos en el CDN: `s-maxage=900`, y una hora sirviendo la vieja mientras revalida). Un error lleva `jsonError`: `{ "error": "…" }` y `cache-control: no-store`. En Vercel, `/api/oportunidades` y `/api/analisis` van en la misma regla de 60 por minuto por IP que `/analisis/csv`, `/api/search`, `/api/compras-cercanas` y `/analisis/sugerencias`.
+
+| Endpoint                       | Parámetros                                                                                                                                                                  | Qué devuelve                                                                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/search`              | `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta` (`AAAA-MM-DD`), `adjudicacion=1`, `pagina`, `limit` de 1 a 50 (si falta, 20)                      | `{ filtros, total, pagina, limit, resultados }`. `aviso` solo si `q` son palabras comunes.                                                                 |
+| `GET /api/tenders/[nog]`       | el NOG en la ruta                                                                                                                                                           | La ficha. NOG que no es un entero positivo: 400. Uno que no está cargado: 404.                                                                             |
+| `GET /api/compras-cercanas`    | filtros de `/analisis`, `ventana` (`0` si falta, o `7`), `pagina`. Con `nog`, los grupos de ese NOG                                                                         | `{ ventana, total, mostrados, aviso, grupos }` o `{ nog, grupos }`.                                                                                        |
+| `GET /analisis/sugerencias`    | `campo=entidad\|unidad\|proveedor` y `q` (hasta 120 caracteres)                                                                                                             | Una lista `[{ valor, nombre }]`. `campo` inválido: 400.                                                                                                    |
+| `GET /api/oportunidades`       | `q`, `excluir`, `departamento` (se puede repetir), `vista` (`nuevas` o `todas`), `pagina`, `limit` de 1 a 20 (si falta, 10). Sin `nog`: las guardadas viven en el navegador | `{ filtros, total, nuevas, meses, aviso, compras }`.                                                                                                       |
+| `GET /api/oportunidades/[nog]` | el NOG en la ruta                                                                                                                                                           | Plazo habitual y compras parecidas (hasta 10, con su NOG). NOG inválido: 400. Uno que no está cargado, o que no es una compra abierta: 404.                |
+| `GET /api/analisis`            | filtros de Explorar (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta` en `AAAA-MM`), `pestana` y `pagina`       | `{ filtros, resumen, aviso, nota, total }` y `procesos` o `grupos`, solo esa página (20 filas). `pestana`: `procesos`, `unidad`, `proveedor` o `producto`. |
+
+`pestana=cercanas`, `dias` o `ventana` en `/api/analisis` responden 400 y remiten a `/api/compras-cercanas`. Un filtro inválido responde 400 con el mismo texto que la página. `limit` fuera de rango también es 400.
+
+En oportunidades, con búsqueda la vista por omisión es `nuevas`; sin búsqueda, `todas`. `total` cuenta todas las que coinciden y `nuevas`, las de la ventana de «nueva»; la lista sigue la vista. `aviso` es el mensaje de palabras comunes, o `null`. Cada compra trae `titulo` con el mismo formato que la bandeja, `plazo` y `parecidas` (las cifras de la bandeja, con `n`), `url_radar` (`SITIO_URL` + `/oportunidades/{nog}`) y `url_guatecompras`. La mediana, `p25` y `p75` van solo con 5 casos o más; con menos quedan en `null` y se usan `n`, `minimo` y `maximo`. En el detalle, con menos de 5 también va `observados`.
+
+En análisis, `resumen` es el de Explorar: `n`, días de cierre a adjudicación, ofertas y monto (mediana, `p25` y `p75` solo con 5 o más) y los conteos de `grupos` (`unidad`, `proveedor`, `producto`). La consulta pide el acumulado y la respuesta corta las páginas anteriores. Cada proceso trae `url_radar` a `/analisis/proceso/{nog}`. `nota` es: «Adjudicado no es pagado. Radar no lee los PDF de Guatecompras. Los indicadores describen datos publicados; no son una acusación.»
+
+Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción hay más meses. `plazo` y `parecidas` se abrevian aquí: en la respuesta van `n`, `mediana`, `p25`, `p75`, `minimo` y `maximo`.
+
+`GET /api/oportunidades?q=mejoramiento+vitamina+supervision`
+
+```json
+{
+  "filtros": {
+    "q": "mejoramiento vitamina supervision",
+    "vista": "nuevas",
+    "pagina": 1,
+    "limit": 10
+  },
+  "total": 26,
+  "nuevas": 4,
+  "meses": 1,
+  "aviso": null,
+  "compras": [
+    {
+      "nog": "29956382",
+      "titulo": "Mejoramiento camino rural…",
+      "departamento": "ESCUINTLA",
+      "nueva": true,
+      "coincide": ["mejoramiento"],
+      "url_radar": "https://radar-guatecompras.vercel.app/oportunidades/29956382",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29956382"
+    }
+  ]
+}
+```
+
+`GET /api/oportunidades/29956382`
+
+```json
+{
+  "nog": "29956382",
+  "estado": "Vigente",
+  "cierre_estado": "vigente",
+  "cierre_ofertas": null,
+  "url_radar": "https://radar-guatecompras.vercel.app/oportunidades/29956382"
+}
+```
+
+`GET /api/analisis?entidad=2342855&unidad=52-154&proveedor=GT-NIT-735442&codigo_igss=10578&pestana=proveedor`
+
+```json
+{
+  "filtros": {
+    "entidad": "2342855",
+    "proveedor": "GT-NIT-735442",
+    "codigo_igss": "10578",
+    "pestana": "proveedor"
+  },
+  "resumen": { "n": 6, "grupos": { "proveedor": 1 } },
+  "aviso": null,
+  "nota": "Adjudicado no es pagado. Radar no lee los PDF de Guatecompras. Los indicadores describen datos publicados; no son una acusación.",
+  "total": 1,
+  "sin_grupo": 0,
+  "grupos": [{ "clave": "GT-NIT-735442", "n": 6 }]
+}
+```
+
+`GET /api/search?q=jeringas`
+
+```json
+{
+  "total": 1,
+  "pagina": 1,
+  "limit": 20,
+  "resultados": [{ "nog": "…", "titulo": "…" }]
+}
+```
+
+`GET /api/tenders/29921414`
+
+```json
+{ "nog": "29921414", "cierre_estado": "deducido", "tipo_numero": "NOG" }
+```
+
+`GET /api/compras-cercanas?unidad=52-154&ventana=7`
+
+```json
+{
+  "ventana": 7,
+  "total": 1,
+  "mostrados": 1,
+  "aviso": null,
+  "grupos": [{ "n": 6, "sumaGtq": "533836.80" }]
+}
+```
+
+`GET /analisis/sugerencias?campo=entidad&q=igss`
+
+```json
+[
+  {
+    "valor": "2342855",
+    "nombre": "Instituto Guatemalteco de Seguridad Social -IGSS-"
+  }
+]
+```
+
+El cierre de `29921414` en la ficha es el que ya cubre la prueba de `/api/tenders`: `cierre_estado` `deducido`. El grupo de compras cercanas es el de CAMIP 3 Zunil (unidad `52-154`, NIT `735442`, código IGSS `10578`).
+
+Los tres endpoints que ya existían, con el mismo contrato:
 
 - `GET /api/search` usa los filtros de la búsqueda v3: `q`, `departamento`, `estado`, `modalidad`, `categoria`, `desde`, `hasta`, `adjudicacion=1` y `pagina`. `limit` va de 1 a 50; si falta, son 20. Fuera de ese rango responde 400.
 - `GET /api/tenders/[nog]` devuelve la ficha. Un NOG que no es un entero positivo responde 400. Uno que no está cargado responde 404.
