@@ -32,8 +32,10 @@ async function probarDestino(destino: string): Promise<void> {
   if (host === undefined || puerto === undefined) {
     throw new Error(`Destino inválido: ${destino}`);
   }
-  const conCa = await probarTls(host, Number(puerto));
+  // Primero sin CA propia: en Node, una CA agregada antes puede quedar en el
+  // almacén compartido del proceso y falsear esta prueba.
   const sinCa = await probarTls(host, Number(puerto), undefined);
+  const conCa = await probarTls(host, Number(puerto));
   console.log(
     `${destino} con CA de Supabase: ${conCa.autorizado ? "verificado" : `FALLA (${conCa.error})`}` +
       (conCa.autorizado
