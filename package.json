@@ -11,6 +11,7 @@
     "migrate": "tsx packages/etl/src/cli-migrar.ts",
     "load": "tsx packages/etl/src/cli-cargar.ts",
     "r2": "tsx packages/etl/src/cli-r2.ts",
+    "tls": "tsx packages/etl/src/cli-tls.ts",
     "lint": "eslint . && prettier --check .",
     "typecheck": "tsc --noEmit && pnpm --filter \"./packages/**\" --filter \"./apps/**\" typecheck",
     "test": "vitest run",
