@@ -37,11 +37,11 @@ async function probarDestino(destino: string): Promise<void> {
   console.log(
     `${destino} con CA de Supabase: ${conCa.autorizado ? "verificado" : `FALLA (${conCa.error})`}` +
       (conCa.autorizado
-        ? ` · ${conCa.sujeto} ← ${conCa.emisor} · vence ${conCa.vence}`
+        ? ` · ${(conCa.cadena ?? []).join(" ← ")} · vence ${conCa.vence}`
         : ""),
   );
   console.log(
-    `${destino} con CA del sistema: ${sinCa.autorizado ? "verificado" : `rechazado (${sinCa.error})`}`,
+    `${destino} con CA del sistema: ${sinCa.autorizado ? `verificado · ${(sinCa.cadena ?? []).join(" ← ")}` : `rechazado (${sinCa.error})`}`,
   );
   if (!conCa.autorizado) {
     process.exitCode = 1;

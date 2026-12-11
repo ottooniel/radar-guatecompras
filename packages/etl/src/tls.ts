@@ -11,6 +11,8 @@ export interface ResultadoTls {
   sujeto?: string;
   emisor?: string;
   vence?: string;
+  /** CN de cada certificado, del servidor a la raíz. */
+  cadena?: string[];
 }
 
 /**
@@ -63,12 +65,20 @@ export function probarTls(
         terminar({ autorizado: false, error: error.message }),
       );
       seguro.once("secureConnect", () => {
-        const cert = seguro.getPeerCertificate();
+        const cert = seguro.getPeerCertificate(true);
+        const cadena: string[] = [];
+        let actual: tls.DetailedPeerCertificate | undefined = cert;
+        while (actual?.subject !== undefined && cadena.length < 6) {
+          cadena.push(String(actual.subject.CN ?? ""));
+          if (actual.issuerCertificate === actual) break;
+          actual = actual.issuerCertificate;
+        }
         const resultado: ResultadoTls = {
           autorizado: seguro.authorized,
           sujeto: String(cert.subject?.CN ?? ""),
           emisor: String(cert.issuer?.CN ?? ""),
           vence: cert.valid_to,
+          cadena,
         };
         seguro.destroy();
         terminar(resultado);
