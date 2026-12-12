@@ -95,10 +95,10 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     const hechas = consultas.mock.calls.length;
     expect(hechas).toBeGreaterThan(0);
     expect(primero).toMatch(
-      /<span class="t-fig num">\d+<\/span><span>compras abiertas hoy en todo el país<\/span>/,
+      /<span class="t-fig num">\d+<\/span> <span>compras abiertas hoy en todo el país<\/span>/,
     );
     expect(primero).toContain(
-      '<span class="t-fig num">1 mes</span><span>de datos, noviembre de 2026</span>',
+      '<span class="t-fig num">1 mes</span> <span>de datos, noviembre de 2026</span>',
     );
     // «Qué buscas»: Enter del teclado virtual dice «buscar» y el campo no
     // cambia de tipo (type="search" cambia su aspecto en Safari y Chrome).
