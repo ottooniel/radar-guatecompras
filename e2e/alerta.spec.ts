@@ -187,7 +187,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await page.getByRole("button", { name: "Confirmar mi correo" }).click();
   await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
   expect(await estados()).toEqual([
-    { estado: "confirmado", prueba: 14 },
+    { estado: "confirmado", prueba: null },
     { estado: "pendiente", prueba: null },
   ]);
 

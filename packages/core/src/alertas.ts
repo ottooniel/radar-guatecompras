@@ -468,7 +468,24 @@ export async function leerDestinatario(
 }
 
 /**
- * El destinatario dijo que sí. El primero activa la alerta y fija la prueba.
+ * La prueba de 14 días empieza con el primer correo de alerta que sale de
+ * verdad: lo llama el envío diario. Si ya empezó, no la corre.
+ */
+export async function iniciarPrueba(
+  client: Pool | PoolClient,
+  alertaId: string,
+  ahora: Date,
+): Promise<void> {
+  await client.query(
+    `UPDATE alertas
+     SET prueba_hasta = $2::timestamptz + make_interval(days => $3)
+     WHERE id = $1 AND prueba_hasta IS NULL`,
+    [alertaId, ahora, DIAS_PRUEBA],
+  );
+}
+
+/**
+ * El destinatario dijo que sí. El primero activa la alerta.
  * `null` si ya no está (baja): no se reactiva.
  */
 export async function confirmarDestinatario(
@@ -485,11 +502,10 @@ export async function confirmarDestinatario(
      )
      UPDATE alertas SET
        estado = CASE WHEN estado = 'pendiente' THEN 'activa' ELSE estado END,
-       prueba_hasta = coalesce(prueba_hasta, $2::timestamptz + make_interval(days => $3)),
        actualizada_en = $2
      WHERE id IN (SELECT alerta_id FROM d) AND estado <> 'baja'
      RETURNING id`,
-    [destinatarioId, ahora, DIAS_PRUEBA],
+    [destinatarioId, ahora],
   );
   return rows[0]?.id ?? null;
 }

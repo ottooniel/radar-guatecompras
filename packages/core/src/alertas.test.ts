@@ -18,6 +18,7 @@ import {
   enPrueba,
   enviarConfirmacion,
   enviarConfirmaciones,
+  iniciarPrueba,
   leerAlerta,
   leerRespuestas,
   LimiteDeAbuso,
@@ -193,8 +194,14 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
 
     const [primero, segundo] = creada.destinatarios;
     expect(await confirmarDestinatario(db, primero!.id, AHORA)).toBe(creada.id);
+    // Confirmar activa, pero la prueba espera al primer correo de alerta.
+    const confirmada = (await leerAlerta(db, creada.id))!;
+    expect(confirmada.estado).toBe("activa");
+    expect(confirmada.pruebaHasta).toBeNull();
+    expect(enPrueba(confirmada, AHORA)).toBe(false);
+
+    await iniciarPrueba(db, creada.id, AHORA);
     const activa = (await leerAlerta(db, creada.id))!;
-    expect(activa.estado).toBe("activa");
     expect(activa.pruebaHasta?.getTime()).toBe(AHORA.getTime() + 14 * DIA);
     expect(activa.destinatarios.find((d) => d.id === segundo!.id)?.estado).toBe(
       "pendiente",
@@ -203,12 +210,10 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(enPrueba(activa, new Date(AHORA.getTime() + 14 * DIA))).toBe(false);
     expect(enPrueba({ ...activa, plan: "pago" }, AHORA)).toBe(false);
 
-    // Confirmar otro después no corre la prueba.
-    await confirmarDestinatario(
-      db,
-      segundo!.id,
-      new Date(AHORA.getTime() + DIA),
-    );
+    // Ni otro envío ni otra confirmación la corren.
+    const despues = new Date(AHORA.getTime() + DIA);
+    await iniciarPrueba(db, creada.id, despues);
+    await confirmarDestinatario(db, segundo!.id, despues);
     expect((await leerAlerta(db, creada.id))?.pruebaHasta).toEqual(
       activa.pruebaHasta,
     );
