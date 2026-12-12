@@ -321,7 +321,7 @@ LIMIT 5;
 
 Para ver la hora de Guatemala: `SET TimeZone = 'America/Guatemala'`.
 
-El cron está en `.github/workflows/etl.yml`: todos los días a las 09:30 UTC baja los últimos 3 meses, migra y carga. `DATABASE_URL` es un secreto del repositorio. En Supabase esa cadena es la del Session pooler (puerto 5432) y termina en `?sslmode=verify-full`. La web en Vercel usa otra cadena, la del Transaction pooler (puerto 6543). Si faltan `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` o `R2_BUCKET`, no sube los Parquet y el job sigue. La subida usa solo los meses del manifest, en la ruta final. El workflow de pull requests no usa la base.
+El cron está en `.github/workflows/etl.yml`: todos los días a las 08:17 UTC (2:17 a. m. en Guatemala) baja los últimos 3 meses, migra y carga. `DATABASE_URL` es un secreto del repositorio. En Supabase esa cadena es la del Session pooler (puerto 5432) y termina en `?sslmode=verify-full`. La web en Vercel usa otra cadena, la del Transaction pooler (puerto 6543). Si faltan `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` o `R2_BUCKET`, no sube los Parquet y el job sigue. La subida usa solo los meses del manifest, en la ruta final. El workflow de pull requests no usa la base.
 
 Para llenar los 5 meses la primera vez, en una máquina con la misma `DATABASE_URL`:
 

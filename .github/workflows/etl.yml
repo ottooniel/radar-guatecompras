@@ -2,7 +2,10 @@ name: ETL
 
 on:
   schedule:
-    - cron: "30 9 * * *"
+    # 08:17 UTC = 2:17 a. m. en Guatemala. Un minuto poco usado: GitHub demora
+    # los cron en horas de carga (con 09:30 UTC llegaban 8 a 17 horas tarde,
+    # de día, cuando la web tiene tráfico).
+    - cron: "17 8 * * *"
   workflow_dispatch:
 
 permissions:
