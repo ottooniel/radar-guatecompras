@@ -10,6 +10,12 @@ import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
 export const FRECUENCIAS = ["diaria", "semanal"] as const;
 export type Frecuencia = (typeof FRECUENCIAS)[number];
 export const MAX_DESTINATARIOS = 5;
+/** Lo que se promete según la frecuencia: paso 3, bandeja y correo. */
+export const PROMESAS: Record<Frecuencia, string> = {
+  diaria:
+    "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
+  semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
+};
 export const MAX_PALABRAS = 30;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;

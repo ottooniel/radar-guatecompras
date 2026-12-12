@@ -6,6 +6,10 @@ import {
   type BusquedaBandeja,
   type VistaBandeja,
 } from "@radar-guatecompras/core/parametros";
+import {
+  PROMESAS,
+  type Frecuencia,
+} from "@radar-guatecompras/core/alerta-borrador";
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
@@ -21,6 +25,7 @@ export interface AlertaDeBandeja {
   /** Token de ver: va en la URL de cada enlace. */
   ver: string;
   nombre: string;
+  frecuencia: Frecuencia;
   /** Algún destinatario ya confirmó. */
   activa: boolean;
   respuestas: Record<string, Respuesta>;
@@ -418,8 +423,7 @@ function Buscando({
       {alerta ? (
         alerta.activa ? (
           <p className="t-sm mut">
-            Te avisamos por correo: cada mañana te mandamos las compras
-            publicadas el día anterior.
+            Te avisamos por correo. {PROMESAS[alerta.frecuencia]}
           </p>
         ) : (
           <SinConfirmar ver={alerta.ver} />

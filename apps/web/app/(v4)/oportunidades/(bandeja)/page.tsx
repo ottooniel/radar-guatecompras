@@ -105,6 +105,7 @@ export default async function PaginaOportunidades({
           : {
               ver: token,
               nombre: alerta.nombre,
+              frecuencia: alerta.frecuencia,
               activa: alerta.destinatarios.some(
                 (d) => d.estado === "confirmado",
               ),

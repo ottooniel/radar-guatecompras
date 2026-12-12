@@ -1,6 +1,7 @@
 /** Envío de correo: Resend por HTTP, o a archivos en desarrollo y pruebas. */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PROMESAS, type Frecuencia } from "./alerta-borrador";
 
 export interface Correo {
   para: string;
@@ -96,13 +97,14 @@ export function envioArchivo(directorio: string): EnviarCorreo {
 export function correoDeConfirmacion({
   enlace,
   resumen,
+  frecuencia,
 }: {
+  frecuencia: Frecuencia;
   enlace: string;
   /** «cloro, escobas · Guatemala» */
   resumen: string;
 }): Pick<Correo, "asunto" | "html" | "texto"> {
-  const promesa =
-    "Cada mañana te mandamos las compras publicadas el día anterior.";
+  const promesa = PROMESAS[frecuencia];
   const vence = "El enlace vence en 48 horas.";
   const ignora =
     "Si no pediste esta alerta, no hagas nada: sin confirmar no te escribimos.";

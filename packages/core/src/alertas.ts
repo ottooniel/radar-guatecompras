@@ -357,12 +357,17 @@ export interface ContextoDeEnvio {
   ahora: Date;
 }
 
+type AlertaPorCorreo = Pick<
+  Alerta,
+  "palabras" | "departamentos" | "frecuencia"
+>;
+
 /** Cuenta los que salieron o van saliendo; los fallidos no gastan cupo. */
 const CUENTA = `(r.estado IN ('enviado', 'archivo') OR r.detalle = 'enviando')`;
 
 export async function enviarConfirmacion(
   db: Pool,
-  alerta: FiltrosGuardados,
+  alerta: AlertaPorCorreo,
   destinatario: Pick<Destinatario, "id" | "email">,
   { enviar, enlace, topeDiario, ahora }: ContextoDeEnvio,
 ): Promise<ResultadoEnvio> {
@@ -416,6 +421,7 @@ export async function enviarConfirmacion(
     ...correoDeConfirmacion({
       enlace: enlace(destinatario.id),
       resumen: `${alerta.palabras.join(", ")} · ${lugar}`,
+      frecuencia: alerta.frecuencia,
     }),
     para: destinatario.email,
     idempotencia: `confirmar-${destinatario.id}-${reserva.n}`,
@@ -441,7 +447,7 @@ export interface Envio {
 /** Uno por uno (el pool de producción tiene una conexión). */
 export async function enviarConfirmaciones(
   db: Pool,
-  alerta: FiltrosGuardados,
+  alerta: AlertaPorCorreo,
   destinatarios: readonly Destinatario[],
   contexto: ContextoDeEnvio,
 ): Promise<Envio[]> {

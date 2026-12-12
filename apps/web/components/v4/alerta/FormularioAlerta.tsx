@@ -11,6 +11,7 @@ import {
   MAX_DESTINATARIOS,
   NOMBRES_MODALIDADES,
   palabrasDeTexto,
+  PROMESAS,
   sinRepetidas,
   type Campo,
   type Errores,
@@ -585,10 +586,7 @@ export function FormularioAlerta({
                 />
                 <span>
                   Un resumen diario a las 7:00 a. m.
-                  <small>
-                    Con las compras publicadas el día anterior, solo si hay
-                    nuevas.
-                  </small>
+                  <small>{PROMESAS.diaria}</small>
                 </span>
               </label>
               <label className="radio">
@@ -598,7 +596,10 @@ export function FormularioAlerta({
                   checked={frecuencia === "semanal"}
                   onChange={() => setFrecuencia("semanal")}
                 />
-                <span>Un resumen semanal, los lunes</span>
+                <span>
+                  Un resumen semanal, los lunes
+                  <small>{PROMESAS.semanal}</small>
+                </span>
               </label>
             </div>
           </section>
@@ -935,8 +936,9 @@ function Vista({ formulario }: { formulario: Formulario }) {
       aria-live="polite"
     >
       <p className="t-sm strong">
-        Te avisamos al día siguiente de publicada, con el plazo habitual de esa
-        unidad para ofertar.
+        {formulario.frecuencia === "diaria"
+          ? "Te avisamos al día siguiente de publicada, con el plazo habitual de esa unidad para ofertar."
+          : PROMESAS.semanal}
       </p>
       {contenido}
     </aside>
