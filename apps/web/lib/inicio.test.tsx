@@ -81,10 +81,10 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     vi.spyOn(obtenerPool(), "query").mockRejectedValue(new Error("caída"));
     const html = await pintar();
     expect(html).toContain(
-      "Las compras públicas de Guatemala, a tiempo y en claro",
+      'Las compras públicas de Guatemala, <span class="nw">a tiempo y en claro</span>',
     );
     expect(html).toContain("Compras abiertas de todo el país, cada mañana.");
-    expect(html).not.toMatch(/Hoy hay \d/);
+    expect(html).not.toContain('class="fig"');
     expect(html).toContain("Datos de los últimos 5 meses cargados.");
     vi.restoreAllMocks();
   });
@@ -94,8 +94,12 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     const primero = await pintar();
     const hechas = consultas.mock.calls.length;
     expect(hechas).toBeGreaterThan(0);
-    expect(primero).toMatch(/Hoy hay \d+ compras abiertas en todo el país\./);
-    expect(primero).toContain("Último mes cargado: noviembre de 2026.");
+    expect(primero).toMatch(
+      /<span class="t-fig num">\d+<\/span><span>compras abiertas hoy en todo el país<\/span>/,
+    );
+    expect(primero).toContain(
+      '<span class="t-fig num">1 mes</span><span>de datos, noviembre de 2026</span>',
+    );
     // «Qué buscas»: Enter del teclado virtual dice «buscar» y el campo no
     // cambia de tipo (type="search" cambia su aspecto en Safari y Chrome).
     const inicioQ = primero.lastIndexOf("<", primero.indexOf('id="q"'));

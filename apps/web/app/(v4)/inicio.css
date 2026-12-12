@@ -1,4 +1,4 @@
-/* Inicio v4.1: estilos de Inicio.dc.html bajo .rg, móvil primero. */
+/* Inicio v4.2: estilos de Inicio.dc.html bajo .rg, móvil primero. */
 .rg .hero {
   position: relative;
   padding: 16px 0 28px;
@@ -86,10 +86,29 @@
   border-top: 1px solid var(--line);
   padding-top: 20px;
   margin-top: 12px;
+}
+.rg .datos h2,
+.rg .datos p {
   max-width: 80ch;
 }
 .rg .datos p {
   font-size: 14.5px;
+  color: var(--ink-2);
+}
+/* v4.2 */
+.rg .nw {
+  white-space: nowrap;
+}
+.rg .fig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.rg .fig .t-fig {
+  color: var(--ink);
+}
+.rg .fig span + span {
   color: var(--ink-2);
 }
 @container (min-width: 720px) {

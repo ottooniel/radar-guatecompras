@@ -37,17 +37,20 @@ it.each([
   expect(cargaAtrasada(carga, new Date(hora))).toBe(esperada);
 });
 
-it.each<[string[], string]>([
+it.each<[string[], { cifra: string; detalle: string } | null]>([
   [
-    ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
-    "Últimos 5 meses cargados, de julio a noviembre de 2026.",
+    ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
+    { cifra: "5 meses", detalle: "de datos, de agosto a diciembre de 2026" },
   ],
   [
     ["2025-12", "2026-01", "2026-02"],
-    "Últimos 3 meses cargados, de diciembre de 2025 a febrero de 2026.",
+    {
+      cifra: "3 meses",
+      detalle: "de datos, de diciembre de 2025 a febrero de 2026",
+    },
   ],
-  [["2026-11"], "Último mes cargado: noviembre de 2026."],
-  [[], "Todavía no hay meses cargados."],
+  [["2026-11"], { cifra: "1 mes", detalle: "de datos, noviembre de 2026" }],
+  [[], null],
 ])("meses cargados %j", (meses, texto) => {
-  expect(textoMeses(meses)).toBe(texto);
+  expect(textoMeses(meses)).toEqual(texto);
 });

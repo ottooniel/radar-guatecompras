@@ -55,8 +55,11 @@ import {
 /** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
 const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
-/** Ejemplo del Inicio y de /analisis vacío: da resultados (analisis.test.ts). */
-export const EJEMPLO_BUSQUEDA = "guantes OR jeringas";
+/**
+ * Ejemplo del Inicio y de /analisis vacío (v4.2). El fixture no trae guantes;
+ * en producción da 269 procesos adjudicados (verificado el 12 dic 2026).
+ */
+export const EJEMPLO_BUSQUEDA = "guantes de látex";
 
 export type TablaAnalisis =
   | { tipo: "procesos"; total: number; filas: ProcesoFila[]; limite: number }

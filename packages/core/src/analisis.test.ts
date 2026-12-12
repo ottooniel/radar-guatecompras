@@ -624,7 +624,7 @@ describe.skipIf(databaseUrl === undefined)(
           filtros("q=guantes+jeringas&hasta=2025-12"),
         ),
       ).toEqual([]);
-      // Placeholder del Inicio y de /analisis (EJEMPLO_BUSQUEDA en Explorar.tsx).
+      // Unión con OR (EJEMPLO_OR en Explorar.tsx).
       expect(
         (await resumenAnalisis(pool, filtros("q=guantes+OR+jeringas"))).n,
       ).toBeGreaterThan(0);
