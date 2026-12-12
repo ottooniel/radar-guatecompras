@@ -1,0 +1,51 @@
+name: TLS Supabase
+
+# Verifica que el pooler de Supabase presente un certificado firmado por la CA
+# que trae el repo (packages/core/src/ca-supabase.ts). Solo handshake TLS:
+# no usa secretos ni manda usuario o contraseña. Si Supabase cambia de CA,
+# esto falla antes que el ETL nocturno.
+
+on:
+  pull_request:
+    paths:
+      - packages/core/src/ca-supabase.ts
+      - packages/core/src/conexion.ts
+      - packages/etl/src/postgres.ts
+      - packages/etl/src/tls.ts
+      - packages/etl/src/cli-tls.ts
+      - .github/workflows/tls-supabase.yml
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tls:
+    name: certificado del pooler
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Handshake con la CA de Supabase
+        run: >-
+          pnpm tls
+          aws-0-us-east-2.pooler.supabase.com:5432
+          aws-0-us-east-2.pooler.supabase.com:6543
+          aws-1-us-east-2.pooler.supabase.com:5432
+          aws-1-us-east-2.pooler.supabase.com:6543

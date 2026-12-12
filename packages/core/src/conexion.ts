@@ -1,4 +1,5 @@
 import type { PoolConfig } from "pg";
+import { CA_SUPABASE_2021 } from "./ca-supabase";
 
 /**
  * Tope por instancia fuera del Transaction pooler.
@@ -7,8 +8,8 @@ import type { PoolConfig } from "pg";
 export const MAX_CONEXIONES = 3;
 
 /**
- * Pasa `DATABASE_URL` tal cual. `pg` 8 entiende `sslmode=no-verify`
- * y deja `rejectUnauthorized` en false. La cadena no se escribe en logs.
+ * Con un host de Supabase se verifica el certificado contra su CA raíz
+ * (ver `opcionesTls`). La cadena no se escribe en logs.
  *
  * Las consultas del motor usan `query(texto, valores)` sin `name`.
  * El Transaction pooler (puerto 6543) no conserva sentencias preparadas
@@ -22,7 +23,7 @@ export function opcionesDeConexion(
   aplicacion: string,
 ): PoolConfig {
   return {
-    connectionString: databaseUrl,
+    ...opcionesTls(databaseUrl),
     max: maxConexionesDe(databaseUrl),
     application_name: aplicacion,
     connectionTimeoutMillis: 10_000,
@@ -45,4 +46,43 @@ function puertoDe(databaseUrl: string): string {
     const coincidencia = /:(\d+)(?:\/|\?|$)/.exec(databaseUrl);
     return coincidencia?.[1] ?? "";
   }
+}
+
+const HOSTS_SUPABASE = [".supabase.com", ".supabase.co"];
+const MODOS_VERIFICADOS = new Set(["require", "verify-ca", "verify-full"]);
+
+/**
+ * Con un host de Supabase y `sslmode` verify-full (o require, verify-ca o sin
+ * sslmode), quita `sslmode`/`sslrootcert` de la cadena y pasa
+ * `ssl: { ca, rejectUnauthorized: true }`: TLS obligatorio, CA de Supabase y
+ * nombre del host comprobados. Sin esto, `pg` usa las CA del sistema y falla
+ * (el certificado de Supabase no es de una CA pública).
+ *
+ * `sslmode=no-verify` o `disable` se respetan tal cual (vuelta atrás), igual
+ * que cualquier host que no sea de Supabase (local, CI).
+ */
+export function opcionesTls(
+  databaseUrl: string,
+): Pick<PoolConfig, "connectionString" | "ssl"> {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    return { connectionString: databaseUrl };
+  }
+  const host = url.hostname.toLowerCase();
+  if (!HOSTS_SUPABASE.some((sufijo) => host.endsWith(sufijo))) {
+    return { connectionString: databaseUrl };
+  }
+  const modo = url.searchParams.get("sslmode");
+  if (modo !== null && !MODOS_VERIFICADOS.has(modo)) {
+    return { connectionString: databaseUrl };
+  }
+  url.searchParams.delete("sslmode");
+  url.searchParams.delete("sslrootcert");
+  url.searchParams.delete("uselibpqcompat");
+  return {
+    connectionString: url.toString(),
+    ssl: { ca: CA_SUPABASE_2021, rejectUnauthorized: true },
+  };
 }

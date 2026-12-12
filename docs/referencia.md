@@ -67,14 +67,14 @@ Pasos de Otto:
 
 1. Antes de mergear: correr el ETL desde esta rama. Aplica `0012` en Supabase y tiene que salir verde.
 2. En el SQL Editor: `ALTER ROLE radar_web WITH LOGIN PASSWORD '<nueva>';`
-3. En Vercel, `DATABASE_URL` es la cadena del Transaction pooler: puerto 6543, usuario `radar_web.<proyecto>`, terminada en `?sslmode=no-verify`. Redeploy y probar `/oportunidades`, `/analisis` y el CSV.
+3. En Vercel, `DATABASE_URL` es la cadena del Transaction pooler: puerto 6543, usuario `radar_web.<proyecto>`, terminada en `?sslmode=verify-full`. Redeploy y probar `/oportunidades`, `/analisis` y el CSV.
 4. El ETL (GitHub Actions) sigue con el usuario `postgres` (Session pooler, puerto 5432, secreto `DATABASE_URL` del repositorio). No es la cadena de la web.
 
 En producción (`VERCEL_ENV=production`) la web se niega a trabajar si no entra como `radar_web`: `/api/salud` responde 503 y las consultas fallan.
 
 Con el puerto 6543 el pool de la web usa una sola conexión por instancia. Las consultas van sin nombre (`query(texto, valores)`). El pooler de transacción no conserva sentencias preparadas con nombre.
 
-`pg` 8 entiende `sslmode=no-verify` y no verifica el certificado. La cadena no se imprime en logs ni se manda al navegador. Verificar el certificado con `sslmode=verify-full` y el CA de Supabase queda como opción futura. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
+Certificado de la base: con un host de Supabase (`*.supabase.com`, `*.supabase.co`) y `sslmode=verify-full` (o `require`, `verify-ca` o sin `sslmode`), `opcionesTls` en `packages/core/src/conexion.ts` quita `sslmode` de la cadena y pasa a `pg` la CA raíz de Supabase (`packages/core/src/ca-supabase.ts`, «Supabase Root 2021 CA», vence en abril de 2031) con `rejectUnauthorized: true`: se verifican la CA y el nombre del host. Lo usan la web y el ETL. `sslmode=no-verify` se respeta tal cual, solo como vuelta atrás. `pnpm tls host:puerto` hace solo el handshake TLS (sin credenciales) y `pnpm tls --conexion` conecta con `DATABASE_URL` y dice si el certificado quedó verificado. El workflow `TLS Supabase` hace el handshake cada lunes: si Supabase cambia de CA, falla antes que el ETL. La cadena no se imprime en logs ni se manda al navegador. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
 La API JSON que usa el MCP. Una respuesta completa lleva `jsonCacheable` (15 minutos en el CDN: `s-maxage=900`, y una hora sirviendo la vieja mientras revalida). Un error lleva `jsonError`: `{ "error": "…" }` y `cache-control: no-store`. En Vercel, `/api/oportunidades` y `/api/analisis` van en la misma regla de 60 por minuto por IP que `/analisis/csv`, `/api/search`, `/api/compras-cercanas` y `/analisis/sugerencias`.
 
@@ -321,7 +321,7 @@ LIMIT 5;
 
 Para ver la hora de Guatemala: `SET TimeZone = 'America/Guatemala'`.
 
-El cron está en `.github/workflows/etl.yml`: todos los días a las 09:30 UTC baja los últimos 3 meses, migra y carga. `DATABASE_URL` es un secreto del repositorio. En Supabase esa cadena es la del Session pooler (puerto 5432) y termina en `?sslmode=no-verify`. La web en Vercel usa otra cadena, la del Transaction pooler (puerto 6543). Si faltan `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` o `R2_BUCKET`, no sube los Parquet y el job sigue. La subida usa solo los meses del manifest, en la ruta final. El workflow de pull requests no usa la base.
+El cron está en `.github/workflows/etl.yml`: todos los días a las 09:30 UTC baja los últimos 3 meses, migra y carga. `DATABASE_URL` es un secreto del repositorio. En Supabase esa cadena es la del Session pooler (puerto 5432) y termina en `?sslmode=verify-full`. La web en Vercel usa otra cadena, la del Transaction pooler (puerto 6543). Si faltan `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` o `R2_BUCKET`, no sube los Parquet y el job sigue. La subida usa solo los meses del manifest, en la ruta final. El workflow de pull requests no usa la base.
 
 Para llenar los 5 meses la primera vez, en una máquina con la misma `DATABASE_URL`:
 

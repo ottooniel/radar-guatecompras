@@ -1,8 +1,9 @@
+import { opcionesTls } from "@radar-guatecompras/core/conexion";
 import { Client } from "pg";
 
 export function crearCliente(databaseUrl: string): Client {
   return new Client({
-    connectionString: databaseUrl,
+    ...opcionesTls(databaseUrl),
     application_name: "radar-guatecompras",
   });
 }
