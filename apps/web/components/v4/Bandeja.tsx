@@ -120,23 +120,20 @@ export function Bandeja({
               <Paginas busqueda={busqueda} total={total} tamano={tamano} />
             )}
           </div>
-          <p className="note">
-            <span className="n-only">
-              Las compras van de la más reciente a la más antigua.{" "}
-            </span>
-            Se muestran las compras publicadas en los últimos{" "}
-            {DIAS_PUBLICACION_ABIERTA} días. El cierre de ofertas no viene en
-            los datos abiertos mientras la compra está vigente: consúltalo en la
-            ficha de Guatecompras, que se abre desde el detalle de cada compra.
-            El plazo habitual es una estimación, no la fecha oficial: días entre
-            la publicación y el paso a evaluación en compras anteriores de la
-            misma unidad y modalidad. Damos la mediana y el rango donde cae la
-            mitad central de los casos, solo con 5 compras o más. «Compras
-            parecidas aquí» son las de la misma unidad y el mismo rubro
-            adjudicadas {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos
-            el monto menor y el mayor. El rubro lo deducimos de los códigos de
-            los productos: no es la categoría oficial.
-          </p>
+          <details className="how">
+            <summary>Cómo calculamos el plazo y las compras parecidas</summary>
+            <p>
+              Se muestran las compras publicadas en los últimos{" "}
+              {DIAS_PUBLICACION_ABIERTA} días. El plazo habitual es una
+              estimación, no la fecha oficial: días entre la publicación y el
+              paso a evaluación en compras anteriores de la misma unidad y
+              modalidad. «Compras parecidas aquí» son las de la misma unidad y
+              el mismo rubro adjudicadas {enUltimosMeses(pagina.meses)}; el
+              rubro lo deducimos de los códigos de los productos y no es la
+              categoría oficial. El cierre oficial está en la ficha de
+              Guatecompras.
+            </p>
+          </details>
         </section>
       </div>
     </>

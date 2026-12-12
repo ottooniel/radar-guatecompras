@@ -187,8 +187,12 @@ describe("bandeja", () => {
     expect(html).not.toContain("Cambiar");
     expect(html).not.toContain("Crear mi alerta");
     expect(html).not.toContain("Tu búsqueda");
+    // v4.2: la nota va plegada en <details class="how">.
     expect(html).toContain(
-      "El cierre de ofertas no viene en los datos abiertos",
+      '<details class="how"><summary>Cómo calculamos el plazo y las compras parecidas</summary>',
+    );
+    expect(html).toContain(
+      "El cierre oficial está en la ficha de Guatecompras.",
     );
     expect(html).toContain("misma unidad y el mismo rubro");
     expect(html).toContain("adjudicadas en los últimos 5 meses cargados;");

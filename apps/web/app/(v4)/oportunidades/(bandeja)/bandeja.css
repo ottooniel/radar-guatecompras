@@ -151,8 +151,25 @@
   flex-direction: column;
   gap: 4px;
 }
-.list .note {
+/* v4.2: la nota va plegada. */
+.how {
   margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+.how summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  color: var(--ink);
+}
+.how p {
+  margin-top: 4px;
 }
 .al {
   display: flex;

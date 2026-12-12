@@ -3,6 +3,7 @@ import {
   textoParecidas,
   textoPlazo,
 } from "@radar-guatecompras/core/estimacion";
+import { formatoEntero } from "@radar-guatecompras/core/formato";
 import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
 import {
   aDepartamento,
@@ -34,7 +35,7 @@ export function FilaCompra({
       ? "Productos no publicados"
       : compra.productos === 1
         ? "1 producto"
-        : `${compra.productos} productos`;
+        : `${formatoEntero(compra.productos)} productos`;
   // Espacios duros como en el diseño: el separador no queda al inicio de línea.
   const meta = (texto: string) =>
     [texto, productos, `NOG\u00a0${compra.nog}`].join("\u00a0· ");

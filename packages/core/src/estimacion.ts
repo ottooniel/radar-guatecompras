@@ -1,4 +1,4 @@
-import { formatoMontoRedondeado } from "./formato";
+import { formatoEntero, formatoMontoRedondeado } from "./formato";
 
 /**
  * Regla de estimaciones (v4.2): con 5 casos o más se da la mediana y el
@@ -48,7 +48,7 @@ export function estimarPlazo(plazo: Plazo | null | undefined): Estimacion {
 }
 
 function dias(n: number): string {
-  return n === 1 ? "1 día" : `${n} días`;
+  return n === 1 ? "1 día" : `${formatoEntero(n)} días`;
 }
 
 /**
@@ -73,7 +73,7 @@ export function textoPlazo(estimacion: Estimacion): {
         detalle:
           estimacion.desde === estimacion.hasta
             ? `por lo general, ${dias(estimacion.desde)}`
-            : `entre ${estimacion.desde} y ${estimacion.hasta} días`,
+            : `entre ${formatoEntero(estimacion.desde)} y ${dias(estimacion.hasta)}`,
       };
     default: {
       const agotado: never = estimacion;
@@ -114,7 +114,7 @@ export function textoParecidas(
   if (parecidas.n === 0) {
     return { valor: `${corto ? "ninguna" : "Ninguna"}${periodo}`, detalle: "" };
   }
-  const valor = `${parecidas.n}${periodo}`;
+  const valor = `${formatoEntero(parecidas.n)}${periodo}`;
   if (parecidas.n >= MINIMO_PARA_MEDIANA) {
     return {
       valor,

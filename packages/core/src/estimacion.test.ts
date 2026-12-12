@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimarPlazo, textoPlazo } from "./estimacion";
+import { estimarPlazo, textoParecidas, textoPlazo } from "./estimacion";
 
 const base = { mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 15 };
 
@@ -59,5 +59,38 @@ describe("estimarPlazo", () => {
 
   it("sin grupo no inventa nada", () => {
     expect(estimarPlazo(null)).toEqual({ tipo: "sin_datos" });
+  });
+});
+
+describe("comas de miles (v4.2)", () => {
+  it("en días y en el conteo de parecidas", () => {
+    expect(
+      textoPlazo(
+        estimarPlazo({
+          n: 40,
+          mediana: 1200,
+          p25: 1000,
+          p75: 1500,
+          minimo: 1,
+          maximo: 2000,
+        }),
+      ),
+    ).toEqual({ valor: "1,200 días", detalle: "entre 1,000 y 1,500 días" });
+    expect(
+      textoParecidas(
+        {
+          n: 1234,
+          mediana: "5900",
+          p25: "3000",
+          p75: "18400",
+          minimo: "1",
+          maximo: "90000",
+        },
+        { meses: 5 },
+      ),
+    ).toEqual({
+      valor: "1,234 en 5 meses",
+      detalle: "mediana Q5,900 · la mitad, entre Q3,000 y Q18,400",
+    });
   });
 });
