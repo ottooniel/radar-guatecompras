@@ -61,7 +61,7 @@ En local, `apps/web/.env.local` usa la cadena de docker compose (puerto 5432, us
 
 Las cabeceras de seguridad viven solo en `apps/web/next.config.ts` (`CABECERAS_SEGURIDAD`), incluida la única CSP del sitio (`frame-ancestors 'none'`, sin CSP de scripts por ahora). HSTS lo pone Vercel en `*.vercel.app`; con un dominio propio hay que revisar que también lo mande. `e2e/cabeceras.spec.ts` las revisa en respuestas reales.
 
-`0012_permisos.sql` activa RLS en las tablas de `public` (sin `FORCE`: el dueño sigue pasando) y crea el rol `radar_web` con `NOLOGIN`, `SELECT` en lo que lee la web y `statement_timeout` de 15 s. No trae contraseña. `subscriptions`, `alerts_sent` y `schema_migrations` quedan fuera. En Supabase el RLS y los `REVOKE` a `anon` y `authenticated` ya están hechos; la migración los repite.
+`0012_permisos.sql` activa RLS en las tablas de `public` (sin `FORCE`: el dueño sigue pasando) y crea el rol `radar_web` con `NOLOGIN`, `SELECT` en lo que lee la web y `statement_timeout` de 15 s. No trae contraseña. `schema_migrations` queda fuera. `0014_alertas.sql` cambia las viejas `subscriptions` y `alerts_sent` por las cinco tablas de alertas, las únicas donde `radar_web` inserta y actualiza (nunca borra). En Supabase el RLS y los `REVOKE` a `anon` y `authenticated` ya están hechos; la migración los repite.
 
 Pasos de Otto:
 

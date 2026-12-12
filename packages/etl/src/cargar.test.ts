@@ -49,8 +49,6 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
         items,
         awards,
         buyers,
-        subscriptions,
-        alerts_sent,
         etl_runs
       RESTART IDENTITY CASCADE
     `);
@@ -416,6 +414,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0011_compras_cercanas.sql",
       "0012_permisos.sql",
       "0013_permisos_finos.sql",
+      "0014_alertas.sql",
     ]);
   });
 
@@ -425,8 +424,6 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       tenders: 200,
       items: 546,
       awards: 44,
-      subscriptions: 0,
-      alerts_sent: 0,
       etl_runs: 1,
     });
     expect(primero.buyers).toBeGreaterThan(0);
@@ -899,8 +896,6 @@ const TABLAS = [
   "awards",
   "bids",
   "buyers",
-  "subscriptions",
-  "alerts_sent",
   "etl_runs",
 ] as const;
 
