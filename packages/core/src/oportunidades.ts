@@ -77,9 +77,16 @@ export interface PaginaAbiertas {
 export const UMBRAL_CASI_IGUALES = 3;
 
 /**
+ * Número que no es una medida: «3 ml», «10ml», «5,000 mcg» se quedan en la
+ * clave (jeringa de 3 ml ≠ jeringa de 10 ml); «61823/2026» y «S-019» se van.
+ */
+const NUMERO_SIN_MEDIDA = String.raw`'[0-9]+(?:[.,][0-9]+)?(?![0-9.,]|\s*(?:ml|mg|mcg|kg|g|l|lt|mm|cm|m|ui|cc|%)(?![a-z]))'`;
+
+/**
  * Clave de «casi iguales»: unidad, día de publicación en Guatemala y título
- * sin números ni signos («61823/2026 NEFROLOGIA…» = «61822/2026 NEFROLOGIA…»).
- * Sin unidad, título o fecha, la compra va sola (su NOG).
+ * sin números ni signos («61823/2026 NEFROLOGIA…» = «61822/2026 NEFROLOGIA…»),
+ * salvo los números con medida (NUMERO_SIN_MEDIDA). Sin unidad, título o
+ * fecha, la compra va sola (su NOG).
  */
 export const CLAVE_CASI_IGUALES = `
   CASE
@@ -90,8 +97,8 @@ export const CLAVE_CASI_IGUALES = `
       a.unit_gcuc,
       ((a.date_published AT TIME ZONE 'America/Guatemala')::date)::text,
       trim(regexp_replace(
-        regexp_replace(lower(unaccent(a.title)), '[0-9]+', ' ', 'g'),
-        '[^a-z]+', ' ', 'g'
+        regexp_replace(lower(unaccent(a.title)), ${NUMERO_SIN_MEDIDA}, ' ', 'g'),
+        '[^a-z0-9]+', ' ', 'g'
       ))
     )
   END`;

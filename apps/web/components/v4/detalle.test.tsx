@@ -396,7 +396,9 @@ describe("detalle", () => {
 
   it("v4.2: título colapsable y «Quién compra» sin repetir el NOG", () => {
     const html = detalle({ abierta: true, ficha: FICHA });
-    expect(html).toMatch(/<h1 class="t-page ttl" data-full="false">/);
+    expect(html).toMatch(
+      /<h1 id="[^"]+" class="t-page ttl" data-full="false">/,
+    );
     const quien = html.slice(html.indexOf('id="h-quien"'));
     expect(quien.slice(0, quien.indexOf("</dl>"))).not.toContain("NOG");
     expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");

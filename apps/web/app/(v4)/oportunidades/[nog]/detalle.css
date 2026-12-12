@@ -35,17 +35,20 @@
   overflow-wrap: anywhere;
 }
 /* v4.2: título en 3 líneas; «Ver título completo» lo abre. */
-.hd h1.ttl {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.hd h1.ttl[data-full="true"] {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
+/* Sin JS no hay «Ver título completo»: el título va entero. */
+@media (scripting: enabled) {
+  .hd h1.ttl {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hd h1.ttl[data-full="true"] {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
 }
 .ttl-b {
   align-self: flex-start;

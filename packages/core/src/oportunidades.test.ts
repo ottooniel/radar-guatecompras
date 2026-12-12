@@ -9,6 +9,7 @@ import {
   publicadaReciente,
 } from "./modalidades";
 import {
+  CLAVE_CASI_IGUALES,
   buscarAbiertas,
   contarAbiertas,
   obtenerDetalleOportunidad,
@@ -602,6 +603,34 @@ describe.skipIf(databaseUrl === undefined)(
       // caso de aceptación es hemodiálisis del IGSS (14 de 20 filas).
       const DEL_GRUPO = (c: { titulo: string | null }) =>
         /SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL$/u.test(c.titulo ?? "");
+
+      it("la clave quita números de folio pero no medidas", async () => {
+        const { rows } = await pool.query<{ titulo: string; clave: string }>(
+          `SELECT a.title AS titulo, ${CLAVE_CASI_IGUALES} AS clave
+           FROM (VALUES
+             (1, 'Jeringa 3 ml descartable'),
+             (2, 'Jeringa 10 ml descartable'),
+             (3, 'Jeringa 10ml descartable'),
+             (4, '61823/2026 Nefrología hemodiálisis'),
+             (5, '61822/2026 Nefrología hemodiálisis')
+           ) AS a(nog, title)
+           CROSS JOIN (VALUES ('13-2', timestamptz '2026-11-16 10:00-06'))
+             AS u(unit_gcuc, date_published)`.replace(
+            /a\.(unit_gcuc|date_published)/g,
+            "u.$1",
+          ),
+        );
+        const clave = Object.fromEntries(rows.map((r) => [r.titulo, r.clave]));
+        expect(clave["Jeringa 3 ml descartable"]).not.toBe(
+          clave["Jeringa 10 ml descartable"],
+        );
+        expect(clave["Jeringa 10ml descartable"]).toBe(
+          "13-2|2026-11-16|jeringa 10ml descartable",
+        );
+        expect(clave["61823/2026 Nefrología hemodiálisis"]).toBe(
+          clave["61822/2026 Nefrología hemodiálisis"],
+        );
+      });
 
       it("sin agrupar, cada una es su fila", async () => {
         const todas = await buscar();

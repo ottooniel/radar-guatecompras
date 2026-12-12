@@ -164,7 +164,7 @@ describe("Procesos (v4.2)", () => {
     );
     expect(html).not.toContain('<th scope="col">NOG</th>');
     expect(html).toContain(
-      '<td class="t"><a class="pn" aria-label="Compra de dexketoprofeno, NOG 32009046" href="/analisis/proceso/32009046">Compra de dexketoprofeno</a>',
+      '<td class="t"><a class="pn" aria-label="Compra de dexketoprofeno, NOG 32009046" title="Compra de dexketoprofeno" href="/analisis/proceso/32009046">Compra de dexketoprofeno</a>',
     );
     expect(html).toContain('<span class="nog num">NOG\u00a032009046</span>');
     expect(html).toContain('class="r num dd" data-l="Días en evaluación">48');

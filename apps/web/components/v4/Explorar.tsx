@@ -851,6 +851,9 @@ export function TablaProcesos({
                     href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
                     prefetch={false}
                     aria-label={`${aTitulo(f.titulo) || "Título no publicado"}, ${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
+                    // Se corta a 2 líneas: con el puntero se lee entero; en
+                    // la ficha, siempre.
+                    title={aTitulo(f.titulo) || undefined}
                   >
                     {aTitulo(f.titulo) || "Título no publicado"}
                     <Pendiente zona={`proceso-${f.nog}`} />
