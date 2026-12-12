@@ -1,4 +1,5 @@
 /** Envío de correo: Resend por HTTP, o a archivos en desarrollo y pruebas. */
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PROMESAS, type Frecuencia } from "./alerta-borrador";
@@ -9,55 +10,84 @@ export interface Correo {
   html: string;
   texto: string;
   encabezados?: Record<string, string>;
-  /** Un reintento con la misma clave no duplica el correo. */
-  idempotencia: string;
+  /**
+   * Única por destinatario y envío: nombra el archivo y forma la
+   * Idempotency-Key del lote.
+   */
+  referencia: string;
 }
 
 export type Enviado =
   | { estado: "enviado" | "archivo"; id: string | null }
   | { estado: "fallido"; detalle: string };
 
-export type EnviarCorreo = (correo: Correo) => Promise<Enviado>;
+/** Un lote; devuelve un resultado por correo, en el mismo orden. */
+export type EnviarCorreos = (correos: readonly Correo[]) => Promise<Enviado[]>;
 
-const INTENTOS = 3;
-const ESPERA_MAX_MS = 5000;
+const INTENTOS = 2;
+const TIEMPO_INTENTO_MS = 8000;
+/** Tope de todo el envío: la persona está esperando la respuesta. */
+export const TIEMPO_TOTAL_MS = 15_000;
 
 export function envioResend({
   llave,
   remitente,
   pedir = fetch,
   esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  reloj = Date.now,
 }: {
   llave: string;
   remitente: string;
   pedir?: typeof fetch;
   esperar?: (ms: number) => Promise<unknown>;
-}): EnviarCorreo {
-  return async ({ para, asunto, html, texto, encabezados, idempotencia }) => {
-    let detalle = "";
+  reloj?: () => number;
+}): EnviarCorreos {
+  // https://resend.com/docs/api-reference/emails/send-batch-emails
+  return async (correos) => {
+    if (correos.length === 0) {
+      return [];
+    }
+    const clave = createHash("sha256")
+      .update(correos.map((c) => c.referencia).join("|"))
+      .digest("hex");
+    const cuerpo = JSON.stringify(
+      correos.map((c) => ({
+        from: remitente,
+        to: [c.para],
+        subject: c.asunto,
+        html: c.html,
+        text: c.texto,
+        headers: c.encabezados,
+      })),
+    );
+    const fin = reloj() + TIEMPO_TOTAL_MS;
+    let detalle = "Se acabó el tiempo de envío";
     for (let intento = 1; intento <= INTENTOS; intento += 1) {
-      let espera = 500 * intento;
+      const queda = fin - reloj();
+      if (queda <= 0) {
+        break;
+      }
+      let espera = 500;
       try {
-        const respuesta = await pedir("https://api.resend.com/emails", {
+        const respuesta = await pedir("https://api.resend.com/emails/batch", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${llave}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": idempotencia,
+            "Idempotency-Key": `lote-${clave}`,
+            "User-Agent": "radar-guatecompras",
           },
-          body: JSON.stringify({
-            from: remitente,
-            to: [para],
-            subject: asunto,
-            html,
-            text: texto,
-            headers: encabezados,
-          }),
-          signal: AbortSignal.timeout(10_000),
+          body: cuerpo,
+          signal: AbortSignal.timeout(Math.min(TIEMPO_INTENTO_MS, queda)),
         });
         if (respuesta.ok) {
-          const cuerpo = (await respuesta.json()) as { id?: string };
-          return { estado: "enviado", id: cuerpo.id ?? null };
+          const { data } = (await respuesta.json()) as {
+            data?: { id?: string }[];
+          };
+          return correos.map((_, i) => ({
+            estado: "enviado",
+            id: data?.[i]?.id ?? null,
+          }));
         }
         // Solo el código: el cuerpo del error puede traer el correo.
         detalle = `Resend respondió ${respuesta.status}`;
@@ -71,25 +101,34 @@ export function envioResend({
       } catch {
         detalle = "No se pudo conectar con Resend";
       }
-      if (intento < INTENTOS) {
-        await esperar(Math.min(espera, ESPERA_MAX_MS));
+      // Si la espera no cabe en lo que queda, ya no se reintenta.
+      if (intento === INTENTOS || espera >= fin - reloj()) {
+        break;
       }
+      await esperar(espera);
     }
-    return { estado: "fallido", detalle };
+    return correos.map(() => ({ estado: "fallido", detalle }));
   };
 }
 
-/** Escribe cada correo en `directorio` y su primer enlace en la consola. */
-export function envioArchivo(directorio: string): EnviarCorreo {
-  return async ({ para, asunto, html, texto, idempotencia }) => {
+/** Escribe cada correo en `directorio`. En la consola, nunca el enlace. */
+export function envioArchivo(directorio: string): EnviarCorreos {
+  return async (correos) => {
     await mkdir(directorio, { recursive: true });
-    const nombre = idempotencia.replace(/[^\w-]/g, "_");
-    await writeFile(
-      join(directorio, `${nombre}.html`),
-      `<!-- para: ${para} · asunto: ${asunto} -->\n${html}`,
-    );
-    console.info(`Correo en ${nombre}.html: ${/https?:\/\/\S+/.exec(texto)}`);
-    return { estado: "archivo", id: null };
+    const salida: Enviado[] = [];
+    for (const { para, asunto, html, referencia } of correos) {
+      const ruta = join(
+        directorio,
+        `${referencia.replace(/[^\w-]/g, "_")}.html`,
+      );
+      await writeFile(
+        ruta,
+        `<!-- para: ${para} · asunto: ${asunto} -->\n${html}`,
+      );
+      console.info(`Correo en ${ruta}`);
+      salida.push({ estado: "archivo", id: null });
+    }
+    return salida;
   };
 }
 

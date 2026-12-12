@@ -11,7 +11,11 @@ import {
   type Filtros,
   type Frecuencia,
 } from "./alerta-borrador";
-import { correoDeConfirmacion, type EnviarCorreo } from "./correo";
+import {
+  correoDeConfirmacion,
+  type Enviado,
+  type EnviarCorreos,
+} from "./correo";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import {
   baseDeCompras,
@@ -437,7 +441,7 @@ export async function editarAlerta(
 export type ResultadoEnvio = "enviado" | "fallido" | "tope" | "espera";
 
 export interface ContextoDeEnvio {
-  enviar: EnviarCorreo;
+  enviar: EnviarCorreos;
   /** Enlace absoluto de confirmación del destinatario. */
   enlace: (destinatarioId: string) => string;
   topeDiario: number;
@@ -456,87 +460,62 @@ function recortar(resumen: string): string {
   return resumen.length > 120 ? `${resumen.slice(0, 119)}…` : resumen;
 }
 
-/** Cuenta los que salieron o van saliendo; los fallidos no gastan cupo. */
-const CUENTA = `(r.estado IN ('enviado', 'archivo') OR r.detalle = 'enviando')`;
+/**
+ * Cuentan los que salieron y los que van saliendo; los fallidos no gastan
+ * cupo, ni una reserva que lleva más de 5 minutos colgada. $3 es «ahora».
+ */
+const CUENTA = `(r.estado IN ('enviado', 'archivo') OR
+  (r.detalle = 'enviando' AND r.en > $3::timestamptz - interval '5 minutes'))`;
 
-export async function enviarConfirmacion(
-  db: Pool,
-  alerta: AlertaPorCorreo,
+/** Aparta cupo para un correo; dentro de la transacción con candado. */
+async function reservar(
+  client: PoolClient,
   destinatario: Pick<Destinatario, "id" | "email">,
-  { enviar, enlace, topeDiario, topeConfirmaciones, ahora }: ContextoDeEnvio,
-): Promise<ResultadoEnvio> {
-  // Se aparta el cupo antes de enviar: dos a la vez no pasan del tope.
-  const reserva = await transaccion(db, ["correo"], async (client) => {
-    const { rows } = await client.query<{
-      hoy: number;
-      confirmaciones: number;
-      suyos: number;
-      reciente: boolean;
-      n: number;
-    }>(
-      `SELECT
-         (SELECT count(*)::int FROM correo_registro r
-          WHERE r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS hoy,
-         (SELECT count(*)::int FROM correo_registro r
-          WHERE r.tipo = 'confirmar'
-            AND r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS confirmaciones,
-         (SELECT count(*)::int FROM correo_registro r
-          JOIN alerta_destinatarios d ON d.id = r.destinatario_id
-          WHERE d.email = $2 AND r.tipo = 'confirmar'
-            AND r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS suyos,
-         EXISTS (SELECT 1 FROM correo_registro
-          WHERE destinatario_id = $1 AND tipo = 'confirmar' AND estado <> 'tope'
-            AND en > $3::timestamptz - make_interval(secs => $4)) AS reciente,
-         (SELECT count(*)::int FROM correo_registro
-          WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n`,
-      [destinatario.id, destinatario.email, ahora, ESPERA_REENVIO_S],
-    );
-    const { hoy, confirmaciones, suyos, reciente, n } = rows[0]!;
-    if (reciente) {
-      return "espera" as const;
-    }
-    const tope =
-      hoy >= topeDiario ||
-      confirmaciones >= topeConfirmaciones ||
-      suyos >= MAX_CONFIRMACIONES_AL_DIA;
-    const nueva = await client.query<{ id: string }>(
-      `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
-       VALUES ('confirmar', $1, $2, $3, $4) RETURNING id`,
-      [
-        destinatario.id,
-        tope ? "tope" : "fallido",
-        tope ? null : "enviando",
-        ahora,
-      ],
-    );
-    return tope ? ("tope" as const) : { id: nueva.rows[0]!.id, n: n + 1 };
-  });
-  if (typeof reserva === "string") {
-    return reserva;
-  }
-  const lugar =
-    alerta.departamentos.length === 0
-      ? "Todo el país"
-      : alerta.departamentos.join(", ");
-  const enviado = await enviar({
-    ...correoDeConfirmacion({
-      enlace: enlace(destinatario.id),
-      resumen: recortar(`${alerta.palabras.slice(0, 3).join(", ")} · ${lugar}`),
-      frecuencia: alerta.frecuencia,
-    }),
-    para: destinatario.email,
-    idempotencia: `confirmar-${destinatario.id}-${reserva.n}`,
-  }).catch(() => ({
-    estado: "fallido" as const,
-    detalle: "No se pudo enviar",
-  }));
-  await db.query(
-    "UPDATE correo_registro SET estado = $2, proveedor_id = $3, detalle = $4 WHERE id = $1",
-    enviado.estado === "fallido"
-      ? [reserva.id, "fallido", null, enviado.detalle]
-      : [reserva.id, enviado.estado, enviado.id, null],
+  { topeDiario, topeConfirmaciones, ahora }: ContextoDeEnvio,
+): Promise<"espera" | "tope" | { fila: string; n: number }> {
+  const { rows } = await client.query<{
+    hoy: number;
+    confirmaciones: number;
+    suyos: number;
+    reciente: boolean;
+    n: number;
+  }>(
+    `SELECT
+       (SELECT count(*)::int FROM correo_registro r
+        WHERE r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS hoy,
+       (SELECT count(*)::int FROM correo_registro r
+        WHERE r.tipo = 'confirmar'
+          AND r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS confirmaciones,
+       (SELECT count(*)::int FROM correo_registro r
+        JOIN alerta_destinatarios d ON d.id = r.destinatario_id
+        WHERE d.email = $2 AND r.tipo = 'confirmar'
+          AND r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS suyos,
+       EXISTS (SELECT 1 FROM correo_registro
+        WHERE destinatario_id = $1 AND tipo = 'confirmar' AND estado <> 'tope'
+          AND en > $3::timestamptz - make_interval(secs => $4)) AS reciente,
+       (SELECT count(*)::int FROM correo_registro
+        WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n`,
+    [destinatario.id, destinatario.email, ahora, ESPERA_REENVIO_S],
   );
-  return enviado.estado === "fallido" ? "fallido" : "enviado";
+  const { hoy, confirmaciones, suyos, reciente, n } = rows[0]!;
+  if (reciente) {
+    return "espera";
+  }
+  const tope =
+    hoy >= topeDiario ||
+    confirmaciones >= topeConfirmaciones ||
+    suyos >= MAX_CONFIRMACIONES_AL_DIA;
+  const nueva = await client.query<{ id: string }>(
+    `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
+     VALUES ('confirmar', $1, $2, $3, $4) RETURNING id`,
+    [
+      destinatario.id,
+      tope ? "tope" : "fallido",
+      tope ? null : "enviando",
+      ahora,
+    ],
+  );
+  return tope ? "tope" : { fila: nueva.rows[0]!.id, n: n + 1 };
 }
 
 export interface Envio {
@@ -545,21 +524,74 @@ export interface Envio {
   resultado: ResultadoEnvio;
 }
 
-/** Uno por uno (el pool de producción tiene una conexión). */
+/** Todos en un solo lote a Resend. */
 export async function enviarConfirmaciones(
   db: Pool,
   alerta: AlertaPorCorreo,
   destinatarios: readonly Destinatario[],
   contexto: ContextoDeEnvio,
 ): Promise<Envio[]> {
-  const salida: Envio[] = [];
-  for (const destinatario of destinatarios) {
-    salida.push({
-      correo: enmascarar(destinatario.email),
-      resultado: await enviarConfirmacion(db, alerta, destinatario, contexto),
-    });
+  // Se aparta el cupo antes de enviar: dos a la vez no pasan del tope.
+  const reservas = await transaccion(db, ["correo"], async (client) => {
+    const salida = [];
+    for (const destinatario of destinatarios) {
+      salida.push({
+        destinatario,
+        reserva: await reservar(client, destinatario, contexto),
+      });
+    }
+    return salida;
+  });
+  const lugar =
+    alerta.departamentos.length === 0
+      ? "Todo el país"
+      : alerta.departamentos.join(", ");
+  const resumen = recortar(
+    `${alerta.palabras.slice(0, 3).join(", ")} · ${lugar}`,
+  );
+  const porEnviar = reservas.flatMap(({ destinatario, reserva }) =>
+    typeof reserva === "string" ? [] : [{ destinatario, ...reserva }],
+  );
+  const enviados: Enviado[] =
+    porEnviar.length === 0
+      ? []
+      : await contexto
+          .enviar(
+            porEnviar.map(({ destinatario, n }) => ({
+              ...correoDeConfirmacion({
+                enlace: contexto.enlace(destinatario.id),
+                resumen,
+                frecuencia: alerta.frecuencia,
+              }),
+              para: destinatario.email,
+              referencia: `confirmar-${destinatario.id}-${n}`,
+            })),
+          )
+          .catch(() =>
+            porEnviar.map(() => ({
+              estado: "fallido" as const,
+              detalle: "No se pudo enviar",
+            })),
+          );
+  const resultados = new Map<string, ResultadoEnvio>();
+  for (const [i, { destinatario, fila }] of porEnviar.entries()) {
+    const enviado = enviados[i]!;
+    await db.query(
+      "UPDATE correo_registro SET estado = $2, proveedor_id = $3, detalle = $4 WHERE id = $1",
+      enviado.estado === "fallido"
+        ? [fila, "fallido", null, enviado.detalle]
+        : [fila, enviado.estado, enviado.id, null],
+    );
+    resultados.set(
+      destinatario.id,
+      enviado.estado === "fallido" ? "fallido" : "enviado",
+    );
   }
-  return salida;
+  return reservas.map(({ destinatario, reserva }) => ({
+    correo: enmascarar(destinatario.email),
+    resultado:
+      typeof reserva === "string" ? reserva : resultados.get(destinatario.id)!,
+  }));
 }
 
 /** Los que siguen sin confirmar y todavía pueden pedir otro enlace. */

@@ -19,7 +19,6 @@ import {
   enlaceDeAlerta,
   editarAlerta,
   enPrueba,
-  enviarConfirmacion,
   enviarConfirmaciones,
   iniciarPrueba,
   leerAlerta,
@@ -95,6 +94,15 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     ahora: AHORA,
     ...cambios,
   });
+
+  const enviarConfirmacion = async (
+    base: Pool,
+    alerta: Parameters<typeof enviarConfirmaciones>[1],
+    destinatario: Parameters<typeof enviarConfirmaciones>[2][number],
+    ctx: ContextoDeEnvio,
+  ) =>
+    (await enviarConfirmaciones(base, alerta, [destinatario], ctx))[0]!
+      .resultado;
 
   const nogs = async (opciones: Partial<OpcionesAbiertas>) =>
     (
@@ -413,75 +421,85 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
   // Lejos de los envíos de las pruebas anteriores.
   const OTRO_DIA = new Date(AHORA.getTime() + 10 * DIA);
 
-  it("con Resend: request correcto y reintento tras un 429", async () => {
+  const resend = (
+    pedir: typeof fetch,
+    cambios: Partial<Parameters<typeof envioResend>[0]> = {},
+  ) =>
+    envioResend({
+      llave: "re_llave",
+      remitente: "Radar <alertas@radar.example>",
+      pedir,
+      esperar: async () => undefined,
+      ...cambios,
+    });
+
+  it("con Resend: un solo lote, y reintento tras un 429", async () => {
     const pedir = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response("", { status: 429, headers: { "retry-after": "2" } }),
       )
-      .mockResolvedValueOnce(Response.json({ id: "re_123" }));
+      .mockResolvedValueOnce(
+        Response.json({ data: [{ id: "re_1" }, { id: "re_2" }] }),
+      );
     const esperar = vi.fn(async () => undefined);
-    const { alerta, destinatario } = await otraPendiente("resend@example.com");
-    const enviar = envioResend({
-      llave: "re_llave",
-      remitente: "Radar <alertas@radar.example>",
-      pedir,
-      esperar,
-    });
-    expect(
-      await enviarConfirmacion(
-        db,
-        alerta,
-        destinatario,
-        contexto({ enviar, ahora: OTRO_DIA }),
-      ),
-    ).toBe("enviado");
+    const creada = await crearAlerta(
+      db,
+      borrador(["lote-1@example.com", "lote-2@example.com"]),
+      AHORA,
+    );
+    const alerta = (await leerAlerta(db, creada.id))!;
+    const envios = await enviarConfirmaciones(
+      db,
+      alerta,
+      creada.destinatarios,
+      contexto({ enviar: resend(pedir, { esperar }), ahora: OTRO_DIA }),
+    );
+    expect(envios.map((e) => e.resultado)).toEqual(["enviado", "enviado"]);
 
     expect(pedir).toHaveBeenCalledTimes(2);
     expect(esperar).toHaveBeenCalledWith(2000);
     const [url, init] = pedir.mock.calls[1]!;
-    expect(url).toBe("https://api.resend.com/emails");
+    expect(url).toBe("https://api.resend.com/emails/batch");
     expect(init?.method).toBe("POST");
-    expect(init?.headers).toEqual({
+    expect(init?.headers).toMatchObject({
       Authorization: "Bearer re_llave",
       "Content-Type": "application/json",
-      "Idempotency-Key": `confirmar-${destinatario.id}-1`,
+      "Idempotency-Key": expect.stringMatching(/^lote-[0-9a-f]{64}$/),
     });
+    expect(init?.headers).toEqual(pedir.mock.calls[0]![1]?.headers);
     const cuerpo = JSON.parse(String(init?.body));
-    expect(cuerpo).toMatchObject({
+    expect(cuerpo).toHaveLength(2);
+    expect(cuerpo[0]).toMatchObject({
       from: "Radar <alertas@radar.example>",
-      to: ["resend@example.com"],
+      to: [creada.destinatarios[0]!.email],
       subject: "Confirma tu alerta de Radar Guatecompras",
     });
-    expect(cuerpo.text).toContain(
-      `https://radar.example/alertas/confirmar?t=${destinatario.id}`,
+    expect(cuerpo[0].text).toContain(
+      `https://radar.example/alertas/confirmar?t=${creada.destinatarios[0]!.id}`,
     );
-    expect(cuerpo.html).not.toContain("<img");
-    expect(await registro(destinatario.id)).toEqual([
-      { estado: "enviado", proveedor_id: "re_123", detalle: null },
-    ]);
+    expect(cuerpo[0].html).not.toContain("<img");
+    for (const [i, { id }] of creada.destinatarios.entries()) {
+      expect(await registro(id)).toEqual([
+        { estado: "enviado", proveedor_id: `re_${i + 1}`, detalle: null },
+      ]);
+    }
   });
 
-  it("si Resend no responde queda fallido y la alerta sigue", async () => {
+  it("2 intentos como máximo; queda fallido y la alerta sigue", async () => {
     const pedir = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => new Response("", { status: 500 }));
-    const enviar = envioResend({
-      llave: "k",
-      remitente: "r",
-      pedir,
-      esperar: async () => undefined,
-    });
     const { alerta, destinatario } = await otraPendiente("falla@example.com");
     expect(
       await enviarConfirmacion(
         db,
         alerta,
         destinatario,
-        contexto({ enviar, ahora: OTRO_DIA }),
+        contexto({ enviar: resend(pedir), ahora: OTRO_DIA }),
       ),
     ).toBe("fallido");
-    expect(pedir).toHaveBeenCalledTimes(3);
+    expect(pedir).toHaveBeenCalledTimes(2);
     expect(await registro(destinatario.id)).toEqual([
       {
         estado: "fallido",
@@ -492,8 +510,67 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(await leerAlerta(db, alerta.id)).not.toBeNull();
   });
 
+  it("no pasa de 15 s: no reintenta lo que no cabe", async () => {
+    const correo = {
+      para: "a@example.com",
+      asunto: "a",
+      html: "a",
+      texto: "a",
+      referencia: "r",
+    };
+    let t = 0;
+    const tarda = (ms: number, respuesta: () => Response) =>
+      vi.fn<typeof fetch>().mockImplementation(async () => {
+        t += ms;
+        return respuesta();
+      });
+    const esperar = vi.fn(async (ms: number) => void (t += ms));
+    const reloj = () => t;
+
+    const retryLargo = tarda(
+      100,
+      () => new Response("", { status: 429, headers: { "retry-after": "60" } }),
+    );
+    await resend(retryLargo, { esperar, reloj })([correo]);
+    expect(retryLargo).toHaveBeenCalledTimes(1);
+    expect(esperar).not.toHaveBeenCalled();
+
+    t = 0;
+    const corte = vi.spyOn(AbortSignal, "timeout");
+    const lento = tarda(8000, () => new Response("", { status: 500 }));
+    expect(await resend(lento, { esperar, reloj })([correo])).toEqual([
+      { estado: "fallido", detalle: "Resend respondió 500" },
+    ]);
+    // El segundo intento solo tiene lo que queda.
+    expect(corte.mock.calls.map((c) => c[0])).toEqual([8000, 6500]);
+    corte.mockRestore();
+  });
+
+  it("una reserva colgada de más de 5 minutos libera su cupo", async () => {
+    const dia = new Date(AHORA.getTime() + 40 * DIA);
+    const colgada = await otraPendiente("colgada@example.com");
+    const nueva = await otraPendiente("despues@example.com");
+    await db.query(
+      `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
+       VALUES ('confirmar', $1, 'fallido', 'enviando', $2)`,
+      [colgada.destinatario.id, dia],
+    );
+    const tras = (minutos: number) =>
+      enviarConfirmacion(
+        db,
+        nueva.alerta,
+        nueva.destinatario,
+        contexto({
+          topeConfirmaciones: 1,
+          ahora: new Date(dia.getTime() + minutos * 60_000),
+        }),
+      );
+    expect(await tras(1)).toBe("tope");
+    expect(await tras(6)).toBe("enviado");
+  });
+
   it("las confirmaciones tienen su propio cupo dentro del diario", async () => {
-    const dia = new Date(AHORA.getTime() + 20 * DIA);
+    const dia = new Date(AHORA.getTime() + 50 * DIA);
     const envios = [];
     for (const correo of ["cupo-1@example.com", "cupo-2@example.com"]) {
       const { alerta, destinatario } = await otraPendiente(correo);
@@ -522,10 +599,11 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
       destinatario,
       contexto({
         ahora: new Date(AHORA.getTime() + 30 * DIA),
-        enviar: async ({ texto }) => {
-          enviados.push(/Alerta: (.*)/.exec(texto)![1]!);
-          return { estado: "archivo", id: null };
-        },
+        enviar: async (correos) =>
+          correos.map(({ texto }) => {
+            enviados.push(/Alerta: (.*)/.exec(texto)![1]!);
+            return { estado: "archivo", id: null };
+          }),
       }),
     );
     expect(enviados[0]).toMatch(/^uno, dos, tres · Huehuetenango/);
