@@ -105,8 +105,8 @@ describe("bloque de parecidas", () => {
     expect(t).toContain("Ofertas recibidas 2");
     expect(t).toContain("Días en evaluación 10 días");
     expect(observados(html)).toEqual([]);
-    // Monto exacto en la tabla, con centavos.
-    expect(t).toContain("Q5,900.50");
+    // v4.2: monto de la tabla sin centavos.
+    expect(t).toContain("Q5,901");
     expect(html).toContain(
       '<caption class="sr">Compras parecidas adjudicadas</caption>',
     );
@@ -129,7 +129,7 @@ describe("bloque de parecidas", () => {
       "10, 11, 12 y 13, del cierre a la adjudicación",
     ]);
     expect(html.match(/<tr>/g)).toHaveLength(5);
-    expect(t).toContain("Q8,900.50");
+    expect(t).toContain("Q8,901");
   });
 
   it("5 o más: mediana y «la mitad, entre X y Y» con n", () => {

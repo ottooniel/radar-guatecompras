@@ -132,7 +132,7 @@ describe("ficha de proceso en análisis", () => {
     expect(html).toContain("En evaluación hasta adjudicar: <b>5 días</b>");
     expect(html).toContain("2.ª de 2 ofertas por precio");
     expect(html).toContain('class="pt win"');
-    expect(html).toContain("Q84,000.00");
+    expect(html).toContain("Q84,000");
     expect(html).not.toContain("datos de ejemplo");
   });
 

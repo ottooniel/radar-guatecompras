@@ -177,7 +177,7 @@ export function ProcesoAnalisis({
             ) : (
               <>
                 <span className="t-fig m-monto">
-                  {exacto(proceso.montoAdjudicadoGtq)}
+                  {redondo(proceso.montoAdjudicadoGtq)}
                 </span>
                 <span className="t-sm mut">
                   Publicado en Guatecompras; no confirma pago.
@@ -266,7 +266,7 @@ export function ProcesoAnalisis({
                         </td>
                         <td className="num">
                           {o.montoGtq !== null
-                            ? exacto(o.montoGtq)
+                            ? redondo(o.montoGtq)
                             : o.moneda !== "GTQ"
                               ? `En ${o.moneda}: monto en Guatecompras`
                               : "Monto no publicado"}
@@ -673,7 +673,7 @@ export function LineaDeTiempo({
                 : `${proveedores} proveedores`}
               {proceso.montoAdjudicadoGtq === null
                 ? ", monto no publicado."
-                : `, ${exacto(proceso.montoAdjudicadoGtq)}.`}
+                : `, ${redondo(proceso.montoAdjudicadoGtq)}.`}
             </p>
           </li>
         )}

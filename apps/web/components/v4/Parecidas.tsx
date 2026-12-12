@@ -248,7 +248,7 @@ function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
               {compra.ofertas === null ? "Sin dato" : entero(compra.ofertas)}
             </td>
             <td className="r m num" data-l="Monto">
-              {formatoMonto(compra.montoGtq)}
+              {formatoMontoRedondeado(compra.montoGtq)}
             </td>
           </tr>
         ))}
