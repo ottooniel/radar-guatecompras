@@ -1,3 +1,4 @@
+import { ocultarDatosPersonales } from "./datos-personales";
 import { DEPARTAMENTOS, INSTITUCIONES, MUNICIPIOS } from "./lugares";
 
 const MARCAS: { patron: RegExp; token: string; texto: string }[] = [
@@ -40,13 +41,15 @@ const DEPARTAMENTO_POR_PLANO = new Map(
 
 /**
  * Quita los «<br />» que traen algunos títulos del HTML de Guatecompras y
- * junta los espacios. No cambia mayúsculas.
+ * junta los espacios. Oculta datos de pacientes. No cambia mayúsculas.
  */
 export function limpiarTitulo(texto: string): string {
-  return texto
-    .replace(/<br\s*\/?>/gi, " ")
-    .trim()
-    .replace(/\s+/g, " ");
+  return ocultarDatosPersonales(
+    texto
+      .replace(/<br\s*\/?>/gi, " ")
+      .trim()
+      .replace(/\s+/g, " "),
+  );
 }
 
 /** Pasa un título en mayúsculas a oración, con lugares e instituciones. */

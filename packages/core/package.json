@@ -8,6 +8,7 @@
     "./ca-supabase": "./src/ca-supabase.ts",
     "./compras-cercanas": "./src/compras-cercanas.ts",
     "./conexion": "./src/conexion.ts",
+    "./datos-personales": "./src/datos-personales.ts",
     "./consultas": "./src/consultas.ts",
     "./estimacion": "./src/estimacion.ts",
     "./fallos": "./src/fallos.ts",

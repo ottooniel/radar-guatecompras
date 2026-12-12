@@ -1,5 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { armarIndicadores, type ProporcionComprador } from "./indicadores";
+import { ocultarEnTitulo } from "./datos-personales";
 import { recortar } from "./formato";
 import { esModalidadAbierta } from "./modalidades";
 import type { BusquedaValida } from "./parametros";
@@ -347,7 +348,7 @@ export async function obtenerFicha(
   return {
     nog: fila.nog,
     ocid: fila.ocid,
-    titulo: fila.title,
+    titulo: ocultarEnTitulo(fila.title),
     estado: fila.status_detail,
     modalidad: fila.method_detail,
     categoria: fila.category,
@@ -550,7 +551,7 @@ type ColumnaFiltro =
 function mapearResultado(fila: FilaBusqueda): ResultadoBusqueda {
   return {
     nog: fila.nog,
-    titulo: fila.title,
+    titulo: ocultarEnTitulo(fila.title),
     comprador: fila.buyer_name,
     departamento: fila.department,
     estado: fila.status_detail,

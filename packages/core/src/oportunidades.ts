@@ -1,4 +1,5 @@
 import type { Pool, QueryResultRow } from "pg";
+import { ocultarEnTitulo } from "./datos-personales";
 import { obtenerFicha, type Ficha } from "./consultas";
 import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
 import {
@@ -270,7 +271,7 @@ export function separarPalabras(texto: string | null | undefined): string[] {
 function mapear(fila: FilaAbierta): CompraAbierta {
   return {
     nog: fila.nog,
-    titulo: fila.title,
+    titulo: ocultarEnTitulo(fila.title),
     entidad: fila.buyer_name,
     unidad: fila.unit_name,
     departamento: fila.department,
