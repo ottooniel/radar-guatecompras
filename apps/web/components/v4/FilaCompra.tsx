@@ -102,7 +102,8 @@ export function FilaGrupo({
     <li className="grp" id={`compra-${compra.nog}`}>
       <div className="grp-h">
         <span className="grp-n num" aria-hidden="true">
-          +{n}
+          {/* La fila muestra una; la insignia cuenta las demás. */}+
+          {formatoEntero(compra.casiIguales - 1)}
         </span>
         <div>
           <h3 className="t-row strong">

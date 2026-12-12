@@ -193,6 +193,8 @@ describe("bandeja", () => {
     });
     expect(html).toContain('<li class="grp" id="compra-30576954">');
     expect(html).toContain("20 compras casi iguales · ");
+    // 20 en total: la fila muestra una y la insignia cuenta las otras 19.
+    expect(html).toContain(">+19</span>");
     expect(html).toContain(
       "S-027-2026 Supervisión de proyectos de obra civil, publicadas ayer. Mismo título salvo el número.",
     );

@@ -417,13 +417,21 @@
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: var(--ink);
+  /* Azul de enlace (revisión del PR #51): en negro no se veía que enlaza. */
+  color: var(--blue);
   font-weight: 500;
   text-decoration: none;
   max-width: 46ch;
 }
 .exp .recs td.t .pn:hover {
+  color: var(--blue-ink);
   text-decoration: underline;
+}
+/* Con teclado, el título enfocado se lee entero. */
+.exp .recs td.t .pn:focus-visible {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
 }
 .exp .recs td.t .nog {
   display: block;
