@@ -178,17 +178,22 @@ describe("bandeja", () => {
     );
   }
 
-  it("sin búsqueda invita, sin botón ni enlace a crear la alerta", () => {
+  it("sin búsqueda invita a buscar o a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Busca las compras de tu rubro");
     expect(html).toContain(
       "Escribe qué vendes y dónde entregas para ver solo tus compras.",
     );
-    expect(html).not.toMatch(/te avisa/);
+    expect(html).toContain(
+      "cada mañana te mandamos las compras publicadas el día anterior",
+    );
+    expect(html).not.toMatch(/antes de que cierre/);
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
     expect(html).not.toContain("Cambiar");
-    expect(html).not.toContain("Crear mi alerta");
+    expect(html).toMatch(
+      /href="\/oportunidades\/alerta">Crear mi alerta gratis/,
+    );
     expect(html).not.toContain("Tu búsqueda");
     expect(html).toContain(
       "El cierre de ofertas no viene en los datos abiertos",

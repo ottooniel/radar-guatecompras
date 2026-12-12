@@ -385,3 +385,59 @@
 .guardadas-nota {
   padding: 8px 0;
 }
+
+/* «Tus alertas», filtros de rubro y unidad y «¿Te sirve?». */
+.alertas {
+  margin-bottom: 20px;
+}
+a.al-b {
+  color: var(--ink);
+  text-decoration: none;
+  min-height: 44px;
+}
+.rg a.al-b {
+  color: var(--ink);
+}
+a.al-b:not([aria-current="page"]) {
+  background: none;
+}
+a.al-b:not([aria-current="page"])::before {
+  content: none;
+}
+.sirve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+.rg .sirve .btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--surface);
+  text-decoration: underline;
+}
+.bsq details.mods .check {
+  padding: 6px 0;
+}
+.bsq details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.bsq .toks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bsq .fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bsq-todo {
+  grid-column: 1 / -1;
+  min-width: 0;
+}

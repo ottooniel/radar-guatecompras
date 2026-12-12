@@ -1,14 +1,22 @@
+import {
+  consultaDeAlerta,
+  leerRespuestas,
+  type Alerta,
+} from "@radar-guatecompras/core/alertas";
 import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import {
   leerBandeja,
   MAX_GUARDADAS,
   TAMANO_PAGINA,
+  type BusquedaBandeja,
 } from "@radar-guatecompras/core/parametros";
 import type { Metadata } from "next";
 import { Bandeja, BandejaInvalida } from "@/components/v4/Bandeja";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
+import { alertaDelToken } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./bandeja.css";
 
@@ -23,24 +31,43 @@ export default async function PaginaOportunidades({
   searchParams: ParametrosPagina;
 }) {
   const ahora = leerAhora();
-  const leido = leerBandeja(await aSearchParams(searchParams));
-  if (!leido.ok) {
+  const search = await aSearchParams(searchParams);
+  const token = search.get("alerta");
+  const alerta = token === null ? null : await alertaDelToken(token, "ver");
+  if (alerta !== null) {
+    // Los filtros son los de la alerta; de la URL solo pestaña y página.
+    for (const clave of [...search.keys()]) {
+      if (!["vista", "pagina", "nog"].includes(clave)) {
+        search.delete(clave);
+      }
+    }
+    search.set("vista", search.get("vista") ?? "nuevas");
+  }
+  const leido = leerBandeja(search);
+  if ((token !== null && alerta === null) || !leido.ok) {
     return (
       <BandejaInvalida
-        error={leido.error}
+        error={leido.ok ? "El enlace de la alerta ya no sirve" : leido.error}
         actualizacion={await leerActualizacionSegura()}
         ahora={ahora}
       />
     );
   }
-  const { busqueda } = leido;
+  const busqueda =
+    alerta === null ? leido.busqueda : conAlerta(leido.busqueda, alerta);
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";
-  const [pagina, guardadas, actualizacion] = await Promise.all([
+  const [pagina, guardadas, actualizacion, opciones] = await Promise.all([
     buscarAbiertas(pool, {
-      q: busqueda.q,
-      departamentos: busqueda.departamentos,
-      excluir: busqueda.excluir,
+      ...(alerta === null
+        ? {
+            q: busqueda.q,
+            departamentos: busqueda.departamentos,
+            excluir: busqueda.excluir,
+            rubros: busqueda.rubros,
+            unidades: busqueda.unidades,
+          }
+        : consultaDeAlerta(alerta)),
       soloNuevas: busqueda.vista === "nuevas",
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
@@ -56,6 +83,7 @@ export default async function PaginaOportunidades({
         })
       : null,
     leerActualizacionSegura(),
+    opcionesDeAlerta(),
   ]);
   return (
     <Bandeja
@@ -65,6 +93,37 @@ export default async function PaginaOportunidades({
       tamano={TAMANO_PAGINA}
       actualizacion={actualizacion}
       ahora={ahora}
+      opciones={{
+        rubros: opciones.rubros,
+        unidades: opciones.unidades(busqueda.unidades),
+      }}
+      alerta={
+        alerta === null || token === null
+          ? undefined
+          : {
+              ver: token,
+              nombre: alerta.nombre,
+              activa: alerta.destinatarios.some(
+                (d) => d.estado === "confirmado",
+              ),
+              respuestas: await leerRespuestas(
+                pool,
+                alerta.id,
+                (guardadas ?? pagina).compras.map((c) => c.nog),
+              ),
+            }
+      }
     />
   );
+}
+
+function conAlerta(base: BusquedaBandeja, alerta: Alerta): BusquedaBandeja {
+  return {
+    ...base,
+    q: alerta.palabras.join(", "),
+    excluir: alerta.excluir.join(", ") || null,
+    departamentos: alerta.departamentos,
+    rubros: alerta.rubros,
+    unidades: alerta.unidades,
+  };
 }

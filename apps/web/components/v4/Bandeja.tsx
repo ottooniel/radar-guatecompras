@@ -6,11 +6,33 @@ import {
   type BusquedaBandeja,
   type VistaBandeja,
 } from "@radar-guatecompras/core/parametros";
+import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
+import { responder } from "@/app/(v4)/oportunidades/(bandeja)/acciones";
+import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra } from "./FilaCompra";
+import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
+
+/** La alerta cuya bandeja se está viendo. */
+export interface AlertaDeBandeja {
+  /** Token de ver: va en la URL de cada enlace. */
+  ver: string;
+  nombre: string;
+  /** Algún destinatario ya confirmó. */
+  activa: boolean;
+  respuestas: Record<string, Respuesta>;
+}
+
+export interface OpcionesDeFiltro {
+  rubros: string[];
+  /** Las unidades de la búsqueda, con su nombre. */
+  unidades: { valor: string; nombre: string }[];
+}
+
+type Busqueda = BusquedaBandeja & { alerta?: string };
 
 /** Bandeja de oportunidades (O1-Bandeja.dc.html). */
 export function Bandeja({
@@ -20,8 +42,12 @@ export function Bandeja({
   tamano,
   actualizacion,
   ahora,
+  opciones = { rubros: [], unidades: [] },
+  alerta,
 }: {
   busqueda: BusquedaBandeja;
+  opciones?: OpcionesDeFiltro;
+  alerta?: AlertaDeBandeja;
   /** Conteos y filas de la búsqueda. */
   pagina: PaginaAbiertas;
   /** Compras guardadas que siguen abiertas, sin filtros; solo en esa pestaña. */
@@ -31,7 +57,8 @@ export function Bandeja({
   ahora: Date;
 }) {
   const { vista } = busqueda;
-  const conBusqueda = hayBusqueda(busqueda);
+  const propia: Busqueda = { ...busqueda, alerta: alerta?.ver };
+  const conBusqueda = alerta !== undefined || hayBusqueda(busqueda);
   const { compras } = guardadas ?? pagina;
   const total =
     guardadas !== null
@@ -46,10 +73,19 @@ export function Bandeja({
       <Titulo actualizacion={actualizacion} ahora={ahora} />
       {!conBusqueda && (
         <div className="empty invitacion">
-          {/* Prompt 7: vuelve «te avisamos…» y «Crear mi alerta gratis». */}
           <h2 className="t-sec">Busca las compras de tu rubro</h2>
-          <p>Escribe qué vendes y dónde entregas para ver solo tus compras.</p>
-          <FormBusqueda busqueda={busqueda} id="buscar" />
+          <p>
+            Escribe qué vendes y dónde entregas para ver solo tus compras. Con
+            una alerta, cada mañana te mandamos las compras publicadas el día
+            anterior.
+          </p>
+          <p>
+            <Link className="btn btn-sec" href="/oportunidades/alerta">
+              Crear mi alerta gratis
+            </Link>
+          </p>
+          <TusAlertas />
+          <FormBusqueda busqueda={busqueda} opciones={opciones} id="buscar" />
           <p className="t-sm mut">
             Mientras tanto, estas son las compras abiertas más recientes de todo
             el país.
@@ -57,7 +93,19 @@ export function Bandeja({
         </div>
       )}
       <div className={conBusqueda ? "bd" : "bd sola"}>
-        {conBusqueda && <Buscando busqueda={busqueda} pagina={pagina} />}
+        {conBusqueda && (
+          <Buscando
+            busqueda={busqueda}
+            pagina={pagina}
+            opciones={opciones}
+            alerta={alerta}
+            zona={
+              busqueda.departamentos.length === 0
+                ? "Todo el país"
+                : LISTA.format(busqueda.departamentos)
+            }
+          />
+        )}
         <section className="list" aria-labelledby="titulo-lista">
           <h2 className="sr" id="titulo-lista">
             {conBusqueda ? "Compras de la búsqueda" : "Compras abiertas"}
@@ -68,7 +116,7 @@ export function Bandeja({
               nogs={busqueda.nogs}
               pestanas={VISTAS_BANDEJA.map((otra) => ({
                 vista: otra,
-                href: enlace(busqueda, otra),
+                href: enlace(propia, otra),
                 n:
                   otra === "nuevas"
                     ? pagina.nuevas
@@ -93,7 +141,13 @@ export function Bandeja({
                     compra={compra}
                     meses={pagina.meses}
                     ahora={ahora}
-                    volver={consulta(busqueda)}
+                    volver={consulta(propia)}
+                    pie={
+                      alerta &&
+                      guardadas === null && (
+                        <Sirve alerta={alerta} nog={compra.nog} />
+                      )
+                    }
                   />
                 ))}
               </ol>
@@ -101,13 +155,13 @@ export function Bandeja({
               <div className="empty">
                 <p className="strong">Esta página no existe.</p>
                 <p>
-                  <Link className="lnk" href={enlace(busqueda, vista)}>
+                  <Link className="lnk" href={enlace(propia, vista)}>
                     Ir a la primera página
                   </Link>
                 </p>
               </div>
             ) : cerradas > 0 ? null : (
-              <Vacio busqueda={busqueda} pagina={pagina} />
+              <Vacio busqueda={propia} pagina={pagina} />
             )}
             {cerradas > 0 && (
               <p className="more t-sm mut">
@@ -117,7 +171,7 @@ export function Bandeja({
               </p>
             )}
             {guardadas === null && compras.length > 0 && (
-              <Paginas busqueda={busqueda} total={total} tamano={tamano} />
+              <Paginas busqueda={propia} total={total} tamano={tamano} />
             )}
           </div>
           <p className="note">
@@ -194,9 +248,11 @@ function Titulo({
  */
 function FormBusqueda({
   busqueda,
+  opciones,
   id,
 }: {
   busqueda: BusquedaBandeja;
+  opciones: OpcionesDeFiltro;
   id: string;
 }) {
   return (
@@ -259,6 +315,12 @@ function FormBusqueda({
           ))}
         </fieldset>
       )}
+      <FiltrosRubroUnidad
+        id={id}
+        rubros={opciones.rubros}
+        elegidos={busqueda.rubros}
+        unidades={opciones.unidades}
+      />
       {busqueda.excluir !== null && (
         <input type="hidden" name="excluir" value={busqueda.excluir} />
       )}
@@ -268,33 +330,50 @@ function FormBusqueda({
       <button className="btn btn-pri" type="submit">
         Buscar
       </button>
+      {/* GET a la alerta con lo que está escrito, haya buscado o no. */}
+      <button className="lnk" type="submit" formAction="/oportunidades/alerta">
+        Crear alerta con esta búsqueda
+      </button>
     </form>
   );
 }
 
-/** Ocupa el lugar de «Tus alertas» mientras no hay alertas (prompt 7). */
+/** «Tus alertas» y lo que se está viendo. */
 function Buscando({
   busqueda,
   pagina,
+  opciones,
+  alerta,
+  zona,
 }: {
   busqueda: BusquedaBandeja;
   pagina: PaginaAbiertas;
+  opciones: OpcionesDeFiltro;
+  alerta?: AlertaDeBandeja;
+  zona: string;
 }) {
   return (
     <aside className="side" aria-labelledby="titulo-busqueda">
+      <TusAlertas
+        actual={alerta && { ver: alerta.ver, nombre: alerta.nombre, zona }}
+      />
       <h2 className="t-sec" id="titulo-busqueda">
-        Tu búsqueda
+        {alerta ? "Esta alerta" : "Tu búsqueda"}
       </h2>
       <div className="al">
         <div className="al-b">
           <span className="al-n">{busqueda.q ?? "Cualquier producto"}</span>
-          <span className="al-z">
-            {busqueda.departamentos.length === 0
-              ? "Todo el país"
-              : LISTA.format(busqueda.departamentos)}
-          </span>
+          <span className="al-z">{zona}</span>
           {busqueda.excluir !== null && (
             <span className="al-z">Sin: {busqueda.excluir}</span>
+          )}
+          {busqueda.rubros.length > 0 && (
+            <span className="al-z">Rubro: {LISTA.format(busqueda.rubros)}</span>
+          )}
+          {opciones.unidades.length > 0 && (
+            <span className="al-z">
+              Unidad: {LISTA.format(opciones.unidades.map((u) => u.nombre))}
+            </span>
           )}
           <span className="al-c num">
             {pagina.nuevas === 0
@@ -305,11 +384,54 @@ function Buscando({
           </span>
         </div>
       </div>
-      <details className="cambiar">
-        <summary className="lnk">Cambiar</summary>
-        <FormBusqueda busqueda={busqueda} id="cambiar" />
-      </details>
+      {busqueda.rubros.length > 0 && (
+        <p className="t-sm mut3">
+          Rubro aproximado, deducido de los productos; no es la categoría
+          oficial.
+        </p>
+      )}
+      {alerta ? (
+        alerta.activa ? (
+          <p className="t-sm mut">
+            Te avisamos por correo: cada mañana te mandamos las compras
+            publicadas el día anterior.
+          </p>
+        ) : (
+          <SinConfirmar ver={alerta.ver} />
+        )
+      ) : (
+        <details className="cambiar">
+          <summary className="lnk">Cambiar</summary>
+          <FormBusqueda busqueda={busqueda} opciones={opciones} id="cambiar" />
+        </details>
+      )}
     </aside>
+  );
+}
+
+function Sirve({ alerta, nog }: { alerta: AlertaDeBandeja; nog: string }) {
+  const actual = alerta.respuestas[nog];
+  return (
+    <form action={responder} className="sirve">
+      <input type="hidden" name="alerta" value={alerta.ver} />
+      <input type="hidden" name="nog" value={nog} />
+      <span className="t-sm" id={`sirve-${nog}`}>
+        ¿Te sirve?
+      </span>
+      {(["si", "no"] as const).map((valor) => (
+        <button
+          key={valor}
+          type="submit"
+          name="respuesta"
+          value={valor}
+          className="btn btn-sec"
+          aria-pressed={actual === valor}
+          aria-describedby={`sirve-${nog}`}
+        >
+          {valor === "si" ? "Sí" : "No"}
+        </button>
+      ))}
+    </form>
   );
 }
 
@@ -429,21 +551,33 @@ function hayBusqueda(busqueda: BusquedaBandeja): boolean {
   return (
     busqueda.q !== null ||
     busqueda.excluir !== null ||
-    busqueda.departamentos.length > 0
+    busqueda.departamentos.length > 0 ||
+    busqueda.rubros.length > 0 ||
+    busqueda.unidades.length > 0
   );
 }
 
 /** La búsqueda de esta página, sin los NOG guardados (van en el navegador). */
-function consulta(busqueda: BusquedaBandeja): string {
+function consulta(busqueda: Busqueda): string {
   return enlace(busqueda, busqueda.vista, busqueda.pagina).split("?")[1] ?? "";
 }
 
-function enlace(
-  busqueda: BusquedaBandeja,
-  vista: VistaBandeja,
-  pagina = 1,
-): string {
+function enlace(busqueda: Busqueda, vista: VistaBandeja, pagina = 1): string {
   const search = new URLSearchParams();
+  if (busqueda.alerta !== undefined) {
+    // Los filtros viven en la alerta, no en la URL.
+    search.set("alerta", busqueda.alerta);
+  } else {
+    agregarFiltros(search, busqueda);
+  }
+  search.set("vista", vista);
+  if (pagina > 1) {
+    search.set("pagina", String(pagina));
+  }
+  return `/oportunidades?${search.toString()}`;
+}
+
+function agregarFiltros(search: URLSearchParams, busqueda: Busqueda): void {
   if (busqueda.q !== null) {
     search.set("q", busqueda.q);
   }
@@ -453,11 +587,12 @@ function enlace(
   if (busqueda.excluir !== null) {
     search.set("excluir", busqueda.excluir);
   }
-  search.set("vista", vista);
-  if (pagina > 1) {
-    search.set("pagina", String(pagina));
+  for (const rubro of busqueda.rubros) {
+    search.append("rubro", rubro);
   }
-  return `/oportunidades?${search.toString()}`;
+  for (const unidad of busqueda.unidades) {
+    search.append("unidad", unidad);
+  }
 }
 
 function enUltimosMeses(meses: number): string {

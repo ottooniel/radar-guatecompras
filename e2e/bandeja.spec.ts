@@ -202,13 +202,15 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
     await expect(donde).toBeFocused();
     await donde.selectOption("Escuintla");
     await page.keyboard.press("Tab");
+    await expect(page.getByText("Rubro y unidad compradora")).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(
       /\/oportunidades\?q=mejoramiento&departamento=Escuintla/,
     );
     await expect(titulos(page)).toHaveCount(2);
-    const cambiar = page.locator(".cambiar summary");
+    const cambiar = page.locator(".cambiar > summary");
     await expect(cambiar).toBeVisible();
     expect((await cambiar.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await cambiar.focus();
@@ -220,7 +222,7 @@ test("buscar con teclado: producto y departamento, y «Cambiar» precargado", as
       page.locator(".cambiar").getByLabel("¿Dónde entregas?"),
     ).toHaveValue("Escuintla");
     for (const campo of await page
-      .locator(".cambiar .in, .cambiar .btn")
+      .locator(".cambiar .in:visible, .cambiar .btn:visible")
       .all()) {
       expect((await campo.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
@@ -280,7 +282,7 @@ test("«Cambiar» deja desmarcar los demás departamentos", async ({ page }) => 
     "/oportunidades?q=mejoramiento&departamento=Guatemala&departamento=Sacatep%C3%A9quez",
   );
   const cambiar = page.locator(".cambiar");
-  await cambiar.locator("summary").click();
+  await cambiar.locator("> summary").click();
   const otro = cambiar.getByRole("checkbox", { name: "Sacatepéquez" });
   await expect(otro).toBeChecked();
   await otro.uncheck();
