@@ -289,3 +289,30 @@ test("«Cambiar» deja desmarcar los demás departamentos", async ({ page }) => 
   await cambiar.getByRole("button", { name: "Buscar" }).click();
   await expect(page).toHaveURL(/departamento=Guatemala&vista=nuevas$/);
 });
+
+// v4.2: las 20 cotizaciones «S-0NN-2026 SUPERVISIÓN…» de la 13-2 del 16 nov.
+test("«Ver las 20» abre las compras casi iguales y vuelve a todas", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  const fila = page.locator("li.grp");
+  await expect(fila).toContainText("20 compras casi iguales");
+  await fila.getByRole("link", { name: "Ver las 20" }).click();
+  await expect(page).toHaveURL(/[?&]grupo=\d+/);
+  await expect(titulos(page)).toHaveCount(20);
+  await expect(page.locator("li.grp")).toHaveCount(0);
+  for (const titulo of await titulos(page).allInnerTexts()) {
+    expect(titulo).toMatch(/Supervisión de proyectos de obra civil$/iu);
+  }
+  await page.getByRole("link", { name: "Ver todas las compras" }).click();
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(page.locator("li.grp")).toHaveCount(1);
+});
+
+test("un grupo inválido se explica en palabras", async ({ page }) => {
+  const respuesta = await page.goto("/oportunidades?grupo=abc");
+  expect(respuesta?.status()).toBe(200);
+  await expect(page.getByRole("alert")).toContainText(
+    "Revisa el grupo de compras casi iguales",
+  );
+});
