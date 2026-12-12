@@ -58,6 +58,11 @@ describe("parámetros de /api/oportunidades", () => {
     });
   });
 
+  it("un rubro o una unidad demasiado largos responden 400", async () => {
+    expect((await pedir(`?rubro=${"x".repeat(81)}`)).status).toBe(400);
+    expect((await pedir(`?unidad=${"1".repeat(41)}`)).status).toBe(400);
+  });
+
   it("nog y la pestaña guardadas no entran", async () => {
     expect((await pedir("?nog=29956382")).json.error).toMatch(/navegador/);
     expect((await pedir("?vista=guardadas")).status).toBe(400);
@@ -124,6 +129,46 @@ describe.skipIf(databaseUrl === undefined)(
       expect(
         una.parecidas === null || typeof una.parecidas.n === "number",
       ).toBe(true);
+    });
+
+    it("?rubro= y ?unidad= filtran, y abren en «nuevas» como q", async () => {
+      const nogs = async (consulta: string) => {
+        const { json } = await pedir(`${consulta}&vista=todas&limit=20`);
+        return json.compras.map((c: { nog: string }) => c.nog).sort();
+      };
+      const rubro = encodeURIComponent(
+        "Limpieza, fumigación y artículos afines",
+      );
+      expect(await nogs(`?rubro=${rubro}`)).toEqual(["25454005", "30640318"]);
+      expect(await nogs("?unidad=212-4")).toEqual(["29948258", "29956382"]);
+
+      const { json } = await pedir("?unidad=212-4");
+      expect(json.filtros).toMatchObject({
+        unidad: ["212-4"],
+        vista: "nuevas",
+      });
+      expect(json.filtros).not.toHaveProperty("rubro");
+    });
+
+    it("sin rubro ni unidad, el contrato es el de siempre", async () => {
+      const { json } = await pedir("");
+      expect(Object.keys(json)).toEqual([
+        "filtros",
+        "total",
+        "nuevas",
+        "meses",
+        "aviso",
+        "compras",
+      ]);
+      expect(json.filtros).toEqual({
+        q: null,
+        excluir: null,
+        departamento: [],
+        vista: "todas",
+        pagina: 1,
+        limit: 10,
+      });
+      expect(json).toEqual((await pedir("?rubro=&unidad=")).json);
     });
 
     it("total cuenta la vista pedida, no todas las abiertas", async () => {
