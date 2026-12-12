@@ -435,13 +435,13 @@ export function Explorar({
               corte={corte}
               notas={notasCsv(csv)}
             />
-            <p className="t-sm mut">
-              {corte === null
-                ? ""
-                : `Datos al ${corte}${corte.endsWith(".") ? "" : "."} `}
-              Los CSV incluyen la fecha de corte y los filtros, para que el
-              reporte se pueda repetir.
-            </p>
+            {/* v4.2: el CSV ya trae la fecha de corte y los filtros. */}
+            {corte !== null && (
+              <p className="t-sm mut">
+                Datos al {corte}
+                {corte.endsWith(".") ? "" : "."}
+              </p>
+            )}
           </section>
 
           {resumen.n < 5 && (
@@ -541,62 +541,97 @@ export function Explorar({
         <h2 className="t-sec" id="h-calc">
           Cómo se calcula
         </h2>
-        <p>
-          Las cifras, el histograma y las tablas usan solo procesos adjudicados
-          con cierre de ofertas deducido, publicados en los meses cargados (
-          {opciones.meses.length === 1
-            ? "1 mes"
-            : `${opciones.meses.length} meses`}
-          ). No cuentan las adjudicaciones canceladas.
-        </p>
-        <p>
-          El cierre de ofertas se toma de la versión del proceso que lo pasa a
-          evaluación, porque el campo de fecha de cierre del OCDS no es
-          confiable. «Días en evaluación» va de ese momento a la primera
-          adjudicación. El monto es la suma adjudicada de cada NOG, en
-          quetzales. El rango de ofertas usa todas las ofertas publicadas en
-          quetzales, también las que no cumplieron requisitos.
-        </p>
-        <p>
-          Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75) solo
-          con 5 procesos o más que publican el dato. El rubro se deduce de los
-          códigos UNSPSC de los productos: no es la categoría oficial. El
-          periodo filtra por mes de publicación. Lo que escribes se busca como
-          palabras en el título y los productos de cada proceso.
-        </p>
-        <p className="mut">
+        {/* v4.2: los tres primeros son los del diseño; los demás guardan lo
+            que la página ya explicaba, también plegado. */}
+        <details>
+          <summary>Días en evaluación</summary>
+          <p>
+            Van del paso a evaluación hasta la primera adjudicación. El cierre
+            se toma de la versión del proceso que lo pasa a evaluación, porque
+            la fecha de cierre del OCDS no es confiable.
+          </p>
+        </details>
+        <details>
+          <summary>Rango de ofertas</summary>
+          <p>
+            Usa todas las ofertas publicadas en quetzales, también las que no
+            cumplieron requisitos.
+          </p>
+        </details>
+        <details>
+          <summary>Datos personales</summary>
+          <p>
+            Si un título trae el nombre o el número de afiliación de un
+            paciente, Radar lo oculta en la página, en el CSV y en el servidor
+            MCP. La regla busca lo que sigue a «paciente», «afiliado» o
+            «afiliación», así que puede no detectar todos los casos.
+          </p>
+        </details>
+        <details>
+          <summary>Qué procesos entran</summary>
+          <p>
+            Las cifras, el histograma y las tablas usan solo procesos
+            adjudicados con cierre de ofertas deducido, publicados en los meses
+            cargados (
+            {opciones.meses.length === 1
+              ? "1 mes"
+              : `${opciones.meses.length} meses`}
+            ). No cuentan las adjudicaciones canceladas. El monto es la suma
+            adjudicada de cada NOG, en quetzales. El periodo filtra por mes de
+            publicación. Lo que escribes se busca como palabras en el título y
+            los productos de cada proceso.
+          </p>
+          <p>
+            Radar usa los archivos de datos abiertos de Guatecompras, que traen
+            procesos con NOG. Las compras de baja cuantía y otras publicaciones
+            sin concurso (NPG) no vienen en esos archivos.
+          </p>
+        </details>
+        <details>
+          <summary>Medianas y rubro</summary>
+          <p>
+            Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75)
+            solo con 5 procesos o más que publican el dato. El rubro se deduce
+            de los códigos UNSPSC de los productos: no es la categoría oficial.
+          </p>
+        </details>
+        <details>
+          <summary>Archivos CSV</summary>
+          <p>
+            Los dos CSV (una fila por proceso o una por proveedor adjudicado)
+            incluyen todos los procesos adjudicados que cumplen los filtros,
+            tengan o no cierre de ofertas deducido, hasta{" "}
+            {numero(MAX_FILAS_CSV)} procesos por archivo. Traen la fecha de
+            corte y los filtros, para que el reporte se pueda repetir.{" "}
+            {ACLARACION_PAGO} {ACLARACION_PDF}
+          </p>
+        </details>
+        <details>
+          <summary>Compras cercanas</summary>
+          <p>
+            «Compras cercanas» agrupa compras directas con oferta electrónica
+            (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de
+            la misma unidad al mismo proveedor y del mismo producto cuando el
+            título trae código IGSS (sin código, el grupo es solo de unidad y
+            proveedor). Entran las adjudicadas desde Q
+            {MINIMO.toLocaleString("en-US")} y por debajo de Q
+            {LIMITE.toLocaleString("en-US")}, con el monto publicado de cada
+            proveedor en su NOG (no el pagado) y su día de adjudicación. Una
+            compra entra al grupo si se adjudicó el mismo día que la anterior
+            (o, con «Hasta 7 días entre una y otra», a 7 días o menos); se
+            muestran los grupos de 2 compras o más que juntas pasan de Q
+            {LIMITE.toLocaleString("en-US")}. Solo cuenta esa modalidad, y las
+            compras de baja cuantía no vienen en los datos abiertos. Los grupos
+            se calculan en cada carga de datos. Los filtros de periodo, rubro,
+            departamento y palabras eligen grupos con al menos una compra que
+            los cumple. «{ENTRE}» cuenta las compras del grupo desde Q
+            {UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
+            {LIMITE.toLocaleString("en-US")}.
+          </p>
+        </details>
+        <p className="t-sm mut">
           Los indicadores describen datos publicados. No prueban irregularidades
           ni califican a nadie.
-        </p>
-        <p>
-          Los dos CSV (una fila por proceso o una por proveedor adjudicado)
-          incluyen todos los procesos adjudicados que cumplen los filtros,
-          tengan o no cierre de ofertas deducido, hasta {numero(MAX_FILAS_CSV)}{" "}
-          procesos por archivo. {ACLARACION_PAGO} {ACLARACION_PDF}
-        </p>
-        <p>
-          «Compras cercanas» agrupa compras directas con oferta electrónica
-          (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de la
-          misma unidad al mismo proveedor y del mismo producto cuando el título
-          trae código IGSS (sin código, el grupo es solo de unidad y proveedor).
-          Entran las adjudicadas desde Q{MINIMO.toLocaleString("en-US")} y por
-          debajo de Q{LIMITE.toLocaleString("en-US")}, con el monto publicado de
-          cada proveedor en su NOG (no el pagado) y su día de adjudicación. Una
-          compra entra al grupo si se adjudicó el mismo día que la anterior (o,
-          con «Hasta 7 días entre una y otra», a 7 días o menos); se muestran
-          los grupos de 2 compras o más que juntas pasan de Q
-          {LIMITE.toLocaleString("en-US")}. Solo cuenta esa modalidad, y las
-          compras de baja cuantía no vienen en los datos abiertos. Los grupos se
-          calculan en cada carga de datos. Los filtros de periodo, rubro,
-          departamento y palabras eligen grupos con al menos una compra que los
-          cumple. «{ENTRE}» cuenta las compras del grupo desde Q
-          {UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
-          {LIMITE.toLocaleString("en-US")}.
-        </p>
-        <p>
-          Radar usa los archivos de datos abiertos de Guatecompras, que traen
-          procesos con NOG. Las compras de baja cuantía y otras publicaciones
-          sin concurso (NPG) no vienen en esos archivos.
         </p>
       </section>
     </div>
@@ -753,14 +788,15 @@ function SeccionHistograma({
   );
 }
 
-/** «Q2,940 a Q12,600», «Q18,300 (una oferta)», «todas por Q10,000». */
+/** «Q2,940 a Q12,600», «Una oferta», «todas por Q10,000». */
 export function textoRango(fila: ProcesoFila): string {
   const { ofertaMinGtq: min, ofertaMaxGtq: max, ofertasGtq } = fila;
   if (min === null || max === null || ofertasGtq === 0) {
     return "Sin ofertas en quetzales";
   }
   if (ofertasGtq === 1) {
-    return `${redondo(min)} (una oferta)`;
+    // v4.2: el monto de esa única oferta ya está en «Adjudicado» o en la ficha.
+    return "Una oferta";
   }
   if (redondo(min) === redondo(max)) {
     return `todas por ${redondo(min)}`;
@@ -768,7 +804,7 @@ export function textoRango(fila: ProcesoFila): string {
   return `${redondo(min)} a ${redondo(max)}`;
 }
 
-function TablaProcesos({
+export function TablaProcesos({
   filtros,
   tabla,
   enlace,
@@ -787,7 +823,6 @@ function TablaProcesos({
           <caption className="sr">Procesos</caption>
           <thead>
             <tr>
-              <th scope="col">NOG</th>
               <th scope="col">Qué se compró</th>
               <th scope="col">Unidad</th>
               <th scope="col">Cierre</th>
@@ -808,28 +843,32 @@ function TablaProcesos({
           <tbody>
             {tabla.filas.map((f) => (
               <tr key={f.nog} id={`proceso-${f.nog}`}>
-                <td>
+                {/* v4.2: el título enlaza y el NOG va debajo. El nombre del
+                    enlace lleva el número para quien lo busca por NOG. */}
+                <td className="t">
                   <Link
-                    className="hit"
+                    className="pn"
                     href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
                     prefetch={false}
-                    aria-label={`${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
+                    aria-label={`${aTitulo(f.titulo) || "Título no publicado"}, ${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
                   >
-                    {f.nog}
+                    {aTitulo(f.titulo) || "Título no publicado"}
                     <Pendiente zona={`proceso-${f.nog}`} />
                   </Link>
-                </td>
-                <td className="t">
-                  {aTitulo(f.titulo) || "Título no publicado"}
+                  <span className="nog num">
+                    {f.tipoNumero === "NPG" ? "NPG" : "NOG"}&nbsp;{f.nog}
+                  </span>
                 </td>
                 <td className="u" data-l="Unidad">
-                  {aTitulo(f.unidad) || "No publicada"}
+                  <span className="u1">
+                    {aTitulo(f.unidad) || "No publicada"}
+                  </span>
                   <EntidadDe unidad={f.unidad} entidad={f.entidad} />
                 </td>
                 <td className="nw" data-l="Cierre">
                   {fechaCorta(f.cierre)}
                 </td>
-                <td className="r num" data-l="Días en evaluación">
+                <td className="r num dd" data-l="Días en evaluación">
                   {f.diasEvaluacion}
                 </td>
                 <td className="r num" data-l="Ofertas">

@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const { notasCsv, TablaCercanas } = await import("./Explorar");
+const { notasCsv, TablaCercanas, TablaProcesos, textoRango } =
+  await import("./Explorar");
 const { Histograma, Pregunta } = await import("./ExplorarCliente");
 
 const FILTROS = {
@@ -131,5 +132,45 @@ describe("Pregunta", () => {
     const q = etiqueta(html, "q");
     expect(q.startsWith("<textarea")).toBe(true);
     expect(q).toContain('enterKeyHint="search"');
+  });
+});
+
+describe("Procesos (v4.2)", () => {
+  const fila = {
+    nog: "32009046",
+    ocid: "ocds-xqjsxa-32009046",
+    tipoNumero: "NOG",
+    titulo: "COMPRA DE DEXKETOPROFENO",
+    estado: "Adjudicado",
+    unidad: "HOSPITAL GENERAL",
+    entidad: "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+    cierre: "2026-10-01T10:00:00-06:00",
+    adjudicacion: "2026-11-18T10:00:00-06:00",
+    diasEvaluacion: 48,
+    ofertas: 1,
+    ofertasGtq: 1,
+    ofertaMinGtq: "18300.00",
+    ofertaMaxGtq: "18300.00",
+    montoGtq: "18300.00",
+  };
+
+  it("el título enlaza, el NOG va debajo y el enlace lo nombra", () => {
+    const html = renderToStaticMarkup(
+      <TablaProcesos
+        filtros={{ ...FILTROS, pestana: "procesos" }}
+        tabla={{ tipo: "procesos", total: 1, filas: [fila], limite: 50 }}
+        enlace={() => "/analisis"}
+      />,
+    );
+    expect(html).not.toContain('<th scope="col">NOG</th>');
+    expect(html).toContain(
+      '<td class="t"><a class="pn" aria-label="Compra de dexketoprofeno, NOG 32009046" href="/analisis/proceso/32009046">Compra de dexketoprofeno</a>',
+    );
+    expect(html).toContain('<span class="nog num">NOG\u00a032009046</span>');
+    expect(html).toContain('class="r num dd" data-l="Días en evaluación">48');
+  });
+
+  it("una sola oferta dice «Una oferta»", () => {
+    expect(textoRango(fila)).toBe("Una oferta");
   });
 });
