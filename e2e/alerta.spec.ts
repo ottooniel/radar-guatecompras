@@ -95,6 +95,23 @@ test("errores: marcan el campo o el grupo y llevan el foco", async ({
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
 });
 
+test("por pasos, el foco va al título del paso nuevo", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await abrirFormulario(page)).toBe(true);
+  const titulo = (nombre: RegExp) =>
+    page.getByRole("heading", { name: nombre });
+  await page.getByLabel("Descríbelo en tus palabras").fill("escritorios");
+  await page.getByRole("button", { name: /^Siguiente/ }).click();
+  await expect(titulo(/Dónde puedes entregar/)).toBeFocused();
+  await page.getByRole("checkbox", { name: "Todo el país" }).check();
+  await page.getByRole("button", { name: /^Siguiente/ }).click();
+  await expect(titulo(/A quién le avisamos/)).toBeFocused();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await expect(titulo(/Dónde puedes entregar/)).toBeFocused();
+  await page.getByRole("button", { name: "Atrás" }).click();
+  await expect(titulo(/Qué vendes/)).toBeFocused();
+});
+
 test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   const porPasos = await abrirFormulario(page);
 

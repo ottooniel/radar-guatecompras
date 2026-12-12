@@ -26,6 +26,7 @@ import { MAX_RUBROS } from "@radar-guatecompras/core/parametros";
 import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import {
   crear,
   editar,
@@ -163,6 +164,12 @@ export function FormularioAlerta({
     return true;
   }
 
+  /** Avanzar o retroceder: el foco va al título del paso nuevo. */
+  function irAlPaso(n: number) {
+    flushSync(() => setPaso(n));
+    form.current?.querySelector<HTMLElement>(`#st${n}`)?.focus();
+  }
+
   function validar(): Errores {
     const leido = (editando ? esquemaCambios : esquemaBorrador).safeParse(
       formulario,
@@ -253,7 +260,7 @@ export function FormularioAlerta({
           }}
         >
           <section className={clase(1)} role="group" aria-labelledby="st1">
-            <h2 className="t-sec" id="st1">
+            <h2 className="t-sec" id="st1" tabIndex={-1}>
               <span className="num">1 de 3</span>¿Qué vendes?
             </h2>
             <div className="fld">
@@ -368,7 +375,7 @@ export function FormularioAlerta({
           </section>
 
           <section className={clase(2)} role="group" aria-labelledby="st2">
-            <h2 className="t-sec" id="st2">
+            <h2 className="t-sec" id="st2" tabIndex={-1}>
               <span className="num">2 de 3</span>¿Dónde puedes entregar?
             </h2>
             <div className="fld">
@@ -482,7 +489,7 @@ export function FormularioAlerta({
           </section>
 
           <section className={clase(3)} role="group" aria-labelledby="st3">
-            <h2 className="t-sec" id="st3">
+            <h2 className="t-sec" id="st3" tabIndex={-1}>
               <span className="num">3 de 3</span>¿A quién le avisamos?
             </h2>
             {destinatarios.length > 0 && (
@@ -632,7 +639,7 @@ export function FormularioAlerta({
               <button
                 type="button"
                 className="btn btn-gh"
-                onClick={() => setPaso(paso - 1)}
+                onClick={() => irAlPaso(paso - 1)}
               >
                 <Icono nombre="back" />
                 Atrás
@@ -648,7 +655,7 @@ export function FormularioAlerta({
                   ? undefined
                   : () => {
                       if (!mostrar(validar(), paso)) {
-                        setPaso(paso + 1);
+                        irAlPaso(paso + 1);
                       }
                     }
               }
