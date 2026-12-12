@@ -51,6 +51,34 @@ const SIN_MARCA: [string, string][] = [
   ["Afiliado No. 1234567 paciente ana ruiz", `Afiliado No. ${X} paciente ${X}`],
 ];
 
+// Casos de la revisión del PR #51 (frases de prueba, no publicadas).
+const REVISION: [string, string][] = [
+  [
+    "Medicamento para paciente pediátrico juan carlos perez lopez",
+    `Medicamento para paciente pediátrico ${X}`,
+  ],
+  [
+    "Prótesis para paciente adulto mayor maría lópez, afiliación 123456789",
+    `Prótesis para paciente adulto mayor ${X}, afiliación ${X}`,
+  ],
+  [
+    "Lentes para paciente rosa, afiliación 2016-02417631",
+    `Lentes para paciente ${X}, afiliación ${X}`,
+  ],
+  [
+    "Compra a nombre de pedro pablo garcía, afiliado 987654321",
+    `Compra a nombre de ${X}, afiliado ${X}`,
+  ],
+  [
+    "Ayuda para beneficiario luis fernando ramírez DPI 2547 89632 0101",
+    `Ayuda para beneficiario ${X} DPI ${X}`,
+  ],
+  [
+    "Silla de ruedas para paciente oncológico carlos perez, CUI: 1234567890101",
+    `Silla de ruedas para paciente oncológico ${X}, CUI: ${X}`,
+  ],
+];
+
 // Títulos reales con «paciente» o «pacientes» sin datos de nadie.
 const SIN_DATOS = [
   "Tornillos corticales, a la medida del paciente;  Material: Acero inoxidable;  Uso: Cirugía;",
@@ -60,6 +88,13 @@ const SIN_DATOS = [
   "Compra de cloro y escobas para escuelas del municipio",
   "Insumos para paciente renal crónico",
   "Medicamento para paciente con diabetes",
+  "Traslado de paciente Hospital General San Juan de Dios",
+  "Afiliación 2026 compra anual de insumos",
+  "Cuota de afiliación 2026",
+  "Medicamento para paciente pediátrico",
+  "Programa de apoyo a beneficiarios del municipio",
+  "Impresión de DPI para el registro",
+  "Insumos para paciente quien requiere cirugía",
 ];
 
 describe("ocultarDatosPersonales", () => {
@@ -73,6 +108,10 @@ describe("ocultarDatosPersonales", () => {
       expect(ocultarDatosPersonales(entrada)).toBe(salida);
     },
   );
+
+  it.each(REVISION)("cubre descriptores, beneficiario y DPI: %s", (e, s) => {
+    expect(ocultarDatosPersonales(e)).toBe(s);
+  });
 
   it.each(SIN_DATOS)("deja intacto lo que no es de un paciente: %s", (t) => {
     expect(ocultarDatosPersonales(t)).toBe(t);
@@ -94,14 +133,17 @@ describe("ocultarDatosPersonales", () => {
     }
   });
 
-  it("no cambia ningún título de las 200 compras del fixture", () => {
+  it("no cambia títulos ni descripciones de las 200 compras del fixture", () => {
     const titulos: string[] = [];
     const recorrer = (nodo: unknown): void => {
       if (Array.isArray(nodo)) {
         nodo.forEach(recorrer);
       } else if (nodo !== null && typeof nodo === "object") {
         for (const [clave, valor] of Object.entries(nodo)) {
-          if (clave === "title" && typeof valor === "string") {
+          if (
+            (clave === "title" || clave === "description") &&
+            typeof valor === "string"
+          ) {
             titulos.push(valor);
           }
           recorrer(valor);

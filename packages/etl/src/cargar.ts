@@ -39,6 +39,13 @@ export interface OpcionesCarga {
   desde?: string;
   hasta?: string;
   conservarMeses?: number;
+  /**
+   * Rehace la búsqueda de todo proceso cargado que pueda traer datos de
+   * pacientes. Solo hace falta una vez cada vez que cambia la regla de
+   * datos-personales.ts: cada noche lee ~12 mil procesos y el plan gratis
+   * tiene poco presupuesto de disco.
+   */
+  rehacerBusqueda?: boolean;
   log?: (mensaje: string) => void;
 }
 
@@ -116,10 +123,12 @@ export async function cargarOcds(
         ? "ninguno"
         : poda.mesesBorrados.join(", ");
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
-    const sensibles = await enTransaccion(client, () =>
-      actualizarBusquedaConDatosPersonales(client),
-    );
-    log(`Búsqueda sin datos de pacientes: ${sensibles} NOG revisados`);
+    if (opciones.rehacerBusqueda === true) {
+      const sensibles = await enTransaccion(client, () =>
+        actualizarBusquedaConDatosPersonales(client),
+      );
+      log(`Búsqueda sin datos de pacientes: ${sensibles} NOG revisados`);
+    }
     const plazos = await enTransaccion(client, () => recalcularPlazos(client));
     log(`Plazos habituales: ${plazos} grupos`);
     const comprasCercanas = await enTransaccion(client, () =>
@@ -148,9 +157,10 @@ export async function cargarOcds(
 
 /**
  * Texto que puede traer datos de pacientes: superconjunto en SQL de la guarda
- * de ocultarDatosPersonales («paciente», «afiliado/a», «afiliación»).
+ * de ocultarDatosPersonales (MARCAS_DATO_PERSONAL en core/datos-personales).
  */
-const POSIBLE_DATO_PERSONAL = "(paciente|afiliad|afiliac)";
+const POSIBLE_DATO_PERSONAL =
+  "(paciente|afiliad|afiliac|beneficiari|a nombre de|\\m(dpi|cui)\\M)";
 
 /** Título y descripciones de los ítems de cada NOG, para `tenders.search`. */
 const TEXTO_BUSQUEDA = `
@@ -230,19 +240,23 @@ export async function actualizarBusqueda(
 
 /**
  * Rehace la búsqueda de todo proceso cargado que pueda traer datos de
- * pacientes (en producción, ~12 mil de ~143 mil, 12 dic 2026). Va en cada carga: los procesos que no cambian no pasan por
- * actualizarBusqueda, y así la regla nueva también llega a los ya cargados.
+ * pacientes (en producción, ~12 mil de ~143 mil, 12 dic 2026). Los procesos
+ * que no cambian no pasan por actualizarBusqueda: así una regla nueva llega a
+ * los ya cargados. Va solo con `rehacerBusqueda` (RADAR_REHACER_BUSQUEDA=1).
  * Solo escribe si el vector cambia. Devuelve cuántos NOG revisó.
  */
 export async function actualizarBusquedaConDatosPersonales(
   client: Client,
 ): Promise<number> {
   // Por el índice GIN: el vector ya trae título e ítems, y tras ocultar
-  // siguen las palabras «paciente» y «afiliación» (solo cambia el dato).
+  // siguen las marcas («paciente», «afiliación», «DPI»…): solo cambia el dato.
   const { rows } = await client.query<{ nog: string }>(`
     SELECT t.nog::text AS nog
     FROM tenders AS t
-    WHERE t.search @@ to_tsquery('simple', 'pacient:* | afili:*')
+    WHERE t.search @@ to_tsquery(
+      'simple',
+      'pacient:* | afili:* | beneficiari:* | dpi | cui | a <-> nombre <-> de'
+    )
   `);
   await actualizarBusqueda(
     client,

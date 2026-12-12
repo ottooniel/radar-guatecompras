@@ -2,21 +2,38 @@
 export const DATO_PERSONAL_OCULTO = "[dato personal oculto]";
 
 /**
- * Oculta el nombre tras «paciente» y el número tras «afiliación». Una sola
- * regla para web, CSV y API. Sin «paciente» ni «afiliación» no actúa.
+ * Detecta si un texto puede traer datos de un paciente. El ETL usa la misma
+ * lista (POSIBLE_DATO_PERSONAL en packages/etl/src/cargar.ts).
+ */
+export const MARCAS_DATO_PERSONAL =
+  /afiliaci[oó]n|afiliad[oa]\b|\bpaciente\b|\bbeneficiari[oa]\b|\ba nombre de\b|\b(?:dpi|cui)\b/iu;
+
+/**
+ * Oculta el nombre tras «paciente», «beneficiario» o «a nombre de», y el
+ * número tras «afiliación», «DPI» o «CUI». Una sola regla para web, CSV y API.
+ * Sin esas marcas no actúa. Solo detecta lo que sigue a esas palabras: no es
+ * una protección total.
  */
 export function ocultarDatosPersonales(texto: string): string {
-  if (!/afiliaci[oó]n|afiliad[oa]\b|\bpaciente\b/iu.test(texto)) {
+  if (!MARCAS_DATO_PERSONAL.test(texto)) {
     return texto;
   }
-  return ocultarNombres(ocultarAfiliaciones(texto));
+  return ocultarNombres(ocultarNumeros(texto));
 }
 
-const AFILIACION =
-  /((?:afiliaci[oó]n|afiliad[oa])\s*(?:n[oº°]\.?\s*)?[:#]?\s*)(\d(?:[\d\-/\s]*\d)?)/giu;
+const NUMERO_PERSONAL =
+  /((?:afiliaci[oó]n|afiliad[oa]|\bdpi|\bcui)\s*(?:n[oº°]\.?\s*)?[:#]?\s*)(\d(?:[\d\-/\s]*\d)?)/giu;
 
-function ocultarAfiliaciones(texto: string): string {
-  return texto.replace(AFILIACION, `$1${DATO_PERSONAL_OCULTO}`);
+function ocultarNumeros(texto: string): string {
+  return texto.replace(
+    NUMERO_PERSONAL,
+    (completo, antes: string, numero: string) =>
+      // Un año («Afiliación 2026 compra anual») o un número corto no es una
+      // afiliación ni un DPI: esos llevan 6 dígitos o más.
+      numero.replace(/\D/gu, "").length < 6
+        ? completo
+        : `${antes}${DATO_PERSONAL_OCULTO}`,
+  );
 }
 
 /** Palabras que cierran el nombre. */
@@ -36,12 +53,37 @@ const CORTE = new Set([
   "para",
   "por",
   "que",
+  "quien",
   "se",
   "en",
+  // Lugares e instituciones: «paciente Hospital General…» no es un nombre.
+  "hospital",
+  "centro",
+  "sanatorio",
+  "clinica",
+  "unidad",
+  "servicio",
+  "servicios",
+  "area",
+  "sala",
+  "igss",
+  "instituto",
+  "programa",
+  "departamento",
+  "consulta",
+  "emergencia",
 ]);
 
-/** Tras «paciente», esto es descripción clínica, no un nombre. */
+/** Tras «paciente», esto es descripción clínica: se salta y se sigue buscando. */
 const NO_NOMBRE = new Set([
+  "menor",
+  "recien",
+  "nacido",
+  "nacida",
+  "femenino",
+  "masculino",
+  "oncologico",
+  "oncologica",
   "adulto",
   "adulta",
   "pediatrico",
@@ -64,8 +106,12 @@ const ENLACES = new Set(["de", "del", "la", "las", "los", "y"]);
 
 const PALABRA = /^([\p{L}][\p{L}'’]*)([,.;:]?)(\s+|$)/u;
 
+/** Palabras que pueden ir después de un nombre de una sola palabra. */
+const TRAS_NOMBRE_CORTO =
+  /^[,.;:]?\s*(?:afiliaci|afiliad|dpi\b|cui\b|carn[eé]t\b|no\.?\s*de\s*afiliac)/iu;
+
 function ocultarNombres(texto: string): string {
-  const marca = /\bpaciente\b(\s*:?\s*)/giu;
+  const marca = /\b(?:paciente|beneficiari[oa]|a nombre de)\b(\s*:?\s*)/giu;
   let salida = "";
   let desde = 0;
   for (const coincidencia of texto.matchAll(marca)) {
@@ -73,14 +119,35 @@ function ocultarNombres(texto: string): string {
     if (inicio < desde) {
       continue;
     }
-    const largo = largoDelNombre(texto.slice(inicio));
+    const resto = texto.slice(inicio);
+    const saltado = largoDescriptores(resto);
+    const largo = largoDelNombre(resto.slice(saltado));
     if (largo === 0) {
       continue;
     }
-    salida += texto.slice(desde, inicio) + DATO_PERSONAL_OCULTO;
-    desde = inicio + largo;
+    salida += texto.slice(desde, inicio + saltado) + DATO_PERSONAL_OCULTO;
+    desde = inicio + saltado + largo;
   }
   return salida + texto.slice(desde);
+}
+
+/** Largo de las palabras clínicas («pediátrico», «adulto mayor») al inicio. */
+function largoDescriptores(resto: string): number {
+  let posicion = 0;
+  for (;;) {
+    const hallada = PALABRA.exec(resto.slice(posicion));
+    if (hallada === null) {
+      return posicion;
+    }
+    const [completa, palabra = "", puntuacion = ""] = hallada;
+    if (!NO_NOMBRE.has(sinTilde(palabra.toLocaleLowerCase("es-GT")))) {
+      return posicion;
+    }
+    posicion += completa.length;
+    if (puntuacion !== "") {
+      return posicion;
+    }
+  }
 }
 
 /** Largo del nombre al inicio de `resto`; 0 si no hay uno claro. */
@@ -95,7 +162,7 @@ function largoDelNombre(resto: string): number {
     }
     const [completa, palabra = "", puntuacion = ""] = hallada;
     const plana = sinTilde(palabra.toLocaleLowerCase("es-GT"));
-    if (CORTE.has(plana) || (palabras === 0 && NO_NOMBRE.has(plana))) {
+    if (CORTE.has(plana)) {
       break;
     }
     palabras += 1;
@@ -111,7 +178,13 @@ function largoDelNombre(resto: string): number {
   const reales = nombre
     .split(/\s+/u)
     .filter((p) => !ENLACES.has(sinTilde(p.toLocaleLowerCase("es-GT"))));
-  return reales.length >= 2 ? finNombre : 0;
+  if (reales.length >= 2) {
+    return finNombre;
+  }
+  // Una sola palabra solo es nombre si sigue la afiliación o el DPI.
+  return reales.length === 1 && TRAS_NOMBRE_CORTO.test(resto.slice(finNombre))
+    ? finNombre
+    : 0;
 }
 
 function sinTilde(texto: string): string {

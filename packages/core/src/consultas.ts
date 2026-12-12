@@ -582,7 +582,7 @@ function cierreDe(fila: FilaFicha): CierreOfertas {
 function leerItems(valor: unknown): ItemFicha[] {
   return lista(valor).map((item) => ({
     id: texto(item.item_id),
-    descripcion: texto(item.description),
+    descripcion: ocultarEnTitulo(texto(item.description)),
     unspsc: texto(item.unspsc),
     cantidad: texto(item.quantity),
     unidad: texto(item.unit_name),
