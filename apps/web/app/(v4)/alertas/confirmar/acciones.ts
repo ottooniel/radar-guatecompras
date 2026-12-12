@@ -10,13 +10,14 @@ import { configDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
-import { ENLACE_VENCIDO } from "./mensajes";
+import { ENLACE_VENCIDO, YA_CONFIRMADO } from "./mensajes";
 
 export type Confirmado =
   | {
       ok: true;
       ver: string;
-      editar: string;
+      /** Solo para quien creó la alerta. */
+      editar?: string;
       nombre: string;
       departamentos: string[];
     }
@@ -42,15 +43,20 @@ export async function confirmar(
   }
   try {
     const db = obtenerPool();
-    const alertaId = await confirmarDestinatario(db, leido.id, ahora);
-    const alerta = alertaId === null ? null : await leerAlerta(db, alertaId);
-    if (alerta === null) {
+    const hecho = await confirmarDestinatario(db, leido.id, ahora);
+    if (hecho === "ya-confirmado") {
+      return { ok: false, mensaje: YA_CONFIRMADO };
+    }
+    const alerta = hecho === null ? null : await leerAlerta(db, hecho.alertaId);
+    if (hecho === null || alerta === null) {
       return { ok: false, mensaje: ENLACE_VENCIDO };
     }
     return {
       ok: true,
       ver: enlaceDeAlerta(secreto, "ver", alerta, ahora),
-      editar: enlaceDeAlerta(secreto, "editar", alerta, ahora),
+      ...(hecho.creador && {
+        editar: enlaceDeAlerta(secreto, "editar", alerta, ahora),
+      }),
       nombre: alerta.nombre,
       departamentos: alerta.departamentos,
     };

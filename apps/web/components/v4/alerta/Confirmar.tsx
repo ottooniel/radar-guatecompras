@@ -18,25 +18,35 @@ export function Confirmar({ token }: { token: string }) {
       guardarAlerta({
         id: idDeToken(hecho.ver),
         ver: hecho.ver,
-        editar: hecho.editar,
+        ...(hecho.editar !== undefined && { editar: hecho.editar }),
         nombre: hecho.nombre,
         zona:
           hecho.departamentos.length === 0
             ? "Todo el país"
             : LISTA.format(hecho.departamentos),
       });
-      router.replace(`/oportunidades?alerta=${hecho.ver}`);
+      // Los demás se quedan a leer el aviso de la baja.
+      if (hecho.editar !== undefined) {
+        router.replace(`/oportunidades?alerta=${hecho.ver}`);
+      }
     }
   }, [hecho, router]);
 
   if (hecho?.ok) {
     return (
-      <p role="status">
-        Correo confirmado.{" "}
-        <Link className="lnk" href={`/oportunidades?alerta=${hecho.ver}`}>
-          Ir a tu bandeja
-        </Link>
-      </p>
+      <div role="status">
+        <p>Correo confirmado.</p>
+        {hecho.editar === undefined && (
+          <p>
+            Puedes darte de baja cuando quieras, desde cualquiera de los avisos.
+          </p>
+        )}
+        <p>
+          <Link className="lnk" href={`/oportunidades?alerta=${hecho.ver}`}>
+            Ir a tu bandeja
+          </Link>
+        </p>
+      </div>
     );
   }
   return (

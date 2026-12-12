@@ -321,6 +321,10 @@ export async function crearAlerta(
        RETURNING id, email, estado`,
       [id, borrador.correos, ahora],
     );
+    await client.query("UPDATE alertas SET creador_id = $2 WHERE id = $1", [
+      id,
+      destinatarios.rows.find((d) => d.email === borrador.correos[0])!.id,
+    ]);
     return { id, destinatarios: destinatarios.rows };
   });
 }
@@ -535,30 +539,44 @@ export async function iniciarPrueba(
   );
 }
 
-/**
- * El destinatario dijo que sí. El primero activa la alerta.
- * `null` si ya no está (baja): no se reactiva.
- */
+export type Confirmacion =
+  | { alertaId: string; creador: boolean }
+  /** El enlace es de un solo uso: no vuelve a entregar nada. */
+  | "ya-confirmado"
+  /** No está, o se dio de baja: no se reactiva. */
+  | null;
+
+/** El destinatario dijo que sí. El primero activa la alerta. */
 export async function confirmarDestinatario(
   db: Pool,
   destinatarioId: string,
   ahora: Date,
-): Promise<string | null> {
-  const { rows } = await db.query<{ id: string }>(
+): Promise<Confirmacion> {
+  const { rows } = await db.query<{ alertaId: string; creador: boolean }>(
     `WITH d AS (
        UPDATE alerta_destinatarios
-       SET estado = 'confirmado', confirmado_en = coalesce(confirmado_en, $2)
-       WHERE id::text = $1 AND estado <> 'baja'
-       RETURNING alerta_id
+       SET estado = 'confirmado', confirmado_en = $2
+       WHERE id::text = $1 AND estado = 'pendiente'
+       RETURNING id, alerta_id
      )
-     UPDATE alertas SET
-       estado = CASE WHEN estado = 'pendiente' THEN 'activa' ELSE estado END,
+     UPDATE alertas a SET
+       estado = CASE WHEN a.estado = 'pendiente' THEN 'activa' ELSE a.estado END,
        actualizada_en = $2
-     WHERE id IN (SELECT alerta_id FROM d) AND estado <> 'baja'
-     RETURNING id`,
+     FROM d
+     WHERE a.id = d.alerta_id AND a.estado <> 'baja'
+     RETURNING a.id AS "alertaId",
+       coalesce(a.creador_id = d.id, false) AS creador`,
     [destinatarioId, ahora],
   );
-  return rows[0]?.id ?? null;
+  if (rows[0]) {
+    return rows[0];
+  }
+  const ya = await db.query(
+    `SELECT 1 FROM alerta_destinatarios
+     WHERE id::text = $1 AND estado = 'confirmado'`,
+    [destinatarioId],
+  );
+  return ya.rows.length > 0 ? "ya-confirmado" : null;
 }
 
 export type Respuesta = "si" | "no";

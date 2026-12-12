@@ -23,6 +23,9 @@ CREATE TABLE alertas (
   prueba_hasta timestamptz,
   -- Va en los enlaces de ver, editar y pausar: al subir, los de antes mueren.
   enlaces_version int NOT NULL DEFAULT 1,
+  -- El destinatario del primer correo del formulario: el único que recibe el
+  -- enlace de editar. Sin llave foránea (sería circular).
+  creador_id uuid,
   creada_en timestamptz NOT NULL DEFAULT now(),
   actualizada_en timestamptz NOT NULL DEFAULT now(),
   ultimo_envio_en timestamptz

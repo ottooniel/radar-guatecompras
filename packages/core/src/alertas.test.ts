@@ -197,7 +197,13 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     }
 
     const [primero, segundo] = creada.destinatarios;
-    expect(await confirmarDestinatario(db, primero!.id, AHORA)).toBe(creada.id);
+    expect(await confirmarDestinatario(db, primero!.id, AHORA)).toEqual({
+      alertaId: creada.id,
+      creador: true,
+    });
+    expect(await confirmarDestinatario(db, primero!.id, AHORA)).toBe(
+      "ya-confirmado",
+    );
     // Confirmar activa, pero la prueba espera al primer correo de alerta.
     const confirmada = (await leerAlerta(db, creada.id))!;
     expect(confirmada.estado).toBe("activa");
@@ -217,7 +223,10 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     // Ni otro envío ni otra confirmación la corren.
     const despues = new Date(AHORA.getTime() + DIA);
     await iniciarPrueba(db, creada.id, despues);
-    await confirmarDestinatario(db, segundo!.id, despues);
+    expect(await confirmarDestinatario(db, segundo!.id, despues)).toEqual({
+      alertaId: creada.id,
+      creador: false,
+    });
     expect((await leerAlerta(db, creada.id))?.pruebaHasta).toEqual(
       activa.pruebaHasta,
     );

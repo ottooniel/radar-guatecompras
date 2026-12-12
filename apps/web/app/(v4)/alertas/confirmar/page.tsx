@@ -10,7 +10,7 @@ import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "../../oportunidades/alerta/alerta.css";
-import { ENLACE_VENCIDO } from "./mensajes";
+import { ENLACE_VENCIDO, YA_CONFIRMADO } from "./mensajes";
 
 export const metadata: Metadata = {
   title: "Confirma tu alerta",
@@ -38,6 +38,18 @@ export default async function PaginaConfirmar({
   const destinatario = id === null ? null : await leerDestinatario(db, id);
   const alerta =
     destinatario === null ? null : await leerAlerta(db, destinatario.alertaId);
+  if (destinatario?.estado === "confirmado") {
+    return (
+      <div className="ok">
+        <h1 className="t-page">{YA_CONFIRMADO}</h1>
+        <p>
+          <Link className="lnk" href="/oportunidades">
+            Ir a la bandeja
+          </Link>
+        </p>
+      </div>
+    );
+  }
   if (destinatario === null || alerta === null) {
     return (
       <div className="ok" role="alert">
