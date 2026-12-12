@@ -22,6 +22,22 @@ describe("leerCorreo", () => {
     expect(tope({ CORREO_TOPE_DIARIO: "30" })).toBe(10);
   });
 
+  it("sin secreto falla cerrado con resend o en producción", () => {
+    for (const fuente of [
+      { RESEND_API_KEY: "re_x" },
+      { NODE_ENV: "production" },
+      { NODE_ENV: "production", CORREO_PROVEEDOR: "archivo" },
+    ]) {
+      expect(leerCorreo(fuente)).toMatchObject({
+        ok: false,
+        detalle: "Falta ALERTAS_SECRETO",
+      });
+      expect(leerCorreo({ ...fuente, ALERTAS_SECRETO: SECRETO })).toMatchObject(
+        { ok: true },
+      );
+    }
+  });
+
   it("en una vista previa sin llave lo dice con amabilidad", () => {
     expect(leerCorreo({ VERCEL_ENV: "preview" })).toMatchObject({
       ok: false,

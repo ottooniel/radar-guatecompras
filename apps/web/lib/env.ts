@@ -47,7 +47,7 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
 const REMITENTE = "Radar Guatecompras <alertas@radarguatecompras.com>";
-/** Solo fuera de Vercel: firma los enlaces en desarrollo y e2e. */
+/** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
 
 const texto = z
@@ -124,7 +124,11 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
   if (publicado && archivo) {
     return sin("En Vercel hace falta CORREO_PROVEEDOR=resend y RESEND_API_KEY");
   }
-  if (publicado && datos.ALERTAS_SECRETO === undefined) {
+  // Falla cerrado: el secreto de desarrollo está en el repo.
+  const secreto =
+    datos.ALERTAS_SECRETO ??
+    (archivo && fuente.NODE_ENV !== "production" ? SECRETO_LOCAL : undefined);
+  if (secreto === undefined) {
     return sin("Falta ALERTAS_SECRETO");
   }
   return {
@@ -133,7 +137,7 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
       proveedor: archivo ? "archivo" : "resend",
       llave: datos.RESEND_API_KEY ?? "",
       remitente: datos.ALERTAS_REMITENTE ?? REMITENTE,
-      secreto: datos.ALERTAS_SECRETO ?? SECRETO_LOCAL,
+      secreto,
       topeDiario: datos.CORREO_TOPE_DIARIO,
       topeConfirmaciones: Math.min(
         datos.CORREO_TOPE_CONFIRMACIONES,
