@@ -19,12 +19,12 @@ export interface ResultadoTls {
  * Pide TLS a un Postgres (SSLRequest) y verifica el certificado contra `ca`
  * y el nombre del host. No manda usuario ni contraseña: cierra apenas termina
  * el handshake, así que no cuenta como intento de login en el pooler.
- * Sin `ca`, usa las CA del sistema (lo que hace `pg` por defecto).
+ * Con `ca` null, usa las CA del sistema (lo que hace `pg` por defecto).
  */
 export function probarTls(
   host: string,
   puerto: number,
-  ca: string | undefined = CA_SUPABASE_2021,
+  ca: string | null = CA_SUPABASE_2021,
   esperaMs = 10_000,
 ): Promise<ResultadoTls> {
   return new Promise((resolver) => {
@@ -58,7 +58,7 @@ export function probarTls(
       const seguro = tls.connect({
         socket,
         servername: host,
-        ca,
+        ...(ca === null ? {} : { ca }),
         rejectUnauthorized: true,
       });
       seguro.once("error", (error) =>
