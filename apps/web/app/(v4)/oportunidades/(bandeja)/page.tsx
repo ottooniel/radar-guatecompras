@@ -16,6 +16,7 @@ import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
 import { alertaDelToken } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas } from "@/lib/env";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./bandeja.css";
@@ -93,6 +94,7 @@ export default async function PaginaOportunidades({
       tamano={TAMANO_PAGINA}
       actualizacion={actualizacion}
       ahora={ahora}
+      alertas={alertasAbiertas()}
       opciones={{
         rubros: opciones.rubros,
         unidades: opciones.unidades(busqueda.unidades),

@@ -1,10 +1,12 @@
 import { enmascarar } from "@radar-guatecompras/core/alerta-borrador";
 import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
 import { alertaDelToken } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
+import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "../alerta.css";
 
@@ -18,6 +20,9 @@ export default async function PaginaEditarAlerta({
 }: {
   searchParams: ParametrosPagina;
 }) {
+  if (!alertasAbiertas()) {
+    notFound();
+  }
   const token = (await aSearchParams(searchParams)).get("t") ?? "";
   const alerta = await alertaDelToken(token, "editar");
   if (alerta === null) {

@@ -6,10 +6,14 @@ import { leerNog } from "@radar-guatecompras/core/parametros";
 import { revalidatePath } from "next/cache";
 import { alertaDelToken } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
 
 /** «¿Te sirve?»: POST de un formulario, con o sin JS. */
 export async function responder(datos: FormData): Promise<void> {
+  if (!alertasAbiertas()) {
+    return;
+  }
   const nog = leerNog(String(datos.get("nog")));
   const respuesta = datos.get("respuesta");
   if (!nog.ok || (respuesta !== "si" && respuesta !== "no")) {

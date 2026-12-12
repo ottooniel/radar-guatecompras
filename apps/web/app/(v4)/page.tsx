@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EJEMPLO_BUSQUEDA } from "@/components/v4/Explorar";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerAhora } from "@/lib/ahora";
+import { alertasAbiertas } from "@/lib/env";
 import { cargaAtrasada, textoMeses } from "@/lib/fechas";
 import { leerCifrasInicio } from "@/lib/inicio";
 import "../tokens.css";
@@ -29,6 +30,7 @@ export default async function PaginaInicio() {
   const ahora = leerAhora();
   const cifras = await leerCifrasInicio();
   const actualizacion = cifras?.actualizacion ?? null;
+  const alertas = alertasAbiertas();
   return (
     <MarcoV4
       actualizacion={actualizacion}
@@ -50,17 +52,25 @@ export default async function PaginaInicio() {
             Vendo al Estado
           </p>
           <h2 id="h-op">
-            Entérate cada mañana de las compras abiertas de tu rubro
+            {alertas
+              ? "Entérate cada mañana de las compras abiertas de tu rubro"
+              : "Encuentra las compras abiertas de tu rubro"}
           </h2>
           <p className="d">
-            Escribe qué vendes y dónde entregas, y cada mañana te mandamos las
-            compras publicadas el día anterior.
+            {alertas
+              ? "Escribe qué vendes y dónde entregas, y cada mañana te mandamos las compras publicadas el día anterior."
+              : "Escribe qué vendes y dónde entregas, y ve solo los concursos en los que todavía puedes ofertar."}
           </p>
           <div className="row">
-            <Link className="btn btn-pri" href="/oportunidades/alerta">
-              Crear mi alerta gratis
-            </Link>
-            <Link className="btn btn-sec" href="/oportunidades">
+            {alertas && (
+              <Link className="btn btn-pri" href="/oportunidades/alerta">
+                Crear mi alerta gratis
+              </Link>
+            )}
+            <Link
+              className={alertas ? "btn btn-sec" : "btn btn-pri"}
+              href="/oportunidades"
+            >
               Ver compras abiertas
             </Link>
           </div>

@@ -7,6 +7,7 @@ import {
 import { firmar, verificar } from "@radar-guatecompras/core/tokens";
 import { configDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
 import { ENLACE_VENCIDO } from "./mensajes";
 
@@ -25,6 +26,9 @@ export async function confirmar(
   _antes: Confirmado | null,
   datos: FormData,
 ): Promise<Confirmado> {
+  if (!alertasAbiertas()) {
+    return { ok: false, mensaje: AVISO_APAGADAS };
+  }
   const correo = configDeCorreo();
   if (!correo.ok) {
     return { ok: false, mensaje: correo.mensaje };

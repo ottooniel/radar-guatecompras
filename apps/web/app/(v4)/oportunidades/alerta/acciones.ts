@@ -23,6 +23,7 @@ import {
   mandarConfirmaciones,
 } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
 
 export type Resultado =
@@ -44,6 +45,9 @@ export async function crear(
   formulario: Formulario,
   trampa: string,
 ): Promise<Resultado> {
+  if (!alertasAbiertas()) {
+    return aviso(AVISO_APAGADAS);
+  }
   // Un robot llena el campo oculto: se le dice que sí y no se guarda nada.
   if (trampa !== "") {
     return { estado: "ok", ver: null, nombre: "", envios: [] };
@@ -83,6 +87,9 @@ export async function editar(
   token: string,
   formulario: Formulario,
 ): Promise<Resultado> {
+  if (!alertasAbiertas()) {
+    return aviso(AVISO_APAGADAS);
+  }
   const correo = configDeCorreo();
   if (!correo.ok) {
     return aviso(correo.mensaje);
@@ -119,6 +126,9 @@ export async function editar(
 
 /** A los que siguen sin confirmar; la espera de 60 s se cuenta en la base. */
 export async function reenviar(ver: string): Promise<Resultado> {
+  if (!alertasAbiertas()) {
+    return aviso(AVISO_APAGADAS);
+  }
   const correo = configDeCorreo();
   if (!correo.ok) {
     return aviso(correo.mensaje);

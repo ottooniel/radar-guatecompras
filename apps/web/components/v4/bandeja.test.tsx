@@ -161,6 +161,7 @@ describe("bandeja", () => {
     consulta: string,
     pagina: Partial<PaginaAbiertas> = {},
     guardadas: PaginaAbiertas | null = null,
+    alertas = true,
   ): string {
     const leido = leerBandeja(new URLSearchParams(consulta));
     if (!leido.ok) {
@@ -174,9 +175,17 @@ describe("bandeja", () => {
         tamano={20}
         actualizacion="2026-11-24T09:30:00Z"
         ahora={AHORA}
+        alertas={alertas}
       />,
     );
   }
+
+  it("con las alertas apagadas no ofrece ni menciona alertas ni correos", () => {
+    for (const consulta of ["", "q=cloro&departamento=Guatemala"]) {
+      const html = pintar(consulta, { compras: [COMPRA] }, null, false);
+      expect(html).not.toMatch(/alerta|correo|te avisa|cada mañana/i);
+    }
+  });
 
   it("sin búsqueda invita a buscar o a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });

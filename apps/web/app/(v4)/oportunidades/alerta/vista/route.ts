@@ -2,6 +2,7 @@ import { esquemaFiltros } from "@radar-guatecompras/core/alerta-borrador";
 import { vistaPrevia } from "@radar-guatecompras/core/alertas";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
 import { jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,9 @@ export const runtime = "nodejs";
 
 /** Vista previa de una alerta sin guardar. POST por el tamaño de los filtros. */
 export async function POST(request: Request): Promise<Response> {
+  if (!alertasAbiertas()) {
+    return jsonError(404, AVISO_APAGADAS);
+  }
   const leido = esquemaFiltros.safeParse(
     await request.json().catch(() => null),
   );

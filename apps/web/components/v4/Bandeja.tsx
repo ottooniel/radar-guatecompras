@@ -44,7 +44,10 @@ export function Bandeja({
   ahora,
   opciones = { rubros: [], unidades: [] },
   alerta,
+  alertas = false,
 }: {
+  /** Alertas encendidas: sin esto no se ofrece ni se menciona ninguna. */
+  alertas?: boolean;
   busqueda: BusquedaBandeja;
   opciones?: OpcionesDeFiltro;
   alerta?: AlertaDeBandeja;
@@ -75,17 +78,26 @@ export function Bandeja({
         <div className="empty invitacion">
           <h2 className="t-sec">Busca las compras de tu rubro</h2>
           <p>
-            Escribe qué vendes y dónde entregas para ver solo tus compras. Con
-            una alerta, cada mañana te mandamos las compras publicadas el día
-            anterior.
+            Escribe qué vendes y dónde entregas para ver solo tus compras.
+            {alertas &&
+              " Con una alerta, cada mañana te mandamos las compras publicadas el día anterior."}
           </p>
-          <p>
-            <Link className="btn btn-sec" href="/oportunidades/alerta">
-              Crear mi alerta gratis
-            </Link>
-          </p>
-          <TusAlertas />
-          <FormBusqueda busqueda={busqueda} opciones={opciones} id="buscar" />
+          {alertas && (
+            <>
+              <p>
+                <Link className="btn btn-sec" href="/oportunidades/alerta">
+                  Crear mi alerta gratis
+                </Link>
+              </p>
+              <TusAlertas />
+            </>
+          )}
+          <FormBusqueda
+            busqueda={busqueda}
+            opciones={opciones}
+            alertas={alertas}
+            id="buscar"
+          />
           <p className="t-sm mut">
             Mientras tanto, estas son las compras abiertas más recientes de todo
             el país.
@@ -99,6 +111,7 @@ export function Bandeja({
             pagina={pagina}
             opciones={opciones}
             alerta={alerta}
+            alertas={alertas}
             zona={
               busqueda.departamentos.length === 0
                 ? "Todo el país"
@@ -250,10 +263,12 @@ function FormBusqueda({
   busqueda,
   opciones,
   id,
+  alertas,
 }: {
   busqueda: BusquedaBandeja;
   opciones: OpcionesDeFiltro;
   id: string;
+  alertas: boolean;
 }) {
   return (
     <form
@@ -331,9 +346,15 @@ function FormBusqueda({
         Buscar
       </button>
       {/* GET a la alerta con lo que está escrito, haya buscado o no. */}
-      <button className="lnk" type="submit" formAction="/oportunidades/alerta">
-        Crear alerta con esta búsqueda
-      </button>
+      {alertas && (
+        <button
+          className="lnk"
+          type="submit"
+          formAction="/oportunidades/alerta"
+        >
+          Crear alerta con esta búsqueda
+        </button>
+      )}
     </form>
   );
 }
@@ -344,8 +365,10 @@ function Buscando({
   pagina,
   opciones,
   alerta,
+  alertas,
   zona,
 }: {
+  alertas: boolean;
   busqueda: BusquedaBandeja;
   pagina: PaginaAbiertas;
   opciones: OpcionesDeFiltro;
@@ -354,9 +377,11 @@ function Buscando({
 }) {
   return (
     <aside className="side" aria-labelledby="titulo-busqueda">
-      <TusAlertas
-        actual={alerta && { ver: alerta.ver, nombre: alerta.nombre, zona }}
-      />
+      {alertas && (
+        <TusAlertas
+          actual={alerta && { ver: alerta.ver, nombre: alerta.nombre, zona }}
+        />
+      )}
       <h2 className="t-sec" id="titulo-busqueda">
         {alerta ? "Esta alerta" : "Tu búsqueda"}
       </h2>
@@ -402,7 +427,12 @@ function Buscando({
       ) : (
         <details className="cambiar">
           <summary className="lnk">Cambiar</summary>
-          <FormBusqueda busqueda={busqueda} opciones={opciones} id="cambiar" />
+          <FormBusqueda
+            busqueda={busqueda}
+            opciones={opciones}
+            alertas={alertas}
+            id="cambiar"
+          />
         </details>
       )}
     </aside>

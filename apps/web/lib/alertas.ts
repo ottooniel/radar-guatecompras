@@ -16,7 +16,12 @@ import {
 } from "@radar-guatecompras/core/tokens";
 import { headers } from "next/headers";
 import { obtenerPool } from "./db";
-import { leerCorreo, urlCanonica, type ConfigCorreo } from "./env";
+import {
+  alertasAbiertas,
+  leerCorreo,
+  urlCanonica,
+  type ConfigCorreo,
+} from "./env";
 
 /** `null` si no se puede firmar ni mandar aquí; el motivo va al registro. */
 export function configDeCorreo():
@@ -33,6 +38,9 @@ export async function alertaDelToken(
   token: string,
   proposito: Proposito,
 ): Promise<Alerta | null> {
+  if (!alertasAbiertas()) {
+    return null;
+  }
   const leido = configDeCorreo();
   if (!leido.ok) {
     return null;

@@ -38,6 +38,14 @@ export function leerEntorno(
 
 type Fuente = Record<string, string | undefined>;
 
+/** Alertas encendidas solo con ALERTAS_ABIERTAS=1; en producción, apagadas
+ * hasta que exista el envío diario. */
+export function alertasAbiertas(fuente: Fuente = process.env): boolean {
+  return fuente.ALERTAS_ABIERTAS?.trim() === "1";
+}
+
+export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
+
 const REMITENTE = "Radar Guatecompras <alertas@radarguatecompras.com>";
 /** Solo fuera de Vercel: firma los enlaces en desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";

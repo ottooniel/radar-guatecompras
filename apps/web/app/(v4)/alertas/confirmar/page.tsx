@@ -2,10 +2,12 @@ import { enmascarar } from "@radar-guatecompras/core/alerta-borrador";
 import { leerAlerta, leerDestinatario } from "@radar-guatecompras/core/alertas";
 import { verificar } from "@radar-guatecompras/core/tokens";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Confirmar } from "@/components/v4/alerta/Confirmar";
 import { configDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "../../oportunidades/alerta/alerta.css";
 import { ENLACE_VENCIDO } from "./mensajes";
@@ -23,6 +25,9 @@ export default async function PaginaConfirmar({
 }: {
   searchParams: ParametrosPagina;
 }) {
+  if (!alertasAbiertas()) {
+    notFound();
+  }
   const token = (await aSearchParams(searchParams)).get("t") ?? "";
   const correo = configDeCorreo();
   const id = correo.ok

@@ -29,6 +29,7 @@ export default defineConfig({
       RADAR_AHORA: AHORA,
       // Aunque haya llave en apps/web/.env.local, e2e nunca manda correos.
       CORREO_PROVEEDOR: "archivo",
+      ALERTAS_ABIERTAS: "1",
     },
   },
 });

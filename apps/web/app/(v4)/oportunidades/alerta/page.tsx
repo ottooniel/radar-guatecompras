@@ -2,9 +2,11 @@ import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
 import { configDeCorreo } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
+import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./alerta.css";
 
@@ -19,6 +21,9 @@ export default async function PaginaCrearAlerta({
 }: {
   searchParams: ParametrosPagina;
 }) {
+  if (!alertasAbiertas()) {
+    notFound();
+  }
   const search = await aSearchParams(searchParams);
   search.delete("vista");
   search.delete("pagina");
