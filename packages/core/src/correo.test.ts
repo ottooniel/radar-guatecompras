@@ -1,5 +1,34 @@
-import { describe, expect, it } from "vitest";
-import { correoDeConfirmacion } from "./correo";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { correoDeConfirmacion, envioArchivo } from "./correo";
+
+describe("envioArchivo", () => {
+  it("imprime la ruta, nunca el enlace con su token", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "radar-correo-"));
+    const consola = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      await envioArchivo(dir)([
+        {
+          para: "a@example.com",
+          referencia: "ref",
+          ...correoDeConfirmacion({
+            enlace: "https://radar.example/c?t=secreto",
+            resumen: "cloro",
+            frecuencia: "diaria",
+          }),
+        },
+      ]);
+      const impreso = consola.mock.calls.flat().join(" ");
+      expect(impreso).toContain(join(dir, "ref.html"));
+      expect(impreso).not.toMatch(/https?:|secreto/);
+    } finally {
+      consola.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("correoDeConfirmacion", () => {
   const de = (frecuencia: "diaria" | "semanal") => {
