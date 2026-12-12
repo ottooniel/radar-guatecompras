@@ -48,18 +48,25 @@ async function tabHasta(page: Page, nombre: string | RegExp, rol: Rol) {
 }
 type Rol = Parameters<Page["getByRole"]>[0];
 
-async function abrirFormulario(page: Page, ruta = "/oportunidades/alerta") {
+/**
+ * Abre el formulario y dice si va por pasos: se mira lo que se ve (el diseño
+ * cambia en 900 px de contenedor, no en un ancho de ventana).
+ */
+async function abrirFormulario(
+  page: Page,
+  ruta = "/oportunidades/alerta",
+): Promise<boolean> {
   await page.goto(ruta);
   await esperarHidratacion(page, "form");
+  return page.getByRole("button", { name: /^Siguiente/ }).isVisible();
 }
 
 test("errores: marcan el campo o el grupo y llevan el foco", async ({
   page,
-}, info) => {
-  const celular = info.project.name === "390";
-  await abrirFormulario(page);
+}) => {
+  const porPasos = await abrirFormulario(page);
   const boton = page.getByRole("button", {
-    name: celular ? /^Siguiente/ : "Guardar alerta",
+    name: porPasos ? /^Siguiente/ : "Guardar alerta",
   });
   await boton.click();
   const texto = page.getByLabel("Descríbelo en tus palabras");
@@ -69,7 +76,7 @@ test("errores: marcan el campo o el grupo y llevan el foco", async ({
 
   await texto.fill("escritorios");
   await boton.click();
-  if (celular) {
+  if (porPasos) {
     await page.getByRole("button", { name: /^Siguiente/ }).click();
   }
   const deps = page.getByRole("group", { name: "O elige departamentos" });
@@ -79,7 +86,7 @@ test("errores: marcan el campo o el grupo y llevan el foco", async ({
 
   await page.getByRole("checkbox", { name: "Todo el país" }).check();
   await boton.click();
-  if (celular) {
+  if (porPasos) {
     await page.getByRole("button", { name: "Guardar alerta" }).click();
   }
   const correo = page.getByLabel("Tu correo");
@@ -89,8 +96,7 @@ test("errores: marcan el campo o el grupo y llevan el foco", async ({
 });
 
 test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
-  const celular = info.project.name === "390";
-  await abrirFormulario(page);
+  const porPasos = await abrirFormulario(page);
 
   await tabHasta(page, "Descríbelo en tus palabras", "textbox");
   await page.keyboard.type("mantenimiento, escritorios");
@@ -100,7 +106,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await tabHasta(page, "Otros tipos de bienes o servicios", "checkbox");
   await page.keyboard.press("Space");
 
-  if (celular) {
+  if (porPasos) {
     await tabHasta(page, "Siguiente: dónde entregas", "button");
     await page.keyboard.press("Enter");
   }
@@ -119,7 +125,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await expect(sugerencia).toBeFocused();
   await page.keyboard.press("Enter");
 
-  if (celular) {
+  if (porPasos) {
     await tabHasta(page, "Siguiente: a quién avisamos", "button");
     await page.keyboard.press("Enter");
   }
@@ -130,13 +136,13 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await tabHasta(page, "Correo 2", "textbox");
   await page.keyboard.type("dos@example.com");
 
-  if (celular) {
+  if (porPasos) {
     await page.getByRole("button", { name: "Ver ejemplos" }).click();
   }
-  // En celular la cifra va en la línea corta; en escritorio, en el título.
+  // Por pasos, la cifra va en la línea corta; en escritorio, en el título.
   await expect(
     page
-      .locator(celular ? ".pv-s" : ".pv-n")
+      .locator(porPasos ? ".pv-s" : ".pv-n")
       .getByText(/\d+/)
       .first(),
   ).toBeVisible();
