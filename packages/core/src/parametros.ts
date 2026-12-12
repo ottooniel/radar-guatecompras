@@ -228,6 +228,10 @@ export interface BusquedaBandeja {
   /** Nombres oficiales, sin repetir. */
   departamentos: string[];
   excluir: string | null;
+  /** Valores de categoria_aprox, sin repetir. */
+  rubros: string[];
+  /** GCUC de unidades compradoras, sin repetir. */
+  unidades: string[];
   vista: VistaBandeja;
   /** NOG guardados en el navegador; solo con vista=guardadas. */
   nogs: string[];
@@ -253,6 +257,20 @@ function palabrasDe(campo: string) {
       .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
       .nullable()
   );
+}
+
+export const MAX_RUBROS = 10;
+export const MAX_UNIDADES = 10;
+
+function lista(max: number, largo: number, campo: string, plural: string) {
+  return z
+    .array(
+      z
+        .string()
+        .max(largo, `Revisa ${campo}`)
+        .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`),
+    )
+    .max(max, `Se pueden elegir hasta ${max} ${plural}`);
 }
 
 const PAGINA_INVALIDA = "La página va de la 1 a la 1000";
@@ -283,6 +301,8 @@ const esquemaBandeja = z.object({
       }),
     )
     .max(22, "Se pueden elegir hasta 22 departamentos"),
+  rubros: lista(MAX_RUBROS, 80, "el rubro", "rubros"),
+  unidades: lista(MAX_UNIDADES, 40, "la unidad compradora", "unidades"),
   vista: z.enum(VISTAS_BANDEJA, {
     error: (issue) => `La pestaña “${recortar(String(issue.input))}” no existe`,
   }),
@@ -309,16 +329,24 @@ export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
   const uno = (clave: string) => search.get(clave)?.trim() || null;
   const q = uno("q");
   const excluir = uno("excluir");
-  const departamentos = search
-    .getAll("departamento")
-    .map((valor) => valor.trim())
-    .filter((valor) => valor !== "");
+  const varios = (clave: string) =>
+    search
+      .getAll(clave)
+      .map((valor) => valor.trim())
+      .filter((valor) => valor !== "");
+  const departamentos = varios("departamento");
+  const rubros = [...new Set(varios("rubro"))];
+  const unidades = [...new Set(varios("unidad"))];
   const conBusqueda =
-    q !== null || excluir !== null || departamentos.length > 0;
+    q !== null ||
+    excluir !== null ||
+    departamentos.length + rubros.length + unidades.length > 0;
   const parsed = esquemaBandeja.safeParse({
     q,
     excluir,
     departamentos,
+    rubros,
+    unidades,
     vista: uno("vista") ?? (conBusqueda ? "nuevas" : "todas"),
     nogs: uno("nog")?.split(",") ?? [],
     pagina: uno("pagina") ?? "1",

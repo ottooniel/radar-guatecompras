@@ -14,6 +14,16 @@ export interface OpcionesAbiertas {
   q?: string | null;
   /** Sin distinguir mayúsculas ni tildes. Vacío = todo el país. */
   departamentos?: readonly string[];
+  /** Palabras o frases ya separadas; si viene, se ignora `q`. */
+  palabras?: readonly string[];
+  /** Lo mismo para `excluir`. */
+  excluidas?: readonly string[];
+  /** Rubros (categoria_aprox). Vacío = cualquiera; con rubros, las compras sin rubro quedan fuera. */
+  rubros?: readonly string[];
+  /** Unidades compradoras (GCUC). Vacío = cualquiera. */
+  unidades?: readonly string[];
+  /** Subconjunto de MODALIDADES_ABIERTAS. Vacío = todas. */
+  modalidades?: readonly string[];
   /** Fuera todo proceso que contenga alguna de estas palabras. */
   excluir?: string | null;
   soloNuevas?: boolean;
@@ -61,9 +71,10 @@ export interface PaginaAbiertas {
  * a `ahora`, la misma ventana del correo diario.
  *
  * $1 palabras, $2 palabras excluidas, $3 departamentos, $4 NOG, $5 modalidades,
- * $6 ahora.
+ * $6 ahora, $7 rubros, $8 unidades. `periodo` es lo único que cambia entre la
+ * bandeja y la vista previa de una alerta.
  */
-const BASE = `
+export const baseDeCompras = (periodo: string) => `
 WITH palabras AS MATERIALIZED (
   SELECT p.palabra, p.orden, plainto_tsquery('spanish', unaccent(p.palabra)) AS ts
   FROM unnest($1::text[]) WITH ORDINALITY AS p(palabra, orden)
@@ -91,11 +102,9 @@ abiertas AS (
     ) AS dia_anterior
   FROM tenders AS t
   CROSS JOIN ventana AS v
-  WHERE t.status_detail = 'Vigente'
+  WHERE ${periodo}
     AND t.tipo_numero = 'NOG'
     AND t.method_detail ILIKE ANY ($5::text[])
-    AND t.date_published
-      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'
     AND (
       cardinality($1::text[]) = 0
       OR EXISTS (SELECT 1 FROM palabras AS p WHERE t.search @@ p.ts)
@@ -108,8 +117,14 @@ abiertas AS (
       )
     )
     AND ($4::bigint[] IS NULL OR t.nog = ANY ($4::bigint[]))
+    AND (cardinality($7::text[]) = 0 OR t.categoria_aprox = ANY ($7::text[]))
+    AND (cardinality($8::text[]) = 0 OR t.unit_gcuc = ANY ($8::text[]))
 )
 `;
+
+const BASE = baseDeCompras(`t.status_detail = 'Vigente'
+    AND t.date_published
+      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'`);
 
 /** Meses con carga correcta: el periodo que cubren las parecidas. */
 export const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
@@ -162,10 +177,10 @@ ${BASE},
 pagina AS (
   SELECT *
   FROM abiertas
-  WHERE $7::boolean IS NOT TRUE OR nueva
+  WHERE $9::boolean IS NOT TRUE OR nueva
   ORDER BY date_published DESC NULLS LAST, nog DESC
-  LIMIT $8::int
-  OFFSET $9::int
+  LIMIT $10::int
+  OFFSET $11::int
 )
 SELECT
   t.nog::text AS nog,
@@ -209,18 +224,29 @@ ${JOIN_PLAZO}CROSS JOIN LATERAL (
 ORDER BY t.date_published DESC NULLS LAST, t.nog DESC
 `;
 
+/** Los parámetros $1 a $8 de baseDeCompras. */
+export function parametrosDeBase(
+  opciones: Omit<OpcionesAbiertas, "pagina" | "limit" | "soloNuevas">,
+): unknown[] {
+  return [
+    opciones.palabras ?? separarPalabras(opciones.q),
+    opciones.excluidas ?? separarPalabras(opciones.excluir),
+    [...(opciones.departamentos ?? [])],
+    opciones.nogs === undefined ? null : [...opciones.nogs],
+    opciones.modalidades?.length
+      ? [...opciones.modalidades]
+      : [...MODALIDADES_ABIERTAS],
+    opciones.ahora.toISOString(),
+    [...(opciones.rubros ?? [])],
+    [...(opciones.unidades ?? [])],
+  ];
+}
+
 export async function buscarAbiertas(
   db: Pool,
   opciones: OpcionesAbiertas,
 ): Promise<PaginaAbiertas> {
-  const filtro = [
-    separarPalabras(opciones.q),
-    separarPalabras(opciones.excluir),
-    [...(opciones.departamentos ?? [])],
-    opciones.nogs === undefined ? null : [...opciones.nogs],
-    [...MODALIDADES_ABIERTAS],
-    opciones.ahora.toISOString(),
-  ];
+  const filtro = parametrosDeBase(opciones);
   const [filas, conteos] = await Promise.all([
     db.query<FilaAbierta>(SQL_ABIERTAS, [
       ...filtro,
