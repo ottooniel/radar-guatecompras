@@ -72,6 +72,20 @@ const CORTE = new Set([
   "departamento",
   "consulta",
   "emergencia",
+  // Empresas e instituciones: «a nombre de Ferretería…» no es una persona.
+  "empresa",
+  "ferreteria",
+  "distribuidora",
+  "comercial",
+  "comercializadora",
+  "corporacion",
+  "inversiones",
+  "grupo",
+  "municipalidad",
+  "ministerio",
+  "asociacion",
+  "fundacion",
+  "cooperativa",
 ]);
 
 /** Tras «paciente», esto es descripción clínica: se salta y se sigue buscando. */
@@ -110,8 +124,17 @@ const PALABRA = /^([\p{L}][\p{L}'’]*)([,.;:]?)(\s+|$)/u;
 const TRAS_NOMBRE_CORTO =
   /^[,.;:]?\s*(?:afiliaci|afiliad|dpi\b|cui\b|carn[eé]t\b|no\.?\s*de\s*afiliac)/iu;
 
+/** «a nombre de» solo cuenta si el texto también habla de un paciente. */
+const OTRA_MARCA =
+  /afiliaci[oó]n|afiliad[oa]\b|\bpaciente\b|\bbeneficiari[oa]\b|\b(?:dpi|cui)\b/iu;
+
+/** Tras el «nombre», una razón social: es una empresa, no una persona. */
+const RAZON_SOCIAL =
+  /^[\s,.]*(?:sociedad\s+an[oó]nima|s\.\s?a\.|s\.?a\b|ltda\b|limitada\b|c[ií]a\b|compa[ñn][ií]a\b|sociedad\b)/iu;
+
 function ocultarNombres(texto: string): string {
-  const marca = /\b(?:paciente|beneficiari[oa]|a nombre de)\b(\s*:?\s*)/giu;
+  const marca = /\b(paciente|beneficiari[oa]|a nombre de)\b(\s*:?\s*)/giu;
+  const conOtraMarca = OTRA_MARCA.test(texto);
   let salida = "";
   let desde = 0;
   for (const coincidencia of texto.matchAll(marca)) {
@@ -119,10 +142,16 @@ function ocultarNombres(texto: string): string {
     if (inicio < desde) {
       continue;
     }
+    if (
+      !conOtraMarca &&
+      coincidencia[1]?.toLocaleLowerCase("es-GT") === "a nombre de"
+    ) {
+      continue;
+    }
     const resto = texto.slice(inicio);
     const saltado = largoDescriptores(resto);
     const largo = largoDelNombre(resto.slice(saltado));
-    if (largo === 0) {
+    if (largo === 0 || RAZON_SOCIAL.test(resto.slice(saltado + largo))) {
       continue;
     }
     salida += texto.slice(desde, inicio + saltado) + DATO_PERSONAL_OCULTO;

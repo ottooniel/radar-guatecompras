@@ -54,6 +54,14 @@ const SIN_MARCA: [string, string][] = [
 // Casos de la revisión del PR #51 (frases de prueba, no publicadas).
 const REVISION: [string, string][] = [
   [
+    "Prótesis para paciente ana ruiz, afiliación 123456789, factura a nombre de Juan Pérez Distribuciones, S.A.",
+    `Prótesis para paciente ${X}, afiliación ${X}, factura a nombre de Juan Pérez Distribuciones, S.A.`,
+  ],
+  [
+    "Prótesis afiliación 123456789 a nombre de Ferretería El Sol, Sociedad Anónima",
+    `Prótesis afiliación ${X} a nombre de Ferretería El Sol, Sociedad Anónima`,
+  ],
+  [
     "Medicamento para paciente pediátrico juan carlos perez lopez",
     `Medicamento para paciente pediátrico ${X}`,
   ],
@@ -95,6 +103,11 @@ const SIN_DATOS = [
   "Programa de apoyo a beneficiarios del municipio",
   "Impresión de DPI para el registro",
   "Insumos para paciente quien requiere cirugía",
+  // Ronda 2 de la revisión del PR #51: empresas tras «a nombre de».
+  "Compra a nombre de Ferreteria El Sol, Sociedad Anonima",
+  "Factura a nombre de Juan Pérez Distribuciones, S.A.",
+  "Cheque a nombre de Inversiones López y Asociados",
+  "Pago a nombre de pedro garcía lópez por servicios de transporte",
 ];
 
 describe("ocultarDatosPersonales", () => {
