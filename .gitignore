@@ -10,6 +10,7 @@ next-env.d.ts
 *.log
 
 data/
+.correos/
 *.parquet
 
 .env*

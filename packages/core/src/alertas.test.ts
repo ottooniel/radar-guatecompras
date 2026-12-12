@@ -1,0 +1,406 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { crearBaseConFixture } from "../../../test/base-fixture";
+import {
+  esquemaBorrador,
+  esquemaCambios,
+  palabrasDeTexto,
+  type BorradorValido,
+  type Filtros,
+} from "./alerta-borrador";
+import {
+  confirmarDestinatario,
+  crearAlerta,
+  editarAlerta,
+  enPrueba,
+  enviarConfirmacion,
+  enviarConfirmaciones,
+  leerAlerta,
+  leerRespuestas,
+  LimiteDeAbuso,
+  registrarRespuesta,
+  vistaPrevia,
+  type ContextoDeEnvio,
+} from "./alertas";
+import { envioArchivo, envioResend } from "./correo";
+import { MODALIDADES_ABIERTAS } from "./modalidades";
+import { buscarAbiertas, type OpcionesAbiertas } from "./oportunidades";
+
+const databaseUrl = process.env.DATABASE_URL;
+const AHORA = new Date("2026-11-24T12:00:00-06:00");
+const DIA = 24 * 60 * 60 * 1000;
+
+const filtros = (cambios: Partial<Filtros> = {}): Filtros => ({
+  palabras: ["escritorios"],
+  excluir: [],
+  todoElPais: false,
+  departamentos: ["Guatemala"],
+  rubros: [],
+  unidades: [],
+  modalidades: [...MODALIDADES_ABIERTAS],
+  ...cambios,
+});
+
+const borrador = (correos: string[]): BorradorValido =>
+  esquemaBorrador.parse({ ...filtros(), frecuencia: "diaria", correos });
+
+describe("palabrasDeTexto", () => {
+  it("corta por comas, «y» y saltos de línea, sin repetir", () => {
+    expect(
+      palabrasDeTexto(
+        "Vendo productos de limpieza: detergente, Cloro y bolsas para basura\ncloro",
+      ),
+    ).toEqual([
+      "productos de limpieza",
+      "detergente",
+      "Cloro",
+      "bolsas para basura",
+    ]);
+  });
+});
+
+describe.skipIf(databaseUrl === undefined)("alertas", () => {
+  let db: Pool;
+  let correos = "";
+
+  beforeAll(async () => {
+    const url = await crearBaseConFixture(databaseUrl!, "radar_alertas_test");
+    db = new Pool({ connectionString: url });
+    correos = await mkdtemp(join(tmpdir(), "radar-correos-"));
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+  }, 120_000);
+
+  afterAll(async () => {
+    await db?.end();
+    await rm(correos, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  const contexto = (
+    cambios: Partial<ContextoDeEnvio> = {},
+  ): ContextoDeEnvio => ({
+    enviar: envioArchivo(correos),
+    enlace: (id) => `https://radar.example/alertas/confirmar?t=${id}`,
+    topeDiario: 1000,
+    ahora: AHORA,
+    ...cambios,
+  });
+
+  const nogs = async (opciones: Partial<OpcionesAbiertas>) =>
+    (
+      await buscarAbiertas(db, {
+        ahora: AHORA,
+        pagina: 1,
+        limit: 100,
+        ...opciones,
+      })
+    ).compras
+      .map((c) => c.nog)
+      .sort();
+
+  it("la bandeja filtra por rubro y por unidad; vacío no cambia nada", async () => {
+    expect(
+      await nogs({ rubros: ["Limpieza, fumigación y artículos afines"] }),
+    ).toEqual(["25454005", "30640318"]);
+    expect(await nogs({ unidades: ["212-4"] })).toEqual([
+      "29948258",
+      "29956382",
+    ]);
+    expect(await nogs({ rubros: [], unidades: [] })).toEqual(await nogs({}));
+  });
+
+  const vista = (cambios: Partial<Filtros>) =>
+    vistaPrevia(db, filtros(cambios), AHORA);
+  const ejemplos = async (cambios: Partial<Filtros>) =>
+    (await vista(cambios)).ejemplos.map((e) => e.nog).sort();
+
+  it("la vista previa usa los filtros de la alerta sobre 30 días", async () => {
+    // El fixture no trae ninguna compra de «cloro».
+    expect((await vista({ palabras: ["cloro"] })).total).toBe(0);
+    expect((await vista({})).total).toBe(3);
+    expect(await ejemplos({})).toEqual(["31835724", "31932517", "31932584"]);
+    expect(await ejemplos({ palabras: ["limpieza"] })).toEqual(["30640318"]);
+
+    const mantenimiento = { palabras: ["mantenimiento"] };
+    expect((await vista(mantenimiento)).total).toBe(23);
+    // 25454005 es «mantenimiento correctivo de techos».
+    expect((await vista({ ...mantenimiento, excluir: ["techos"] })).total).toBe(
+      22,
+    );
+    expect(
+      await ejemplos({
+        ...mantenimiento,
+        rubros: ["Limpieza, fumigación y artículos afines"],
+      }),
+    ).toEqual(["25454005"]);
+    const porUnidad = await vista({ ...mantenimiento, unidades: ["13-2"] });
+    expect(porUnidad.total).toBe(20);
+    expect(porUnidad.rubro).toBe("Otros tipos de bienes o servicios");
+  });
+
+  it("todo el país con palabras amplias pasa de 60", async () => {
+    const amplia = await vista({
+      palabras: [
+        "compra",
+        "adquisicion",
+        "contratacion",
+        "servicio",
+        "mantenimiento",
+        "construccion",
+        "mejoramiento",
+        "equipo",
+        "material",
+        "medicamento",
+      ],
+      todoElPais: true,
+      departamentos: [],
+    });
+    expect(amplia.total).toBeGreaterThan(60);
+  });
+
+  it("crear con 2 correos, confirmar uno y activar", async () => {
+    const creada = await crearAlerta(
+      db,
+      borrador([" Uno@Example.com ", "dos@example.com"]),
+      AHORA,
+    );
+    const alerta = await leerAlerta(db, creada.id);
+    expect(alerta?.estado).toBe("pendiente");
+    expect(alerta?.departamentos).toEqual(["Guatemala"]);
+    expect(alerta?.modalidades).toEqual([]);
+    expect(alerta?.destinatarios.map((d) => [d.email, d.estado])).toEqual([
+      ["dos@example.com", "pendiente"],
+      ["uno@example.com", "pendiente"],
+    ]);
+
+    const envios = await enviarConfirmaciones(
+      db,
+      alerta!,
+      creada.destinatarios,
+      contexto(),
+    );
+    expect(envios.map((e) => e.resultado)).toEqual(["enviado", "enviado"]);
+    const archivos = await readdir(correos);
+    for (const { id } of creada.destinatarios) {
+      const archivo = archivos.find((a) => a.includes(id))!;
+      expect(await readFile(join(correos, archivo), "utf8")).toContain(
+        `href="https://radar.example/alertas/confirmar?t=${id}"`,
+      );
+    }
+
+    const [primero, segundo] = creada.destinatarios;
+    expect(await confirmarDestinatario(db, primero!.id, AHORA)).toBe(creada.id);
+    const activa = (await leerAlerta(db, creada.id))!;
+    expect(activa.estado).toBe("activa");
+    expect(activa.pruebaHasta?.getTime()).toBe(AHORA.getTime() + 14 * DIA);
+    expect(activa.destinatarios.find((d) => d.id === segundo!.id)?.estado).toBe(
+      "pendiente",
+    );
+    expect(enPrueba(activa, AHORA)).toBe(true);
+    expect(enPrueba(activa, new Date(AHORA.getTime() + 14 * DIA))).toBe(false);
+    expect(enPrueba({ ...activa, plan: "pago" }, AHORA)).toBe(false);
+
+    // Confirmar otro después no corre la prueba.
+    await confirmarDestinatario(
+      db,
+      segundo!.id,
+      new Date(AHORA.getTime() + DIA),
+    );
+    expect((await leerAlerta(db, creada.id))?.pruebaHasta).toEqual(
+      activa.pruebaHasta,
+    );
+
+    // Quitar es dar de baja, y quien está de baja no se reactiva solo.
+    const nuevos = await editarAlerta(
+      db,
+      creada.id,
+      esquemaCambios.parse({
+        ...filtros({ palabras: ["sillas"] }),
+        frecuencia: "semanal",
+        correos: ["tres@example.com"],
+        quitar: [primero!.id],
+      }),
+      AHORA,
+    );
+    expect(nuevos.map((d) => d.email)).toEqual(["tres@example.com"]);
+    const editada = (await leerAlerta(db, creada.id))!;
+    expect(editada.palabras).toEqual(["sillas"]);
+    expect(editada.destinatarios).toHaveLength(2);
+    expect(await confirmarDestinatario(db, primero!.id, AHORA)).toBeNull();
+
+    await registrarRespuesta(db, creada.id, "31835724", "si");
+    await registrarRespuesta(db, creada.id, "31835724", "no");
+    expect(await leerRespuestas(db, creada.id, ["31835724"])).toEqual({
+      "31835724": "no",
+    });
+  });
+
+  it("limita las alertas pendientes y las creaciones por hora", async () => {
+    const crear = (correo: string, ahora = AHORA) =>
+      crearAlerta(db, borrador([correo]), ahora);
+    for (let i = 0; i < 3; i += 1) {
+      await crear("pendientes@example.com");
+    }
+    await expect(crear("pendientes@example.com")).rejects.toThrow(
+      LimiteDeAbuso,
+    );
+
+    for (let i = 0; i < 5; i += 1) {
+      const { destinatarios } = await crear("horas@example.com");
+      await confirmarDestinatario(db, destinatarios[0]!.id, AHORA);
+    }
+    await expect(crear("horas@example.com")).rejects.toThrow(LimiteDeAbuso);
+    await expect(
+      crear(
+        "horas@example.com",
+        new Date(AHORA.getTime() + 2 * 60 * 60 * 1000),
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it("dos creaciones a la vez no se saltan el límite", async () => {
+    const intentos = await Promise.allSettled(
+      Array.from({ length: 6 }, () =>
+        crearAlerta(db, borrador(["carrera@example.com"]), AHORA),
+      ),
+    );
+    expect(intentos.filter((i) => i.status === "fulfilled")).toHaveLength(3);
+  });
+
+  it("reenviar espera 60 s y hay máximo 5 confirmaciones al día", async () => {
+    const creada = await crearAlerta(
+      db,
+      borrador(["reenvio@example.com"]),
+      AHORA,
+    );
+    const alerta = (await leerAlerta(db, creada.id))!;
+    const enviar = (segundos: number) =>
+      enviarConfirmacion(
+        db,
+        alerta,
+        creada.destinatarios[0]!,
+        contexto({ ahora: new Date(AHORA.getTime() + segundos * 1000) }),
+      );
+    expect(await enviar(0)).toBe("enviado");
+    expect(await enviar(59)).toBe("espera");
+    for (const segundos of [61, 122, 183, 244]) {
+      expect(await enviar(segundos)).toBe("enviado");
+    }
+    expect(await enviar(305)).toBe("tope");
+  });
+
+  const otraPendiente = async (correo: string) => {
+    const creada = await crearAlerta(db, borrador([correo]), AHORA);
+    return {
+      alerta: (await leerAlerta(db, creada.id))!,
+      destinatario: creada.destinatarios[0]!,
+    };
+  };
+  const registro = async (id: string) =>
+    (
+      await db.query(
+        "SELECT estado, proveedor_id, detalle FROM correo_registro WHERE destinatario_id = $1 ORDER BY en",
+        [id],
+      )
+    ).rows;
+  // Lejos de los envíos de las pruebas anteriores.
+  const OTRO_DIA = new Date(AHORA.getTime() + 10 * DIA);
+
+  it("con Resend: request correcto y reintento tras un 429", async () => {
+    const pedir = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response("", { status: 429, headers: { "retry-after": "2" } }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: "re_123" }));
+    const esperar = vi.fn(async () => undefined);
+    const { alerta, destinatario } = await otraPendiente("resend@example.com");
+    const enviar = envioResend({
+      llave: "re_llave",
+      remitente: "Radar <alertas@radar.example>",
+      pedir,
+      esperar,
+    });
+    expect(
+      await enviarConfirmacion(
+        db,
+        alerta,
+        destinatario,
+        contexto({ enviar, ahora: OTRO_DIA }),
+      ),
+    ).toBe("enviado");
+
+    expect(pedir).toHaveBeenCalledTimes(2);
+    expect(esperar).toHaveBeenCalledWith(2000);
+    const [url, init] = pedir.mock.calls[1]!;
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({
+      Authorization: "Bearer re_llave",
+      "Content-Type": "application/json",
+      "Idempotency-Key": `confirmar-${destinatario.id}-1`,
+    });
+    const cuerpo = JSON.parse(String(init?.body));
+    expect(cuerpo).toMatchObject({
+      from: "Radar <alertas@radar.example>",
+      to: ["resend@example.com"],
+      subject: "Confirma tu alerta de Radar Guatecompras",
+    });
+    expect(cuerpo.text).toContain(
+      `https://radar.example/alertas/confirmar?t=${destinatario.id}`,
+    );
+    expect(cuerpo.html).not.toContain("<img");
+    expect(await registro(destinatario.id)).toEqual([
+      { estado: "enviado", proveedor_id: "re_123", detalle: null },
+    ]);
+  });
+
+  it("si Resend no responde queda fallido y la alerta sigue", async () => {
+    const pedir = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response("", { status: 500 }));
+    const enviar = envioResend({
+      llave: "k",
+      remitente: "r",
+      pedir,
+      esperar: async () => undefined,
+    });
+    const { alerta, destinatario } = await otraPendiente("falla@example.com");
+    expect(
+      await enviarConfirmacion(
+        db,
+        alerta,
+        destinatario,
+        contexto({ enviar, ahora: OTRO_DIA }),
+      ),
+    ).toBe("fallido");
+    expect(pedir).toHaveBeenCalledTimes(3);
+    expect(await registro(destinatario.id)).toEqual([
+      {
+        estado: "fallido",
+        proveedor_id: null,
+        detalle: "Resend respondió 500",
+      },
+    ]);
+    expect(await leerAlerta(db, alerta.id)).not.toBeNull();
+  });
+
+  it("con el tope diario alcanzado no llama a fetch", async () => {
+    const pedir = vi.fn<typeof fetch>();
+    const enviar = envioResend({ llave: "k", remitente: "r", pedir });
+    const { alerta, destinatario } = await otraPendiente("tope@example.com");
+    expect(
+      await enviarConfirmacion(
+        db,
+        alerta,
+        destinatario,
+        contexto({ enviar, topeDiario: 0 }),
+      ),
+    ).toBe("tope");
+    expect(pedir).not.toHaveBeenCalled();
+    expect(await registro(destinatario.id)).toMatchObject([{ estado: "tope" }]);
+  });
+});
