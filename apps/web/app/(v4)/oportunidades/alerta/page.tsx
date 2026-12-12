@@ -1,0 +1,56 @@
+import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import { leerBandeja } from "@radar-guatecompras/core/parametros";
+import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
+import type { Metadata } from "next";
+import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
+import { configDeCorreo } from "@/lib/alertas";
+import { opcionesDeAlerta } from "@/lib/formulario-alerta";
+import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
+import "./alerta.css";
+
+export const metadata: Metadata = {
+  title: "Crea tu alerta",
+  robots: { index: false },
+};
+
+/** Crear alerta (O3). Se precarga con la búsqueda de la bandeja. */
+export default async function PaginaCrearAlerta({
+  searchParams,
+}: {
+  searchParams: ParametrosPagina;
+}) {
+  const search = await aSearchParams(searchParams);
+  search.delete("vista");
+  search.delete("pagina");
+  // Una búsqueda que no vale deja el formulario vacío.
+  const leido = leerBandeja(search);
+  const b = leido.ok ? leido.busqueda : null;
+  const correo = configDeCorreo();
+  const opciones = await opcionesDeAlerta();
+  return (
+    <>
+      <div className="ph">
+        <h1 className="t-page">Crea tu alerta</h1>
+        <p className="t-sm mut">Tres preguntas. Puedes cambiar todo después.</p>
+      </div>
+      {correo.ok ? (
+        <FormularioAlerta
+          rubros={opciones.rubros}
+          inicial={{
+            palabras: separarPalabras(b?.q),
+            excluir: separarPalabras(b?.excluir),
+            todoElPais:
+              b !== null && search.size > 0 && b.departamentos.length === 0,
+            departamentos: b?.departamentos ?? [],
+            rubros: b?.rubros ?? [],
+            unidades: opciones.unidades(b?.unidades ?? []),
+            modalidades: [...MODALIDADES_ABIERTAS],
+            frecuencia: "diaria",
+          }}
+        />
+      ) : (
+        <p className="empty strong">{correo.mensaje}</p>
+      )}
+    </>
+  );
+}

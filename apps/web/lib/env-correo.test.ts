@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { leerCorreo } from "./env";
+
+const SECRETO = "x".repeat(40);
+
+describe("leerCorreo", () => {
+  it("en local sin llave usa archivo", () => {
+    expect(leerCorreo({})).toMatchObject({
+      ok: true,
+      config: { proveedor: "archivo", topeDiario: 90 },
+    });
+  });
+
+  it("en una vista previa sin llave lo dice con amabilidad", () => {
+    expect(leerCorreo({ VERCEL_ENV: "preview" })).toMatchObject({
+      ok: false,
+      mensaje: "Las alertas se crean en el sitio publicado.",
+    });
+  });
+
+  it("en producción pide llave y secreto", () => {
+    const base = { VERCEL_ENV: "production", RESEND_API_KEY: "re_x" };
+    expect(leerCorreo(base)).toMatchObject({
+      ok: false,
+      detalle: "Falta ALERTAS_SECRETO",
+    });
+    expect(leerCorreo({ ...base, ALERTAS_SECRETO: "corto" })).toMatchObject({
+      ok: false,
+    });
+    expect(leerCorreo({ ...base, ALERTAS_SECRETO: SECRETO })).toMatchObject({
+      ok: true,
+      config: { proveedor: "resend" },
+    });
+    expect(
+      leerCorreo({
+        ...base,
+        ALERTAS_SECRETO: SECRETO,
+        CORREO_PROVEEDOR: "archivo",
+      }),
+    ).toMatchObject({ ok: false });
+  });
+});

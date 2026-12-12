@@ -1,0 +1,56 @@
+"use server";
+
+import {
+  confirmarDestinatario,
+  leerAlerta,
+} from "@radar-guatecompras/core/alertas";
+import { firmar, verificar } from "@radar-guatecompras/core/tokens";
+import { configDeCorreo } from "@/lib/alertas";
+import { obtenerPool } from "@/lib/db";
+import { registrarFallo } from "@/lib/http";
+import { ENLACE_VENCIDO } from "./mensajes";
+
+export type Confirmado =
+  | {
+      ok: true;
+      ver: string;
+      editar: string;
+      nombre: string;
+      departamentos: string[];
+    }
+  | { ok: false; mensaje: string };
+
+/** Se confirma con este POST, no al abrir el enlace. */
+export async function confirmar(
+  _antes: Confirmado | null,
+  datos: FormData,
+): Promise<Confirmado> {
+  const correo = configDeCorreo();
+  if (!correo.ok) {
+    return { ok: false, mensaje: correo.mensaje };
+  }
+  const { secreto } = correo.config;
+  const ahora = new Date();
+  const id = verificar(secreto, String(datos.get("t")), "confirmar", ahora);
+  if (id === null) {
+    return { ok: false, mensaje: ENLACE_VENCIDO };
+  }
+  try {
+    const db = obtenerPool();
+    const alertaId = await confirmarDestinatario(db, id, ahora);
+    const alerta = alertaId === null ? null : await leerAlerta(db, alertaId);
+    if (alerta === null) {
+      return { ok: false, mensaje: ENLACE_VENCIDO };
+    }
+    return {
+      ok: true,
+      ver: firmar(secreto, "ver", alerta.id),
+      editar: firmar(secreto, "editar", alerta.id),
+      nombre: alerta.nombre,
+      departamentos: alerta.departamentos,
+    };
+  } catch (error) {
+    registrarFallo("confirmar alerta", error);
+    return { ok: false, mensaje: "No pudimos confirmar. Inténtalo de nuevo." };
+  }
+}

@@ -4,8 +4,7 @@ import { z } from "zod";
 /**
  * Variables de entorno del servidor, validadas en un solo lugar.
  * Se leen al primer uso (no al importar) porque `next build` corre sin
- * secretos. Las de la Fase 4 (Resend, remitente, secreto de baja) se
- * agregan aquí.
+ * secretos. Las del correo, en leerCorreo.
  */
 const esquema = z.object({
   DATABASE_URL: z
@@ -38,6 +37,92 @@ export function leerEntorno(
 }
 
 type Fuente = Record<string, string | undefined>;
+
+const REMITENTE = "Radar Guatecompras <alertas@radarguatecompras.com>";
+/** Solo fuera de Vercel: firma los enlaces en desarrollo y e2e. */
+const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
+
+const texto = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined);
+
+const esquemaCorreo = z.object({
+  CORREO_PROVEEDOR: texto.pipe(
+    z
+      .enum(["resend", "archivo"], "CORREO_PROVEEDOR es resend o archivo")
+      .default("resend"),
+  ),
+  RESEND_API_KEY: texto,
+  ALERTAS_REMITENTE: texto,
+  ALERTAS_SECRETO: texto.pipe(
+    z
+      .string()
+      .min(32, "ALERTAS_SECRETO necesita al menos 32 caracteres")
+      .optional(),
+  ),
+  CORREO_TOPE_DIARIO: texto.pipe(
+    z
+      .string()
+      .regex(/^\d+$/, "CORREO_TOPE_DIARIO debe ser un entero, 0 o más")
+      .default("90")
+      .transform(Number),
+  ),
+});
+
+export interface ConfigCorreo {
+  proveedor: "resend" | "archivo";
+  llave: string;
+  remitente: string;
+  secreto: string;
+  topeDiario: number;
+}
+
+export type LecturaCorreo =
+  | { ok: true; config: ConfigCorreo }
+  /** `mensaje` es para la persona; `detalle`, para el registro. */
+  | { ok: false; mensaje: string; detalle: string };
+
+/**
+ * Correo y firma de enlaces. En local, sin llave se escribe a archivo. En
+ * Vercel (Preview o Production) no hay sustituto: no se crean alertas.
+ */
+export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
+  const vercel = fuente.VERCEL_ENV;
+  const publicado = vercel === "production" || vercel === "preview";
+  const sin = (detalle: string): LecturaCorreo => ({
+    ok: false,
+    mensaje:
+      vercel === "preview"
+        ? "Las alertas se crean en el sitio publicado."
+        : "Ahora mismo no podemos crear alertas. Inténtalo más tarde.",
+    detalle,
+  });
+  const parsed = esquemaCorreo.safeParse(fuente);
+  if (!parsed.success) {
+    return sin(parsed.error.issues.map((i) => i.message).join(". "));
+  }
+  const datos = parsed.data;
+  const archivo =
+    datos.CORREO_PROVEEDOR === "archivo" || datos.RESEND_API_KEY === undefined;
+  if (publicado && archivo) {
+    return sin("En Vercel hace falta CORREO_PROVEEDOR=resend y RESEND_API_KEY");
+  }
+  if (publicado && datos.ALERTAS_SECRETO === undefined) {
+    return sin("Falta ALERTAS_SECRETO");
+  }
+  return {
+    ok: true,
+    config: {
+      proveedor: archivo ? "archivo" : "resend",
+      llave: datos.RESEND_API_KEY ?? "",
+      remitente: datos.ALERTAS_REMITENTE ?? REMITENTE,
+      secreto: datos.ALERTAS_SECRETO ?? SECRETO_LOCAL,
+      topeDiario: datos.CORREO_TOPE_DIARIO,
+    },
+  };
+}
 
 const SITIO_INVALIDO =
   "SITIO_URL debe ser el origen del sitio, sin ruta: https://… en producción (http://localhost:3000 en local)";
