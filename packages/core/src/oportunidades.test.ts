@@ -595,6 +595,97 @@ describe.skipIf(databaseUrl === undefined)(
       });
     });
 
+    describe("compras casi iguales (v4.2)", () => {
+      // Caso real del fixture: la Unidad Ejecutora de Conservación Vial
+      // publicó el 16 nov 20 cotizaciones «S-0NN-2026 SUPERVISIÓN DE
+      // PROYECTOS DE OBRA CIVIL» que solo cambian de número. En producción el
+      // caso de aceptación es hemodiálisis del IGSS (14 de 20 filas).
+      const DEL_GRUPO = (c: { titulo: string | null }) =>
+        /SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL$/u.test(c.titulo ?? "");
+
+      it("sin agrupar, cada una es su fila", async () => {
+        const todas = await buscar();
+        expect(todas.compras.filter(DEL_GRUPO)).toHaveLength(20);
+        expect(todas.compras.every((c) => c.casiIguales === 0)).toBe(true);
+        expect(todas.filas).toBe(todas.total);
+      });
+
+      it("agrupadas: una fila con las 20, la más reciente, y las filas bajan", async () => {
+        const todas = await buscar();
+        const agrupadas = await buscar({ agrupar: true });
+        const grupo = agrupadas.compras.filter(DEL_GRUPO);
+        expect(grupo).toHaveLength(1);
+        expect(grupo[0]?.casiIguales).toBe(20);
+        // La que representa al grupo es la publicada de última.
+        const ultima = todas.compras
+          .filter(DEL_GRUPO)
+          .reduce((a, b) =>
+            (a.fechaPublicacion ?? "") >= (b.fechaPublicacion ?? "") ? a : b,
+          );
+        expect(grupo[0]?.nog).toBe(ultima.nog);
+        // El total de compras no cambia; las filas a paginar sí.
+        expect(agrupadas.total).toBe(todas.total);
+        expect(agrupadas.filas).toBe(todas.total - 19);
+        expect(agrupadas.compras).toHaveLength(todas.total - 19);
+        // Las demás van solas.
+        expect(
+          agrupadas.compras
+            .filter((c) => !DEL_GRUPO(c))
+            .map((c) => c.casiIguales),
+        ).toEqual(Array(todas.total - 20).fill(0));
+      });
+
+      it("«Ver las 20»: grupo = un NOG del grupo trae las 20 y nada más", async () => {
+        const agrupadas = await buscar({ agrupar: true });
+        const nog = agrupadas.compras.find(DEL_GRUPO)?.nog ?? "";
+        const grupo = await buscar({ agrupar: true, grupo: nog });
+        expect(grupo.compras).toHaveLength(20);
+        expect(grupo.compras.every(DEL_GRUPO)).toBe(true);
+        expect(grupo.compras.every((c) => c.casiIguales === 0)).toBe(true);
+        expect(grupo.filas).toBe(20);
+      });
+
+      it("menos de 3 iguales no se juntan; otro día u otra unidad, tampoco", async () => {
+        await cambiando(
+          `UPDATE tenders SET date_published = date_published - interval '1 day'
+           WHERE title ~ 'SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL$'
+             AND title !~ '^S-00[789]-'`,
+          [],
+          async (db) => {
+            // Quedan 3 el 16 nov (S-007, S-008, S-009) y 17 el 15 nov.
+            const r = await buscar({ agrupar: true }, db);
+            expect(
+              r.compras
+                .filter(DEL_GRUPO)
+                .map((c) => c.casiIguales)
+                .sort(),
+            ).toEqual([17, 3]);
+          },
+        );
+        await cambiando(
+          `UPDATE tenders SET date_published = date_published - interval '1 day'
+           WHERE title ~ 'SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL$'
+             AND title !~ '^S-00[78]-'`,
+          [],
+          async (db) => {
+            const r = await buscar({ agrupar: true }, db);
+            const grupo = r.compras.filter(DEL_GRUPO);
+            // 2 el 16 nov van solas; 18 el 15 nov, juntas.
+            expect(grupo.map((c) => c.casiIguales).sort()).toEqual([0, 0, 18]);
+          },
+        );
+      });
+
+      it("pagina por filas: la segunda página sigue donde acaba la primera", async () => {
+        const agrupadas = await buscar({ agrupar: true });
+        const p1 = await buscar({ agrupar: true, limit: 10 });
+        const p2 = await buscar({ agrupar: true, limit: 10, pagina: 2 });
+        expect([...p1.compras, ...p2.compras].map((c) => c.nog)).toEqual(
+          agrupadas.compras.slice(0, 20).map((c) => c.nog),
+        );
+      });
+    });
+
     it("departamentos: uno o varios, sin importar tildes ni mayúsculas", async () => {
       const uno = await buscar({ departamentos: ["Suchitepéquez"] });
       expect(uno.total).toBe(1);

@@ -79,6 +79,47 @@ export function FilaCompra({
   );
 }
 
+/**
+ * v4.2: varias compras casi iguales (misma unidad, mismo día, mismo título
+ * salvo el número) en una fila; «Ver las N» muestra solo esas.
+ */
+export function FilaGrupo({
+  compra,
+  ahora,
+  href,
+}: {
+  compra: CompraAbierta;
+  ahora: Date;
+  href: string;
+}) {
+  const n = formatoEntero(compra.casiIguales);
+  const titulo = aTitulo(compra.titulo) || "Título no publicado";
+  // «Publicada hoy, 8:12 a. m.» → «publicadas hoy»: la hora es de una sola.
+  const cuando = textoPublicada(compra.fechaPublicacion, ahora)
+    .replace(/,.*$/u, "")
+    .replace(/^Publicada/u, "publicadas");
+  return (
+    <li className="grp" id={`compra-${compra.nog}`}>
+      <div className="grp-h">
+        <span className="grp-n num" aria-hidden="true">
+          +{n}
+        </span>
+        <div>
+          <h3 className="t-row strong">
+            {n} compras casi iguales · {quien(compra)}
+          </h3>
+          <p className="t-sm mut">
+            {titulo}, {cuando}. Mismo título salvo el número.
+          </p>
+        </div>
+      </div>
+      <Link className="btn btn-sec" href={href} prefetch={false}>
+        Ver las {n}
+      </Link>
+    </li>
+  );
+}
+
 export function Datos({
   compra,
   meses,

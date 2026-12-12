@@ -8,7 +8,7 @@ import {
 } from "@radar-guatecompras/core/parametros";
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
-import { FilaCompra } from "./FilaCompra";
+import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
 
@@ -41,6 +41,9 @@ export function Bandeja({
         : pagina.total;
   const cerradas =
     guardadas === null ? 0 : busqueda.nogs.length - guardadas.total;
+  // Filas a paginar: un grupo de casi iguales cuenta una.
+  const filas = guardadas === null ? (pagina.filas ?? total) : total;
+  const enGrupo = guardadas === null && busqueda.grupo !== null;
   return (
     <>
       <Titulo actualizacion={actualizacion} ahora={ahora} />
@@ -68,7 +71,7 @@ export function Bandeja({
               nogs={busqueda.nogs}
               pestanas={VISTAS_BANDEJA.map((otra) => ({
                 vista: otra,
-                href: enlace(busqueda, otra),
+                href: enlace({ ...busqueda, grupo: null }, otra),
                 n:
                   otra === "nuevas"
                     ? pagina.nuevas
@@ -85,17 +88,39 @@ export function Bandeja({
                 Se guardan solo en este navegador.
               </p>
             )}
+            {enGrupo && compras.length > 0 && (
+              <p className="t-sm grp-nota">
+                {numero(filas)} compras casi iguales: misma unidad, mismo día y
+                mismo título salvo el número.{" "}
+                <Link
+                  className="lnk"
+                  href={enlace({ ...busqueda, grupo: null }, vista)}
+                  prefetch={false}
+                >
+                  Ver todas las compras
+                </Link>
+              </p>
+            )}
             {compras.length > 0 ? (
               <ol className="rows items">
-                {compras.map((compra) => (
-                  <FilaCompra
-                    key={compra.nog}
-                    compra={compra}
-                    meses={pagina.meses}
-                    ahora={ahora}
-                    volver={consulta(busqueda)}
-                  />
-                ))}
+                {compras.map((compra) =>
+                  compra.casiIguales > 0 ? (
+                    <FilaGrupo
+                      key={compra.nog}
+                      compra={compra}
+                      ahora={ahora}
+                      href={enlace({ ...busqueda, grupo: compra.nog }, vista)}
+                    />
+                  ) : (
+                    <FilaCompra
+                      key={compra.nog}
+                      compra={compra}
+                      meses={pagina.meses}
+                      ahora={ahora}
+                      volver={consulta(busqueda)}
+                    />
+                  ),
+                )}
               </ol>
             ) : total > 0 ? (
               <div className="empty">
@@ -117,7 +142,7 @@ export function Bandeja({
               </p>
             )}
             {guardadas === null && compras.length > 0 && (
-              <Paginas busqueda={busqueda} total={total} tamano={tamano} />
+              <Paginas busqueda={busqueda} total={filas} tamano={tamano} />
             )}
           </div>
           <details className="how">
@@ -365,7 +390,7 @@ function Vacio({
         <p>
           <Link
             className="lnk"
-            href={enlace(busqueda, "todas")}
+            href={enlace({ ...busqueda, grupo: null }, "todas")}
             scroll={false}
             prefetch={false}
           >
@@ -451,6 +476,9 @@ function enlace(
     search.set("excluir", busqueda.excluir);
   }
   search.set("vista", vista);
+  if (busqueda.grupo !== null) {
+    search.set("grupo", busqueda.grupo);
+  }
   if (pagina > 1) {
     search.set("pagina", String(pagina));
   }

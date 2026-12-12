@@ -38,6 +38,7 @@ const COMPRA: CompraAbierta = {
   coincide: ["cloro"],
   plazo: PLAZO,
   parecidas: null,
+  casiIguales: 0,
 };
 
 function parecidas(n: number): Parecidas {
@@ -151,6 +152,7 @@ describe("bandeja", () => {
     nuevasDiaAnterior: 4,
     consultaVacia: false,
     meses: 5,
+    filas: null,
     compras: [],
   };
 
@@ -174,6 +176,48 @@ describe("bandeja", () => {
       />,
     );
   }
+
+  it("v4.2: casi iguales en una fila con «Ver las N» que filtra", () => {
+    const html = pintar("q=supervision&vista=todas", {
+      total: 41,
+      filas: 22,
+      compras: [
+        {
+          ...COMPRA,
+          nog: "30576954",
+          titulo: "S-027-2026 SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL",
+          casiIguales: 20,
+        },
+        COMPRA,
+      ],
+    });
+    expect(html).toContain('<li class="grp" id="compra-30576954">');
+    expect(html).toContain("20 compras casi iguales · ");
+    expect(html).toContain(
+      "S-027-2026 Supervisión de proyectos de obra civil, publicadas ayer. Mismo título salvo el número.",
+    );
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954">Ver las 20</a>',
+    );
+    // La otra compra va como siempre; se pagina por filas, no por compras.
+    expect(html).toContain('id="compra-32146396"');
+    expect(html).toContain("De la 1 a la 20 de 22.");
+  });
+
+  it("v4.2: con grupo, la nota y la salida a todas; las pestañas lo quitan", () => {
+    const html = pintar("q=supervision&vista=todas&grupo=30576954", {
+      filas: 20,
+      compras: [COMPRA],
+    });
+    expect(html).toContain("20 compras casi iguales: misma unidad");
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=todas">Ver todas las compras</a>',
+    );
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=nuevas"',
+    );
+    expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
+  });
 
   it("sin búsqueda invita, sin botón ni enlace a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });
