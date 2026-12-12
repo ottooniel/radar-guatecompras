@@ -9,6 +9,7 @@ import {
   esquemaBorrador,
   esquemaCambios,
   MAX_DESTINATARIOS,
+  MAX_LARGO_PALABRA,
   NOMBRES_MODALIDADES,
   palabrasDeTexto,
   PROMESAS,
@@ -729,7 +730,7 @@ function Fichas({
           <input
             className="in"
             autoFocus
-            maxLength={60}
+            maxLength={MAX_LARGO_PALABRA}
             aria-label={etiqueta}
             placeholder={ejemplo}
             value={borrador}

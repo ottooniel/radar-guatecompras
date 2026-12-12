@@ -16,7 +16,8 @@ export const PROMESAS: Record<Frecuencia, string> = {
     "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
   semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
 };
-export const MAX_PALABRAS = 30;
+export const MAX_PALABRAS = 20;
+export const MAX_LARGO_PALABRA = 40;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
@@ -42,7 +43,7 @@ export function palabrasDeTexto(texto: string): string[] {
           .trim()
           .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
           .trim()
-          .slice(0, 60),
+          .slice(0, MAX_LARGO_PALABRA),
       )
       .filter((parte) => parte !== ""),
   );
@@ -65,15 +66,30 @@ export function enmascarar(email: string): string {
   return `${email.slice(0, 1)}•••${email.slice(arroba)}`;
 }
 
-const frases = z
-  .array(
+/**
+ * Las palabras van en un correo a terceros: sin «:», «/», «.» ni «@», nada de
+ * lo que se escriba puede formar un enlace.
+ */
+const frase = z
+  .string()
+  .trim()
+  .transform((v) => v.normalize("NFC"))
+  .pipe(
     z
       .string()
-      .trim()
       .min(1)
-      .max(60, "Cada palabra admite hasta 60 caracteres")
-      .refine((v) => !v.includes("\0"), "Revisa las palabras"),
-  )
+      .max(
+        MAX_LARGO_PALABRA,
+        `Cada palabra admite hasta ${MAX_LARGO_PALABRA} caracteres`,
+      )
+      .regex(
+        /^[\p{L}\p{N} ,'-]+$/u,
+        "Usa solo letras, números, espacios, comas, apóstrofos y guiones",
+      ),
+  );
+
+const frases = z
+  .array(frase)
   .max(MAX_PALABRAS, `Se admiten hasta ${MAX_PALABRAS} palabras`)
   .transform(sinRepetidas);
 

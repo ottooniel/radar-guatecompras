@@ -509,6 +509,30 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(envios).toEqual(["enviado", "tope"]);
   });
 
+  it("el correo lleva las 3 primeras palabras y el lugar, en 120 como máximo", async () => {
+    const { alerta, destinatario } = await otraPendiente("corto@example.com");
+    const enviados: string[] = [];
+    await enviarConfirmacion(
+      db,
+      {
+        ...alerta,
+        palabras: ["uno", "dos", "tres", "cuatro"],
+        departamentos: Array.from({ length: 12 }, () => "Huehuetenango"),
+      },
+      destinatario,
+      contexto({
+        ahora: new Date(AHORA.getTime() + 30 * DIA),
+        enviar: async ({ texto }) => {
+          enviados.push(/Alerta: (.*)/.exec(texto)![1]!);
+          return { estado: "archivo", id: null };
+        },
+      }),
+    );
+    expect(enviados[0]).toMatch(/^uno, dos, tres · Huehuetenango/);
+    expect(enviados[0]).not.toContain("cuatro");
+    expect(enviados[0]!.length).toBeLessThanOrEqual(120);
+  });
+
   it("con el tope diario alcanzado no llama a fetch", async () => {
     const pedir = vi.fn<typeof fetch>();
     const enviar = envioResend({ llave: "k", remitente: "r", pedir });

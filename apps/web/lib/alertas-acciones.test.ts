@@ -4,6 +4,7 @@ import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { firmar } from "@radar-guatecompras/core/tokens";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
+import { crear } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
 
@@ -38,6 +39,31 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
   afterAll(async () => {
     await cerrarPool();
     vi.unstubAllEnvs();
+  });
+
+  it("llamar a la acción con un enlace en las palabras da error", async () => {
+    for (const malo of ["https://x.co", "Ingresa: banco.com", "a@b.gt"]) {
+      for (const campo of ["palabras", "excluir"] as const) {
+        const r = await crear({ ...formulario, [campo]: [malo] }, "");
+        expect(r).toMatchObject({
+          estado: "errores",
+          errores: { [campo]: expect.stringContaining("Usa solo letras") },
+        });
+      }
+    }
+    const largas = await crear(
+      { ...formulario, palabras: ["x".repeat(41)] },
+      "",
+    );
+    expect(largas.estado).toBe("errores");
+    const muchas = await crear(
+      {
+        ...formulario,
+        palabras: Array.from({ length: 21 }, (_, i) => `p${i}`),
+      },
+      "",
+    );
+    expect(muchas.estado).toBe("errores");
   });
 
   it("solo el creador recibe el enlace de editar, y solo una vez", async () => {

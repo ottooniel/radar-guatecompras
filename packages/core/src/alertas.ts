@@ -451,6 +451,11 @@ type AlertaPorCorreo = Pick<
   "palabras" | "departamentos" | "frecuencia"
 >;
 
+/** Lo que va en el correo de lo que escribió otra persona: poco. */
+function recortar(resumen: string): string {
+  return resumen.length > 120 ? `${resumen.slice(0, 119)}…` : resumen;
+}
+
 /** Cuenta los que salieron o van saliendo; los fallidos no gastan cupo. */
 const CUENTA = `(r.estado IN ('enviado', 'archivo') OR r.detalle = 'enviando')`;
 
@@ -516,7 +521,7 @@ export async function enviarConfirmacion(
   const enviado = await enviar({
     ...correoDeConfirmacion({
       enlace: enlace(destinatario.id),
-      resumen: `${alerta.palabras.join(", ")} · ${lugar}`,
+      resumen: recortar(`${alerta.palabras.slice(0, 3).join(", ")} · ${lugar}`),
       frecuencia: alerta.frecuencia,
     }),
     para: destinatario.email,
