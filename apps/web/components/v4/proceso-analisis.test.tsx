@@ -136,6 +136,18 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("datos de ejemplo");
   });
 
+  it("v4.2: 0 días es «mismo día» y el aviso enlaza a /analisis#calc", () => {
+    const html = pintar({
+      ficha: { ...FICHA, diasAbierta: 0, diasEvaluacion: 0 },
+    });
+    expect(html).toContain("Abierta a ofertas: <b>mismo día</b>");
+    expect(html).toContain('<span class="t-fig c-dias">Mismo día</span>');
+    expect(html).toContain('href="/analisis#calc"');
+    expect(html).toContain(
+      "Una oferta más baja puede quedar fuera por requisitos. El criterio está en el acta de Guatecompras.",
+    );
+  });
+
   it("con lotes no da posición ni marca una sola adjudicada", () => {
     const html = pintar({
       lotes: true,
