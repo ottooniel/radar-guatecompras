@@ -608,9 +608,11 @@
   .exp .circ {
     display: block;
   }
-  /* Solo con ancho de sobra: una unidad larga no fuerza scroll a 768. */
-  .exp .recs td.u .u1 {
-    white-space: nowrap;
+  /* Las unidades reales son largas: en una línea empujan la tabla fuera del
+     panel y dejan el título angosto. Se parten a 30ch. */
+  .exp .recs td.u .u1,
+  .exp .recs td.u .ent {
+    max-width: 30ch;
   }
   .exp .acts {
     flex-direction: row;

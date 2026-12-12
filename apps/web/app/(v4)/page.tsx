@@ -131,7 +131,7 @@ function CifraAbiertas({ abiertas }: { abiertas: number | undefined }) {
   }
   return (
     <p className="fig">
-      <span className="t-fig num">{abiertas.toLocaleString("en-US")}</span>
+      <span className="t-fig num">{abiertas.toLocaleString("en-US")}</span>{" "}
       <span>
         {abiertas === 1 ? "compra abierta" : "compras abiertas"} hoy en todo el
         país
@@ -148,7 +148,7 @@ function CifraMeses({ meses }: { meses: readonly string[] | undefined }) {
   }
   return (
     <p className="fig">
-      <span className="t-fig num">{texto.cifra}</span>
+      <span className="t-fig num">{texto.cifra}</span>{" "}
       <span>{texto.detalle}</span>
     </p>
   );
