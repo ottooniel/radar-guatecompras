@@ -158,10 +158,14 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
       "INSERT INTO alerta_destinatarios (alerta_id, email) VALUES ($1, 'a@example.com') RETURNING id",
       [id],
     );
-    await client.query(
-      "INSERT INTO alerta_envios (alerta_id, nog) VALUES ($1, 1)",
-      [id],
-    );
+    // alerta_envios es del envío programado: la web solo la lee.
+    await client.query("SELECT * FROM alerta_envios");
+    await expect(
+      client.query(
+        "INSERT INTO alerta_envios (alerta_id, nog) VALUES ($1, 1)",
+        [id],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
     await client.query(
       "INSERT INTO alerta_respuestas (alerta_id, nog, respuesta) VALUES ($1, 1, 'si')",
       [id],
@@ -173,7 +177,6 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     for (const [tabla, columna] of [
       ["alertas", "nombre"],
       ["alerta_destinatarios", "email"],
-      ["alerta_envios", "nog"],
       ["alerta_respuestas", "nog"],
       ["correo_registro", "estado"],
     ]) {

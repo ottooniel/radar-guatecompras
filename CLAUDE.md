@@ -17,7 +17,7 @@
 - Toda tabla nueva lleva `ENABLE ROW LEVEL SECURITY` (sin `FORCE`: el dueño, el ETL, sigue pasando).
 - Si la web la lee, en esa misma migración: `GRANT SELECT` y una política `FOR SELECT TO radar_web USING (true)`. No hay default privileges para `radar_web`.
 - `schema_migrations` no se concede a `radar_web`.
-- `radar_web` solo escribe en `alertas`, `alerta_destinatarios`, `alerta_envios`, `alerta_respuestas` y `correo_registro`: `SELECT, INSERT, UPDATE` con una política por comando. Nunca `DELETE` (una baja es un estado) ni escritura en otras tablas.
+- `radar_web` solo escribe en `alertas`, `alerta_destinatarios`, `alerta_respuestas` y `correo_registro` (`alerta_envios` solo la lee: la escribe el envío programado con el rol del ETL): `SELECT, INSERT, UPDATE` con una política por comando. Nunca `DELETE` (una baja es un estado) ni escritura en otras tablas.
 
 ## Diseño
 

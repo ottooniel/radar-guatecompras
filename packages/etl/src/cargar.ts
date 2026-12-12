@@ -8,7 +8,11 @@ import {
 import type { Client } from "pg";
 import { leerManifest, mesesPublicados } from "./manifest.js";
 import { esMesActualOPosterior, mesesDelRango, type Mes } from "./meses.js";
-import { MESES_CONSERVADOS, podarYActualizarBuyers } from "./poda.js";
+import {
+  MESES_CONSERVADOS,
+  podarCorreos,
+  podarYActualizarBuyers,
+} from "./poda.js";
 import {
   derivarProcesos,
   recalcularComprasCercanas,
@@ -121,6 +125,7 @@ export async function cargarOcds(
       recalcularComprasCercanas(client),
     );
     log(`Compras cercanas: ${comprasCercanas} filas`);
+    log(`Registro de correos: ${await podarCorreos(client)} filas borradas`);
     // La carga solo reescribe los procesos que cambiaron, pero esos y los
     // borrados dejan filas muertas. Sin vacuum, los conteos por índice (la
     // proporción del comprador en la ficha) vuelven a leer la tabla hasta que

@@ -22,6 +22,7 @@ import {
   enviarConfirmaciones,
   iniciarPrueba,
   leerAlerta,
+  leerDestinatario,
   leerRespuestas,
   LimiteDeAbuso,
   pendientesVigentes,
@@ -264,6 +265,34 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(await leerRespuestas(db, creada.id, ["31835724"])).toEqual({
       "31835724": "no",
     });
+    // La de un destinatario va aparte y no pisa la de la bandeja.
+    await registrarRespuesta(db, creada.id, "31835724", "si", segundo!.id);
+    expect(
+      await leerRespuestas(db, creada.id, ["31835724"], segundo!.id),
+    ).toEqual({ "31835724": "si" });
+    expect(await leerRespuestas(db, creada.id, ["31835724"])).toEqual({
+      "31835724": "no",
+    });
+
+    // Volver a agregar a quien está de baja no lo reactiva.
+    await expect(
+      editarAlerta(
+        db,
+        creada.id,
+        esquemaCambios.parse({
+          ...filtros(),
+          frecuencia: "diaria",
+          correos: ["uno@example.com"],
+          quitar: [],
+        }),
+        AHORA,
+      ),
+    ).rejects.toThrow("Uno de los correos no se puede agregar");
+    expect((await leerAlerta(db, creada.id))?.destinatarios).toHaveLength(2);
+
+    expect(await leerAlerta(db, "no-es-uuid")).toBeNull();
+    expect(await leerDestinatario(db, "1; DROP")).toBeNull();
+    expect(await confirmarDestinatario(db, "x", AHORA)).toBeNull();
   });
 
   it("los enlaces mueren al cambiar la versión o al vencer", async () => {

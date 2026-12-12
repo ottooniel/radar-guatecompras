@@ -1,6 +1,6 @@
 -- Alertas por correo. Reemplaza subscriptions y alerts_sent (0001), que nunca
--- se usaron. radar_web lee, inserta y actualiza solo estas cinco tablas; nunca
--- borra (una baja es un estado).
+-- se usaron. radar_web lee, inserta y actualiza solo estas tablas
+-- (alerta_envios solo la lee); nunca borra (una baja es un estado).
 
 DROP TABLE IF EXISTS alerts_sent;
 DROP TABLE IF EXISTS subscriptions;
@@ -62,7 +62,8 @@ CREATE TABLE alerta_respuestas (
   destinatario_id uuid REFERENCES alerta_destinatarios(id) ON DELETE SET NULL,
   respuesta text NOT NULL CHECK (respuesta IN ('si', 'no')),
   en timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (alerta_id, nog)
+  -- Sin destinatario (desde la bandeja) también hay una sola.
+  UNIQUE NULLS NOT DISTINCT (alerta_id, nog, destinatario_id)
 );
 
 CREATE TABLE correo_registro (
@@ -84,7 +85,6 @@ BEGIN
   FOREACH tabla IN ARRAY ARRAY[
     'alertas',
     'alerta_destinatarios',
-    'alerta_envios',
     'alerta_respuestas',
     'correo_registro'
   ]
@@ -105,3 +105,9 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+-- La escribe el envío programado, con el rol del ETL.
+ALTER TABLE public.alerta_envios ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.alerta_envios TO radar_web;
+CREATE POLICY radar_web_select ON public.alerta_envios
+  FOR SELECT TO radar_web USING (true);

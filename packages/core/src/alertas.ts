@@ -3,6 +3,7 @@
  * mismo motor que la bandeja (oportunidades.ts).
  */
 import type { Pool, PoolClient } from "pg";
+import { z } from "zod";
 import {
   enmascarar,
   MAX_DESTINATARIOS,
@@ -167,7 +168,13 @@ export function enPrueba(
   );
 }
 
+/** Un id que no es UUID no llega a la consulta. */
+const esUuid = (id: string) => z.uuid().safeParse(id).success;
+
 export async function leerAlerta(db: Pool, id: string): Promise<Alerta | null> {
+  if (!esUuid(id)) {
+    return null;
+  }
   const { rows } = await db.query<Alerta>(
     `SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
        a.unidades, a.modalidades, a.frecuencia, a.estado, a.plan,
@@ -181,7 +188,7 @@ export async function leerAlerta(db: Pool, id: string): Promise<Alerta | null> {
          WHERE d.alerta_id = a.id AND d.estado <> 'baja'
        ), '[]'::json) AS destinatarios
      FROM alertas a
-     WHERE a.id::text = $1 AND a.estado <> 'baja'`,
+     WHERE a.id = $1::uuid AND a.estado <> 'baja'`,
     [id],
   );
   return rows[0] ?? null;
@@ -397,6 +404,15 @@ export async function editarAlerta(
       );
     }
     await exigirCupo(client, nuevos, ahora);
+    // Quien se dio de baja (o fue quitado) no vuelve; no se dice por qué.
+    const vetados = await client.query(
+      `SELECT 1 FROM alerta_destinatarios
+       WHERE alerta_id = $1 AND email = ANY ($2::text[])`,
+      [id, nuevos],
+    );
+    if (vetados.rows.length > 0) {
+      throw new ErrorDeCorreos("Uno de los correos no se puede agregar");
+    }
     await client.query(
       `UPDATE alerta_destinatarios SET estado = 'baja'
        WHERE alerta_id = $1 AND id = ANY ($2::uuid[])`,
@@ -405,8 +421,6 @@ export async function editarAlerta(
     const agregados = await client.query<Destinatario>(
       `INSERT INTO alerta_destinatarios (alerta_id, email, creado_en)
        SELECT $1, e, $3 FROM unnest($2::text[]) AS e
-       ON CONFLICT (alerta_id, email) DO UPDATE
-         SET estado = 'pendiente', confirmado_en = NULL, creado_en = excluded.creado_en
        RETURNING id, email, estado`,
       [id, nuevos, ahora],
     );
@@ -614,9 +628,12 @@ export async function leerDestinatario(
   db: Pool,
   id: string,
 ): Promise<(Destinatario & { alertaId: string }) | null> {
+  if (!esUuid(id)) {
+    return null;
+  }
   const { rows } = await db.query<Destinatario & { alertaId: string }>(
     `SELECT id, email, estado, alerta_id AS "alertaId"
-     FROM alerta_destinatarios WHERE id::text = $1 AND estado <> 'baja'`,
+     FROM alerta_destinatarios WHERE id = $1::uuid AND estado <> 'baja'`,
     [id],
   );
   return rows[0] ?? null;
@@ -652,11 +669,14 @@ export async function confirmarDestinatario(
   destinatarioId: string,
   ahora: Date,
 ): Promise<Confirmacion> {
+  if (!esUuid(destinatarioId)) {
+    return null;
+  }
   const { rows } = await db.query<{ alertaId: string; creador: boolean }>(
     `WITH d AS (
        UPDATE alerta_destinatarios
        SET estado = 'confirmado', confirmado_en = $2
-       WHERE id::text = $1 AND estado = 'pendiente'
+       WHERE id = $1::uuid AND estado = 'pendiente'
        RETURNING id, alerta_id
      )
      UPDATE alertas a SET
@@ -673,7 +693,7 @@ export async function confirmarDestinatario(
   }
   const ya = await db.query(
     `SELECT 1 FROM alerta_destinatarios
-     WHERE id::text = $1 AND estado = 'confirmado'`,
+     WHERE id = $1::uuid AND estado = 'confirmado'`,
     [destinatarioId],
   );
   return ya.rows.length > 0 ? "ya-confirmado" : null;
@@ -681,7 +701,7 @@ export async function confirmarDestinatario(
 
 export type Respuesta = "si" | "no";
 
-/** «¿Te sirvió?»: una por alerta y NOG, la última gana. */
+/** «¿Te sirvió?»: una por alerta, NOG y destinatario; la última gana. */
 export async function registrarRespuesta(
   db: Pool,
   alertaId: string,
@@ -693,9 +713,8 @@ export async function registrarRespuesta(
   await db.query(
     `INSERT INTO alerta_respuestas (alerta_id, nog, destinatario_id, respuesta, en)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (alerta_id, nog) DO UPDATE
-       SET destinatario_id = excluded.destinatario_id,
-         respuesta = excluded.respuesta, en = excluded.en`,
+     ON CONFLICT (alerta_id, nog, destinatario_id) DO UPDATE
+       SET respuesta = excluded.respuesta, en = excluded.en`,
     [alertaId, nog, destinatarioId, respuesta, ahora],
   );
 }
@@ -704,11 +723,14 @@ export async function leerRespuestas(
   db: Pool,
   alertaId: string,
   nogs: readonly string[],
+  /** `null`: las marcadas desde la bandeja. */
+  destinatarioId: string | null = null,
 ): Promise<Record<string, Respuesta>> {
   const { rows } = await db.query<{ nog: string; respuesta: Respuesta }>(
     `SELECT nog::text AS nog, respuesta FROM alerta_respuestas
-     WHERE alerta_id = $1 AND nog = ANY ($2::bigint[])`,
-    [alertaId, nogs],
+     WHERE alerta_id = $1 AND nog = ANY ($2::bigint[])
+       AND destinatario_id IS NOT DISTINCT FROM $3`,
+    [alertaId, nogs, destinatarioId],
   );
   return Object.fromEntries(rows.map((f) => [f.nog, f.respuesta]));
 }

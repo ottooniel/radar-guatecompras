@@ -197,6 +197,24 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     ]);
   }, 60_000);
 
+  it("al final borra el registro de correos de más de 90 días", async () => {
+    await db().query(`
+      INSERT INTO correo_registro (tipo, estado, detalle, en) VALUES
+        ('confirmar', 'archivo', 'viejo', now() - interval '91 days'),
+        ('confirmar', 'archivo', 'reciente', now() - interval '89 days')
+    `);
+    await cargarOcds({
+      raiz,
+      databaseUrl: url,
+      desde: "2026-11",
+      hasta: "2026-11",
+      log: () => undefined,
+    });
+    const { rows } = await db().query("SELECT detalle FROM correo_registro");
+    expect(rows).toEqual([{ detalle: "reciente" }]);
+    await db().query("DELETE FROM correo_registro");
+  }, 60_000);
+
   it("carga todas las ofertas y no guarda las versiones", async () => {
     expect(await conteos(db())).toMatchObject({ bids: 231 });
     const temporal = await db().query(
