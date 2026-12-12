@@ -1,4 +1,4 @@
-/* Detalle v4.1: estilos de O2-Detalle.dc.html, sin «Por qué te llegó». */
+/* Detalle v4.2: estilos de O2-Detalle.dc.html, sin «Por qué te llegó». */
 /* Detalle: móvil primero */
 .back {
   display: inline-flex;
@@ -30,9 +30,25 @@
   gap: 4px 16px;
 }
 .hd h1 {
-  max-width: 38ch;
+  max-width: 44ch;
   /* Una palabra larga sin espacios no desborda a 360 px. */
   overflow-wrap: anywhere;
+}
+/* v4.2: título en 3 líneas; «Ver título completo» lo abre. */
+.hd h1.ttl {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hd h1.ttl[data-full="true"] {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+.ttl-b {
+  align-self: flex-start;
 }
 .hd-acts {
   display: flex;
@@ -167,6 +183,12 @@
   grid-column: 1 / -1;
   order: 0;
   font-weight: 600;
+  /* v4.2: dos líneas en tarjeta. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .rec td.d {
   order: 1;
@@ -224,6 +246,7 @@
     border-bottom: 1px solid var(--line);
   }
   .rec td.what {
+    display: table-cell;
     font-weight: 400;
   }
   .rec td.e {

@@ -83,7 +83,7 @@ describe("bloque de parecidas", () => {
       lista: [],
     });
     expect(texto(html)).toContain(
-      "Ninguna compra parecida de esta misma unidad en los últimos 5 meses, ya adjudicada.",
+      "Ninguna compra parecida de esta unidad adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
     expect(html).not.toContain("t-fig");
@@ -99,7 +99,7 @@ describe("bloque de parecidas", () => {
     const html = pintar(pocas(1), 1);
     const t = texto(html);
     expect(t).toContain(
-      "1 compra parecida de esta misma unidad en el último mes, ya adjudicada. Es menos de 5: sin datos suficientes para una mediana. Abajo, el valor observado.",
+      "1 compra parecida de esta unidad, adjudicada en el último mes. Sin datos suficientes para una mediana: abajo, el valor observado.",
     );
     expect(t).toContain("Montos adjudicados Q5,901");
     expect(t).toContain("Ofertas recibidas 2");
@@ -118,7 +118,7 @@ describe("bloque de parecidas", () => {
     const html = pintar(pocas(4));
     const t = texto(html);
     expect(t).toContain(
-      "4 compras parecidas de esta misma unidad en los últimos 5 meses, ya adjudicadas. Son menos de 5: sin datos suficientes para una mediana. Abajo, los valores observados.",
+      "4 compras parecidas de esta unidad, adjudicadas en los últimos 5 meses. Sin datos suficientes para una mediana: abajo, los valores observados.",
     );
     expect(t).toContain("Q5,901 a Q8,901");
     expect(t).toContain("2 a 5");
@@ -167,7 +167,7 @@ describe("bloque de parecidas", () => {
     });
     const t = texto(html);
     expect(t).toContain(
-      "31 compras parecidas de esta misma unidad en los últimos 5 meses, ya adjudicadas. Abajo, las 10 más recientes.",
+      "31 compras parecidas de esta unidad, adjudicadas en los últimos 5 meses. Abajo, las 10 más recientes.",
     );
     expect(t).not.toContain("Sin datos suficientes");
     expect(t).toContain(
@@ -392,6 +392,14 @@ describe("detalle", () => {
     expect(texto(detalle({ plazo: { ...plazo, minimo: 2 } }))).toContain(
       "Por lo general, 4 días.",
     );
+  });
+
+  it("v4.2: título colapsable y «Quién compra» sin repetir el NOG", () => {
+    const html = detalle({ abierta: true, ficha: FICHA });
+    expect(html).toMatch(/<h1 class="t-page ttl" data-full="false">/);
+    const quien = html.slice(html.indexOf('id="h-quien"'));
+    expect(quien.slice(0, quien.indexOf("</dl>"))).not.toContain("NOG");
+    expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");
   });
 
   it("NPG: se rotula NPG y no enlaza a Guatecompras con ?nog=", () => {

@@ -14,9 +14,10 @@ import { modalidadSinArticulo, quien } from "./FilaCompra";
 import { Guardar } from "./Guardar";
 import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";
+import { TituloColapsable } from "./TituloColapsable";
 
 /**
- * Detalle de una compra (O2-Detalle.dc.html). `only-l` y `only-s`: desde
+ * Detalle de una compra (O2-Detalle-v42.dc.html). `only-l` y `only-s`: desde
  * 1000 px y antes. «Por qué te llegó» y «¿Te sirve este aviso?» llegan con las
  * alertas guardadas (prompts 7 y 8), en el aside antes de «Quién compra».
  */
@@ -63,7 +64,7 @@ export function Detalle({
             Guatecompras si todavía recibe ofertas.
           </p>
         )}
-        <h1 className="t-page">{titulo}</h1>
+        <TituloColapsable titulo={titulo} />
         <p className="mut">
           {quien({
             entidad: comprador.nombre,
@@ -173,10 +174,7 @@ export function Detalle({
                 </tbody>
               </table>
             )}
-            <p className="note">
-              Las especificaciones completas y las bases están en los documentos
-              del proceso en Guatecompras.
-            </p>
+            <p className="note">Especificaciones y bases: en Guatecompras.</p>
           </section>
 
           <Parecidas
@@ -210,8 +208,6 @@ export function Detalle({
               <dd>{unidad || "No publicada"}</dd>
               <dt>Departamento</dt>
               <dd>{aDepartamento(comprador.departamento)}</dd>
-              <dt>{numero}</dt>
-              <dd>{ficha.nog}</dd>
             </dl>
             <p className="t-sm mut3">
               Datos publicados por la entidad. Radar no muestra nombres de
