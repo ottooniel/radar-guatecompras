@@ -1,9 +1,8 @@
 import { formatoMontoRedondeado } from "./formato";
 
 /**
- * Regla única de estimaciones del diseño v4.1: con 5 casos o más se da la
- * mediana y «la mitad, entre X y Y» (percentiles 25 y 75); con menos, «sin
- * datos suficientes para una mediana» y los valores observados.
+ * Regla de estimaciones (v4.2): con 5 casos o más se da la mediana y el
+ * rango entre los percentiles 25 y 75; con menos, «sin datos suficientes».
  */
 export const MINIMO_PARA_MEDIANA = 5;
 
@@ -53,38 +52,29 @@ function dias(n: number): string {
 }
 
 /**
- * Texto del plazo habitual, como en la bandeja: «6 días (mediana)» y «la
- * mitad, entre 5 y 8 · estimado con 31 compras». Con menos de 5, primero lo
- * observado («13 días en 2 compras») y de detalle «pocas para una mediana».
- * `corto` quita «la mitad» (bandeja en celular).
+ * Texto del plazo habitual: «6 días» y «entre 5 y 8 días». El rango sale de
+ * los percentiles 25 y 75 del cálculo. Con menos de 5 casos no se da cifra.
  */
-export function textoPlazo(
-  estimacion: Estimacion,
-  opciones: { corto?: boolean } = {},
-): { valor: string; detalle: string } {
+export function textoPlazo(estimacion: Estimacion): {
+  valor: string;
+  detalle: string;
+} {
   switch (estimacion.tipo) {
     case "sin_datos":
       return { valor: "Sin datos", detalle: "" };
-    case "insuficiente": {
-      const rango =
-        estimacion.minimo === estimacion.maximo
-          ? dias(estimacion.minimo)
-          : `de ${estimacion.minimo} a ${dias(estimacion.maximo)}`;
-      const compras =
-        estimacion.n === 1 ? "1 compra" : `${estimacion.n} compras`;
-      // Primero lo observado; que no alcanza para una mediana va de detalle.
+    case "insuficiente":
       return {
-        valor: `${rango.charAt(0).toLocaleUpperCase("es")}${rango.slice(1)} en ${compras}`,
-        detalle: "pocas para una mediana",
+        valor: "Sin datos suficientes",
+        detalle: "pocas compras anteriores",
       };
-    }
-    case "mediana": {
-      const mitad = opciones.corto === true ? "entre" : "la mitad, entre";
+    case "mediana":
       return {
-        valor: `${dias(estimacion.mediana)} (mediana)`,
-        detalle: `${mitad} ${estimacion.desde} y ${estimacion.hasta} · estimado con ${estimacion.n} compras`,
+        valor: dias(estimacion.mediana),
+        detalle:
+          estimacion.desde === estimacion.hasta
+            ? `por lo general, ${dias(estimacion.desde)}`
+            : `entre ${estimacion.desde} y ${estimacion.hasta} días`,
       };
-    }
     default: {
       const agotado: never = estimacion;
       throw new Error(`Estimación no contemplada: ${String(agotado)}`);

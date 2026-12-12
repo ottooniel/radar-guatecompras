@@ -29,10 +29,11 @@
 - Nunca nombres de funcionarios ni de la junta. Proveedores sí.
 - Indicadores describen datos publicados; nunca acusan. Ofertas son dato, nunca sospecha.
 - Lo que falta se dice con palabras ("Consúltalo en Guatecompras", "Sin datos suficientes"); nunca guion, cero ni N/A.
-- Estimaciones: ≥5 casos → mediana + "la mitad, entre X y Y" + n; <5 → "Sin datos suficientes para una mediana" + valores observados (packages/core/src/estimacion.ts).
+- Estimaciones (v4.2): ≥5 casos → "6 días" + "entre X y Y días" (percentiles 25 y 75 del cálculo, nunca escritos a mano); <5 → "Sin datos suficientes" (packages/core/src/estimacion.ts).
 - El cierre de ofertas es tenders.cierre_ofertas (en core, `Ficha.cierre`). tender_end NO es el cierre. Vigente = "Consúltalo en Guatecompras".
 - Rubro = categoria_aprox, deducido de UNSPSC: decir que no es la categoría oficial.
-- Títulos con aTitulo (packages/core/src/titulo.ts).
+- Títulos con aTitulo (packages/core/src/titulo.ts). Nombre y afiliación de pacientes se ocultan en una sola regla (packages/core/src/datos-personales.ts) para web, CSV y API: todo título nuevo pasa por limpiarTitulo u ocultarEnTitulo.
+- UNSPSC: el OCDS publica solo el código, sin nombre oficial. Se muestra el código; no se traducen nombres a mano.
 - No raspar guatecompras.gt. Enlace externo: `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=`
 
 ## Pruebas

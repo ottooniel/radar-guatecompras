@@ -87,7 +87,6 @@ export function Datos({
 }) {
   const estimacion = estimarPlazo(compra.plazo);
   const plazo = textoPlazo(estimacion);
-  const plazoCorto = textoPlazo(estimacion, { corto: true });
   const parecidas = textoParecidas(compra.parecidas, { meses });
   const parecidasCorto = textoParecidas(compra.parecidas, {
     meses,
@@ -103,8 +102,7 @@ export function Datos({
           ) : (
             plazo.valor
           )}
-          <span className="sub w-only">{plazo.detalle}</span>
-          <span className="sub n-only">{plazoCorto.detalle}</span>
+          <span className="sub">{plazo.detalle}</span>
         </dd>
       </div>
       <div>

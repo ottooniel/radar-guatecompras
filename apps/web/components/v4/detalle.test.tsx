@@ -328,9 +328,7 @@ describe("detalle", () => {
     expect(t).toContain(
       "Consúltalo en Guatecompras Los datos abiertos no lo traen mientras está vigente.",
     );
-    expect(t).toContain(
-      "6 días (mediana) La mitad, entre 5 y 8. Estimado con 31 cotizaciones anteriores.",
-    );
+    expect(t).toContain("6 días Por lo general, entre 5 y 8.");
     const wa = /href="(https:\/\/wa\.me\/\?text=[^"]+)"/.exec(html)?.[1] ?? "";
     const mensaje = new URL(wa.replaceAll("&amp;", "&")).searchParams.get(
       "text",
@@ -388,13 +386,11 @@ describe("detalle", () => {
     expect(t).toContain("Cierre de ofertas 23 nov 2026, 8:00 a. m.");
   });
 
-  it("plazo: «Todas en X días» o «La mitad, en X días»", () => {
+  it("plazo: «Todas en X días» o «Por lo general, X días»", () => {
     const plazo = { n: 6, mediana: 4, p25: 4, p75: 4, minimo: 4, maximo: 4 };
-    expect(texto(detalle({ plazo }))).toContain(
-      "4 días (mediana) Todas en 4 días. Estimado con 6 cotizaciones anteriores.",
-    );
+    expect(texto(detalle({ plazo }))).toContain("4 días Todas en 4 días.");
     expect(texto(detalle({ plazo: { ...plazo, minimo: 2 } }))).toContain(
-      "La mitad, en 4 días.",
+      "Por lo general, 4 días.",
     );
   });
 

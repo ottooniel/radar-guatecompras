@@ -76,19 +76,16 @@ function datos(plazo: Plazo | null, par: Parecidas | null, meses = 5) {
 describe("plazo habitual", () => {
   it("mediana", () => {
     const { w, n } = datos(PLAZO, parecidas(0));
-    expect(w).toContain(
-      "|Plazo habitual|6 días (mediana)|la mitad, entre 5 y 8 · estimado con 31 compras|",
-    );
-    expect(n).toContain(
-      "|Plazo habitual|6 días (mediana)|entre 5 y 8 · estimado con 31 compras|",
-    );
-    expect(n).not.toContain("la mitad");
+    for (const html of [w, n]) {
+      expect(html).toContain("|Plazo habitual|6 días|entre 5 y 8 días|");
+    }
+    expect(w).not.toMatch(/mediana\)|la mitad|estimado con/);
   });
 
   it("insuficiente", () => {
     const { w } = datos({ ...PLAZO, n: 2, minimo: 2, maximo: 4 }, parecidas(0));
     expect(w).toContain(
-      "|Plazo habitual|De 2 a 4 días en 2 compras|pocas para una mediana|",
+      "|Plazo habitual|Sin datos suficientes|pocas compras anteriores|",
     );
   });
 

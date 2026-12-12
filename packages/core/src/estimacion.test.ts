@@ -14,32 +14,28 @@ describe("estimarPlazo", () => {
       hasta: 8,
     });
     expect(textoPlazo(e)).toEqual({
-      valor: "6 días (mediana)",
-      detalle: "la mitad, entre 5 y 8 · estimado con 31 compras",
+      valor: "6 días",
+      detalle: "entre 5 y 8 días",
     });
   });
 
-  it("quita «la mitad» en la versión corta del celular", () => {
+  it("el rango sale de los percentiles, no de un texto fijo", () => {
+    const e = estimarPlazo({ ...base, n: 9, p25: 11.4, p75: 20.6 });
+    expect(textoPlazo(e).detalle).toBe("entre 11 y 21 días");
     expect(
-      textoPlazo(estimarPlazo({ ...base, n: 5 }), { corto: true }).detalle,
-    ).toBe("entre 5 y 8 · estimado con 5 compras");
+      textoPlazo(estimarPlazo({ ...base, n: 9, p25: 7, p75: 7 })).detalle,
+    ).toBe("por lo general, 7 días");
   });
 
-  it("con menos de 5 no da mediana y muestra lo observado", () => {
-    const e = estimarPlazo({ ...base, n: 4 });
-    expect(e.tipo).toBe("insuficiente");
-    expect(textoPlazo(e)).toEqual({
-      valor: "De 2 a 15 días en 4 compras",
-      detalle: "pocas para una mediana",
-    });
-  });
-
-  it("con un solo valor observado lo dice primero", () => {
-    const e = estimarPlazo({ ...base, n: 2, minimo: 13, maximo: 13 });
-    expect(textoPlazo(e)).toEqual({
-      valor: "13 días en 2 compras",
-      detalle: "pocas para una mediana",
-    });
+  it("con menos de 5 no da cifra", () => {
+    for (const n of [1, 2, 4]) {
+      const e = estimarPlazo({ ...base, n });
+      expect(e.tipo).toBe("insuficiente");
+      expect(textoPlazo(e)).toEqual({
+        valor: "Sin datos suficientes",
+        detalle: "pocas compras anteriores",
+      });
+    }
   });
 
   it("sin compras dice «Sin datos» y nada más", () => {
