@@ -21,6 +21,7 @@
 ## Diseño
 
 - Referencia congelada: docs/diseno-v4 (fuente/src/\*.dc.html, fuente/src/tokens.css, capturas/v4.1 a 390/768/1000/1440). No se rediseña: se implementa. No se formatea ni se edita. Es una copia local que no está en el repo: si falta, pídesela a Otto.
+- v4.2 (aprobada por Otto, dic 2026): Inicio, Bandeja, Detalle, Explorar y Proceso siguen `Inicio-v42`, `O1-Bandeja-v42`, `O2-Detalle-v42`, `A1-Explorar-v42` y `A2-Proceso-v42.dc.html` (en docs/diseno-v4/fuente/src junto a los de la v4.1). Las demás pantallas siguen en v4.1.
 - tokens.css ya está en apps/web/app/tokens.css (misma hoja, con las fuentes de next/font y sin la regla de body). Rutas v4 en apps/web/app/(v4). Marco: apps/web/components/v4/MarcoV4.tsx.
 - Jade = Oportunidades, añil = Análisis (solo primario y pestaña activa). Azul solo enlaces y foco. Días en añil, ofertas en cochinilla, montos con marca maíz (nunca maíz como color de texto). Estado = punto + texto. Íconos de 1.8 px junto a texto. Objetivos de 44 px, foco de 3 px, sin scroll horizontal a 390 px.
 
@@ -32,7 +33,9 @@
 - Estimaciones (v4.2): ≥5 casos → "6 días" + "entre X y Y días" (percentiles 25 y 75 del cálculo, nunca escritos a mano); <5 → "Sin datos suficientes" (packages/core/src/estimacion.ts).
 - El cierre de ofertas es tenders.cierre_ofertas (en core, `Ficha.cierre`). tender_end NO es el cierre. Vigente = "Consúltalo en Guatecompras".
 - Rubro = categoria_aprox, deducido de UNSPSC: decir que no es la categoría oficial.
-- Títulos con aTitulo (packages/core/src/titulo.ts). Nombre y afiliación de pacientes se ocultan en una sola regla (packages/core/src/datos-personales.ts) para web, CSV y API: todo título nuevo pasa por limpiarTitulo u ocultarEnTitulo.
+- Títulos con aTitulo (packages/core/src/titulo.ts). Nombre y afiliación de pacientes se ocultan en una sola regla (packages/core/src/datos-personales.ts) para web, CSV, API y `tenders.search` (el ETL indexa el texto ya oculto): todo título nuevo pasa por limpiarTitulo u ocultarEnTitulo. Solo detecta lo que sigue a «paciente» o «afiliado/afiliación»; nunca se presenta como protección total.
+- Compras casi iguales (v4.2): misma unidad, mismo día y mismo título salvo números, desde 3, van en una fila de la bandeja (CLAVE_CASI_IGUALES en packages/core/src/oportunidades.ts). La API y el MCP no agrupan.
+- Montos: estimaciones, parecidas, ofertas y adjudicación de la ficha sin centavos (formatoMontoRedondeado); «Adjudicado» de Explorar y el CSV, exactos. Conteos y días con coma de miles (formatoEntero).
 - UNSPSC: el OCDS publica solo el código, sin nombre oficial. Se muestra el código; no se traducen nombres a mano.
 - No raspar guatecompras.gt. Enlace externo: `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=`
 
