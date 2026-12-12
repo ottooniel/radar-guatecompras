@@ -22,6 +22,10 @@ import { firmar, verificar } from "./tokens";
 
 export const MAX_PENDIENTES_POR_CORREO = 3;
 export const MAX_CREACIONES_POR_HORA = 5;
+export const MAX_POR_IP_POR_HORA = 3;
+export const MAX_POR_IP_AL_DIA = 10;
+/** Lo que se quedó pendiente más de esto ya no cuenta ni recibe reenvíos. */
+export const HORAS_PENDIENTE = 48;
 export const MAX_CONFIRMACIONES_AL_DIA = 5;
 export const ESPERA_REENVIO_S = 60;
 export const DIAS_PRUEBA = 14;
@@ -272,11 +276,39 @@ async function exigirCupo(
      JOIN alertas a ON a.id = d.alerta_id
      WHERE d.email = ANY ($1::text[])
      GROUP BY d.email
-     HAVING count(*) FILTER (WHERE a.estado = 'pendiente' AND d.estado = 'pendiente') >= $2
+     HAVING count(*) FILTER (
+         WHERE a.estado = 'pendiente' AND d.estado = 'pendiente'
+           AND d.creado_en > $4::timestamptz - make_interval(hours => $5)
+       ) >= $2
        OR count(*) FILTER (WHERE d.creado_en > $4::timestamptz - interval '1 hour') >= $3`,
-    [correos, MAX_PENDIENTES_POR_CORREO, MAX_CREACIONES_POR_HORA, ahora],
+    [
+      correos,
+      MAX_PENDIENTES_POR_CORREO,
+      MAX_CREACIONES_POR_HORA,
+      ahora,
+      HORAS_PENDIENTE,
+    ],
   );
   if (rows.length > 0) {
+    throw new LimiteDeAbuso();
+  }
+}
+
+async function exigirCupoDeIp(
+  client: PoolClient,
+  ipHash: string,
+  ahora: Date,
+): Promise<void> {
+  const { rows } = await client.query<{ hora: number; dia: number }>(
+    `SELECT
+       count(*) FILTER (WHERE creada_en > $2::timestamptz - interval '1 hour')::int AS hora,
+       count(*)::int AS dia
+     FROM alertas
+     WHERE ip_hash = $1 AND creada_en > $2::timestamptz - interval '1 day'`,
+    [ipHash, ahora],
+  );
+  const { hora, dia } = rows[0]!;
+  if (hora >= MAX_POR_IP_POR_HORA || dia >= MAX_POR_IP_AL_DIA) {
     throw new LimiteDeAbuso();
   }
 }
@@ -304,15 +336,21 @@ export async function crearAlerta(
   db: Pool,
   borrador: BorradorValido,
   ahora: Date,
+  /** `null` si no se conoce la IP (en local). */
+  ipHash: string | null = null,
 ): Promise<{ id: string; destinatarios: Destinatario[] }> {
-  return transaccion(db, borrador.correos, async (client) => {
+  const candados = ipHash === null ? [] : [`ip:${ipHash}`];
+  return transaccion(db, [...borrador.correos, ...candados], async (client) => {
     await exigirCupo(client, borrador.correos, ahora);
+    if (ipHash !== null) {
+      await exigirCupoDeIp(client, ipHash, ahora);
+    }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
-         unidades, modalidades, frecuencia, creada_en, actualizada_en)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+         unidades, modalidades, frecuencia, creada_en, actualizada_en, ip_hash)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
        RETURNING id`,
-      [...columnas(borrador), borrador.frecuencia, ahora],
+      [...columnas(borrador), borrador.frecuencia, ahora, ipHash],
     );
     const id = rows[0]!.id;
     const destinatarios = await client.query<Destinatario>(
@@ -403,6 +441,8 @@ export interface ContextoDeEnvio {
   /** Enlace absoluto de confirmación del destinatario. */
   enlace: (destinatarioId: string) => string;
   topeDiario: number;
+  /** De ese tope, cuánto pueden usar las confirmaciones. */
+  topeConfirmaciones: number;
   ahora: Date;
 }
 
@@ -418,12 +458,13 @@ export async function enviarConfirmacion(
   db: Pool,
   alerta: AlertaPorCorreo,
   destinatario: Pick<Destinatario, "id" | "email">,
-  { enviar, enlace, topeDiario, ahora }: ContextoDeEnvio,
+  { enviar, enlace, topeDiario, topeConfirmaciones, ahora }: ContextoDeEnvio,
 ): Promise<ResultadoEnvio> {
   // Se aparta el cupo antes de enviar: dos a la vez no pasan del tope.
   const reserva = await transaccion(db, ["correo"], async (client) => {
     const { rows } = await client.query<{
       hoy: number;
+      confirmaciones: number;
       suyos: number;
       reciente: boolean;
       n: number;
@@ -431,6 +472,9 @@ export async function enviarConfirmacion(
       `SELECT
          (SELECT count(*)::int FROM correo_registro r
           WHERE r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS hoy,
+         (SELECT count(*)::int FROM correo_registro r
+          WHERE r.tipo = 'confirmar'
+            AND r.en > $3::timestamptz - interval '1 day' AND ${CUENTA}) AS confirmaciones,
          (SELECT count(*)::int FROM correo_registro r
           JOIN alerta_destinatarios d ON d.id = r.destinatario_id
           WHERE d.email = $2 AND r.tipo = 'confirmar'
@@ -442,11 +486,14 @@ export async function enviarConfirmacion(
           WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n`,
       [destinatario.id, destinatario.email, ahora, ESPERA_REENVIO_S],
     );
-    const { hoy, suyos, reciente, n } = rows[0]!;
+    const { hoy, confirmaciones, suyos, reciente, n } = rows[0]!;
     if (reciente) {
       return "espera" as const;
     }
-    const tope = hoy >= topeDiario || suyos >= MAX_CONFIRMACIONES_AL_DIA;
+    const tope =
+      hoy >= topeDiario ||
+      confirmaciones >= topeConfirmaciones ||
+      suyos >= MAX_CONFIRMACIONES_AL_DIA;
     const nueva = await client.query<{ id: string }>(
       `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
        VALUES ('confirmar', $1, $2, $3, $4) RETURNING id`,
@@ -508,6 +555,22 @@ export async function enviarConfirmaciones(
     });
   }
   return salida;
+}
+
+/** Los que siguen sin confirmar y todavía pueden pedir otro enlace. */
+export async function pendientesVigentes(
+  db: Pool,
+  alertaId: string,
+  ahora: Date,
+): Promise<Destinatario[]> {
+  const { rows } = await db.query<Destinatario>(
+    `SELECT id, email, estado FROM alerta_destinatarios
+     WHERE alerta_id = $1 AND estado = 'pendiente'
+       AND creado_en > $2::timestamptz - make_interval(hours => $3)
+     ORDER BY creado_en, email`,
+    [alertaId, ahora, HORAS_PENDIENTE],
+  );
+  return rows;
 }
 
 export async function leerDestinatario(

@@ -67,6 +67,7 @@ export async function mandarConfirmaciones(
     enlace: (id) =>
       `${base}?t=${firmar(config.secreto, "confirmar", id, ahora)}`,
     topeDiario: config.topeDiario,
+    topeConfirmaciones: config.topeConfirmaciones,
     ahora,
   });
 }

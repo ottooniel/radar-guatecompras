@@ -25,6 +25,7 @@ import {
   leerAlerta,
   leerRespuestas,
   LimiteDeAbuso,
+  pendientesVigentes,
   registrarRespuesta,
   vistaPrevia,
   type ContextoDeEnvio,
@@ -90,6 +91,7 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     enviar: envioArchivo(correos),
     enlace: (id) => `https://radar.example/alertas/confirmar?t=${id}`,
     topeDiario: 1000,
+    topeConfirmaciones: 1000,
     ahora: AHORA,
     ...cambios,
   });
@@ -329,6 +331,40 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     ).resolves.toBeDefined();
   });
 
+  it("3 creaciones por IP por hora y 10 por día", async () => {
+    let n = 0;
+    const crear = (horas: number) =>
+      crearAlerta(
+        db,
+        borrador([`ip-${(n += 1)}@example.com`]),
+        new Date(AHORA.getTime() + horas * 3_600_000),
+        "huella-de-una-ip",
+      );
+    for (const hora of [0, 0, 0]) {
+      await crear(hora);
+    }
+    await expect(crear(0)).rejects.toThrow(LimiteDeAbuso);
+    for (const hora of [2, 2, 2, 4, 4, 4, 6]) {
+      await crear(hora);
+    }
+    await expect(crear(8)).rejects.toThrow(LimiteDeAbuso);
+    await expect(crear(31)).resolves.toBeDefined();
+  });
+
+  it("lo pendiente de más de 48 h no bloquea ni recibe reenvíos", async () => {
+    const correo = "viejas@example.com";
+    let ultima = "";
+    for (let i = 0; i < 3; i += 1) {
+      ultima = (await crearAlerta(db, borrador([correo]), AHORA)).id;
+    }
+    const despues = new Date(AHORA.getTime() + 49 * 3_600_000);
+    expect(await pendientesVigentes(db, ultima, AHORA)).toHaveLength(1);
+    expect(await pendientesVigentes(db, ultima, despues)).toEqual([]);
+    await expect(
+      crearAlerta(db, borrador([correo]), despues),
+    ).resolves.toBeDefined();
+  });
+
   it("dos creaciones a la vez no se saltan el límite", async () => {
     const intentos = await Promise.allSettled(
       Array.from({ length: 6 }, () =>
@@ -454,6 +490,23 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
       },
     ]);
     expect(await leerAlerta(db, alerta.id)).not.toBeNull();
+  });
+
+  it("las confirmaciones tienen su propio cupo dentro del diario", async () => {
+    const dia = new Date(AHORA.getTime() + 20 * DIA);
+    const envios = [];
+    for (const correo of ["cupo-1@example.com", "cupo-2@example.com"]) {
+      const { alerta, destinatario } = await otraPendiente(correo);
+      envios.push(
+        await enviarConfirmacion(
+          db,
+          alerta,
+          destinatario,
+          contexto({ topeDiario: 90, topeConfirmaciones: 1, ahora: dia }),
+        ),
+      );
+    }
+    expect(envios).toEqual(["enviado", "tope"]);
   });
 
   it("con el tope diario alcanzado no llama a fetch", async () => {

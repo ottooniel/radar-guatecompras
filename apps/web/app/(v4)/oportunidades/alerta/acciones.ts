@@ -16,8 +16,11 @@ import {
   ErrorDeCorreos,
   leerAlerta,
   LimiteDeAbuso,
+  pendientesVigentes,
   type Envio,
 } from "@radar-guatecompras/core/alertas";
+import { huellaDeIp } from "@radar-guatecompras/core/tokens";
+import { headers } from "next/headers";
 import {
   alertaDelToken,
   configDeCorreo,
@@ -65,7 +68,14 @@ export async function crear(
   }
   try {
     const db = obtenerPool();
-    const creada = await crearAlerta(db, leido.data, new Date());
+    // Vercel pone la IP del visitante de primera.
+    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+    const creada = await crearAlerta(
+      db,
+      leido.data,
+      new Date(),
+      ip ? huellaDeIp(correo.config.secreto, ip) : null,
+    );
     const alerta = (await leerAlerta(db, creada.id))!;
     return {
       estado: "ok",
@@ -147,9 +157,17 @@ export async function reenviar(ver: string): Promise<Resultado> {
     if (alerta === null) {
       return aviso(ENLACE_MALO);
     }
-    const pendientes = alerta.destinatarios.filter(
-      (d) => d.estado === "pendiente",
+    const pendientes = await pendientesVigentes(
+      obtenerPool(),
+      alerta.id,
+      new Date(),
     );
+    if (
+      pendientes.length === 0 &&
+      alerta.destinatarios.some((d) => d.estado === "pendiente")
+    ) {
+      return aviso("Ese pedido venció. Crea la alerta de nuevo.");
+    }
     return {
       estado: "ok",
       ver,

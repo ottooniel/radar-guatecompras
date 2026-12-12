@@ -72,6 +72,11 @@ export function verificar(
     : { id, version: Number(version ?? 0) };
 }
 
+/** La IP se guarda así, nunca en claro. */
+export function huellaDeIp(secreto: string, ip: string): string {
+  return firma(secreto, `ip:${ip}`);
+}
+
 function firma(secreto: string, datos: string): string {
   return createHmac("sha256", secreto).update(datos).digest("base64url");
 }

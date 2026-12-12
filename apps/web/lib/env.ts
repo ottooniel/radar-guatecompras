@@ -56,6 +56,16 @@ const texto = z
   .optional()
   .transform((v) => v || undefined);
 
+function entero(nombre: string, porOmision: string) {
+  return texto.pipe(
+    z
+      .string()
+      .regex(/^\d+$/, `${nombre} debe ser un entero, 0 o más`)
+      .default(porOmision)
+      .transform(Number),
+  );
+}
+
 const esquemaCorreo = z.object({
   CORREO_PROVEEDOR: texto.pipe(
     z
@@ -70,13 +80,8 @@ const esquemaCorreo = z.object({
       .min(32, "ALERTAS_SECRETO necesita al menos 32 caracteres")
       .optional(),
   ),
-  CORREO_TOPE_DIARIO: texto.pipe(
-    z
-      .string()
-      .regex(/^\d+$/, "CORREO_TOPE_DIARIO debe ser un entero, 0 o más")
-      .default("90")
-      .transform(Number),
-  ),
+  CORREO_TOPE_DIARIO: entero("CORREO_TOPE_DIARIO", "90"),
+  CORREO_TOPE_CONFIRMACIONES: entero("CORREO_TOPE_CONFIRMACIONES", "30"),
 });
 
 export interface ConfigCorreo {
@@ -85,6 +90,8 @@ export interface ConfigCorreo {
   remitente: string;
   secreto: string;
   topeDiario: number;
+  /** Como máximo un tercio del diario: el resto es para los avisos. */
+  topeConfirmaciones: number;
 }
 
 export type LecturaCorreo =
@@ -128,6 +135,10 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
       remitente: datos.ALERTAS_REMITENTE ?? REMITENTE,
       secreto: datos.ALERTAS_SECRETO ?? SECRETO_LOCAL,
       topeDiario: datos.CORREO_TOPE_DIARIO,
+      topeConfirmaciones: Math.min(
+        datos.CORREO_TOPE_CONFIRMACIONES,
+        Math.floor(datos.CORREO_TOPE_DIARIO / 3),
+      ),
     },
   };
 }

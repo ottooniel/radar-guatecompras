@@ -26,10 +26,14 @@ CREATE TABLE alertas (
   -- El destinatario del primer correo del formulario: el único que recibe el
   -- enlace de editar. Sin llave foránea (sería circular).
   creador_id uuid,
+  -- HMAC de la IP que la creó (nunca la IP): límite de creaciones.
+  ip_hash text,
   creada_en timestamptz NOT NULL DEFAULT now(),
   actualizada_en timestamptz NOT NULL DEFAULT now(),
   ultimo_envio_en timestamptz
 );
+
+CREATE INDEX alertas_ip_idx ON alertas (ip_hash, creada_en);
 
 CREATE TABLE alerta_destinatarios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

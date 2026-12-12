@@ -11,6 +11,17 @@ describe("leerCorreo", () => {
     });
   });
 
+  it("las confirmaciones usan como máximo un tercio del tope diario", () => {
+    const tope = (fuente: Record<string, string>) => {
+      const leido = leerCorreo(fuente);
+      return leido.ok ? leido.config.topeConfirmaciones : null;
+    };
+    expect(tope({})).toBe(30);
+    expect(tope({ CORREO_TOPE_CONFIRMACIONES: "50" })).toBe(30);
+    expect(tope({ CORREO_TOPE_CONFIRMACIONES: "10" })).toBe(10);
+    expect(tope({ CORREO_TOPE_DIARIO: "30" })).toBe(10);
+  });
+
   it("en una vista previa sin llave lo dice con amabilidad", () => {
     expect(leerCorreo({ VERCEL_ENV: "preview" })).toMatchObject({
       ok: false,
