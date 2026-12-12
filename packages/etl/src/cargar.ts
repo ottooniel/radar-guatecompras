@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { ocultarDatosPersonales } from "@radar-guatecompras/core/datos-personales";
 import { join } from "node:path";
 import {
   DuckDBInstance,
@@ -115,6 +116,10 @@ export async function cargarOcds(
         ? "ninguno"
         : poda.mesesBorrados.join(", ");
     log(`Poda: meses borrados ${detalle}. Buyers: ${poda.buyers}`);
+    const sensibles = await enTransaccion(client, () =>
+      actualizarBusquedaConDatosPersonales(client),
+    );
+    log(`Búsqueda sin datos de pacientes: ${sensibles} NOG revisados`);
     const plazos = await enTransaccion(client, () => recalcularPlazos(client));
     log(`Plazos habituales: ${plazos} grupos`);
     const comprasCercanas = await enTransaccion(client, () =>
@@ -142,9 +147,31 @@ export async function cargarOcds(
 }
 
 /**
+ * Texto que puede traer datos de pacientes: superconjunto en SQL de la guarda
+ * de ocultarDatosPersonales («paciente», «afiliado/a», «afiliación»).
+ */
+const POSIBLE_DATO_PERSONAL = "(paciente|afiliad|afiliac)";
+
+/** Título y descripciones de los ítems de cada NOG, para `tenders.search`. */
+const TEXTO_BUSQUEDA = `
+  SELECT tt.nog,
+         coalesce(tt.title, '') || ' ' || coalesce(
+           string_agg(i.description, ' ' ORDER BY i.item_id), ''
+         ) AS texto
+  FROM jsonb_array_elements_text($1::jsonb) AS n(nog)
+  JOIN tenders AS tt ON tt.nog = n.nog::bigint
+  LEFT JOIN items AS i
+    ON i.nog = tt.nog
+   AND i.description IS NOT NULL
+  GROUP BY tt.nog, tt.title
+`;
+
+/**
  * Llena `tenders.search` con el título y las descripciones de los ítems ya
  * insertados. `unaccent` va dentro del vector; la consulta recomendada también
- * lo aplica. No toca `embedding` (queda NULL hasta la fase 5).
+ * lo aplica. No toca `embedding` (queda NULL hasta la fase 5). El texto con
+ * datos de pacientes pasa antes por ocultarDatosPersonales (la misma regla de
+ * web, CSV y MCP): buscar un nombre oculto no devuelve la compra.
  */
 export async function actualizarBusqueda(
   client: Client,
@@ -159,29 +186,69 @@ export async function actualizarBusqueda(
       UPDATE tenders AS t
       SET search = s.search
       FROM (
-        SELECT
-          x.nog,
-          to_tsvector(
-            'spanish',
-            unaccent(coalesce(x.title, '') || ' ' || coalesce(x.texto, ''))
-          ) AS search
-        FROM (
-          SELECT tt.nog,
-                 tt.title,
-                 string_agg(i.description, ' ' ORDER BY i.item_id) AS texto
-          FROM jsonb_array_elements_text($1::jsonb) AS n(nog)
-          JOIN tenders AS tt ON tt.nog = n.nog::bigint
-          LEFT JOIN items AS i
-            ON i.nog = tt.nog
-           AND i.description IS NOT NULL
-          GROUP BY tt.nog, tt.title
-        ) AS x
+        SELECT x.nog, to_tsvector('spanish', unaccent(x.texto)) AS search
+        FROM (${TEXTO_BUSQUEDA}) AS x
+        WHERE x.texto !~* '${POSIBLE_DATO_PERSONAL}'
       ) AS s
       WHERE t.nog = s.nog
         AND t.search IS DISTINCT FROM s.search
     `,
     [JSON.stringify(nogs)],
   );
+  const { rows } = await client.query<{ nog: string; texto: string }>(
+    `
+      SELECT x.nog::text AS nog, x.texto
+      FROM (${TEXTO_BUSQUEDA}) AS x
+      WHERE x.texto ~* '${POSIBLE_DATO_PERSONAL}'
+    `,
+    [JSON.stringify(nogs)],
+  );
+  if (rows.length === 0) {
+    return;
+  }
+  await client.query(
+    `
+      UPDATE tenders AS t
+      SET search = s.search
+      FROM (
+        SELECT x.nog, to_tsvector('spanish', unaccent(x.texto)) AS search
+        FROM jsonb_to_recordset($1::jsonb) AS x(nog bigint, texto text)
+      ) AS s
+      WHERE t.nog = s.nog
+        AND t.search IS DISTINCT FROM s.search
+    `,
+    [
+      JSON.stringify(
+        rows.map((fila) => ({
+          nog: fila.nog,
+          texto: ocultarDatosPersonales(fila.texto),
+        })),
+      ),
+    ],
+  );
+}
+
+/**
+ * Rehace la búsqueda de todo proceso cargado que pueda traer datos de
+ * pacientes (en producción, ~12 mil de ~143 mil, 12 dic 2026). Va en cada carga: los procesos que no cambian no pasan por
+ * actualizarBusqueda, y así la regla nueva también llega a los ya cargados.
+ * Solo escribe si el vector cambia. Devuelve cuántos NOG revisó.
+ */
+export async function actualizarBusquedaConDatosPersonales(
+  client: Client,
+): Promise<number> {
+  // Por el índice GIN: el vector ya trae título e ítems, y tras ocultar
+  // siguen las palabras «paciente» y «afiliación» (solo cambia el dato).
+  const { rows } = await client.query<{ nog: string }>(`
+    SELECT t.nog::text AS nog
+    FROM tenders AS t
+    WHERE t.search @@ to_tsquery('simple', 'pacient:* | afili:*')
+  `);
+  await actualizarBusqueda(
+    client,
+    rows.map((fila) => fila.nog),
+  );
+  return rows.length;
 }
 
 /**

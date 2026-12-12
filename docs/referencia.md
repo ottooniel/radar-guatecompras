@@ -291,7 +291,7 @@ Lee esas cinco tablas con DuckDB. `parties` se queda en Parquet. Upsert de `tend
 to_tsvector('spanish', unaccent(coalesce(title, '') || ' ' || coalesce(texto_de_items, '')))
 ```
 
-Un tender sin ítems queda con el vector de su título. `unaccent` está en `packages/etl/migrations/0002_unaccent.sql`, aparte de `0001_inicial.sql`, que es el esquema obligatorio. `embedding` (`halfvec(512)`) queda `NULL`. El índice HNSW es de una fase posterior. Una recarga no lo pisa.
+Si el texto puede traer datos de pacientes («paciente», «afiliado», «afiliación»), antes pasa por `ocultarDatosPersonales` (`packages/core/src/datos-personales.ts`), la misma regla de la web, el CSV y la API: buscar un nombre oculto no devuelve la compra. Como la carga solo rehace el vector de los procesos que cambian, al final de cada carga `actualizarBusquedaConDatosPersonales` repasa los que tienen esas palabras (por el índice GIN; ~12 mil en dic 2026) y escribe solo si el vector cambia. Un tender sin ítems queda con el vector de su título. `unaccent` está en `packages/etl/migrations/0002_unaccent.sql`, aparte de `0001_inicial.sql`, que es el esquema obligatorio. `embedding` (`halfvec(512)`) queda `NULL`. El índice HNSW es de una fase posterior. Una recarga no lo pisa.
 
 `buyers` sale de `tenders`: un renglón por NIT. Si el mismo NIT trae varios nombres o departamentos, se queda el de `date_published` más reciente. Si empatan, gana el NOG mayor.
 
