@@ -9,14 +9,15 @@ import {
   type Formulario,
 } from "@radar-guatecompras/core/alerta-borrador";
 import {
+  cambiarEnlaces,
   crearAlerta,
   editarAlerta,
+  enlaceDeAlerta,
   ErrorDeCorreos,
   leerAlerta,
   LimiteDeAbuso,
   type Envio,
 } from "@radar-guatecompras/core/alertas";
-import { firmar } from "@radar-guatecompras/core/tokens";
 import {
   alertaDelToken,
   configDeCorreo,
@@ -31,6 +32,8 @@ export type Resultado =
       estado: "ok";
       /** Token de ver; `null` solo para la trampa. */
       ver: string | null;
+      /** Al editar, el enlace vigente (cambia si cambió la versión). */
+      editar?: string;
       nombre: string;
       envios: Envio[];
     }
@@ -66,7 +69,7 @@ export async function crear(
     const alerta = (await leerAlerta(db, creada.id))!;
     return {
       estado: "ok",
-      ver: firmar(correo.config.secreto, "ver", creada.id),
+      ver: enlaceDeAlerta(correo.config.secreto, "ver", alerta, new Date()),
       nombre: alerta.nombre,
       envios: await mandarConfirmaciones(
         correo.config,
@@ -108,7 +111,13 @@ export async function editar(
     const alerta = (await leerAlerta(db, antes.id))!;
     return {
       estado: "ok",
-      ver: firmar(correo.config.secreto, "ver", antes.id),
+      ver: enlaceDeAlerta(correo.config.secreto, "ver", alerta, new Date()),
+      editar: enlaceDeAlerta(
+        correo.config.secreto,
+        "editar",
+        alerta,
+        new Date(),
+      ),
       nombre: alerta.nombre,
       envios: await mandarConfirmaciones(correo.config, alerta, nuevos),
     };
@@ -156,5 +165,41 @@ export async function reenviar(ver: string): Promise<Resultado> {
   } catch (error) {
     registrarFallo("reenviar confirmación", error);
     return aviso("No pudimos reenviar. Inténtalo de nuevo.");
+  }
+}
+
+/** «Cambiar mis enlaces»: devuelve los nuevos para este navegador. */
+export async function renovarEnlaces(
+  token: string,
+): Promise<
+  { ok: true; ver: string; editar: string } | { ok: false; mensaje: string }
+> {
+  if (!alertasAbiertas()) {
+    return { ok: false, mensaje: AVISO_APAGADAS };
+  }
+  const correo = configDeCorreo();
+  if (!correo.ok) {
+    return { ok: false, mensaje: correo.mensaje };
+  }
+  try {
+    const alerta = await alertaDelToken(String(token), "editar");
+    if (alerta === null) {
+      return { ok: false, mensaje: ENLACE_MALO };
+    }
+    await cambiarEnlaces(obtenerPool(), alerta.id);
+    const nueva = { ...alerta, enlacesVersion: alerta.enlacesVersion + 1 };
+    const { secreto } = correo.config;
+    const ahora = new Date();
+    return {
+      ok: true,
+      ver: enlaceDeAlerta(secreto, "ver", nueva, ahora),
+      editar: enlaceDeAlerta(secreto, "editar", nueva, ahora),
+    };
+  } catch (error) {
+    registrarFallo("cambiar enlaces", error);
+    return {
+      ok: false,
+      mensaje: "No pudimos cambiarlos. Inténtalo de nuevo.",
+    };
   }
 }

@@ -3,6 +3,7 @@ import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { CambiarEnlaces } from "@/components/v4/alerta/CambiarEnlaces";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
 import { alertaDelToken } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
@@ -66,6 +67,7 @@ export default async function PaginaEditarAlerta({
           frecuencia: alerta.frecuencia,
         }}
       />
+      <CambiarEnlaces token={token} />
     </>
   );
 }

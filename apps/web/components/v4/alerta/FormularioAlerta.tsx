@@ -187,6 +187,7 @@ export function FormularioAlerta({
           guardarAlerta({
             id: idDeToken(r.ver),
             ver: r.ver,
+            ...(r.editar !== undefined && { editar: r.editar }),
             nombre: r.nombre,
             zona: todo ? "Todo el país" : LISTA.format(deps),
           });

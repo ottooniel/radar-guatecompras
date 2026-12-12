@@ -291,6 +291,10 @@ details.mods .check {
   padding: 4px 0 4px 12px;
   font-size: 14px;
 }
+.enlaces {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 24px;
+}
 .ok {
   display: flex;
   flex-direction: column;

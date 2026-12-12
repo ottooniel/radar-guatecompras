@@ -31,7 +31,8 @@ export default async function PaginaConfirmar({
   const token = (await aSearchParams(searchParams)).get("t") ?? "";
   const correo = configDeCorreo();
   const id = correo.ok
-    ? verificar(correo.config.secreto, token, "confirmar", new Date())
+    ? (verificar(correo.config.secreto, token, "confirmar", new Date())?.id ??
+      null)
     : null;
   const db = obtenerPool();
   const destinatario = id === null ? null : await leerDestinatario(db, id);

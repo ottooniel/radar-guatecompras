@@ -1,34 +1,56 @@
 /**
- * Enlaces firmados: HMAC-SHA256 sobre propósito, id y vencimiento. Nada se
- * guarda en la base.
+ * Enlaces firmados: HMAC-SHA256 sobre propósito, id, vencimiento y versión.
+ * Los tokens no se guardan: solo la versión, en la alerta.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Proposito =
   "confirmar" | "ver" | "editar" | "responder" | "pausar" | "baja";
 
-/** 48 horas, para confirmar un correo. */
-export const VIGENCIA_CONFIRMAR_MS = 48 * 60 * 60 * 1000;
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** `null`: no vence. La baja tiene que funcionar siempre. */
+export const VIGENCIA_MS: Record<Proposito, number | null> = {
+  confirmar: 2 * DIA_MS,
+  editar: 30 * DIA_MS,
+  pausar: 30 * DIA_MS,
+  ver: null,
+  baja: null,
+  responder: null,
+};
+
+/**
+ * Estos llevan la versión de enlaces de la alerta y dejan de valer cuando
+ * sube. `baja` es por destinatario y no depende de ella.
+ */
+export const CON_VERSION: ReadonlySet<Proposito> = new Set([
+  "ver",
+  "editar",
+  "pausar",
+]);
 
 export function firmar(
   secreto: string,
   proposito: Proposito,
   id: string,
-  vence: Date | null = null,
+  ahora: Date,
+  version = 0,
 ): string {
-  const datos = Buffer.from(
-    `${proposito}|${id}|${vence?.getTime() ?? ""}`,
-  ).toString("base64url");
+  const vigencia = VIGENCIA_MS[proposito];
+  const vence = vigencia === null ? "" : ahora.getTime() + vigencia;
+  const datos = Buffer.from(`${proposito}|${id}|${vence}|${version}`).toString(
+    "base64url",
+  );
   return `${datos}.${firma(secreto, datos)}`;
 }
 
-/** El id, o `null` si la firma, el propósito o la fecha no valen. */
+/** Id y versión, o `null` si la firma, el propósito o la fecha no valen. */
 export function verificar(
   secreto: string,
   token: string,
   proposito: Proposito,
   ahora: Date,
-): string | null {
+): { id: string; version: number } | null {
   const [datos, recibida, ...resto] = token.split(".");
   if (!datos || !recibida || resto.length > 0 || token.length > 400) {
     return null;
@@ -39,13 +61,15 @@ export function verificar(
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     return null;
   }
-  const [para, id, vence] = Buffer.from(datos, "base64url")
+  const [para, id, vence, version] = Buffer.from(datos, "base64url")
     .toString()
     .split("|");
   if (para !== proposito || !id || vence === undefined) {
     return null;
   }
-  return vence !== "" && ahora.getTime() > Number(vence) ? null : id;
+  return vence !== "" && ahora.getTime() > Number(vence)
+    ? null
+    : { id, version: Number(version ?? 0) };
 }
 
 function firma(secreto: string, datos: string): string {

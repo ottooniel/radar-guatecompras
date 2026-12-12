@@ -2,9 +2,10 @@
 
 import {
   confirmarDestinatario,
+  enlaceDeAlerta,
   leerAlerta,
 } from "@radar-guatecompras/core/alertas";
-import { firmar, verificar } from "@radar-guatecompras/core/tokens";
+import { verificar } from "@radar-guatecompras/core/tokens";
 import { configDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
@@ -35,21 +36,21 @@ export async function confirmar(
   }
   const { secreto } = correo.config;
   const ahora = new Date();
-  const id = verificar(secreto, String(datos.get("t")), "confirmar", ahora);
-  if (id === null) {
+  const leido = verificar(secreto, String(datos.get("t")), "confirmar", ahora);
+  if (leido === null) {
     return { ok: false, mensaje: ENLACE_VENCIDO };
   }
   try {
     const db = obtenerPool();
-    const alertaId = await confirmarDestinatario(db, id, ahora);
+    const alertaId = await confirmarDestinatario(db, leido.id, ahora);
     const alerta = alertaId === null ? null : await leerAlerta(db, alertaId);
     if (alerta === null) {
       return { ok: false, mensaje: ENLACE_VENCIDO };
     }
     return {
       ok: true,
-      ver: firmar(secreto, "ver", alerta.id),
-      editar: firmar(secreto, "editar", alerta.id),
+      ver: enlaceDeAlerta(secreto, "ver", alerta, ahora),
+      editar: enlaceDeAlerta(secreto, "editar", alerta, ahora),
       nombre: alerta.nombre,
       departamentos: alerta.departamentos,
     };

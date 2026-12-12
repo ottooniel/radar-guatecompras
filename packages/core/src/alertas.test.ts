@@ -12,8 +12,11 @@ import {
   type Filtros,
 } from "./alerta-borrador";
 import {
+  alertaDeEnlace,
+  cambiarEnlaces,
   confirmarDestinatario,
   crearAlerta,
+  enlaceDeAlerta,
   editarAlerta,
   enPrueba,
   enviarConfirmacion,
@@ -27,6 +30,7 @@ import {
   type ContextoDeEnvio,
 } from "./alertas";
 import { envioArchivo, envioResend } from "./correo";
+import { firmar, verificar } from "./tokens";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import { buscarAbiertas, type OpcionesAbiertas } from "./oportunidades";
 
@@ -241,6 +245,56 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(await leerRespuestas(db, creada.id, ["31835724"])).toEqual({
       "31835724": "no",
     });
+  });
+
+  it("los enlaces mueren al cambiar la versión o al vencer", async () => {
+    const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
+    const creada = await crearAlerta(
+      db,
+      borrador(["enlaces@example.com", "otro-enlace@example.com"]),
+      AHORA,
+    );
+    const abrir = (token: string, proposito: "ver" | "editar", ahora = AHORA) =>
+      alertaDeEnlace(db, SECRETO, token, proposito, ahora);
+    const hoy = async () => (await leerAlerta(db, creada.id))!;
+    const ver = enlaceDeAlerta(SECRETO, "ver", await hoy(), AHORA);
+    const editar = enlaceDeAlerta(SECRETO, "editar", await hoy(), AHORA);
+    const baja = firmar(SECRETO, "baja", creada.destinatarios[0]!.id, AHORA);
+    expect((await abrir(editar, "editar"))?.id).toBe(creada.id);
+    expect(
+      await abrir(editar, "editar", new Date(AHORA.getTime() + 31 * DIA)),
+    ).toBeNull();
+    expect(
+      await abrir(ver, "ver", new Date(AHORA.getTime() + 365 * DIA)),
+    ).not.toBeNull();
+
+    await cambiarEnlaces(db, creada.id);
+    expect(await abrir(ver, "ver")).toBeNull();
+    expect(await abrir(editar, "editar")).toBeNull();
+
+    // Quitar un destinatario también sube la versión.
+    const antes = await hoy();
+    await editarAlerta(
+      db,
+      creada.id,
+      esquemaCambios.parse({
+        ...filtros(),
+        frecuencia: "diaria",
+        correos: [],
+        quitar: [creada.destinatarios[1]!.id],
+      }),
+      AHORA,
+    );
+    expect((await hoy()).enlacesVersion).toBe(antes.enlacesVersion + 1);
+    expect(
+      await abrir(enlaceDeAlerta(SECRETO, "ver", antes, AHORA), "ver"),
+    ).toBeNull();
+
+    // La baja no depende de la versión ni vence.
+    expect(
+      verificar(SECRETO, baja, "baja", new Date(AHORA.getTime() + 999 * DIA))
+        ?.id,
+    ).toBe(creada.destinatarios[0]!.id);
   });
 
   it("limita las alertas pendientes y las creaciones por hora", async () => {

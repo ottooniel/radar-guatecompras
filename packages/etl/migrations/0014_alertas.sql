@@ -21,6 +21,8 @@ CREATE TABLE alertas (
   pausada_hasta timestamptz,
   plan text NOT NULL DEFAULT 'prueba' CHECK (plan IN ('prueba', 'gratis', 'pago')),
   prueba_hasta timestamptz,
+  -- Va en los enlaces de ver, editar y pausar: al subir, los de antes mueren.
+  enlaces_version int NOT NULL DEFAULT 1,
   creada_en timestamptz NOT NULL DEFAULT now(),
   actualizada_en timestamptz NOT NULL DEFAULT now(),
   ultimo_envio_en timestamptz

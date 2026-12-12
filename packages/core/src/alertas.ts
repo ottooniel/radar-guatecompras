@@ -18,6 +18,7 @@ import {
   parametrosDeBase,
   type OpcionesAbiertas,
 } from "./oportunidades";
+import { firmar, verificar } from "./tokens";
 
 export const MAX_PENDIENTES_POR_CORREO = 3;
 export const MAX_CREACIONES_POR_HORA = 5;
@@ -45,6 +46,7 @@ export interface Alerta {
   estado: "pendiente" | "activa" | "pausada" | "baja";
   plan: "prueba" | "gratis" | "pago";
   pruebaHasta: Date | null;
+  enlacesVersion: number;
   /** Sin los dados de baja. */
   destinatarios: Destinatario[];
 }
@@ -162,6 +164,7 @@ export async function leerAlerta(db: Pool, id: string): Promise<Alerta | null> {
     `SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
        a.unidades, a.modalidades, a.frecuencia, a.estado, a.plan,
        a.prueba_hasta AS "pruebaHasta",
+       a.enlaces_version AS "enlacesVersion",
        coalesce((
          SELECT json_agg(
            json_build_object('id', d.id, 'email', d.email, 'estado', d.estado)
@@ -174,6 +177,40 @@ export async function leerAlerta(db: Pool, id: string): Promise<Alerta | null> {
     [id],
   );
   return rows[0] ?? null;
+}
+
+/** El enlace de ver, editar o pausar una alerta, con su versión de hoy. */
+export function enlaceDeAlerta(
+  secreto: string,
+  proposito: "ver" | "editar" | "pausar",
+  alerta: Pick<Alerta, "id" | "enlacesVersion">,
+  ahora: Date,
+): string {
+  return firmar(secreto, proposito, alerta.id, ahora, alerta.enlacesVersion);
+}
+
+/** La alerta del enlace, o `null` si venció, cambió de versión o ya no está. */
+export async function alertaDeEnlace(
+  db: Pool,
+  secreto: string,
+  token: string,
+  proposito: "ver" | "editar" | "pausar",
+  ahora: Date,
+): Promise<Alerta | null> {
+  const leido = verificar(secreto, token, proposito, ahora);
+  if (leido === null) {
+    return null;
+  }
+  const alerta = await leerAlerta(db, leido.id);
+  return alerta?.enlacesVersion === leido.version ? alerta : null;
+}
+
+/** «Cambiar mis enlaces»: los de ver, editar y pausar ya enviados mueren. */
+export async function cambiarEnlaces(db: Pool, id: string): Promise<void> {
+  await db.query(
+    "UPDATE alertas SET enlaces_version = enlaces_version + 1 WHERE id = $1",
+    [id],
+  );
 }
 
 /**
@@ -332,6 +369,8 @@ export async function editarAlerta(
       `UPDATE alertas SET nombre = $2, palabras = $3, excluir = $4,
          departamentos = $5, rubros = $6, unidades = $7, modalidades = $8,
          frecuencia = $9, actualizada_en = $10,
+         -- Quitar a alguien mata los enlaces que ya tenía.
+         enlaces_version = enlaces_version + $11,
          estado = CASE
            WHEN estado <> 'activa' OR EXISTS (
              SELECT 1 FROM alerta_destinatarios
@@ -340,7 +379,13 @@ export async function editarAlerta(
            ELSE 'pendiente'
          END
        WHERE id = $1`,
-      [id, ...columnas(cambios), cambios.frecuencia, ahora],
+      [
+        id,
+        ...columnas(cambios),
+        cambios.frecuencia,
+        ahora,
+        quedan.length < actuales.rows.length ? 1 : 0,
+      ],
     );
     return agregados.rows;
   });
