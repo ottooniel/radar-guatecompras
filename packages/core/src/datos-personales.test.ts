@@ -42,6 +42,15 @@ const CON_PACIENTE: [string, string][] = [
   ],
 ];
 
+// Sin «afiliación» ni dos puntos: el nombre igual se oculta.
+const SIN_MARCA: [string, string][] = [
+  [
+    "Medicamento para paciente juan carlos perez lopez",
+    `Medicamento para paciente ${X}`,
+  ],
+  ["Afiliado No. 1234567 paciente ana ruiz", `Afiliado No. ${X} paciente ${X}`],
+];
+
 // Títulos reales con «paciente» o «pacientes» sin datos de nadie.
 const SIN_DATOS = [
   "Tornillos corticales, a la medida del paciente;  Material: Acero inoxidable;  Uso: Cirugía;",
@@ -49,12 +58,21 @@ const SIN_DATOS = [
   "Impresora de pasaportes, documentos de identificación y carnets;",
   "Medicamento para paciente: adulto mayor con diabetes",
   "Compra de cloro y escobas para escuelas del municipio",
+  "Insumos para paciente renal crónico",
+  "Medicamento para paciente con diabetes",
 ];
 
 describe("ocultarDatosPersonales", () => {
   it.each(CON_PACIENTE)("oculta nombre y afiliación: %s", (entrada, salida) => {
     expect(ocultarDatosPersonales(entrada)).toBe(salida);
   });
+
+  it.each(SIN_MARCA)(
+    "oculta aun sin «afiliación» ni «:»: %s",
+    (entrada, salida) => {
+      expect(ocultarDatosPersonales(entrada)).toBe(salida);
+    },
+  );
 
   it.each(SIN_DATOS)("deja intacto lo que no es de un paciente: %s", (t) => {
     expect(ocultarDatosPersonales(t)).toBe(t);

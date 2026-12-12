@@ -1,8 +1,5 @@
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
-import {
-  formatoMonto,
-  formatoMontoRedondeado,
-} from "@radar-guatecompras/core/formato";
+import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
 import type {
   Cifra,
   ResumenParecidas,

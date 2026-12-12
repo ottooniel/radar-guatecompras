@@ -3,17 +3,17 @@ export const DATO_PERSONAL_OCULTO = "[dato personal oculto]";
 
 /**
  * Oculta el nombre tras «paciente» y el número tras «afiliación». Una sola
- * regla para web, CSV y API. Sin ninguna de las dos marcas no actúa.
+ * regla para web, CSV y API. Sin «paciente» ni «afiliación» no actúa.
  */
 export function ocultarDatosPersonales(texto: string): string {
-  if (!/afiliaci[oó]n|paciente\s*:/iu.test(texto)) {
+  if (!/afiliaci[oó]n|afiliad[oa]\b|\bpaciente\b/iu.test(texto)) {
     return texto;
   }
   return ocultarNombres(ocultarAfiliaciones(texto));
 }
 
 const AFILIACION =
-  /(afiliaci[oó]n\s*(?:n[oº°]\.?\s*)?[:#]?\s*)(\d(?:[\d\-/\s]*\d)?)/giu;
+  /((?:afiliaci[oó]n|afiliad[oa])\s*(?:n[oº°]\.?\s*)?[:#]?\s*)(\d(?:[\d\-/\s]*\d)?)/giu;
 
 function ocultarAfiliaciones(texto: string): string {
   return texto.replace(AFILIACION, `$1${DATO_PERSONAL_OCULTO}`);
