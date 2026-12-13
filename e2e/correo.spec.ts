@@ -53,6 +53,11 @@ async function confirmarCon(page: Page, ruta: string, boton: string) {
   const caja = await control.boundingBox();
   expect(caja!.height).toBeGreaterThanOrEqual(44);
   await control.click();
+  await expect(control).toBeHidden();
+  await page.screenshot({
+    path: test.info().outputPath("pagina.png"),
+    fullPage: true,
+  });
 }
 
 const titulo = (page: Page) => page.getByRole("heading", { level: 1 });
