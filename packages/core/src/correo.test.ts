@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -23,6 +23,30 @@ describe("envioArchivo", () => {
       const impreso = consola.mock.calls.flat().join(" ");
       expect(impreso).toContain(join(dir, "ref.html"));
       expect(impreso).not.toMatch(/https?:|secreto/);
+    } finally {
+      consola.mockRestore();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("envioArchivo: el comentario", () => {
+  it("el asunto y el correo no lo pueden cerrar", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "radar-correo-"));
+    const consola = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      await envioArchivo(dir)([
+        {
+          para: "-->@example.com",
+          asunto: "a --> <img onerror=alert(1)>",
+          html: "<p>cuerpo</p>",
+          texto: "cuerpo",
+          referencia: "ref",
+        },
+      ]);
+      const archivo = await readFile(join(dir, "ref.html"), "utf8");
+      expect(archivo).not.toContain("<img");
+      expect(archivo.indexOf("-->")).toBe(archivo.indexOf("-->\n<p>cuerpo"));
     } finally {
       consola.mockRestore();
       await rm(dir, { recursive: true, force: true });

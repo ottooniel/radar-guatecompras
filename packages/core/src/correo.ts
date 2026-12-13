@@ -160,7 +160,8 @@ export function envioArchivo(directorio: string): EnviarCorreos {
       );
       await writeFile(
         ruta,
-        `<!-- para: ${para} · asunto: ${asunto} -->\n${html}`,
+        // Escapados: ni «-->» ni una etiqueta salen del comentario.
+        `<!-- para: ${escapar(para)} · asunto: ${escapar(asunto)} -->\n${html}`,
       );
       console.info(`Correo en ${ruta}`);
       salida.push({ estado: "archivo", id: null });
