@@ -224,8 +224,7 @@ ${filas}
 <tr><td style="padding:16px 0 0;border-top:1px solid ${LINEA};">
 ${boton}
 ${parrafo(`font-size:13px;color:${TINTA_3};margin:16px 0 8px;`, nota)}
-${fila(pie.slice(0, 2).map((e) => enlace(e.url, e.texto)))}
-${pie.length > 2 ? fila([enlace(pie[2]!.url, pie[2]!.texto)]) : ""}
+${parrafo("", pie.map((e) => enlace(e.url, e.texto, "margin-right:16px;")).join(" "))}
 ${parrafo(`font-size:13px;color:${TINTA_3};margin-top:8px;`, fuente)}
 </td></tr>
 </table>
