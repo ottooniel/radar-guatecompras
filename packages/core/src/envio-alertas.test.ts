@@ -381,6 +381,12 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     await correr({ soloCorreo: "b@example.com" });
     expect(lotes[0]!.correos.map((c) => c.para)).toEqual(["b@example.com"]);
     expect(await enviadas(id)).toEqual([]);
+    expect(
+      await uno(
+        "SELECT prueba_hasta, ultimo_envio_en FROM alertas WHERE id = $1",
+        [id],
+      ),
+    ).toEqual({ prueba_hasta: null, ultimo_envio_en: null });
     // Ya tiene el de hoy: la corrida normal escribe al otro y la cierra.
     await correr();
     expect(lotes[1]!.correos.map((c) => c.para)).toEqual(["a@example.com"]);

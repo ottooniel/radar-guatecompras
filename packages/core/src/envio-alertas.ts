@@ -263,6 +263,10 @@ export async function enviarAlertas(
         enviados,
         nogs: compras.map((c) => c.nog),
         completa,
+        // Una prueba a una sola persona no arranca la prueba de 14 días.
+        iniciaPrueba:
+          contexto.soloCorreo === undefined ||
+          alerta.destinatarios.length === 1,
         ahora,
       });
       resumen.correos += aceptados.length;
@@ -322,6 +326,7 @@ async function registrarLote(
     enviados: readonly Enviado[];
     nogs: readonly string[];
     completa: boolean;
+    iniciaPrueba: boolean;
     ahora: Date;
   },
 ): Promise<void> {
@@ -338,7 +343,9 @@ async function registrarLote(
     if (primero === undefined) {
       return;
     }
-    await iniciarPrueba(client, lote.alertaId, lote.ahora);
+    if (lote.iniciaPrueba) {
+      await iniciarPrueba(client, lote.alertaId, lote.ahora);
+    }
     if (!lote.completa) {
       return;
     }
