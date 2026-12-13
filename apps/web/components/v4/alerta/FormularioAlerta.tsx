@@ -594,7 +594,7 @@ export function FormularioAlerta({
                   onChange={() => setFrecuencia("diaria")}
                 />
                 <span>
-                  Un resumen diario a las 7:00 a. m.
+                  Un resumen cada mañana
                   <small>{PROMESAS.diaria}</small>
                 </span>
               </label>

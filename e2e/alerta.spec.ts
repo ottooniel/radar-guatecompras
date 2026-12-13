@@ -219,6 +219,8 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
     page.getByRole("link", { name: "Editar esta alerta" }),
   ).toBeVisible();
   await page.getByRole("link", { name: /^Todas/ }).click();
+  // Son casi iguales y salen juntas: se abren para responder una.
+  await page.getByRole("link", { name: /^Ver las \d+$/ }).click();
   const si = page.getByRole("button", { name: "Sí" }).first();
   await si.click();
   await expect(si).toHaveAttribute("aria-pressed", "true");

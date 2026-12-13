@@ -17,6 +17,8 @@ import {
   type Enviado,
   type EnviarCorreos,
 } from "./correo";
+import { ocultarEnTitulo } from "./datos-personales";
+import { diaEnGuatemala } from "./formato";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import {
   baseDeCompras,
@@ -770,4 +772,94 @@ export async function leerRespuestas(
     [alertaId, nogs, destinatarioId],
   );
   return Object.fromEntries(rows.map((f) => [f.nog, f.respuesta]));
+}
+
+export interface DestinatarioDeCorreo extends Destinatario {
+  alertaId: string;
+  alerta: string;
+  alertaEstado: Alerta["estado"];
+}
+
+/** El de un enlace de respuesta o de baja, aunque ya se haya dado de baja. */
+export async function destinatarioDeCorreo(
+  db: Pool,
+  id: string,
+): Promise<DestinatarioDeCorreo | null> {
+  if (!esUuid(id)) {
+    return null;
+  }
+  const { rows } = await db.query<DestinatarioDeCorreo>(
+    `SELECT d.id, d.email, d.estado, a.id AS "alertaId", a.nombre AS alerta,
+       a.estado AS "alertaEstado"
+     FROM alerta_destinatarios d
+     JOIN alertas a ON a.id = d.alerta_id
+     WHERE d.id = $1::uuid`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Deja de escribirle. Sin nadie confirmado ni pendiente, la alerta queda de
+ * baja. Repetirlo no cambia nada.
+ */
+export async function darDeBaja(
+  db: Pool,
+  destinatarioId: string,
+  ahora: Date,
+): Promise<boolean> {
+  const destinatario = await destinatarioDeCorreo(db, destinatarioId);
+  if (destinatario === null) {
+    return false;
+  }
+  const { alertaId } = destinatario;
+  // Con candado: dos últimas bajas a la vez no dejan la alerta viva.
+  await transaccion(db, [alertaId], async (client) => {
+    await client.query(
+      "UPDATE alerta_destinatarios SET estado = 'baja' WHERE id = $1",
+      [destinatarioId],
+    );
+    await client.query(
+      `UPDATE alertas SET estado = 'baja', actualizada_en = $2
+       WHERE id = $1 AND estado <> 'baja' AND NOT EXISTS (
+         SELECT 1 FROM alerta_destinatarios
+         WHERE alerta_id = $1 AND estado <> 'baja'
+       )`,
+      [alertaId, ahora],
+    );
+  });
+  return true;
+}
+
+/** Los días siguientes sin correo: el de hoy más 7. */
+export function finDePausa(ahora: Date): Date {
+  const hoy = Date.parse(`${diaEnGuatemala(ahora)}T00:00:00-06:00`);
+  return new Date(hoy + 8 * 24 * 60 * 60 * 1000);
+}
+
+/** `false` si la alerta está pendiente o de baja. */
+export async function pausarAlerta(
+  db: Pool,
+  id: string,
+  ahora: Date,
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE alertas
+     SET estado = 'pausada', pausada_hasta = $2, actualizada_en = $3
+     WHERE id = $1 AND estado IN ('activa', 'pausada')`,
+    [id, finDePausa(ahora), ahora],
+  );
+  return rowCount === 1;
+}
+
+/** El título de la compra de un enlace; `null` si ya no está en la base. */
+export async function tituloDeCompra(
+  db: Pool,
+  nog: string,
+): Promise<string | null> {
+  const { rows } = await db.query<{ title: string | null }>(
+    "SELECT title FROM tenders WHERE nog = $1::bigint",
+    [nog],
+  );
+  return ocultarEnTitulo(rows[0]?.title ?? null);
 }
