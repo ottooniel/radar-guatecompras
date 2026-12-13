@@ -26,30 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Dos disparadores para un ETL: dos cargas en menos de 24 h agotan el IO de
-  # Supabase. Una corrida manual nunca se salta.
-  revisar:
-    name: ¿ya hay carga de hoy?
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      hay: ${{ steps.hoy.outputs.hay }}
-    steps:
-      - name: Checkout
-        if: github.event_name == 'schedule' || inputs.origen == 'cron'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Consultar etl_runs
-        id: hoy
-        if: github.event_name == 'schedule' || inputs.origen == 'cron'
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: node --experimental-strip-types packages/etl/src/cli-hay-carga.ts
-
   cargar:
     name: etl y carga
-    needs: revisar
-    if: needs.revisar.outputs.hay != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -78,6 +56,15 @@ jobs:
             exit 1
           fi
 
+      # Dos disparadores para un ETL: dos cargas en menos de 24 h agotan el IO
+      # de Supabase. Una corrida manual nunca se salta.
+      - name: Consultar etl_runs
+        id: hoy
+        if: github.event_name == 'schedule' || inputs.origen == 'cron'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm exec tsx packages/etl/src/cli-hay-carga.ts
+
       - name: Rango de los últimos 3 meses
         id: rango
         run: |
@@ -88,20 +75,24 @@ jobs:
           echo "Rango ${linea%% *} .. ${linea##* }"
 
       - name: ETL
+        if: steps.hoy.outputs.hay != 'true'
         run: pnpm etl --desde "${{ steps.rango.outputs.desde }}" --hasta "${{ steps.rango.outputs.hasta }}"
 
       - name: Migrar
+        if: steps.hoy.outputs.hay != 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: pnpm migrate
 
       - name: Cargar a Postgres
+        if: steps.hoy.outputs.hay != 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RADAR_REHACER_BUSQUEDA: ${{ inputs.rehacer_busqueda && '1' || '' }}
         run: pnpm load --desde "${{ steps.rango.outputs.desde }}" --hasta "${{ steps.rango.outputs.hasta }}"
 
       - name: Comprobar secretos R2
+        if: steps.hoy.outputs.hay != 'true'
         id: r2
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}

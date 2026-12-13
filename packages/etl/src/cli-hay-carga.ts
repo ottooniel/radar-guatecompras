@@ -1,52 +1,51 @@
 /**
- * ¿Ya hay una carga buena de hoy? Lo pregunta el workflow del ETL antes de
- * instalar nada, así que no importa nada fuera de Node: usa el `psql` del
- * runner. `node --experimental-strip-types packages/etl/src/cli-hay-carga.ts`
+ * ¿Ya hay una carga buena de hoy? Lo pregunta el workflow del ETL en los
+ * disparos automáticos, con la misma conexión (y la CA) que la carga.
  */
-import { execFile } from "node:child_process";
 import { appendFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
+import { opcionesDeConexion } from "@radar-guatecompras/core/conexion";
+import pg from "pg";
+import { inicioDeCarga } from "./alertas-config.js";
 
-/** Desde las 08:00 UTC del día, como `inicioDeCarga` del envío. */
-export const sqlDeCargaDeHoy = (ahora: Date) =>
-  `SELECT 1 FROM etl_runs WHERE status = 'ok'
-   AND finished_at >= '${ahora.toISOString().slice(0, 10)}T08:00:00Z' LIMIT 1`;
-
-/** `consultar` devuelve las filas como texto; vacío si no hay ninguna. */
-export async function hayCargaDeHoy(
-  consultar: (sql: string) => Promise<string>,
-  ahora = new Date(),
+async function hayCargaDeHoy(
+  databaseUrl: string,
+  ahora: Date,
 ): Promise<boolean> {
-  return (await consultar(sqlDeCargaDeHoy(ahora))).trim() !== "";
+  const client = new pg.Client({
+    ...opcionesDeConexion(databaseUrl, "radar-guatecompras-etl"),
+    query_timeout: 30_000,
+  });
+  try {
+    await client.connect();
+    const { rows } = await client.query(
+      "SELECT 1 FROM etl_runs WHERE status = 'ok' AND finished_at >= $1 LIMIT 1",
+      [inicioDeCarga(ahora)],
+    );
+    return rows.length > 0;
+  } finally {
+    await client.end();
+  }
 }
 
-async function principal(): Promise<void> {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("Falta DATABASE_URL");
-    process.exitCode = 1;
-    return;
-  }
+/** Escribe `hay=true|false` en GITHUB_OUTPUT: con `true` no se carga. */
+export async function principal(
+  entorno: Record<string, string | undefined> = process.env,
+  ahora = new Date(),
+): Promise<void> {
+  let hay = false;
   try {
-    const hay = await hayCargaDeHoy(async (sql) => {
-      const { stdout } = await promisify(execFile)(
-        "psql",
-        [url, "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql],
-        { timeout: 60_000 },
-      );
-      return stdout;
-    });
+    hay = await hayCargaDeHoy(entorno.DATABASE_URL!, ahora);
     console.log(
       hay ? "Ya hay carga de hoy: no se repite" : "Sin carga de hoy: se carga",
     );
-    if (process.env.GITHUB_OUTPUT) {
-      await appendFile(process.env.GITHUB_OUTPUT, `hay=${hay}\n`);
-    }
   } catch {
-    // El error de execFile trae el comando, con la cadena de conexión.
-    console.error("No se pudo consultar etl_runs");
-    process.exitCode = 1;
+    // Sin el detalle: puede traer la cadena de conexión. Un fallo del chequeo
+    // no deja sin ETL el día; si la base no responde, falla la carga.
+    console.log("::warning::No se pudo consultar etl_runs; se carga igual");
+  }
+  if (entorno.GITHUB_OUTPUT) {
+    await appendFile(entorno.GITHUB_OUTPUT, `hay=${hay}\n`);
   }
 }
 
