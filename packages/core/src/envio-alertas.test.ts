@@ -183,7 +183,7 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     expect(await enviadas(id)).toEqual(recientes);
   });
 
-  it.each([422, 500])(
+  it.each([500, 429])(
     "si a uno le da %i, el reintento solo le escribe a él",
     async (codigo) => {
       const id = await alerta({
@@ -236,6 +236,131 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
       expect(pedidos).toEqual([]);
     },
   );
+
+  /** Resend responde `codigoDe(para)` a cada pedido; `null` es un timeout. */
+  function resendQue(codigoDe: (para: string[]) => number | null) {
+    const pedidos: string[][] = [];
+    const enviar = envioResend({
+      llave: "k",
+      remitente: "r",
+      esperar: () => Promise.resolve(),
+      pedir: vi.fn<typeof fetch>((_url, init) => {
+        const lote = JSON.parse(init!.body as string) as { to: string[] }[];
+        const para = lote.map((c) => c.to[0]!);
+        pedidos.push(para);
+        const codigo = codigoDe(para);
+        if (codigo === null) {
+          return Promise.reject(new DOMException("t", "TimeoutError"));
+        }
+        return Promise.resolve(
+          codigo === 200
+            ? Response.json({ data: para.map(() => ({ id: "r" })) })
+            : Response.json(
+                { name: "validation_error", message: "Invalid `to` field." },
+                { status: codigo },
+              ),
+        );
+      }),
+    });
+    return { enviar, pedidos };
+  }
+
+  const estados = async () =>
+    (
+      await db.query<{ email: string; estado: string }>(
+        "SELECT email, estado FROM alerta_destinatarios ORDER BY email",
+      )
+    ).rows.map((d) => d.estado);
+
+  it("una dirección rechazada queda de baja y la alerta se cierra", async () => {
+    const id = await alerta({
+      "a@example.com": "confirmado",
+      "malo@example.com": "confirmado",
+    });
+    const { enviar, pedidos } = resendQue((para) =>
+      para.includes("malo@example.com") ? 422 : 200,
+    );
+    await expect(correr({ enviar })).resolves.toMatchObject({
+      correos: 1,
+      fallidos: 0,
+      rechazadas: 1,
+    });
+    expect(await estados()).toEqual(["confirmado", "baja"]);
+    expect(await enviadas(id)).toEqual(recientes);
+    expect(
+      await uno("SELECT detalle FROM correo_registro WHERE estado = 'fallido'"),
+    ).toEqual({ detalle: "Resend rechazó la dirección (422)" });
+    pedidos.length = 0;
+    await correr({ enviar, ahora: en(1) });
+    await correr({ enviar, ahora: en(24) });
+    expect(pedidos).toEqual([]);
+  });
+
+  it.each([401, 403, 409, 429])(
+    "con un %i para todos nadie se da de baja ni queda enviado",
+    async (codigo) => {
+      const id = await alerta({
+        "a@example.com": "confirmado",
+        "b@example.com": "confirmado",
+      });
+      const { enviar } = resendQue(() => codigo);
+      await expect(correr({ enviar })).resolves.toMatchObject({
+        correos: 0,
+        fallidos: 2,
+        rechazadas: 0,
+      });
+      expect(await estados()).toEqual(["confirmado", "confirmado"]);
+      expect(await enviadas(id)).toEqual([]);
+    },
+  );
+
+  it.each([500, null])("con %s a uno solo no se da de baja", async (fallo) => {
+    await alerta({
+      "a@example.com": "confirmado",
+      "b@example.com": "confirmado",
+    });
+    const { enviar } = resendQue((para) =>
+      para.length > 1 ? 422 : para[0] === "b@example.com" ? fallo : 200,
+    );
+    await expect(correr({ enviar })).resolves.toMatchObject({
+      fallidos: 1,
+      rechazadas: 0,
+    });
+    expect(await estados()).toEqual(["confirmado", "confirmado"]);
+  });
+
+  it("si la rechazada era la última que faltaba, la alerta se cierra", async () => {
+    const id = await alerta({
+      "a@example.com": "confirmado",
+      "b@example.com": "confirmado",
+    });
+    let codigo = 500;
+    const { enviar } = resendQue((para) =>
+      para.length > 1 ? 422 : para[0] === "b@example.com" ? codigo : 200,
+    );
+    await correr({ enviar });
+    codigo = 422;
+    await correr({ enviar, ahora: en(1) });
+    expect(await estados()).toEqual(["confirmado", "baja"]);
+    expect(await enviadas(id)).toEqual(recientes);
+  });
+
+  it("la única persona rechazada deja la alerta de baja", async () => {
+    const id = await alerta({ "malo@example.com": "confirmado" });
+    const { enviar } = resendQue(() => 422);
+    await expect(correr({ enviar })).resolves.toMatchObject({
+      rechazadas: 1,
+      fallidos: 0,
+    });
+    expect(await estados()).toEqual(["baja"]);
+    expect(await enviadas(id)).toEqual([]);
+    expect(
+      await uno(
+        "SELECT estado, ultimo_envio_en, prueba_hasta FROM alertas WHERE id = $1",
+        [id],
+      ),
+    ).toEqual({ estado: "baja", ultimo_envio_en: null, prueba_hasta: null });
+  });
 
   it("la prueba empieza con el primer lote aceptado y no se corre", async () => {
     const id = await alerta({ "a@example.com": "confirmado" });

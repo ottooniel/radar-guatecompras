@@ -834,25 +834,35 @@ export async function darDeBaja(
   }
   const { alertaId } = destinatario;
   // Con candado: dos últimas bajas a la vez no dejan la alerta viva.
-  await transaccion(db, [alertaId], async (client) => {
-    await client.query(
-      "UPDATE alerta_destinatarios SET estado = 'baja' WHERE id = $1",
-      [destinatarioId],
-    );
-    await client.query(
-      `UPDATE alertas SET actualizada_en = $2,
-         estado = CASE WHEN EXISTS (
-           SELECT 1 FROM alerta_destinatarios
-           WHERE alerta_id = $1 AND estado = 'pendiente'
-         ) THEN 'pendiente' ELSE 'baja' END
-       WHERE id = $1 AND estado <> 'baja' AND NOT EXISTS (
-         SELECT 1 FROM alerta_destinatarios
-         WHERE alerta_id = $1 AND estado = 'confirmado'
-       )`,
-      [alertaId, ahora],
-    );
-  });
+  await transaccion(db, [alertaId], (client) =>
+    darDeBajaEn(client, alertaId, destinatarioId, ahora),
+  );
   return true;
+}
+
+/** Lo mismo dentro de una transacción que ya tiene el candado de la alerta. */
+export async function darDeBajaEn(
+  client: PoolClient,
+  alertaId: string,
+  destinatarioId: string,
+  ahora: Date,
+): Promise<void> {
+  await client.query(
+    "UPDATE alerta_destinatarios SET estado = 'baja' WHERE id = $1",
+    [destinatarioId],
+  );
+  await client.query(
+    `UPDATE alertas SET actualizada_en = $2,
+       estado = CASE WHEN EXISTS (
+         SELECT 1 FROM alerta_destinatarios
+         WHERE alerta_id = $1 AND estado = 'pendiente'
+       ) THEN 'pendiente' ELSE 'baja' END
+     WHERE id = $1 AND estado <> 'baja' AND NOT EXISTS (
+       SELECT 1 FROM alerta_destinatarios
+       WHERE alerta_id = $1 AND estado = 'confirmado'
+     )`,
+    [alertaId, ahora],
+  );
 }
 
 /** Los días siguientes sin correo: el de hoy más 7. */

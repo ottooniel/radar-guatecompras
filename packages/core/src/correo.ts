@@ -19,7 +19,14 @@ export interface Correo {
 
 export type Enviado =
   | { estado: "enviado" | "archivo"; id: string | null }
-  | { estado: "fallido"; detalle: string };
+  | {
+      estado: "fallido";
+      detalle: string;
+      /** El código HTTP de Resend, si respondió. */
+      codigo?: number;
+      /** La dirección no sirve: reintentar no cambia nada. */
+      definitivo?: boolean;
+    };
 
 /**
  * Un lote; devuelve un resultado por correo, en el mismo orden. `clave` es la
@@ -71,6 +78,8 @@ export function envioResend({
       })),
     );
     let rechazado = false;
+    let codigo: number | undefined;
+    let definitivo = false;
     let detalle = "Se acabó el tiempo de envío";
     for (let intento = 1; intento <= intentos; intento += 1) {
       const queda = fin - reloj();
@@ -78,6 +87,7 @@ export function envioResend({
         break;
       }
       let espera = 500;
+      codigo = undefined;
       try {
         const respuesta = await pedir("https://api.resend.com/emails/batch", {
           method: "POST",
@@ -101,9 +111,15 @@ export function envioResend({
         }
         // Solo el código: el cuerpo del error puede traer el correo.
         detalle = `Resend respondió ${respuesta.status}`;
+        codigo = respuesta.status;
         if (respuesta.status !== 429 && respuesta.status < 500) {
           // 409: la clave ya se usó; reintentar con otras duplicaría.
           rechazado = respuesta.status !== 409;
+          // Solo al escribirle a una sola persona se sabe que es su dirección.
+          definitivo =
+            correos.length === 1 &&
+            (codigo === 400 || codigo === 422) &&
+            (await esDeLaDireccion(respuesta));
           break;
         }
         const segundos = Number(respuesta.headers.get("retry-after"));
@@ -111,6 +127,7 @@ export function envioResend({
           espera = segundos * 1000;
         }
       } catch {
+        codigo = undefined;
         detalle = "No se pudo conectar con Resend";
       }
       // Si la espera no cabe en lo que queda, ya no se reintenta.
@@ -130,7 +147,12 @@ export function envioResend({
       }
       return sueltos;
     }
-    return correos.map(() => ({ estado: "fallido", detalle }));
+    return correos.map(() => ({
+      estado: "fallido",
+      detalle,
+      ...(codigo !== undefined && { codigo }),
+      ...(definitivo && { definitivo }),
+    }));
   };
   return async (correos, clave) =>
     correos.length === 0
@@ -140,6 +162,22 @@ export function envioResend({
           clave ?? `lote-${huella(correos)}`,
           reloj() + tiempoTotalMs,
         );
+}
+
+/**
+ * Un 400 o 422 también sale por la llave, el remitente o un campo común, y eso
+ * pasa con todos: no es culpa de la dirección. El cuerpo solo se mira aquí.
+ * https://resend.com/docs/api-reference/errors
+ */
+async function esDeLaDireccion(respuesta: Response): Promise<boolean> {
+  const { name, message } = (await respuesta.json().catch(() => ({}))) as {
+    name?: string;
+    message?: string;
+  };
+  return (
+    (name === undefined || name === "validation_error") &&
+    !/api key|`(from|subject|html|text|headers|reply_to)`/i.test(message ?? "")
+  );
 }
 
 function huella(correos: readonly Correo[]): string {

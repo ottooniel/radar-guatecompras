@@ -8,6 +8,7 @@ import type { Pool } from "pg";
 import {
   consultaDeAlerta,
   CUENTA,
+  darDeBajaEn,
   iniciarPrueba,
   transaccion,
   type Alerta,
@@ -52,6 +53,8 @@ export interface ResumenDeEnvio {
   /** Compras distintas por alerta que salieron en esos correos. */
   compras: number;
   fallidos: number;
+  /** Direcciones que Resend rechazó: quedan de baja y no cuentan como fallo. */
+  rechazadas: number;
   /** Alertas que no se pudieron procesar. */
   errores: number;
   /** Se paró por el tope diario o por el tiempo de la corrida. */
@@ -180,6 +183,7 @@ export async function enviarAlertas(
     correos: 0,
     compras: 0,
     fallidos: 0,
+    rechazadas: 0,
     errores: 0,
     tope: false,
     sinMandar: 0,
@@ -252,14 +256,18 @@ export async function enviarAlertas(
           })),
         );
       const aceptados = enviados.filter((e) => e.estado !== "fallido");
-      // La alerta se da por enviada cuando todos tienen su correo de hoy: si
-      // a alguien le falló, la próxima corrida le escribe solo a él.
+      const rechazadas = enviados.filter(esRechazo).length;
+      // La alerta se da por enviada cuando nadie queda pendiente de su correo
+      // de hoy (una dirección rechazada ya no espera nada): si a alguien le
+      // falló, la próxima corrida le escribe solo a él.
       const completa =
-        aceptados.length === enviados.length &&
+        aceptados.length + rechazadas === enviados.length &&
         alerta.destinatarios.every((d) => d.yaHoy || destinatarios.includes(d));
       await registrarLote(db, {
         alertaId: alerta.id,
         reservas,
+        destinatarios,
+        confirmados: alerta.destinatarios.length,
         enviados,
         nogs: compras.map((c) => c.nog),
         completa,
@@ -270,7 +278,8 @@ export async function enviarAlertas(
         ahora,
       });
       resumen.correos += aceptados.length;
-      resumen.fallidos += enviados.length - aceptados.length;
+      resumen.fallidos += enviados.length - aceptados.length - rechazadas;
+      resumen.rechazadas += rechazadas;
       resumen.compras += aceptados.length > 0 ? compras.length : 0;
       await esperar(PAUSA_ENTRE_LOTES_MS);
     } catch (error) {
@@ -280,6 +289,10 @@ export async function enviarAlertas(
     }
   }
   return resumen;
+}
+
+function esRechazo(enviado: Enviado): boolean {
+  return enviado.estado === "fallido" && enviado.definitivo === true;
 }
 
 function huellaDe(destinatarios: readonly Destinatario[]): string {
@@ -323,6 +336,9 @@ async function registrarLote(
   lote: {
     alertaId: string;
     reservas: readonly string[];
+    destinatarios: AlertaActiva["destinatarios"];
+    /** Cuántos confirmados tenía la alerta al empezar. */
+    confirmados: number;
     enviados: readonly Enviado[];
     nogs: readonly string[];
     completa: boolean;
@@ -332,28 +348,44 @@ async function registrarLote(
 ): Promise<void> {
   await transaccion(db, [lote.alertaId], async (client) => {
     for (const [i, enviado] of lote.enviados.entries()) {
+      const rechazo = esRechazo(enviado);
       await client.query(
         "UPDATE correo_registro SET estado = $2, proveedor_id = $3, detalle = $4 WHERE id = $1",
         enviado.estado === "fallido"
-          ? [lote.reservas[i], "fallido", null, enviado.detalle]
+          ? [
+              lote.reservas[i],
+              "fallido",
+              null,
+              rechazo
+                ? `Resend rechazó la dirección (${enviado.codigo})`
+                : enviado.detalle,
+            ]
           : [lote.reservas[i], enviado.estado, enviado.id, null],
       );
+      if (rechazo) {
+        await darDeBajaEn(
+          client,
+          lote.alertaId,
+          lote.destinatarios[i]!.id,
+          lote.ahora,
+        );
+      }
     }
     const primero = lote.enviados.find((e) => e.estado !== "fallido");
-    if (primero === undefined) {
-      return;
-    }
-    if (lote.iniciaPrueba) {
+    if (primero !== undefined && lote.iniciaPrueba) {
       await iniciarPrueba(client, lote.alertaId, lote.ahora);
     }
-    if (!lote.completa) {
+    // Alguien tiene que haberlo recibido, ahora o antes hoy.
+    const recibido =
+      primero !== undefined || lote.destinatarios.length < lote.confirmados;
+    if (!lote.completa || !recibido) {
       return;
     }
     await client.query(
       `INSERT INTO alerta_envios (alerta_id, nog, enviado_en, correo_id)
        SELECT $1, n, $3, $4 FROM unnest($2::bigint[]) AS n
        ON CONFLICT (alerta_id, nog) DO NOTHING`,
-      [lote.alertaId, lote.nogs, lote.ahora, primero.id],
+      [lote.alertaId, lote.nogs, lote.ahora, primero?.id ?? null],
     );
     await client.query(
       "UPDATE alertas SET ultimo_envio_en = $2 WHERE id = $1",

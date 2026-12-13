@@ -601,7 +601,7 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     const corte = vi.spyOn(AbortSignal, "timeout");
     const lento = tarda(8000, () => new Response("", { status: 500 }));
     expect(await resend(lento, { esperar, reloj })([correo])).toEqual([
-      { estado: "fallido", detalle: "Resend respondió 500" },
+      { estado: "fallido", detalle: "Resend respondió 500", codigo: 500 },
     ]);
     // El segundo intento solo tiene lo que queda.
     expect(corte.mock.calls.map((c) => c[0])).toEqual([8000, 6500]);

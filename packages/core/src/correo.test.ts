@@ -119,6 +119,27 @@ describe("envioResend: el lote es todo o nada", () => {
     expect(new Set(claves).size).toBe(4);
   });
 
+  it.each([
+    [422, "validation_error", "Invalid `to` field.", true],
+    [400, "validation_error", "API key is invalid", undefined],
+    [422, "invalid_from_address", "Invalid from field.", undefined],
+    [422, "validation_error", "Invalid `from` field.", undefined],
+  ])(
+    "%i %s «%s»: definitivo = %s",
+    async (status, name, message, definitivo) => {
+      const pedir = vi.fn<typeof fetch>(() =>
+        Promise.resolve(Response.json({ name, message }, { status })),
+      );
+      const [salida] = await envioResend({
+        llave: "k",
+        remitente: "r",
+        pedir,
+      })([correos[0]!]);
+      expect(salida).toMatchObject({ estado: "fallido", codigo: status });
+      expect((salida as { definitivo?: boolean }).definitivo).toBe(definitivo);
+    },
+  );
+
   it.each([409, 500, 429])("con un %i no separa el lote", async (estado) => {
     const pedir = resend(estado);
     const salida = await envioResend({
