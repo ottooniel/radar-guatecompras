@@ -153,6 +153,10 @@ export const IP_DE_PRUEBA = "127.0.0.1";
 /**
  * La IP del visitante. Solo en Vercel se cree en los encabezados (fuera los
  * pone cualquiera): x-real-ip y, si falta, la primera de x-forwarded-for.
+ *
+ * Fuera de Vercel todas las visitas cuentan como una sola IP, así que los
+ * límites por IP son globales. Un despliegue propio necesita un proxy de
+ * confianza o cambiar esta lectura.
  */
 export function ipDeVisitante(
   encabezados: Headers,

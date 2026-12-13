@@ -87,6 +87,10 @@ En GitHub (Settings → Secrets and variables → Actions):
 
 A mano: Actions → Alertas → Run workflow. Viene en seco; `solo_correo` limita el envío a un destinatario. En la web, las alertas se encienden con `ALERTAS_ABIERTAS=1` en Vercel; las páginas de respuesta, pausa y baja funcionan siempre.
 
+### Límites por IP fuera de Vercel
+
+Solo en Vercel se lee la IP del visitante (`x-real-ip` y `x-forwarded-for`). Fuera de Vercel no se confía en esos encabezados: todas las visitas cuentan como una sola IP y los límites por IP (crear alertas y correos de confirmación) pasan a ser globales. En un despliegue propio hay que poner un proxy de confianza o cambiar la lectura de la IP (`apps/web/lib/env.ts`, `ipDeVisitante`).
+
 ## Datos y licencia
 
 Los datos son los datos abiertos OCDS de Guatecompras (<https://ocds.guatecompras.gt/descarga-datos>), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El código es MIT, copyright (c) 2026 ottooniel. Ver [LICENSE](LICENSE).
