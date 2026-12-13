@@ -63,7 +63,7 @@ describe("correoDeAlerta", () => {
     for (const parte of [html, texto]) {
       expect(parte).not.toMatch(/cierr|antes de que|la mitad/i);
       expect(parte).toContain(
-        "Cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras, solo si hay nuevas.",
+        "Cada mañana te mandamos las compras abiertas que todavía no te habíamos enviado, solo si hay.",
       );
       expect(parte).toContain("Guatemala y Sacatepéquez");
       expect(parte).toContain("(mediana) · entre 5 y 8 días · con 31 compras");

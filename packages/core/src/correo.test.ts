@@ -68,7 +68,7 @@ describe("correoDeConfirmacion", () => {
   it("diaria: cada mañana, lo nuevo", () => {
     for (const parte of de("diaria")) {
       expect(parte).toContain(
-        "Cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras, solo si hay nuevas.",
+        "Cada mañana te mandamos las compras abiertas que todavía no te habíamos enviado, solo si hay.",
       );
     }
   });
