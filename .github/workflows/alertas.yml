@@ -1,0 +1,73 @@
+name: Alertas
+
+on:
+  schedule:
+    # 12:17 UTC = 6:17 a. m. en Guatemala, cuatro horas después del ETL, con
+    # margen por si GitHub lo retrasa.
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "En seco: cuenta los correos que saldrían, sin mandar ni registrar"
+        type: boolean
+        default: true
+      solo_correo:
+        description: "Mandar solo a este destinatario (prueba real)"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alertas
+  cancel-in-progress: false
+
+jobs:
+  enviar:
+    name: envío diario
+    # El cron no manda hasta que se ponga la variable ALERTAS_ENVIO=1 en
+    # Settings → Secrets and variables → Actions → Variables.
+    if: >-
+      github.repository == 'ottooniel/radar-guatecompras' &&
+      (github.event_name == 'workflow_dispatch' || vars.ALERTAS_ENVIO == '1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Mandar alertas
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERTAS_SECRETO: ${{ secrets.ALERTAS_SECRETO }}
+          SITIO_URL: ${{ secrets.SITIO_URL }}
+          ALERTAS_REMITENTE: ${{ secrets.ALERTAS_REMITENTE }}
+        # Los datos del formulario se leen del evento y no de env: así el
+        # correo queda enmascarado antes de que aparezca en el log.
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            correo=$(jq -r '.inputs.solo_correo // ""' "${GITHUB_EVENT_PATH}")
+            if [ -n "${correo}" ]; then
+              echo "::add-mask::${correo}"
+              args+=(--solo-correo "${correo}")
+            fi
+            if [ "$(jq -r '.inputs.dry_run' "${GITHUB_EVENT_PATH}")" != "false" ]; then
+              args+=(--dry-run)
+            fi
+          fi
+          pnpm --silent alertas "${args[@]}"

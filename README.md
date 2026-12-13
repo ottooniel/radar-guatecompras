@@ -4,7 +4,7 @@ Compras públicas de Guatemala para quien vende al Estado y para quien las anali
 
 - **Web:** <https://radar-guatecompras.vercel.app>. Compras abiertas para ofertar (`/oportunidades`) y compras adjudicadas con cifras, proveedores y compras cercanas (`/analisis`), con CSV.
 - **MCP:** `radar-guatecompras-mcp` en [npm](https://www.npmjs.com/package/radar-guatecompras-mcp) y en el MCP Registry (`io.github.ottooniel/radar-guatecompras-mcp`). Le permite a tu asistente consultar las compras. Ver [packages/mcp](packages/mcp/README.md).
-- **Alertas por correo:** en desarrollo. Todavía no se envían.
+- **Alertas por correo:** cada mañana, las compras abiertas nuevas que corresponden a tu alerta. Todavía no están encendidas en el sitio.
 
 Radar es independiente y no es un sitio oficial. Los indicadores describen datos publicados; no son una acusación. Adjudicado no es pagado.
 
@@ -56,6 +56,33 @@ pnpm --filter @radar-guatecompras/web dev
 Luego abre <http://localhost:3000>. Para verificar antes de un PR: `pnpm lint`, `pnpm typecheck`, `pnpm test` y `pnpm build`.
 
 El detalle de la API, el ETL, la base de datos y las pruebas está en [docs/referencia.md](docs/referencia.md). Las reglas para trabajar con agentes están en [CLAUDE.md](CLAUDE.md).
+
+## Envío de alertas
+
+`.github/workflows/alertas.yml` corre `pnpm alertas` cada día a las 12:17 UTC (6:17 a. m. en Guatemala; GitHub no garantiza la hora).
+
+- Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal, solo lunes) que no le haya mandado antes. Sin compras nuevas no hay correo.
+- Un correo por alerta y por día, y repetir la corrida no repite nada. El tope diario (90) se comparte con las confirmaciones.
+- Si la carga de hoy no terminó bien, no manda y lo dice en el resumen del job.
+
+Probarlo en seco (escribe los correos en `.correos/`, sin mandar ni registrar):
+
+```bash
+pnpm alertas --dry-run --fecha 2026-11-28
+```
+
+En GitHub (Settings → Secrets and variables → Actions):
+
+| Nombre              | Tipo              | Qué es                                                                 |
+| ------------------- | ----------------- | ---------------------------------------------------------------------- |
+| `DATABASE_URL`      | secreto           | Session pooler (5432), la del ETL                                      |
+| `RESEND_API_KEY`    | secreto           | Llave de Resend                                                        |
+| `ALERTAS_SECRETO`   | secreto           | El mismo valor que en Vercel, o los enlaces no validan                 |
+| `SITIO_URL`         | secreto           | Origen del sitio, `https://…`                                          |
+| `ALERTAS_REMITENTE` | secreto, opcional | Remitente de los correos                                               |
+| `ALERTAS_ENVIO`     | variable          | `1` enciende el envío programado; sin ella solo se puede correr a mano |
+
+A mano: Actions → Alertas → Run workflow. Viene en seco; `solo_correo` limita el envío a un destinatario. En la web, las alertas se encienden con `ALERTAS_ABIERTAS=1` en Vercel; las páginas de respuesta, pausa y baja funcionan siempre.
 
 ## Datos y licencia
 
