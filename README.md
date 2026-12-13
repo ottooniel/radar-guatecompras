@@ -4,7 +4,7 @@ Compras públicas de Guatemala para quien vende al Estado y para quien las anali
 
 - **Web:** <https://radar-guatecompras.vercel.app>. Compras abiertas para ofertar (`/oportunidades`) y compras adjudicadas con cifras, proveedores y compras cercanas (`/analisis`), con CSV.
 - **MCP:** `radar-guatecompras-mcp` en [npm](https://www.npmjs.com/package/radar-guatecompras-mcp) y en el MCP Registry (`io.github.ottooniel/radar-guatecompras-mcp`). Le permite a tu asistente consultar las compras. Ver [packages/mcp](packages/mcp/README.md).
-- **Alertas por correo:** cada mañana, las compras abiertas nuevas que corresponden a tu alerta. Todavía no están encendidas en el sitio.
+- **Alertas por correo:** cada mañana, las compras abiertas de tu alerta que todavía no te habíamos enviado, solo si hay. Se crean desde `/oportunidades` y se confirman por correo.
 
 Radar es independiente y no es un sitio oficial. Los indicadores describen datos publicados; no son una acusación. Adjudicado no es pagado.
 
@@ -66,6 +66,7 @@ El ETL (`etl.yml`) tiene dos disparadores: el cron de GitHub (08:17 UTC) y, si s
 `alertas.yml` corre `pnpm alertas` (GitHub no garantiza la hora de los cron):
 
 - Al terminar bien el ETL, también si lo corriste a mano: con `ALERTAS_ENVIO=1` ese día salen las alertas. El envío es uno por alerta y por día.
+  Si ese ETL no cargó (cron atrasado), no manda y termina en verde; los respaldos lo vuelven a intentar.
 - De respaldo, a las 12:17 UTC (6:17 a. m. en Guatemala) y 18:17 UTC (12:17 p. m.). No repiten correos.
 
 - Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal: el lunes y, si ese día no salió, martes o miércoles) que no le haya mandado antes. Sin compras nuevas no hay correo.
