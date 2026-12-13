@@ -446,6 +446,18 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     },
   );
 
+  it("una semanal creada el martes espera al lunes siguiente", async () => {
+    await alerta(
+      { "a@example.com": "confirmado" },
+      { frecuencia: "semanal", creada: dia("2026-11-24") },
+    );
+    await correr({ ahora: dia("2026-11-24") });
+    await correr({ ahora: dia("2026-11-25") });
+    expect(lotes).toHaveLength(0);
+    await correr({ ahora: dia("2026-11-30") });
+    expect(lotes).toHaveLength(1);
+  });
+
   it("la semanal no sale de jueves a domingo", async () => {
     await semanal();
     for (const fecha of ["2026-11-26", "2026-11-27", "2026-11-29"]) {

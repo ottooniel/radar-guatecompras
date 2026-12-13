@@ -88,7 +88,7 @@ type AlertaActiva = Pick<
 
 /**
  * $1 ahora, $2 si hoy es lunes, martes o miércoles, $3 el lunes de esta semana
- * a las 00:00 de Guatemala. Primero las que más
+ * a las 00:00 de Guatemala, $4 si hoy es lunes. Primero las que más
  * llevan sin recibir.
  */
 const SQL_ALERTAS = `
@@ -113,6 +113,8 @@ WHERE (a.estado = 'activa'
   -- La semanal sale el lunes; si no salió, martes o miércoles. Una pausa que
   -- cubrió el lunes no se recupera (por eso pausada_hasta no se borra).
   AND (a.frecuencia = 'diaria' OR ($2::boolean
+    -- Martes y miércoles solo recuperan: una alerta nueva espera al lunes.
+    AND ($4::boolean OR a.creada_en < $3::timestamptz)
     AND (a.ultimo_envio_en IS NULL OR a.ultimo_envio_en < $3::timestamptz)
     AND (a.pausada_hasta IS NULL OR a.pausada_hasta <= $3::timestamptz)))
   -- Un correo por alerta y por día.
@@ -181,6 +183,7 @@ export async function enviarAlertas(
     ahora,
     dia <= 2,
     lunes,
+    dia === 0,
   ]);
   const resumen: ResumenDeEnvio = {
     revisadas: 0,
