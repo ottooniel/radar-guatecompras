@@ -115,8 +115,9 @@ export async function podarCorreos(client: Client): Promise<number> {
 export const DIAS_PENDIENTE = 7;
 
 /**
- * Alertas que nunca tuvieron un confirmado (sus destinatarios caen con ellas)
- * y, en las que sí tienen, los pendientes que no confirmaron a tiempo.
+ * Alertas que nunca tuvieron un confirmado (sus destinatarios caen con ellas),
+ * pendientes que no confirmaron a tiempo en cualquier otra y las alertas que
+ * se quedan sin destinatarios.
  * Devuelve las alertas borradas.
  */
 export async function podarAlertasPendientes(client: Client): Promise<number> {
@@ -132,12 +133,14 @@ export async function podarAlertasPendientes(client: Client): Promise<number> {
   await client.query(
     `DELETE FROM alerta_destinatarios AS d
      WHERE d.estado = 'pendiente'
-       AND d.creado_en < now() - make_interval(days => $1)
-       AND EXISTS (
-         SELECT 1 FROM alerta_destinatarios AS c
-         WHERE c.alerta_id = d.alerta_id AND c.estado = 'confirmado'
-       )`,
+       AND d.creado_en < now() - make_interval(days => $1)`,
     [DIAS_PENDIENTE],
   );
-  return rowCount ?? 0;
+  const vacias = await client.query(
+    `DELETE FROM alertas AS a
+     WHERE NOT EXISTS (
+       SELECT 1 FROM alerta_destinatarios AS d WHERE d.alerta_id = a.id
+     )`,
+  );
+  return (rowCount ?? 0) + (vacias.rowCount ?? 0);
 }

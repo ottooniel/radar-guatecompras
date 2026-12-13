@@ -79,4 +79,32 @@ describe.skipIf(databaseUrl === undefined)("podarAlertasPendientes", () => {
       "si@example.com",
     ]);
   });
+
+  it("quita pendientes vencidos sin confirmados, y la alerta si queda vacía", async () => {
+    // Alertas que ya tuvieron un confirmado y volvieron a pendiente.
+    const { rows } = await client.query<{ id: string; nombre: string }>(
+      `INSERT INTO alertas (nombre, palabras, frecuencia)
+       VALUES ('vacia', '{cloro}', 'diaria'), ('con-baja', '{cloro}', 'diaria')
+       RETURNING id, nombre`,
+    );
+    const id = (nombre: string) => rows.find((a) => a.nombre === nombre)!.id;
+    await client.query(
+      `INSERT INTO alerta_destinatarios
+         (alerta_id, email, estado, creado_en, confirmado_en)
+       VALUES ($1, 'p@example.com', 'pendiente', now() - interval '8 days', now()),
+         ($2, 'p@example.com', 'pendiente', now() - interval '8 days', NULL),
+         ($2, 'f@example.com', 'baja', now() - interval '30 days', now())`,
+      [id("vacia"), id("con-baja")],
+    );
+    await expect(podarAlertasPendientes(client)).resolves.toBe(1);
+    const quedan = await client.query(
+      `SELECT a.nombre, d.email FROM alertas a
+       JOIN alerta_destinatarios d ON d.alerta_id = a.id
+       WHERE a.id = ANY ($1::uuid[])`,
+      [rows.map((a) => a.id)],
+    );
+    expect(quedan.rows).toEqual([
+      { nombre: "con-baja", email: "f@example.com" },
+    ]);
+  });
 });
