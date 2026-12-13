@@ -1,0 +1,307 @@
+/**
+ * El envío de cada mañana. Lo corre `pnpm alertas` con el rol del ETL: elige
+ * las compras abiertas que cada alerta todavía no recibió y manda un lote de
+ * Resend por alerta. Repetir la corrida no repite correos.
+ */
+import type { Pool } from "pg";
+import {
+  consultaDeAlerta,
+  CUENTA,
+  iniciarPrueba,
+  transaccion,
+  type Alerta,
+  type Destinatario,
+} from "./alertas";
+import type { Correo, Enviado, EnviarCorreos } from "./correo";
+import {
+  correoDeAlerta,
+  MAX_COMPRAS_EN_CORREO,
+  type CompraDeCorreo,
+} from "./correo-alerta";
+import { ocultarEnTitulo } from "./datos-personales";
+import { describirFallo } from "./fallos";
+import { diaEnGuatemala } from "./formato";
+import { baseDeCompras, JOIN_PLAZO, parametrosDeBase } from "./oportunidades";
+
+export { MAX_COMPRAS_EN_CORREO };
+
+/** Hacia atrás desde «ahora»: una carga tardía no pierde compras. */
+export const DIAS_CANDIDATAS = { diaria: 3, semanal: 8 } as const;
+/** Resend limita los pedidos por segundo. */
+const PAUSA_ENTRE_LOTES_MS = 600;
+const TIEMPO_DE_CORRIDA_MS = 10 * 60 * 1000;
+
+export interface ContextoDeAlertas {
+  enviar: EnviarCorreos;
+  secreto: string;
+  /** Origen del sitio. */
+  sitio: string;
+  topeDiario: number;
+  ahora: Date;
+  /** Compone y entrega a `enviar`, sin leer cupo ni escribir en la base. */
+  enSeco?: boolean;
+  soloCorreo?: string;
+  esperar?: (ms: number) => Promise<unknown>;
+}
+
+export interface ResumenDeEnvio {
+  revisadas: number;
+  /** Aceptados por Resend (o escritos, en seco). */
+  correos: number;
+  /** Compras distintas por alerta que salieron en esos correos. */
+  compras: number;
+  fallidos: number;
+  /** Alertas que no se pudieron procesar. */
+  errores: number;
+  /** Se paró por el tope diario o por el tiempo de la corrida. */
+  tope: boolean;
+  sinTiempo: boolean;
+}
+
+type AlertaActiva = Pick<
+  Alerta,
+  | "id"
+  | "nombre"
+  | "palabras"
+  | "excluir"
+  | "departamentos"
+  | "rubros"
+  | "unidades"
+  | "modalidades"
+  | "frecuencia"
+  | "enlacesVersion"
+  | "destinatarios"
+> & { creadorId: string | null };
+
+/** $1 ahora, $2 si hoy es lunes. Las más antiguas primero. */
+const SQL_ALERTAS = `
+SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
+  a.unidades, a.modalidades, a.frecuencia,
+  a.enlaces_version AS "enlacesVersion", a.creador_id AS "creadorId",
+  (SELECT json_agg(
+      json_build_object('id', d.id, 'email', d.email, 'estado', d.estado)
+      ORDER BY d.creado_en, d.email)
+    FROM alerta_destinatarios d
+    WHERE d.alerta_id = a.id AND d.estado = 'confirmado') AS destinatarios
+FROM alertas a
+WHERE (a.estado = 'activa'
+    OR (a.estado = 'pausada' AND a.pausada_hasta <= $1::timestamptz))
+  AND (a.frecuencia = 'diaria' OR $2::boolean)
+  -- Un correo por alerta y por día.
+  AND (a.ultimo_envio_en IS NULL
+    OR (a.ultimo_envio_en AT TIME ZONE 'America/Guatemala')::date
+      < ($1::timestamptz AT TIME ZONE 'America/Guatemala')::date)
+  AND EXISTS (SELECT 1 FROM alerta_destinatarios d
+    WHERE d.alerta_id = a.id AND d.estado = 'confirmado')
+ORDER BY a.creada_en, a.id
+`;
+
+/** $1 a $8 de baseDeCompras; $9 alerta, $10 días hacia atrás. */
+const SQL_CANDIDATAS = `
+${baseDeCompras(`t.status_detail = 'Vigente'
+    AND t.date_published >= $6::timestamptz - make_interval(days => $10)
+    AND t.date_published <= $6::timestamptz
+    AND NOT EXISTS (
+      SELECT 1 FROM alerta_envios AS e
+      WHERE e.alerta_id = $9::uuid AND e.nog = t.nog
+    )`)}
+SELECT t.nog::text AS nog, t.title AS titulo, t.buyer_name AS entidad,
+  t.unit_name AS unidad, t.method_detail AS modalidad,
+  t.date_published AS publicada,
+  CASE WHEN ph.n IS NOT NULL THEN json_build_object(
+    'n', ph.n, 'mediana', ph.mediana, 'p25', ph.p25, 'p75', ph.p75,
+    'minimo', ph.minimo, 'maximo', ph.maximo) END AS plazo
+FROM abiertas AS t
+${JOIN_PLAZO}ORDER BY t.date_published DESC, t.nog DESC
+`;
+
+export async function candidatasDeAlerta(
+  db: Pool,
+  alerta: AlertaActiva,
+  ahora: Date,
+): Promise<CompraDeCorreo[]> {
+  const { rows } = await db.query<CompraDeCorreo>(SQL_CANDIDATAS, [
+    ...parametrosDeBase({ ...consultaDeAlerta(alerta), ahora }),
+    alerta.id,
+    DIAS_CANDIDATAS[alerta.frecuencia],
+  ]);
+  return rows.map((c) => ({ ...c, titulo: ocultarEnTitulo(c.titulo) }));
+}
+
+export async function enviarAlertas(
+  db: Pool,
+  contexto: ContextoDeAlertas,
+): Promise<ResumenDeEnvio> {
+  const { ahora, enSeco = false } = contexto;
+  const esperar =
+    contexto.esperar ??
+    ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const hoy = diaEnGuatemala(ahora);
+  if (!enSeco) {
+    await db.query(
+      `UPDATE alertas SET estado = 'activa', pausada_hasta = NULL
+       WHERE estado = 'pausada' AND pausada_hasta <= $1`,
+      [ahora],
+    );
+  }
+  const { rows: alertas } = await db.query<AlertaActiva>(SQL_ALERTAS, [
+    ahora,
+    new Date(`${hoy}T12:00:00Z`).getUTCDay() === 1,
+  ]);
+  const resumen: ResumenDeEnvio = {
+    revisadas: 0,
+    correos: 0,
+    compras: 0,
+    fallidos: 0,
+    errores: 0,
+    tope: false,
+    sinTiempo: false,
+  };
+  const fin = Date.now() + TIEMPO_DE_CORRIDA_MS;
+  for (const alerta of alertas) {
+    const destinatarios = alerta.destinatarios.filter(
+      (d) =>
+        contexto.soloCorreo === undefined || d.email === contexto.soloCorreo,
+    );
+    if (destinatarios.length === 0) {
+      continue;
+    }
+    if (Date.now() > fin) {
+      resumen.sinTiempo = true;
+      break;
+    }
+    resumen.revisadas += 1;
+    try {
+      const compras = await candidatasDeAlerta(db, alerta, ahora);
+      if (compras.length === 0) {
+        continue;
+      }
+      // Los enlaces se firman al empezar el día: reintentar hoy manda el
+      // mismo cuerpo con la misma Idempotency-Key.
+      const firmadoEn = new Date(`${hoy}T00:00:00-06:00`);
+      const correos: Correo[] = destinatarios.map((d) => ({
+        ...correoDeAlerta({
+          secreto: contexto.secreto,
+          sitio: contexto.sitio,
+          alerta,
+          compras,
+          destinatarioId: d.id,
+          creador: d.id === alerta.creadorId,
+          ahora: firmadoEn,
+        }),
+        para: d.email,
+        referencia: `alerta-${d.id}-${hoy}`,
+      }));
+      if (enSeco) {
+        await contexto.enviar(correos);
+        resumen.correos += correos.length;
+        resumen.compras += compras.length;
+        continue;
+      }
+      // Con --solo-correo y más destinatarios, la alerta no se da por enviada.
+      const todos = destinatarios.length === alerta.destinatarios.length;
+      const reservas = await reservarLote(db, destinatarios, contexto);
+      if (reservas === "tope") {
+        resumen.tope = true;
+        break;
+      }
+      const clave = `alerta-${alerta.id}-${hoy}${todos ? "" : `-solo-${destinatarios[0]!.id}`}`;
+      const enviados: Enviado[] = await contexto
+        .enviar(correos, clave)
+        .catch(() =>
+          correos.map(() => ({
+            estado: "fallido" as const,
+            detalle: "No se pudo enviar",
+          })),
+        );
+      const aceptados = enviados.filter((e) => e.estado !== "fallido");
+      await registrarLote(db, {
+        alertaId: alerta.id,
+        reservas,
+        enviados,
+        nogs: compras.map((c) => c.nog),
+        todos,
+        ahora,
+      });
+      resumen.correos += aceptados.length;
+      resumen.fallidos += enviados.length - aceptados.length;
+      resumen.compras += aceptados.length > 0 ? compras.length : 0;
+      await esperar(PAUSA_ENTRE_LOTES_MS);
+    } catch (error) {
+      // Una alerta con problemas no deja sin correo a las demás.
+      console.error(`Alerta ${alerta.id}: ${describirFallo(error)}`);
+      resumen.errores += 1;
+    }
+  }
+  return resumen;
+}
+
+/** Aparta el cupo del lote entero, con la misma cuenta que usa la web. */
+async function reservarLote(
+  db: Pool,
+  destinatarios: readonly Destinatario[],
+  { topeDiario, ahora }: ContextoDeAlertas,
+): Promise<string[] | "tope"> {
+  return transaccion(db, ["correo"], async (client) => {
+    const { rows } = await client.query<{ hoy: number }>(
+      `SELECT count(*)::int AS hoy FROM correo_registro r
+       WHERE r.en > $1::timestamptz - interval '1 day'
+         AND ${CUENTA.replace("$3", "$1")}`,
+      [ahora],
+    );
+    const tope = rows[0]!.hoy + destinatarios.length > topeDiario;
+    const filas = await client.query<{ id: string }>(
+      `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
+       SELECT 'alerta', d, $2, $3, $4 FROM unnest($1::uuid[]) AS d
+       RETURNING id`,
+      [
+        destinatarios.map((d) => d.id),
+        tope ? "tope" : "fallido",
+        tope ? null : "enviando",
+        ahora,
+      ],
+    );
+    return tope ? "tope" : filas.rows.map((f) => f.id);
+  });
+}
+
+async function registrarLote(
+  db: Pool,
+  lote: {
+    alertaId: string;
+    reservas: readonly string[];
+    enviados: readonly Enviado[];
+    nogs: readonly string[];
+    todos: boolean;
+    ahora: Date;
+  },
+): Promise<void> {
+  await transaccion(db, [lote.alertaId], async (client) => {
+    for (const [i, enviado] of lote.enviados.entries()) {
+      await client.query(
+        "UPDATE correo_registro SET estado = $2, proveedor_id = $3, detalle = $4 WHERE id = $1",
+        enviado.estado === "fallido"
+          ? [lote.reservas[i], "fallido", null, enviado.detalle]
+          : [lote.reservas[i], enviado.estado, enviado.id, null],
+      );
+    }
+    const primero = lote.enviados.find((e) => e.estado !== "fallido");
+    if (primero === undefined) {
+      return;
+    }
+    await iniciarPrueba(client, lote.alertaId, lote.ahora);
+    if (!lote.todos) {
+      return;
+    }
+    await client.query(
+      `INSERT INTO alerta_envios (alerta_id, nog, enviado_en, correo_id)
+       SELECT $1, n, $3, $4 FROM unnest($2::bigint[]) AS n
+       ON CONFLICT (alerta_id, nog) DO NOTHING`,
+      [lote.alertaId, lote.nogs, lote.ahora, primero.id],
+    );
+    await client.query(
+      "UPDATE alertas SET ultimo_envio_en = $2 WHERE id = $1",
+      [lote.alertaId, lote.ahora],
+    );
+  });
+}

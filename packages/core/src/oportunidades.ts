@@ -213,7 +213,7 @@ const PARECIDAS = `
 `;
 
 /** Plazo habitual (publicación → cierre) de la unidad y modalidad de `t`. */
-const JOIN_PLAZO = `
+export const JOIN_PLAZO = `
 LEFT JOIN plazos_habituales AS ph
   ON ph.unit_gcuc = t.unit_gcuc
   AND ph.method_detail = t.method_detail

@@ -234,7 +234,7 @@ export async function cambiarEnlaces(db: Pool, id: string): Promise<void> {
  * Una transacción con candado: dos solicitudes a la vez no se saltan los
  * límites.
  */
-async function transaccion<T>(
+export async function transaccion<T>(
   db: Pool,
   candados: readonly string[],
   accion: (client: PoolClient) => Promise<T>,
@@ -508,7 +508,7 @@ function recortar(resumen: string): string {
  * Cuentan los que salieron y los que van saliendo; los fallidos no gastan
  * cupo, ni una reserva que lleva más de 5 minutos colgada. $3 es «ahora».
  */
-const CUENTA = `(r.estado IN ('enviado', 'archivo') OR
+export const CUENTA = `(r.estado IN ('enviado', 'archivo') OR
   (r.detalle = 'enviando' AND r.en > $3::timestamptz - interval '5 minutes'))`;
 
 /** Aparta cupo para un correo; dentro de la transacción con candado. */
