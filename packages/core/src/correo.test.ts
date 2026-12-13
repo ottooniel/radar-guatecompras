@@ -65,10 +65,10 @@ describe("correoDeConfirmacion", () => {
     return [html, texto];
   };
 
-  it("diaria: cada mañana, lo del día anterior", () => {
+  it("diaria: cada mañana, lo nuevo", () => {
     for (const parte of de("diaria")) {
       expect(parte).toContain(
-        "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
+        "Cada mañana te mandamos las compras abiertas que todavía no te habíamos enviado, solo si hay.",
       );
     }
   });

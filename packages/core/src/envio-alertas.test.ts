@@ -382,6 +382,62 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     ]);
   });
 
+  it("junta las casi iguales en un bloque y registra todos los NOG", async () => {
+    // Del fixture: cuatro pedidos de una misma consulta y cinco compras de
+    // otras unidades, como únicas abiertas.
+    const { rows: iguales } = await db.query<{ nog: string }>(
+      `SELECT nog::text AS nog FROM tenders
+       WHERE title LIKE 'DERMATOLOGIA, PROCEDIMIENTO%' ORDER BY nog LIMIT 4`,
+    );
+    const { rows: distintas } = await db.query<{ nog: string }>(
+      `SELECT DISTINCT ON (unit_gcuc) nog::text AS nog FROM tenders
+       WHERE tipo_numero = 'NOG' AND method_detail ILIKE '%oferta electr%'
+         AND title NOT LIKE 'DERMATOLOGIA%' ORDER BY unit_gcuc, nog LIMIT 5`,
+    );
+    const todas = [...iguales, ...distintas].map((f) => f.nog);
+    const antes = await db.query<{
+      nog: string;
+      status_detail: string;
+      date_published: Date;
+    }>("SELECT nog::text AS nog, status_detail, date_published FROM tenders");
+    await db.query("UPDATE tenders SET status_detail = 'Evaluación'");
+    await db.query(
+      `UPDATE tenders SET status_detail = 'Vigente',
+         date_published = '2026-11-23T10:00:00-06:00'
+       WHERE nog = ANY ($1::bigint[])`,
+      [todas],
+    );
+    try {
+      const id = await alerta({ "a@example.com": "confirmado" });
+      await correr();
+      const { asunto, html, texto } = lotes[0]!.correos[0]!;
+      expect(asunto).toContain("9 compras abiertas");
+      expect(html.match(/<h2/g)).toHaveLength(6);
+      for (const parte of [html, texto]) {
+        expect(parte).toContain(
+          "4 compras casi iguales · publicadas el 23 nov",
+        );
+        for (const nog of todas) {
+          expect(parte).toContain(`/oportunidades/${nog}`);
+        }
+        expect(parte.match(/r=si/g)).toHaveLength(6);
+        expect(parte).toMatch(/Pedido 16\d\d\/2026/);
+      }
+      expect(await enviadas(id)).toEqual([...todas].sort());
+    } finally {
+      await db.query(
+        `UPDATE tenders AS t SET status_detail = v.s, date_published = v.d
+         FROM unnest($1::bigint[], $2::text[], $3::timestamptz[]) AS v(n, s, d)
+         WHERE t.nog = v.n`,
+        [
+          antes.rows.map((f) => f.nog),
+          antes.rows.map((f) => f.status_detail),
+          antes.rows.map((f) => f.date_published),
+        ],
+      );
+    }
+  });
+
   it("la prueba empieza con el primer lote aceptado y no se corre", async () => {
     const id = await alerta({ "a@example.com": "confirmado" });
     const prueba = () =>

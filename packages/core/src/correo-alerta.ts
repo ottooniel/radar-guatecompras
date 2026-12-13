@@ -8,6 +8,7 @@ import { enlaceDeAlerta, type Alerta } from "./alertas";
 import { escapar, type Correo } from "./correo";
 import { estimarPlazo, textoPlazo, type Plazo } from "./estimacion";
 import { formatoEntero } from "./formato";
+import { UMBRAL_CASI_IGUALES } from "./oportunidades";
 import { aTitulo, modalidadSinArticulo } from "./titulo";
 import { firmar } from "./tokens";
 
@@ -21,6 +22,8 @@ export interface CompraDeCorreo {
   modalidad: string | null;
   publicada: Date;
   plazo: Plazo | null;
+  /** CLAVE_CASI_IGUALES. Sin ella, la compra va sola. */
+  clave?: string;
 }
 
 export interface DatosDelCorreo {
@@ -31,7 +34,10 @@ export interface DatosDelCorreo {
     Alerta,
     "id" | "nombre" | "departamentos" | "frecuencia" | "enlacesVersion"
   >;
-  /** Las más recientes primero; entran hasta MAX_COMPRAS_EN_CORREO. */
+  /**
+   * Las más recientes primero. Entran hasta MAX_COMPRAS_EN_CORREO bloques:
+   * un grupo de casi iguales cuenta uno y nunca se parte.
+   */
   compras: readonly CompraDeCorreo[];
   destinatarioId: string;
   /** Solo quien creó la alerta recibe «Editar» y «Pausar». */
@@ -74,6 +80,65 @@ function quien({ entidad, unidad, modalidad }: CompraDeCorreo): string {
     (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
   );
   return [...nombres, modalidadSinArticulo(modalidad)].join(" · ");
+}
+
+/** Como en la bandeja: desde UMBRAL_CASI_IGUALES van juntas, donde va la primera. */
+function bloques(compras: readonly CompraDeCorreo[]): CompraDeCorreo[][] {
+  const grupos = new Map<string, CompraDeCorreo[]>();
+  for (const compra of compras) {
+    const clave = compra.clave ?? compra.nog;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), compra]);
+  }
+  return [...grupos.values()].flatMap((g) =>
+    g.length >= UMBRAL_CASI_IGUALES ? [g] : g.map((c) => [c]),
+  );
+}
+
+/** «Pedido 1685/2026», «SOLICITUD: 439»: la etiqueta se va con su número. */
+const ETIQUETA = String.raw`(?:(?:pedido|solicitud(?: de pedido)?|sol\.(?: de pedido)?|evento|requisici[oó]n)\s*(?:n[o°º]\.?|n[uú]mero|#)?\s*:?\s*)?`;
+
+const conNumero = (texto: string) =>
+  (texto.match(/[^\s;,:()]*\d[^\s;,:()]*/g) ?? []).map((n) =>
+    n.replace(/\.+$/, ""),
+  );
+
+/**
+ * El título de la primera sin los números que no comparten todas, y cómo se
+ * llama cada compra: su etiqueta con número («Evento 677-2026») o el NOG.
+ */
+function resumirGrupo(grupo: readonly CompraDeCorreo[]) {
+  const titulos = grupo.map((c) => c.titulo ?? "");
+  const numeros = titulos.map(conNumero);
+  const comunes = new Set(
+    numeros[0]!.filter((n) => numeros.every((otros) => otros.includes(n))),
+  );
+  const patrones = numeros.map((propios) =>
+    propios
+      .filter((n) => !comunes.has(n))
+      .map(
+        (n) =>
+          new RegExp(
+            `${ETIQUETA}(?<![\\w/-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-])`,
+            "i",
+          ),
+      ),
+  );
+  const titulo = patrones[0]!
+    .reduce((t, patron) => t.replace(patron, ""), titulos[0]!)
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/(?:\s*[;,:])+(?=\s*[;,:.])/g, "")
+    .replace(/^[\s;,:.|–-]+|[\s;,:.|–-]+$/g, "");
+  const nombres = grupo.map((c, i) => {
+    for (const patron of patrones[i]!) {
+      const visto = patron.exec(titulos[i]!)?.[0].replace(/\.+$/, "");
+      if (visto !== undefined && /^\p{L}{2}/u.test(visto)) {
+        return visto.charAt(0).toUpperCase() + visto.slice(1).toLowerCase();
+      }
+    }
+    return `NOG ${c.nog}`;
+  });
+  return { titulo, nombres };
 }
 
 const TINTA = "#0B1B3B";
@@ -134,17 +199,34 @@ export function correoDeAlerta({
   const fuente =
     "Fuente: Datos abiertos de Guatecompras, cargados cada madrugada. Radar es independiente y no oficial.";
 
-  const items = compras.slice(0, MAX_COMPRAS_EN_CORREO).map((compra) => ({
-    titulo: aTitulo(compra.titulo) || `Compra NOG ${compra.nog}`,
-    meta: quien(compra),
-    publicada: `Publicada el ${fechaCorta(compra.publicada)}`,
-    plazo: lineaDePlazo(compra.plazo),
-    ver: url(`/oportunidades/${compra.nog}`),
-    si: url("/alertas/respuesta", { t: responder, nog: compra.nog, r: "si" }),
-    no: url("/alertas/respuesta", { t: responder, nog: compra.nog, r: "no" }),
-  }));
+  const todos = bloques(compras);
+  const items = todos.slice(0, MAX_COMPRAS_EN_CORREO).map((grupo) => {
+    const [compra] = grupo as [CompraDeCorreo];
+    const junto = grupo.length > 1 ? resumirGrupo(grupo) : null;
+    // En un grupo, «¿Te sirve?» es del bloque entero: la respuesta se guarda
+    // con el NOG de la primera.
+    const responde = (r: "si" | "no") =>
+      url("/alertas/respuesta", { t: responder, nog: compra.nog, r });
+    return {
+      titulo:
+        aTitulo(junto?.titulo ?? compra.titulo) || `Compra NOG ${compra.nog}`,
+      meta: quien(compra),
+      publicada: junto
+        ? `${formatoEntero(grupo.length)} compras casi iguales · publicadas el ${fechaCorta(compra.publicada)}`
+        : `Publicada el ${fechaCorta(compra.publicada)}`,
+      plazo: lineaDePlazo(compra.plazo),
+      ver: url(`/oportunidades/${compra.nog}`),
+      lista:
+        junto?.nombres.map((nombre, i) => ({
+          texto: nombre,
+          url: url(`/oportunidades/${grupo[i]!.nog}`),
+        })) ?? null,
+      si: responde("si"),
+      no: responde("no"),
+    };
+  });
   const verTodas =
-    total > items.length
+    todos.length > items.length
       ? {
           texto: `Ver las ${formatoEntero(total)} en Radar`,
           url: url("/oportunidades", { alerta: deAlerta("ver") }),
@@ -178,7 +260,9 @@ export function correoDeAlerta({
         c.meta,
         c.publicada,
         c.plazo,
-        `Ver detalle: ${c.ver}`,
+        ...(c.lista?.map((e) => `${e.texto}: ${e.url}`) ?? [
+          `Ver detalle: ${c.ver}`,
+        ]),
         `¿Te sirve? Sí: ${c.si}`,
         `¿Te sirve? No: ${c.no}`,
       ].join("\n"),
@@ -196,7 +280,7 @@ export function correoDeAlerta({
 ${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.meta))}
 ${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.publicada))}
 ${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.plazo))}
-${fila([enlace(c.ver, "Ver detalle"), "¿Te sirve?", enlace(c.si, "Sí"), enlace(c.no, "No")])}
+${c.lista === null ? "" : `${parrafo("", c.lista.map((e) => enlace(e.url, escapar(e.texto), "margin-right:16px;")).join(" "))}\n`}${fila([...(c.lista === null ? [enlace(c.ver, "Ver detalle")] : []), "¿Te sirve?", enlace(c.si, "Sí"), enlace(c.no, "No")])}
 </td></tr>`,
     )
     .join("\n");

@@ -13,7 +13,7 @@ export const MAX_DESTINATARIOS = 5;
 /** Lo que se promete según la frecuencia: paso 3, bandeja y correo. */
 export const PROMESAS: Record<Frecuencia, string> = {
   diaria:
-    "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
+    "Cada mañana te mandamos las compras abiertas que todavía no te habíamos enviado, solo si hay.",
   semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
 };
 export const MAX_PALABRAS = 20;

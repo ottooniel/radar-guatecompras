@@ -237,7 +237,7 @@ describe("bandeja", () => {
       "Escribe qué vendes y dónde entregas para ver solo tus compras.",
     );
     expect(html).toContain(
-      "cada mañana te mandamos las compras publicadas el día anterior",
+      "cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras",
     );
     expect(html).not.toMatch(/antes de que cierre/);
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);

@@ -24,6 +24,13 @@ describe("leerConfigDeAlertas", () => {
     expect(config.ahora.toISOString()).toBe("2026-11-28T12:17:00.000Z");
   });
 
+  it("--tras-etl se lee y por omisión es falso", () => {
+    expect(leerConfigDeAlertas(["--dry-run"], {}, LOCAL).trasEtl).toBe(false);
+    expect(
+      leerConfigDeAlertas(["--dry-run", "--tras-etl"], {}, LOCAL).trasEtl,
+    ).toBe(true);
+  });
+
   it("--fecha no sirve para mandar en producción", () => {
     for (const [entorno, url] of [
       [PRODUCCION, REMOTA],

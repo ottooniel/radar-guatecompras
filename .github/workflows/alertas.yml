@@ -1,9 +1,14 @@
 name: Alertas
 
 on:
+  # Lo normal: justo después de la carga, sin depender de la hora.
+  workflow_run:
+    workflows: [ETL]
+    types: [completed]
+    branches: [main]
   schedule:
-    # 12:17 UTC = 6:17 a. m. en Guatemala, cuatro horas después del ETL, con
-    # margen por si GitHub lo retrasa.
+    # Respaldo. 12:17 UTC = 6:17 a. m. en Guatemala, cuatro horas después del
+    # ETL, con margen por si GitHub lo retrasa.
     - cron: "17 12 * * *"
     # 18:17 UTC = 12:17 p. m.: si el ETL se atrasó (el primero sale en rojo sin
     # mandar) o algo falló. Correr dos veces no repite correos.
@@ -28,11 +33,12 @@ concurrency:
 jobs:
   enviar:
     name: envío diario
-    # El cron no manda hasta que se ponga la variable ALERTAS_ENVIO=1 en
+    # Ni el cron ni la corrida tras el ETL mandan hasta que se ponga la variable ALERTAS_ENVIO=1 en
     # Settings → Secrets and variables → Actions → Variables.
     if: >-
       github.repository == 'ottooniel/radar-guatecompras' &&
-      (github.event_name == 'workflow_dispatch' || vars.ALERTAS_ENVIO == '1')
+      (github.event_name == 'workflow_dispatch' || vars.ALERTAS_ENVIO == '1') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -60,6 +66,8 @@ jobs:
           ALERTAS_REMITENTE: ${{ secrets.ALERTAS_REMITENTE }}
         # Los datos del formulario se leen del evento y no de env: así el
         # correo queda enmascarado antes de que aparezca en el log.
+        # schedule y workflow_run mandan de verdad. Tras el ETL, si este no
+        # cargó (cron atrasado o carga repetida), no mandar no es un error.
         run: |
           set -euo pipefail
           args=()
@@ -72,5 +80,8 @@ jobs:
             if [ "$(jq -r '.inputs.dry_run' "${GITHUB_EVENT_PATH}")" != "false" ]; then
               args+=(--dry-run)
             fi
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_run" ]; then
+            args+=(--tras-etl)
           fi
           pnpm --silent alertas "${args[@]}"
