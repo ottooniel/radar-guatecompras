@@ -59,9 +59,12 @@ El detalle de la API, el ETL, la base de datos y las pruebas está en [docs/refe
 
 ## Envío de alertas
 
-`.github/workflows/alertas.yml` corre `pnpm alertas` cada día a las 12:17 UTC (6:17 a. m. en Guatemala; GitHub no garantiza la hora).
+`.github/workflows/alertas.yml` corre `pnpm alertas` dos veces al día (GitHub no garantiza la hora):
 
-- Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal, solo lunes) que no le haya mandado antes. Sin compras nuevas no hay correo.
+- 12:17 UTC (6:17 a. m. en Guatemala): el envío normal.
+- 18:17 UTC (12:17 p. m.): segunda oportunidad, por si la carga se atrasó o algo falló. No repite correos.
+
+- Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal: el lunes y, si ese día no salió, martes o miércoles) que no le haya mandado antes. Sin compras nuevas no hay correo.
 - Un correo por alerta y por día, y repetir la corrida no repite nada. El tope diario (90) se comparte con las confirmaciones.
 - Si la carga de hoy no terminó bien, no manda y lo dice en el resumen del job.
 

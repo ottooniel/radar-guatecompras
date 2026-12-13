@@ -269,15 +269,56 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
       await uno("SELECT estado, pausada_hasta FROM alertas WHERE id = $1", [
         id,
       ]),
-    ).toEqual({ estado: "activa", pausada_hasta: null });
+    ).toEqual({ estado: "activa", pausada_hasta: en(1) });
   });
 
-  it("la semanal solo sale los lunes", async () => {
-    await alerta({ "a@example.com": "confirmado" }, { frecuencia: "semanal" });
-    await correr();
-    expect(lotes).toHaveLength(0);
-    await correr({ ahora: new Date("2026-11-30T06:17:00-06:00") });
+  const dia = (fecha: string) => new Date(`${fecha}T06:17:00-06:00`);
+  const semanal = () =>
+    alerta({ "a@example.com": "confirmado" }, { frecuencia: "semanal" });
+
+  it("la semanal sale el lunes y ya no el resto de la semana", async () => {
+    await semanal();
+    await correr({ ahora: dia("2026-11-23") });
     expect(lotes).toHaveLength(1);
+    // Con compras sin mandar, para ver que no es por falta de candidatas.
+    await db.query("DELETE FROM alerta_envios");
+    await correr({ ahora: dia("2026-11-24") });
+    expect(lotes).toHaveLength(1);
+  });
+
+  it.each(["2026-11-24", "2026-11-25"])(
+    "si el lunes no salió, sale el %s",
+    async (fecha) => {
+      await semanal();
+      falla = true;
+      await correr({ ahora: dia("2026-11-23") });
+      falla = false;
+      await correr({ ahora: dia(fecha) });
+      expect(lotes).toHaveLength(2);
+      expect(await uno("SELECT ultimo_envio_en FROM alertas")).toEqual({
+        ultimo_envio_en: dia(fecha),
+      });
+    },
+  );
+
+  it("la semanal no sale de jueves a domingo", async () => {
+    await semanal();
+    for (const fecha of ["2026-11-26", "2026-11-27", "2026-11-29"]) {
+      await correr({ ahora: dia(fecha) });
+    }
+    expect(lotes).toHaveLength(0);
+  });
+
+  it("una semanal pausada ese lunes no se recupera el martes", async () => {
+    await semanal();
+    await db.query(
+      "UPDATE alertas SET estado = 'pausada', pausada_hasta = $1",
+      [new Date("2026-11-24T00:00:00-06:00")],
+    );
+    for (const fecha of ["2026-11-23", "2026-11-24", "2026-11-25"]) {
+      await correr({ ahora: dia(fecha) });
+    }
+    expect(lotes).toHaveLength(0);
   });
 
   it("para en el tope, registra «tope» y atiende primero a las más antiguas", async () => {

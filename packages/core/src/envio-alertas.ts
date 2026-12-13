@@ -77,7 +77,10 @@ type AlertaActiva = Pick<
   destinatarios: (Destinatario & { yaHoy: boolean })[];
 };
 
-/** $1 ahora, $2 si hoy es lunes. Las más antiguas primero. */
+/**
+ * $1 ahora, $2 si hoy es lunes, martes o miércoles, $3 el lunes de esta semana
+ * a las 00:00 de Guatemala. Las más antiguas primero.
+ */
 const SQL_ALERTAS = `
 SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
   a.unidades, a.modalidades, a.frecuencia,
@@ -97,7 +100,11 @@ SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
 FROM alertas a
 WHERE (a.estado = 'activa'
     OR (a.estado = 'pausada' AND a.pausada_hasta <= $1::timestamptz))
-  AND (a.frecuencia = 'diaria' OR $2::boolean)
+  -- La semanal sale el lunes; si no salió, martes o miércoles. Una pausa que
+  -- cubrió el lunes no se recupera (por eso pausada_hasta no se borra).
+  AND (a.frecuencia = 'diaria' OR ($2::boolean
+    AND (a.ultimo_envio_en IS NULL OR a.ultimo_envio_en < $3::timestamptz)
+    AND (a.pausada_hasta IS NULL OR a.pausada_hasta <= $3::timestamptz)))
   -- Un correo por alerta y por día.
   AND (a.ultimo_envio_en IS NULL
     OR (a.ultimo_envio_en AT TIME ZONE 'America/Guatemala')::date
@@ -150,14 +157,20 @@ export async function enviarAlertas(
   const hoy = diaEnGuatemala(ahora);
   if (!enSeco) {
     await db.query(
-      `UPDATE alertas SET estado = 'activa', pausada_hasta = NULL
+      `UPDATE alertas SET estado = 'activa'
        WHERE estado = 'pausada' AND pausada_hasta <= $1`,
       [ahora],
     );
   }
+  // 0 = lunes.
+  const dia = (new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const lunes = new Date(
+    Date.parse(`${hoy}T00:00:00-06:00`) - dia * 24 * 60 * 60 * 1000,
+  );
   const { rows: alertas } = await db.query<AlertaActiva>(SQL_ALERTAS, [
     ahora,
-    new Date(`${hoy}T12:00:00Z`).getUTCDay() === 1,
+    dia <= 2,
+    lunes,
   ]);
   const resumen: ResumenDeEnvio = {
     revisadas: 0,
