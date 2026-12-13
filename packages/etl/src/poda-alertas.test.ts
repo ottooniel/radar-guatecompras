@@ -80,6 +80,30 @@ describe.skipIf(databaseUrl === undefined)("podarAlertasPendientes", () => {
     ]);
   });
 
+  it("pasa a baja la pendiente que solo tiene destinatarios en baja", async () => {
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO alertas (nombre, palabras, frecuencia)
+       VALUES ('solo-bajas', '{cloro}', 'diaria'), ('espera', '{cloro}', 'diaria')
+       RETURNING id`,
+    );
+    await client.query(
+      `INSERT INTO alerta_destinatarios (alerta_id, email, estado, confirmado_en)
+       VALUES ($1, 'f@example.com', 'baja', now()),
+         ($2, 'f@example.com', 'baja', now()),
+         ($2, 'p@example.com', 'pendiente', NULL)`,
+      [rows[0]!.id, rows[1]!.id],
+    );
+    await podarAlertasPendientes(client);
+    const estados = await client.query(
+      "SELECT nombre, estado FROM alertas WHERE id = ANY ($1::uuid[]) ORDER BY 1",
+      [rows.map((a) => a.id)],
+    );
+    expect(estados.rows).toEqual([
+      { nombre: "espera", estado: "pendiente" },
+      { nombre: "solo-bajas", estado: "baja" },
+    ]);
+  });
+
   it("quita pendientes vencidos sin confirmados, y la alerta si queda vacía", async () => {
     // Alertas que ya tuvieron un confirmado y volvieron a pendiente.
     const { rows } = await client.query<{ id: string; nombre: string }>(
