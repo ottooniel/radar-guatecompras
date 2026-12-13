@@ -68,12 +68,17 @@ try {
         `Compras: ${resumen.compras}`,
         `Fallidos: ${resumen.fallidos}`,
         `Alertas con error: ${resumen.errores}`,
-        `Tope diario: ${resumen.tope ? "alcanzado, quedaron alertas sin mandar" : "no se alcanzó"}`,
+        `Tope diario: ${resumen.tope ? `alcanzado, alertas sin mandar: ${resumen.sinMandar}` : "no se alcanzó"}`,
         ...(resumen.sinTiempo
           ? ["Se acabó el tiempo: quedaron alertas sin mandar."]
           : []),
       ]);
-      if (resumen.fallidos > 0 || resumen.errores > 0 || resumen.sinTiempo) {
+      if (
+        resumen.fallidos > 0 ||
+        resumen.errores > 0 ||
+        resumen.tope ||
+        resumen.sinTiempo
+      ) {
         process.exitCode = 1;
       }
     }

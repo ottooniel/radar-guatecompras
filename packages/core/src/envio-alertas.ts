@@ -56,6 +56,8 @@ export interface ResumenDeEnvio {
   errores: number;
   /** Se paró por el tope diario o por el tiempo de la corrida. */
   tope: boolean;
+  /** Alertas con compras que el tope dejó sin correo. */
+  sinMandar: number;
   sinTiempo: boolean;
 }
 
@@ -79,7 +81,8 @@ type AlertaActiva = Pick<
 
 /**
  * $1 ahora, $2 si hoy es lunes, martes o miércoles, $3 el lunes de esta semana
- * a las 00:00 de Guatemala. Las más antiguas primero.
+ * a las 00:00 de Guatemala. Primero las que más
+ * llevan sin recibir.
  */
 const SQL_ALERTAS = `
 SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
@@ -111,7 +114,7 @@ WHERE (a.estado = 'activa'
       < ($1::timestamptz AT TIME ZONE 'America/Guatemala')::date)
   AND EXISTS (SELECT 1 FROM alerta_destinatarios d
     WHERE d.alerta_id = a.id AND d.estado = 'confirmado')
-ORDER BY a.creada_en, a.id
+ORDER BY coalesce(a.ultimo_envio_en, '-infinity'), a.creada_en, a.id
 `;
 
 /** $1 a $8 de baseDeCompras; $9 alerta, $10 días hacia atrás. */
@@ -179,6 +182,7 @@ export async function enviarAlertas(
     fallidos: 0,
     errores: 0,
     tope: false,
+    sinMandar: 0,
     sinTiempo: false,
   };
   const fin = Date.now() + TIEMPO_DE_CORRIDA_MS;
@@ -199,6 +203,11 @@ export async function enviarAlertas(
     try {
       const compras = await candidatasDeAlerta(db, alerta, ahora);
       if (compras.length === 0) {
+        continue;
+      }
+      // Con el tope alcanzado solo se cuentan las que quedan.
+      if (resumen.tope) {
+        resumen.sinMandar += 1;
         continue;
       }
       // Los enlaces se firman al empezar el día: reintentar hoy manda el
@@ -226,7 +235,8 @@ export async function enviarAlertas(
       const reservas = await reservarLote(db, destinatarios, contexto);
       if (reservas === "tope") {
         resumen.tope = true;
-        break;
+        resumen.sinMandar += 1;
+        continue;
       }
       // Un reintento a parte de los destinatarios no choca con el lote entero.
       const clave =

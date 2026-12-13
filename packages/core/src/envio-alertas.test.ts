@@ -340,6 +340,26 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     ).toEqual({ n: 1 });
   });
 
+  it("con tope para una, mañana le toca primero a la que se quedó", async () => {
+    const primera = await alerta(
+      { "a@example.com": "confirmado" },
+      { creada: en(-50) },
+    );
+    await alerta({ "b@example.com": "confirmado" }, { creada: en(-1) });
+    await expect(correr({ topeDiario: 1 })).resolves.toMatchObject({
+      correos: 1,
+      tope: true,
+      sinMandar: 1,
+    });
+    // Como si al otro día hubiera compras nuevas también para la primera.
+    await db.query("DELETE FROM alerta_envios WHERE alerta_id = $1", [primera]);
+    await correr({ topeDiario: 1, ahora: en(24) });
+    expect(lotes.map((l) => l.correos[0]!.para)).toEqual([
+      "a@example.com",
+      "b@example.com",
+    ]);
+  });
+
   it("en seco compone sin escribir nada", async () => {
     await alerta({ "a@example.com": "confirmado" });
     await expect(correr({ enSeco: true })).resolves.toMatchObject({
