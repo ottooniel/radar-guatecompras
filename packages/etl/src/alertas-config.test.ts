@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inicioDeCarga, leerConfigDeAlertas } from "./alertas-config";
+import {
+  inicioDeCarga,
+  leerConfigDeAlertas,
+  saleEnRojo,
+} from "./alertas-config";
 
 const LOCAL = "postgres://radar:radar@localhost:5432/radar";
 const REMOTA = "postgres://x:y@db.example.com:5432/postgres";
@@ -64,5 +68,25 @@ describe("leerConfigDeAlertas", () => {
     expect(
       inicioDeCarga(new Date("2026-11-28T06:17:00-06:00")).toISOString(),
     ).toBe("2026-11-28T08:00:00.000Z");
+  });
+});
+
+describe("saleEnRojo", () => {
+  const limpio = {
+    revisadas: 1,
+    correos: 1,
+    compras: 1,
+    fallidos: 0,
+    rechazadas: 3,
+    bajasDetenidas: false,
+    errores: 0,
+    tope: false,
+    sinMandar: 0,
+    sinTiempo: false,
+  };
+
+  it("en rojo si se detuvieron las bajas automáticas", () => {
+    expect(saleEnRojo(limpio)).toBe(false);
+    expect(saleEnRojo({ ...limpio, bajasDetenidas: true })).toBe(true);
   });
 });

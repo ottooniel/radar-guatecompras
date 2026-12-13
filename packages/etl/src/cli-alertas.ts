@@ -6,7 +6,11 @@ import { envioArchivo, envioResend } from "@radar-guatecompras/core/correo";
 import { enviarAlertas } from "@radar-guatecompras/core/envio-alertas";
 import { describirFallo } from "@radar-guatecompras/core/fallos";
 import pg from "pg";
-import { inicioDeCarga, leerConfigDeAlertas } from "./alertas-config.js";
+import {
+  inicioDeCarga,
+  leerConfigDeAlertas,
+  saleEnRojo,
+} from "./alertas-config.js";
 import { aplicarEntorno, exigirDatabaseUrl } from "./entorno.js";
 import { raizDelRepo } from "./rutas.js";
 
@@ -79,12 +83,7 @@ try {
           ? ["Se acabó el tiempo: quedaron alertas sin mandar."]
           : []),
       ]);
-      if (
-        resumen.fallidos > 0 ||
-        resumen.errores > 0 ||
-        resumen.tope ||
-        resumen.sinTiempo
-      ) {
+      if (saleEnRojo(resumen)) {
         process.exitCode = 1;
       }
     }

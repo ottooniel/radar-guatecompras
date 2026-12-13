@@ -1,6 +1,7 @@
 /** Argumentos y variables de `pnpm alertas`. Los mensajes nunca llevan valores. */
 import { parseArgs } from "node:util";
 import { REMITENTE_POR_OMISION } from "@radar-guatecompras/core/correo";
+import type { ResumenDeEnvio } from "@radar-guatecompras/core/envio-alertas";
 
 export interface ConfigDeAlertas {
   enSeco: boolean;
@@ -86,6 +87,17 @@ export function leerConfigDeAlertas(
           remitente: valor("ALERTAS_REMITENTE") ?? REMITENTE_POR_OMISION,
         },
   };
+}
+
+/** Si la corrida tiene que dejar el job en rojo. */
+export function saleEnRojo(resumen: ResumenDeEnvio): boolean {
+  return (
+    resumen.fallidos > 0 ||
+    resumen.errores > 0 ||
+    resumen.bajasDetenidas ||
+    resumen.tope ||
+    resumen.sinTiempo
+  );
 }
 
 /** Las 08:00 UTC del día de `ahora`: desde ahí cuenta la carga de hoy. */
