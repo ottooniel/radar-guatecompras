@@ -7,10 +7,10 @@ test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
     "Las compras públicas de Guatemala, a tiempo y en claro",
   );
   await expect(
-    page.getByText(/^Hoy hay \d[\d,]* compras? abiertas?/),
+    page.getByText(/compras? abiertas? hoy en todo el país/),
   ).toBeVisible();
   await expect(
-    page.getByText("Último mes cargado: noviembre de 2026."),
+    page.getByText("1 mes de datos, noviembre de 2026"),
   ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const { scroll, cliente } = await page.evaluate(() => ({

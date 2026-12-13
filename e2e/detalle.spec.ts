@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { esperarHidratacion } from "./hidratacion";
 
 /** Vigente y abierta, con 2 parecidas (ver sembrar.ts). */
 const ABIERTA = "25454005";
@@ -346,3 +347,30 @@ for (const [ancho, nombre] of [
     await expect(page.locator(".rg .brand")).toHaveAccessibleName(nombre);
   });
 }
+
+// Título real de 5 líneas a 390: se corta en 3 y el botón lo abre.
+test("«Ver título completo» abre y cierra un título largo", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "el título se corta a 390");
+  await page.goto("/oportunidades/30640318");
+  await esperarHidratacion(page, "h1.ttl");
+  const h1 = page.locator("h1.ttl");
+  const boton = page.getByRole("button", { name: "Ver título completo" });
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
+  await expect(boton).toHaveAttribute(
+    "aria-controls",
+    (await h1.getAttribute("id"))!,
+  );
+  const cerrado = (await h1.boundingBox())!.height;
+  await boton.click();
+  const menos = page.getByRole("button", { name: "Ver menos" });
+  await expect(menos).toHaveAttribute("aria-expanded", "true");
+  expect((await h1.boundingBox())!.height).toBeGreaterThan(cerrado);
+  expect(
+    await h1.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+  ).toBe(true);
+  await menos.click();
+  await expect(boton).toBeVisible();
+  expect((await h1.boundingBox())!.height).toBe(cerrado);
+});

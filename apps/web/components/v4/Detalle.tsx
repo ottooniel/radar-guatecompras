@@ -14,9 +14,10 @@ import { modalidadSinArticulo, quien } from "./FilaCompra";
 import { Guardar } from "./Guardar";
 import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";
+import { TituloColapsable } from "./TituloColapsable";
 
 /**
- * Detalle de una compra (O2-Detalle.dc.html). `only-l` y `only-s`: desde
+ * Detalle de una compra (O2-Detalle-v42.dc.html). `only-l` y `only-s`: desde
  * 1000 px y antes. «Por qué te llegó» y «¿Te sirve este aviso?» llegan con las
  * alertas guardadas (prompts 7 y 8), en el aside antes de «Quién compra».
  */
@@ -63,7 +64,7 @@ export function Detalle({
             Guatecompras si todavía recibe ofertas.
           </p>
         )}
-        <h1 className="t-page">{titulo}</h1>
+        <TituloColapsable titulo={titulo} />
         <p className="mut">
           {quien({
             entidad: comprador.nombre,
@@ -173,10 +174,7 @@ export function Detalle({
                 </tbody>
               </table>
             )}
-            <p className="note">
-              Las especificaciones completas y las bases están en los documentos
-              del proceso en Guatecompras.
-            </p>
+            <p className="note">Especificaciones y bases: en Guatecompras.</p>
           </section>
 
           <Parecidas
@@ -210,8 +208,6 @@ export function Detalle({
               <dd>{unidad || "No publicada"}</dd>
               <dt>Departamento</dt>
               <dd>{aDepartamento(comprador.departamento)}</dd>
-              <dt>{numero}</dt>
-              <dd>{ficha.nog}</dd>
             </dl>
             <p className="t-sm mut3">
               Datos publicados por la entidad. Radar no muestra nombres de
@@ -318,7 +314,7 @@ function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
   const { valor, detalle: sub } = textoPlazo(estimacion);
   const texto =
     estimacion.tipo === "mediana"
-      ? `${reparto(detalle.plazo, estimacion)}. Estimado con ${estimacion.n} ${anteriores(detalle.ficha.modalidad)}.`
+      ? `${reparto(detalle.plazo, estimacion)}.`
       : estimacion.tipo === "insuficiente"
         ? `${sub.charAt(0).toLocaleUpperCase("es")}${sub.slice(1)}.`
         : "Esta unidad no tiene compras anteriores de esta modalidad en los datos cargados.";
@@ -334,7 +330,7 @@ function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
   );
 }
 
-/** Sin «entre 4 y 4»: «Todas en 4 días» o «La mitad, en 4 días». */
+/** Sin «entre 4 y 4»: «Todas en 4 días» o «Por lo general, 4 días». */
 function reparto(
   plazo: DetalleOportunidad["plazo"],
   estimacion: { desde: number; hasta: number },
@@ -344,16 +340,6 @@ function reparto(
     return `Todas en ${dias(plazo.minimo)}`;
   }
   return estimacion.desde === estimacion.hasta
-    ? `La mitad, en ${dias(estimacion.desde)}`
-    : `La mitad, entre ${estimacion.desde} y ${estimacion.hasta}`;
-}
-
-/** «compras directas anteriores», «cotizaciones anteriores»… */
-function anteriores(modalidad: string | null): string {
-  const nombre = (modalidad ?? "").toLocaleLowerCase("es");
-  if (nombre.startsWith("compra directa")) return "compras directas anteriores";
-  if (nombre.startsWith("cotización")) return "cotizaciones anteriores";
-  if (nombre.includes("licitación")) return "licitaciones anteriores";
-  if (nombre.includes("subasta")) return "subastas anteriores";
-  return "compras anteriores de esta modalidad";
+    ? `Por lo general, ${dias(estimacion.desde)}`
+    : `Por lo general, entre ${estimacion.desde} y ${estimacion.hasta}`;
 }

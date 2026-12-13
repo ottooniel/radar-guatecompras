@@ -91,8 +91,20 @@ it("bandeja: departamento repetible y con nombre oficial", () => {
       excluir: null,
       vista: "nuevas",
       nogs: [],
+      grupo: null,
       pagina: 1,
     },
+  });
+});
+
+it("bandeja: grupo de casi iguales es un NOG", () => {
+  expect(leerBandeja(new URLSearchParams("grupo=30576954"))).toMatchObject({
+    ok: true,
+    busqueda: { grupo: "30576954" },
+  });
+  expect(leerBandeja(new URLSearchParams("grupo=abc"))).toEqual({
+    ok: false,
+    error: "Revisa el grupo de compras casi iguales",
   });
 });
 

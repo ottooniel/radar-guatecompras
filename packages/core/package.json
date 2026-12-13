@@ -9,6 +9,7 @@
     "./compras-cercanas": "./src/compras-cercanas.ts",
     "./conexion": "./src/conexion.ts",
     "./consultas": "./src/consultas.ts",
+    "./datos-personales": "./src/datos-personales.ts",
     "./estimacion": "./src/estimacion.ts",
     "./fallos": "./src/fallos.ts",
     "./formato": "./src/formato.ts",

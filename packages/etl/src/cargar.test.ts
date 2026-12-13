@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { aplanarOcds } from "./aplanar.js";
-import { actualizarBusqueda, cargarOcds, mesesParaCargar } from "./cargar.js";
+import {
+  actualizarBusqueda,
+  actualizarBusquedaConDatosPersonales,
+  cargarOcds,
+  mesesParaCargar,
+} from "./cargar.js";
 import { derivarProcesos } from "./derivar.js";
 import { guardarManifest } from "./manifest.js";
 import {
@@ -566,6 +571,34 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
         AND search @@ websearch_to_tsquery('spanish', 'diesel')
     `);
     expect(diesel.rows).toHaveLength(1);
+  });
+
+  it("la búsqueda no encuentra el nombre ni la afiliación ocultos de un paciente", async () => {
+    const buscar = async (palabras: string) =>
+      (
+        await db().query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM tenders
+           WHERE nog = 32366973
+             AND search @@ websearch_to_tsquery('spanish', unaccent($1))`,
+          [palabras],
+        )
+      ).rows[0]?.n;
+    await db().query(
+      "UPDATE tenders SET title = 'Medicamento para paciente Juana Pérez Xol, afiliación No. 123456789, según receta' WHERE nog = 32366973",
+    );
+    await actualizarBusqueda(db(), ["32366973"]);
+    expect(await buscar("Xol")).toBe(0);
+    expect(await buscar("123456789")).toBe(0);
+    expect(await buscar("medicamento receta")).toBe(1);
+
+    // Ya cargado sin la regla: la pasada de cada carga lo corrige.
+    await db().query(
+      `UPDATE tenders SET search = to_tsvector('spanish', unaccent(title))
+       WHERE nog = 32366973`,
+    );
+    expect(await buscar("Xol")).toBe(1);
+    expect(await actualizarBusquedaConDatosPersonales(db())).toBeGreaterThan(0);
+    expect(await buscar("Xol")).toBe(0);
   });
 
   it("de un NIT con dos nombres se queda el de fecha más reciente", async () => {

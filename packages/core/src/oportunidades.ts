@@ -1,4 +1,5 @@
 import type { Pool, QueryResultRow } from "pg";
+import { ocultarEnTitulo } from "./datos-personales";
 import { obtenerFicha, type Ficha } from "./consultas";
 import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
 import {
@@ -19,6 +20,13 @@ export interface OpcionesAbiertas {
   soloNuevas?: boolean;
   /** Limita las filas a estos NOG (pestaña «Guardadas»). */
   nogs?: readonly string[];
+  /**
+   * v4.2: junta en una fila las compras casi iguales (misma unidad, mismo día
+   * y mismo título salvo los números), desde UMBRAL_CASI_IGUALES.
+   */
+  agrupar?: boolean;
+  /** Solo las compras casi iguales a este NOG («Ver las N»). */
+  grupo?: string | null;
   pagina: number;
   limit: number;
   /** Se inyecta para que «nueva» se pueda probar. */
@@ -40,6 +48,11 @@ export interface CompraAbierta {
   plazo: Plazo | null;
   /** `null` si la compra no trae unidad o rubro: no hay con qué comparar. */
   parecidas: Parecidas | null;
+  /**
+   * Con `agrupar`: cuántas compras casi iguales representa esta fila (ella
+   * incluida), desde UMBRAL_CASI_IGUALES; 0 si va sola.
+   */
+  casiIguales: number;
 }
 
 export interface PaginaAbiertas {
@@ -52,8 +65,43 @@ export interface PaginaAbiertas {
   consultaVacia: boolean;
   /** Meses cargados (etl_runs ok): el periodo que cubren las parecidas. */
   meses: number;
+  /**
+   * Filas a paginar: con `agrupar`, cada grupo de casi iguales cuenta una.
+   * `null` si la página pedida no trae filas.
+   */
+  filas: number | null;
   compras: CompraAbierta[];
 }
+
+/** Desde cuántas compras casi iguales se juntan en una fila (v4.2). */
+export const UMBRAL_CASI_IGUALES = 3;
+
+/**
+ * Número que no es una medida: «3 ml», «10ml», «5,000 mcg» se quedan en la
+ * clave (jeringa de 3 ml ≠ jeringa de 10 ml); «61823/2026» y «S-019» se van.
+ */
+const NUMERO_SIN_MEDIDA = String.raw`'[0-9]+(?:[.,][0-9]+)?(?![0-9.,]|\s*(?:ml|mg|mcg|kg|g|l|lt|mm|cm|m|ui|cc|%)(?![a-z]))'`;
+
+/**
+ * Clave de «casi iguales»: unidad, día de publicación en Guatemala y título
+ * sin números ni signos («61823/2026 NEFROLOGIA…» = «61822/2026 NEFROLOGIA…»),
+ * salvo los números con medida (NUMERO_SIN_MEDIDA). Sin unidad, título o
+ * fecha, la compra va sola (su NOG).
+ */
+export const CLAVE_CASI_IGUALES = `
+  CASE
+    WHEN a.unit_gcuc IS NULL OR a.title IS NULL OR a.date_published IS NULL
+      THEN a.nog::text
+    ELSE concat_ws(
+      '|',
+      a.unit_gcuc,
+      ((a.date_published AT TIME ZONE 'America/Guatemala')::date)::text,
+      trim(regexp_replace(
+        regexp_replace(lower(unaccent(a.title)), ${NUMERO_SIN_MEDIDA}, ' ', 'g'),
+        '[^a-z0-9]+', ' ', 'g'
+      ))
+    )
+  END`;
 
 /**
  * Compra abierta: vigente, NOG (nunca NPG), de modalidad con plazo de ofertas
@@ -157,15 +205,48 @@ LEFT JOIN plazos_habituales AS ph
   AND ph.metrica = 'abierta'
 `;
 
+/**
+ * $7 solo nuevas, $8 límite, $9 desplazamiento, $10 agrupar, $11 grupo. La
+ * ventana de casi iguales ordena columnas angostas (tenders trae el
+ * embedding); el resto de columnas se lee solo para la página.
+ */
 export const SQL_ABIERTAS = `
 ${BASE},
+filtradas AS (
+  SELECT a.nog, a.date_published, a.nueva, ${CLAVE_CASI_IGUALES} AS clave
+  FROM abiertas AS a
+  WHERE $7::boolean IS NOT TRUE OR a.nueva
+),
+agrupadas AS (
+  SELECT
+    f.*,
+    count(*) OVER (PARTITION BY f.clave)::int AS grupo_n,
+    row_number() OVER (
+      PARTITION BY f.clave ORDER BY f.date_published DESC NULLS LAST, f.nog DESC
+    ) AS grupo_i
+  FROM filtradas AS f
+),
+visibles AS (
+  SELECT g.nog, g.date_published, g.nueva, g.grupo_n
+  FROM agrupadas AS g
+  WHERE CASE
+    WHEN $11::bigint IS NOT NULL
+      THEN g.clave = (SELECT x.clave FROM agrupadas AS x WHERE x.nog = $11::bigint)
+    WHEN $10::boolean
+      THEN g.grupo_n < ${UMBRAL_CASI_IGUALES} OR g.grupo_i = 1
+    ELSE true
+  END
+),
 pagina AS (
-  SELECT *
-  FROM abiertas
-  WHERE $7::boolean IS NOT TRUE OR nueva
-  ORDER BY date_published DESC NULLS LAST, nog DESC
-  LIMIT $8::int
-  OFFSET $9::int
+  SELECT d.*, v.nueva, v.grupo_n
+  FROM (
+    SELECT *
+    FROM visibles
+    ORDER BY date_published DESC NULLS LAST, nog DESC
+    LIMIT $8::int
+    OFFSET $9::int
+  ) AS v
+  JOIN tenders AS d ON d.nog = v.nog
 )
 SELECT
   t.nog::text AS nog,
@@ -194,7 +275,14 @@ SELECT
   par.p25 AS par_p25,
   par.p75 AS par_p75,
   par.minimo AS par_minimo,
-  par.maximo AS par_maximo
+  par.maximo AS par_maximo,
+  CASE
+    WHEN $10::boolean AND $11::bigint IS NULL
+      AND t.grupo_n >= ${UMBRAL_CASI_IGUALES}
+      THEN t.grupo_n
+    ELSE 0
+  END AS casi_iguales,
+  (SELECT count(*)::int FROM visibles) AS filas
 FROM pagina AS t
 ${JOIN_PLAZO}CROSS JOIN LATERAL (
   SELECT
@@ -227,6 +315,8 @@ export async function buscarAbiertas(
       opciones.soloNuevas === true,
       opciones.limit,
       (opciones.pagina - 1) * opciones.limit,
+      opciones.agrupar === true,
+      opciones.grupo ?? null,
     ]),
     db.query<{
       total: number;
@@ -246,6 +336,7 @@ export async function buscarAbiertas(
     nuevasDiaAnterior: conteo.dia_anterior,
     consultaVacia: conteo.vacia,
     meses: conteo.meses,
+    filas: filas.rows[0]?.filas ?? null,
     compras: filas.rows.map(mapear),
   };
 }
@@ -270,7 +361,7 @@ export function separarPalabras(texto: string | null | undefined): string[] {
 function mapear(fila: FilaAbierta): CompraAbierta {
   return {
     nog: fila.nog,
-    titulo: fila.title,
+    titulo: ocultarEnTitulo(fila.title),
     entidad: fila.buyer_name,
     unidad: fila.unit_name,
     departamento: fila.department,
@@ -300,6 +391,7 @@ function mapear(fila: FilaAbierta): CompraAbierta {
           maximo: fila.par_maximo,
         }
       : null,
+    casiIguales: fila.casi_iguales,
   };
 }
 
@@ -328,6 +420,8 @@ interface FilaAbierta extends QueryResultRow {
   par_p75: string | null;
   par_minimo: string | null;
   par_maximo: string | null;
+  casi_iguales: number;
+  filas: number;
 }
 
 /**

@@ -13,6 +13,7 @@ try {
     databaseUrl: exigirDatabaseUrl(),
     desde: rango?.desde,
     hasta: rango?.hasta,
+    rehacerBusqueda: process.env.RADAR_REHACER_BUSQUEDA === "1",
   });
 } catch (error) {
   // Sin cadenas de conexión ni contraseñas en el log de Actions.

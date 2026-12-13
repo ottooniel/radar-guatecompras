@@ -1,6 +1,7 @@
 import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
 import {
+  formatoEntero,
   formatoMonto,
   formatoMontoRedondeado,
   urlGuatecompras,
@@ -23,7 +24,9 @@ import {
   textoMontoTipico,
 } from "./textos-cercanas";
 
-const dias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+/** v4.2: 0 días es «mismo día». */
+const dias = (n: number) =>
+  n === 0 ? "mismo día" : n === 1 ? "1 día" : `${n} días`;
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const exacto = (monto: string) => formatoMonto(monto) ?? monto;
 
@@ -34,7 +37,7 @@ function periodo(meses: number): string {
     : `los últimos ${meses} meses cargados`;
 }
 
-/** Ficha de proceso en Análisis (A2-Proceso.dc.html). */
+/** Ficha de proceso en Análisis (A2-Proceso-v42.dc.html). */
 export function ProcesoAnalisis({
   proceso,
   volver,
@@ -147,7 +150,11 @@ export function ProcesoAnalisis({
                 {sinEvaluacion(ficha.cierre, adjudicado)}
               </span>
             ) : (
-              <span className="t-fig c-dias">{ficha.diasEvaluacion}</span>
+              <span className="t-fig c-dias">
+                {ficha.diasEvaluacion === 0
+                  ? "Mismo día"
+                  : ficha.diasEvaluacion}
+              </span>
             )}
             <span className="t-sm mut">
               {comparar(parecidos?.medianaDiasEvaluacion)}
@@ -177,7 +184,7 @@ export function ProcesoAnalisis({
             ) : (
               <>
                 <span className="t-fig m-monto">
-                  {exacto(proceso.montoAdjudicadoGtq)}
+                  {redondo(proceso.montoAdjudicadoGtq)}
                 </span>
                 <span className="t-sm mut">
                   Publicado en Guatecompras; no confirma pago.
@@ -199,9 +206,11 @@ export function ProcesoAnalisis({
         </div>
         <p className="cmp">
           {parecidos === null
-            ? "«Procesos parecidos» no se pueden armar: el proceso no trae entidad, modalidad o rubro."
-            : `«Procesos parecidos»: ${parecidos.n === 1 ? "1 proceso" : `${parecidos.n} procesos`} de ${aTitulo(parecidos.grupo.entidad) || "la misma entidad"}, ${modalidadSinArticulo(parecidos.grupo.modalidad).toLocaleLowerCase("es")}, rubro «${parecidos.grupo.rubro}», adjudicados en ${periodo(proceso.meses)}. El rubro se deduce de los códigos UNSPSC; no es la categoría oficial de Guatecompras.`}{" "}
-          «Días en evaluación» va del cierre de ofertas a la adjudicación.
+            ? "Sin procesos parecidos: este no trae entidad, modalidad o rubro."
+            : `Comparado con ${parecidos.n === 1 ? "1 proceso" : `${formatoEntero(parecidos.n)} procesos`} de ${aTitulo(parecidos.grupo.entidad) || "la misma entidad"}, ${modalidadSinArticulo(parecidos.grupo.modalidad).toLocaleLowerCase("es")}, rubro «${parecidos.grupo.rubro}», adjudicados en ${periodo(proceso.meses)}.`}{" "}
+          <Link className="hit" href="/analisis#calc" prefetch={false}>
+            Cómo se calcula
+          </Link>
         </p>
       </section>
 
@@ -266,7 +275,7 @@ export function ProcesoAnalisis({
                         </td>
                         <td className="num">
                           {o.montoGtq !== null
-                            ? exacto(o.montoGtq)
+                            ? redondo(o.montoGtq)
                             : o.moneda !== "GTQ"
                               ? `En ${o.moneda}: monto en Guatecompras`
                               : "Monto no publicado"}
@@ -287,10 +296,8 @@ export function ProcesoAnalisis({
                   </tbody>
                 </table>
                 <p className="note mut">
-                  Una oferta más baja puede quedar fuera por requisitos, por
-                  cotizar otra presentación o por cantidad. El criterio de
-                  adjudicación está en el acta, en Guatecompras. Radar muestra
-                  las ofertas como dato, sin calificarlas.
+                  Una oferta más baja puede quedar fuera por requisitos. El
+                  criterio está en el acta de Guatecompras.
                 </p>
               </>
             )}
@@ -307,6 +314,8 @@ export function ProcesoAnalisis({
               <dd>{aTitulo(comprador.nombre) || "No publicada"}</dd>
               <dt>Unidad</dt>
               <dd>{aTitulo(comprador.unidadNombre) || "No publicada"}</dd>
+              {/* El OCDS publica solo el código UNSPSC, sin nombre oficial: no
+                  se traduce a mano (CLAUDE.md). */}
               <dt>Producto</dt>
               <dd>
                 {ficha.items[0]?.unspsc
@@ -365,8 +374,7 @@ export function ProcesoAnalisis({
                     </tbody>
                   </table>
                   <p className="t-sm mut">
-                    Las cantidades pueden ser distintas: compara el precio por
-                    unidad en la ficha de cada proceso.
+                    Las cantidades pueden variar entre unidades.
                   </p>
                 </>
               )}
@@ -387,8 +395,8 @@ export function ProcesoAnalisis({
       </div>
 
       <p className="endnote">
-        Radar no muestra nombres de funcionarios ni de la junta. Los indicadores
-        describen datos publicados y no son una acusación.
+        Los indicadores describen datos publicados y no son una acusación. Radar
+        no muestra nombres de funcionarios.
       </p>
     </div>
   );
@@ -673,7 +681,7 @@ export function LineaDeTiempo({
                 : `${proveedores} proveedores`}
               {proceso.montoAdjudicadoGtq === null
                 ? ", monto no publicado."
-                : `, ${exacto(proceso.montoAdjudicadoGtq)}.`}
+                : `, ${redondo(proceso.montoAdjudicadoGtq)}.`}
             </p>
           </li>
         )}

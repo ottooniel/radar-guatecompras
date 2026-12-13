@@ -1,8 +1,5 @@
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
-import {
-  formatoMonto,
-  formatoMontoRedondeado,
-} from "@radar-guatecompras/core/formato";
+import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
 import type {
   Cifra,
   ResumenParecidas,
@@ -113,17 +110,20 @@ function introduccion(
   if (parecidas === null) {
     return "Sin datos suficientes: la compra no publica su unidad o su rubro, así que no hay con qué compararla.";
   }
+  // v4.2: texto corto. Con menos de 5 se sigue diciendo que no alcanza para
+  // una mediana: las cifras de abajo son lo observado, no una estimación.
   const periodo = enPeriodo(meses);
   const { n } = parecidas;
   if (n === 0) {
-    return `Ninguna compra parecida de esta misma unidad ${periodo}, ya adjudicada.`;
+    return `Ninguna compra parecida de esta unidad adjudicada ${periodo}.`;
   }
+  const insuficiente = `Sin datos suficientes para una mediana: abajo, ${n === 1 ? "el valor observado" : "los valores observados"}.`;
   if (n === 1) {
-    return `1 compra parecida de esta misma unidad ${periodo}, ya adjudicada. Es menos de ${MINIMO_PARA_MEDIANA}: sin datos suficientes para una mediana. Abajo, el valor observado.`;
+    return `1 compra parecida de esta unidad, adjudicada ${periodo}. ${insuficiente}`;
   }
-  const base = `${entero(n)} compras parecidas de esta misma unidad ${periodo}, ya adjudicadas.`;
+  const base = `${entero(n)} compras parecidas de esta unidad, adjudicadas ${periodo}.`;
   if (n < MINIMO_PARA_MEDIANA) {
-    return `${base} Son menos de ${MINIMO_PARA_MEDIANA}: sin datos suficientes para una mediana. Abajo, los valores observados.`;
+    return `${base} ${insuficiente}`;
   }
   return parecidas.lista.length < n
     ? `${base} Abajo, las ${parecidas.lista.length} más recientes.`
@@ -248,7 +248,7 @@ function Tabla({ parecidas }: { parecidas: ResumenParecidas }) {
               {compra.ofertas === null ? "Sin dato" : entero(compra.ofertas)}
             </td>
             <td className="r m num" data-l="Monto">
-              {formatoMonto(compra.montoGtq)}
+              {formatoMontoRedondeado(compra.montoGtq)}
             </td>
           </tr>
         ))}

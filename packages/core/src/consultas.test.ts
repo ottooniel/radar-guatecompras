@@ -36,6 +36,36 @@ describe.skipIf(databaseUrl === undefined)("ficha con el fixture real", () => {
     return leida;
   }
 
+  it("la descripción de un ítem sale sin datos de pacientes (web y API)", async () => {
+    // El fixture no tiene ítems con «paciente»: se le pone uno a 29921414
+    // en esta base de prueba.
+    const { rows } = await pool.query<{ item_id: string }>(
+      "SELECT item_id FROM items WHERE nog = 29921414 LIMIT 1",
+    );
+    const id = rows[0]!.item_id;
+    const original = await pool.query<{ description: string }>(
+      "SELECT description FROM items WHERE nog = 29921414 AND item_id = $1",
+      [id],
+    );
+    await pool.query(
+      "UPDATE items SET description = $2 WHERE nog = 29921414 AND item_id = $1",
+      [
+        id,
+        "Prótesis para el paciente juan carlos perez lopez, afiliación 280233619",
+      ],
+    );
+    try {
+      const json = JSON.stringify(fichaAJson(await ficha("29921414")));
+      expect(json).toContain("[dato personal oculto]");
+      expect(json).not.toMatch(/juan carlos|280233619/);
+    } finally {
+      await pool.query(
+        "UPDATE items SET description = $2 WHERE nog = 29921414 AND item_id = $1",
+        [id, original.rows[0]!.description],
+      );
+    }
+  });
+
   it("existeNog: sí con un NOG del fixture, no con uno que no está", async () => {
     expect(await existeNog(pool, "29921414")).toBe(true);
     expect(await existeNog(pool, "12345678")).toBe(false);

@@ -42,6 +42,9 @@ export default async function PaginaOportunidades({
       departamentos: busqueda.departamentos,
       excluir: busqueda.excluir,
       soloNuevas: busqueda.vista === "nuevas",
+      // v4.2: las compras casi iguales van en una fila; «Ver las N» las abre.
+      agrupar: !enGuardadas,
+      grupo: enGuardadas ? null : busqueda.grupo,
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
       limit: enGuardadas ? 0 : TAMANO_PAGINA,

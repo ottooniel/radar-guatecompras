@@ -56,6 +56,11 @@ export function formatoMontoRedondeado(valor: string | null): string | null {
   return formatoMonto(quetzales.toString())?.replace(/\.00$/, "") ?? null;
 }
 
+/** Conteos y días: «1,412», con coma de miles como los montos. */
+export function formatoEntero(valor: number): string {
+  return Math.round(valor).toLocaleString("en-US");
+}
+
 export function sumarMontos(
   valores: readonly (string | null)[],
 ): string | null {

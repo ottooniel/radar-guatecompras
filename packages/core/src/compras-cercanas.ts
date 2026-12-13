@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { z } from "zod";
+import { ocultarEnTitulo } from "./datos-personales";
 import {
   celdasAdjudicacion,
   COLUMNAS_CSV_ADJUDICACION,
@@ -254,7 +255,10 @@ function aGrupo(f: FilaGrupo): GrupoCercano {
     maximoGtq: f.maximoGtq,
     medianaGtq: f.medianaGtq,
     cerca: f.cerca,
-    compras: f.compras,
+    compras: f.compras.map((c) => ({
+      ...c,
+      titulo: ocultarEnTitulo(c.titulo),
+    })),
   };
 }
 

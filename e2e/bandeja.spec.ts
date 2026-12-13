@@ -44,9 +44,11 @@ test("cada título, pestaña y Guardar mide 44 px o más de alto", async ({
   page,
 }) => {
   await abrir(page, "/oportunidades");
-  await expect(titulos(page)).toHaveCount(20);
+  // v4.2: las 20 compras casi iguales de la 13-2 van en una sola fila.
+  await expect(titulos(page)).toHaveCount(12);
+  await expect(page.locator("li.grp")).toHaveCount(1);
   for (const objetivo of await page
-    .locator(".it-t a, .tab, .it .btn, .more .lnk")
+    .locator(".it-t a, .tab, .it .btn, .grp .btn, .more .lnk")
     .all()) {
     const caja = await objetivo.boundingBox();
     expect(caja?.height).toBeGreaterThanOrEqual(44);
@@ -178,7 +180,7 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
     .first()
     .click();
   await expect(pestana(page, /Guardadas\s*1/)).toBeVisible();
-  await expect(titulos(page)).toHaveCount(20);
+  await expect(titulos(page)).toHaveCount(12);
   expect(errores).toEqual([]);
 });
 
@@ -286,4 +288,31 @@ test("«Cambiar» deja desmarcar los demás departamentos", async ({ page }) => 
   await otro.uncheck();
   await cambiar.getByRole("button", { name: "Buscar" }).click();
   await expect(page).toHaveURL(/departamento=Guatemala&vista=nuevas$/);
+});
+
+// v4.2: las 20 cotizaciones «S-0NN-2026 SUPERVISIÓN…» de la 13-2 del 16 nov.
+test("«Ver las 20» abre las compras casi iguales y vuelve a todas", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  const fila = page.locator("li.grp");
+  await expect(fila).toContainText("20 compras casi iguales");
+  await fila.getByRole("link", { name: "Ver las 20" }).click();
+  await expect(page).toHaveURL(/[?&]grupo=\d+/);
+  await expect(titulos(page)).toHaveCount(20);
+  await expect(page.locator("li.grp")).toHaveCount(0);
+  for (const titulo of await titulos(page).allInnerTexts()) {
+    expect(titulo).toMatch(/Supervisión de proyectos de obra civil$/iu);
+  }
+  await page.getByRole("link", { name: "Ver todas las compras" }).click();
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(page.locator("li.grp")).toHaveCount(1);
+});
+
+test("un grupo inválido se explica en palabras", async ({ page }) => {
+  const respuesta = await page.goto("/oportunidades?grupo=abc");
+  expect(respuesta?.status()).toBe(200);
+  await expect(page.getByRole("alert")).toContainText(
+    "Revisa el grupo de compras casi iguales",
+  );
 });

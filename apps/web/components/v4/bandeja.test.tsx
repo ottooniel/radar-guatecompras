@@ -38,6 +38,7 @@ const COMPRA: CompraAbierta = {
   coincide: ["cloro"],
   plazo: PLAZO,
   parecidas: null,
+  casiIguales: 0,
 };
 
 function parecidas(n: number): Parecidas {
@@ -76,19 +77,16 @@ function datos(plazo: Plazo | null, par: Parecidas | null, meses = 5) {
 describe("plazo habitual", () => {
   it("mediana", () => {
     const { w, n } = datos(PLAZO, parecidas(0));
-    expect(w).toContain(
-      "|Plazo habitual|6 días (mediana)|la mitad, entre 5 y 8 · estimado con 31 compras|",
-    );
-    expect(n).toContain(
-      "|Plazo habitual|6 días (mediana)|entre 5 y 8 · estimado con 31 compras|",
-    );
-    expect(n).not.toContain("la mitad");
+    for (const html of [w, n]) {
+      expect(html).toContain("|Plazo habitual|6 días|entre 5 y 8 días|");
+    }
+    expect(w).not.toMatch(/mediana\)|la mitad|estimado con/);
   });
 
   it("insuficiente", () => {
     const { w } = datos({ ...PLAZO, n: 2, minimo: 2, maximo: 4 }, parecidas(0));
     expect(w).toContain(
-      "|Plazo habitual|De 2 a 4 días en 2 compras|pocas para una mediana|",
+      "|Plazo habitual|Sin datos suficientes|pocas compras anteriores|",
     );
   });
 
@@ -154,6 +152,7 @@ describe("bandeja", () => {
     nuevasDiaAnterior: 4,
     consultaVacia: false,
     meses: 5,
+    filas: null,
     compras: [],
   };
 
@@ -178,6 +177,50 @@ describe("bandeja", () => {
     );
   }
 
+  it("v4.2: casi iguales en una fila con «Ver las N» que filtra", () => {
+    const html = pintar("q=supervision&vista=todas", {
+      total: 41,
+      filas: 22,
+      compras: [
+        {
+          ...COMPRA,
+          nog: "30576954",
+          titulo: "S-027-2026 SUPERVISIÓN DE PROYECTOS DE OBRA CIVIL",
+          casiIguales: 20,
+        },
+        COMPRA,
+      ],
+    });
+    expect(html).toContain('<li class="grp" id="compra-30576954">');
+    expect(html).toContain("20 compras casi iguales · ");
+    // 20 en total: la fila muestra una y la insignia cuenta las otras 19.
+    expect(html).toContain(">+19</span>");
+    expect(html).toContain(
+      "S-027-2026 Supervisión de proyectos de obra civil, publicadas ayer. Mismo título salvo el número.",
+    );
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954">Ver las 20</a>',
+    );
+    // La otra compra va como siempre; se pagina por filas, no por compras.
+    expect(html).toContain('id="compra-32146396"');
+    expect(html).toContain("De la 1 a la 20 de 22.");
+  });
+
+  it("v4.2: con grupo, la nota y la salida a todas; las pestañas lo quitan", () => {
+    const html = pintar("q=supervision&vista=todas&grupo=30576954", {
+      filas: 20,
+      compras: [COMPRA],
+    });
+    expect(html).toContain("20 compras casi iguales: misma unidad");
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=todas">Ver todas las compras</a>',
+    );
+    expect(html).toContain(
+      'href="/oportunidades?q=supervision&amp;vista=nuevas"',
+    );
+    expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
+  });
+
   it("sin búsqueda invita, sin botón ni enlace a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Busca las compras de tu rubro");
@@ -190,8 +233,12 @@ describe("bandeja", () => {
     expect(html).not.toContain("Cambiar");
     expect(html).not.toContain("Crear mi alerta");
     expect(html).not.toContain("Tu búsqueda");
+    // v4.2: la nota va plegada en <details class="how">.
     expect(html).toContain(
-      "El cierre de ofertas no viene en los datos abiertos",
+      '<details class="how"><summary>Cómo calculamos el plazo y las compras parecidas</summary>',
+    );
+    expect(html).toContain(
+      "El cierre oficial está en la ficha de Guatecompras.",
     );
     expect(html).toContain("misma unidad y el mismo rubro");
     expect(html).toContain("adjudicadas en los últimos 5 meses cargados;");
