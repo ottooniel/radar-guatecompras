@@ -1,5 +1,5 @@
 import {
-  destinatarioDeCorreo,
+  destinatarioQueResponde,
   tituloDeCompra,
 } from "@radar-guatecompras/core/alertas";
 import { aTitulo } from "@radar-guatecompras/core/titulo";
@@ -32,7 +32,7 @@ export default async function PaginaRespuesta({
     return <EnlaceMuerto />;
   }
   const db = obtenerPool();
-  const destinatario = await destinatarioDeCorreo(db, leido.id);
+  const destinatario = await destinatarioQueResponde(db, leido.id, nog);
   if (destinatario === null) {
     return <EnlaceMuerto />;
   }

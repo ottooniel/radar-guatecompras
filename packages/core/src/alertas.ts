@@ -800,6 +800,26 @@ export async function destinatarioDeCorreo(
 }
 
 /**
+ * Quien puede decir si le sirve la compra `nog`: sigue en la alerta y la
+ * alerta se la mandó (alerta_envios).
+ */
+export async function destinatarioQueResponde(
+  db: Pool,
+  id: string,
+  nog: string,
+): Promise<DestinatarioDeCorreo | null> {
+  const destinatario = await destinatarioDeCorreo(db, id);
+  if (destinatario === null || destinatario.estado === "baja") {
+    return null;
+  }
+  const { rows } = await db.query(
+    "SELECT 1 FROM alerta_envios WHERE alerta_id = $1 AND nog = $2::bigint",
+    [destinatario.alertaId, nog],
+  );
+  return rows.length > 0 ? destinatario : null;
+}
+
+/**
  * Deja de escribirle. Sin nadie confirmado ni pendiente, la alerta queda de
  * baja. Repetirlo no cambia nada.
  */

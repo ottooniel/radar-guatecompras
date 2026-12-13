@@ -75,6 +75,10 @@ describe.skipIf(databaseUrl === undefined)("enlaces del correo", () => {
         "SELECT nog::text AS nog FROM tenders WHERE tipo_numero = 'NOG' LIMIT 1",
       )
     ).rows[0]!.nog;
+    await db.query(
+      "INSERT INTO alerta_envios (alerta_id, nog) VALUES ($1, $2)",
+      [alerta, nog],
+    );
   }, 120_000);
 
   afterAll(async () => {
@@ -161,6 +165,31 @@ describe.skipIf(databaseUrl === undefined)("enlaces del correo", () => {
       "SELECT destinatario_id, respuesta, nog::text AS nog FROM alerta_respuestas",
     );
     expect(rows).toEqual([{ destinatario_id: otro, respuesta: "no", nog }]);
+  });
+
+  it("solo responde quien sigue y por una compra que se le mandó", async () => {
+    const db = obtenerPool();
+    const t = token("responder", otro);
+    const rechaza = async (compra: string) => {
+      await expect(
+        html(PaginaRespuesta(consulta({ t, nog: compra, r: "si" }))),
+      ).resolves.toContain("Este enlace ya no sirve");
+      await expect(
+        responderCorreo(null, formulario({ t, nog: compra, r: "si" })),
+      ).resolves.toHaveProperty("error");
+    };
+    await rechaza("1");
+    await db.query(
+      "UPDATE alerta_destinatarios SET estado = 'baja' WHERE id = $1",
+      [otro],
+    );
+    await rechaza(nog);
+    await db.query(
+      "UPDATE alerta_destinatarios SET estado = 'confirmado' WHERE id = $1",
+      [otro],
+    );
+    const { rows } = await db.query("SELECT respuesta FROM alerta_respuestas");
+    expect(rows).toEqual([{ respuesta: "no" }]);
   });
 
   it("pausa 7 días con el token vigente", async () => {

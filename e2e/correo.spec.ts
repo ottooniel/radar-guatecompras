@@ -66,6 +66,9 @@ test("responder desde el correo", async ({ page }) => {
   const [{ nog }] = (await consultar<{ nog: string }>(
     "SELECT nog::text AS nog FROM tenders WHERE tipo_numero = 'NOG' LIMIT 1",
   )) as [{ nog: string }];
+  await consultar(
+    `INSERT INTO alerta_envios (alerta_id, nog) VALUES ('${alerta}', ${nog})`,
+  );
   await confirmarCon(
     page,
     `/alertas/respuesta?t=${token("responder", destinatario)}&nog=${nog}&r=si`,

@@ -3,7 +3,7 @@
 import type { ResultadoDeAccion } from "@/components/v4/alerta/AccionDeCorreo";
 import {
   darDeBaja,
-  destinatarioDeCorreo,
+  destinatarioQueResponde,
   enlaceDeAlerta,
   finDePausa,
   leerAlerta,
@@ -29,7 +29,7 @@ export async function responderCorreo(
   }
   try {
     const db = obtenerPool();
-    const destinatario = await destinatarioDeCorreo(db, leido.id);
+    const destinatario = await destinatarioQueResponde(db, leido.id, nog);
     if (destinatario === null) {
       return { error: NO_SIRVE };
     }
