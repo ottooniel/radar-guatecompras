@@ -9,7 +9,7 @@ import {
   vi,
 } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
-import type { Correo, EnviarCorreos } from "./correo";
+import { envioResend, type Correo, type EnviarCorreos } from "./correo";
 import {
   enviarAlertas,
   type ContextoDeAlertas,
@@ -183,6 +183,60 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     expect(await enviadas(id)).toEqual(recientes);
   });
 
+  it.each([422, 500])(
+    "si a uno le da %i, el reintento solo le escribe a él",
+    async (codigo) => {
+      const id = await alerta({
+        "a@example.com": "confirmado",
+        "b@example.com": "confirmado",
+      });
+      let roto = true;
+      const pedidos: string[][] = [];
+      const pedir = vi.fn<typeof fetch>((_url, init) => {
+        const lote = JSON.parse(init!.body as string) as { to: string[] }[];
+        const para = lote.map((c) => c.to[0]!);
+        pedidos.push(para);
+        // El lote entero se rechaza y entonces van uno por uno.
+        const estado =
+          roto && para.includes("b@example.com")
+            ? para.length > 1
+              ? 422
+              : codigo
+            : 200;
+        return Promise.resolve(
+          estado === 200
+            ? Response.json({ data: para.map(() => ({ id: "r" })) })
+            : new Response("{}", { status: estado }),
+        );
+      });
+      const resend = envioResend({
+        llave: "k",
+        remitente: "r",
+        pedir,
+        esperar: () => Promise.resolve(),
+      });
+      await expect(correr({ enviar: resend })).resolves.toMatchObject({
+        correos: 1,
+        fallidos: 1,
+      });
+      expect(await enviadas(id)).toEqual([]);
+      expect(
+        await uno("SELECT ultimo_envio_en FROM alertas WHERE id = $1", [id]),
+      ).toEqual({ ultimo_envio_en: null });
+
+      roto = false;
+      pedidos.length = 0;
+      await expect(
+        correr({ enviar: resend, ahora: en(1) }),
+      ).resolves.toMatchObject({ correos: 1, fallidos: 0 });
+      expect(pedidos).toEqual([["b@example.com"]]);
+      expect(await enviadas(id)).toEqual(recientes);
+      pedidos.length = 0;
+      await correr({ enviar: resend, ahora: en(2) });
+      expect(pedidos).toEqual([]);
+    },
+  );
+
   it("la prueba empieza con el primer lote aceptado y no se corre", async () => {
     const id = await alerta({ "a@example.com": "confirmado" });
     const prueba = () =>
@@ -266,7 +320,9 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     await correr({ soloCorreo: "b@example.com" });
     expect(lotes[0]!.correos.map((c) => c.para)).toEqual(["b@example.com"]);
     expect(await enviadas(id)).toEqual([]);
+    // Ya tiene el de hoy: la corrida normal escribe al otro y la cierra.
     await correr();
-    expect(lotes[1]!.correos).toHaveLength(2);
+    expect(lotes[1]!.correos.map((c) => c.para)).toEqual(["a@example.com"]);
+    expect(await enviadas(id)).toEqual(recientes);
   });
 });

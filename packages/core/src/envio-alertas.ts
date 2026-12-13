@@ -3,6 +3,7 @@
  * las compras abiertas que cada alerta todavía no recibió y manda un lote de
  * Resend por alerta. Repetir la corrida no repite correos.
  */
+import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import {
   consultaDeAlerta,
@@ -70,8 +71,11 @@ type AlertaActiva = Pick<
   | "modalidades"
   | "frecuencia"
   | "enlacesVersion"
-  | "destinatarios"
-> & { creadorId: string | null };
+> & {
+  creadorId: string | null;
+  /** Los confirmados; `yaHoy` si su correo de hoy ya salió. */
+  destinatarios: (Destinatario & { yaHoy: boolean })[];
+};
 
 /** $1 ahora, $2 si hoy es lunes. Las más antiguas primero. */
 const SQL_ALERTAS = `
@@ -79,7 +83,14 @@ SELECT a.id, a.nombre, a.palabras, a.excluir, a.departamentos, a.rubros,
   a.unidades, a.modalidades, a.frecuencia,
   a.enlaces_version AS "enlacesVersion", a.creador_id AS "creadorId",
   (SELECT json_agg(
-      json_build_object('id', d.id, 'email', d.email, 'estado', d.estado)
+      json_build_object('id', d.id, 'email', d.email, 'estado', d.estado,
+        'yaHoy', EXISTS (
+          SELECT 1 FROM correo_registro r
+          WHERE r.destinatario_id = d.id AND r.tipo = 'alerta'
+            AND r.estado IN ('enviado', 'archivo')
+            AND (r.en AT TIME ZONE 'America/Guatemala')::date
+              = ($1::timestamptz AT TIME ZONE 'America/Guatemala')::date
+        ))
       ORDER BY d.creado_en, d.email)
     FROM alerta_destinatarios d
     WHERE d.alerta_id = a.id AND d.estado = 'confirmado') AS destinatarios
@@ -161,7 +172,8 @@ export async function enviarAlertas(
   for (const alerta of alertas) {
     const destinatarios = alerta.destinatarios.filter(
       (d) =>
-        contexto.soloCorreo === undefined || d.email === contexto.soloCorreo,
+        !d.yaHoy &&
+        (contexto.soloCorreo === undefined || d.email === contexto.soloCorreo),
     );
     if (destinatarios.length === 0) {
       continue;
@@ -198,14 +210,16 @@ export async function enviarAlertas(
         resumen.compras += compras.length;
         continue;
       }
-      // Con --solo-correo y más destinatarios, la alerta no se da por enviada.
-      const todos = destinatarios.length === alerta.destinatarios.length;
       const reservas = await reservarLote(db, destinatarios, contexto);
       if (reservas === "tope") {
         resumen.tope = true;
         break;
       }
-      const clave = `alerta-${alerta.id}-${hoy}${todos ? "" : `-solo-${destinatarios[0]!.id}`}`;
+      // Un reintento a parte de los destinatarios no choca con el lote entero.
+      const clave =
+        destinatarios.length === alerta.destinatarios.length
+          ? `alerta-${alerta.id}-${hoy}`
+          : `alerta-${alerta.id}-${hoy}-${huellaDe(destinatarios)}`;
       const enviados: Enviado[] = await contexto
         .enviar(correos, clave)
         .catch(() =>
@@ -215,12 +229,17 @@ export async function enviarAlertas(
           })),
         );
       const aceptados = enviados.filter((e) => e.estado !== "fallido");
+      // La alerta se da por enviada cuando todos tienen su correo de hoy: si
+      // a alguien le falló, la próxima corrida le escribe solo a él.
+      const completa =
+        aceptados.length === enviados.length &&
+        alerta.destinatarios.every((d) => d.yaHoy || destinatarios.includes(d));
       await registrarLote(db, {
         alertaId: alerta.id,
         reservas,
         enviados,
         nogs: compras.map((c) => c.nog),
-        todos,
+        completa,
         ahora,
       });
       resumen.correos += aceptados.length;
@@ -234,6 +253,13 @@ export async function enviarAlertas(
     }
   }
   return resumen;
+}
+
+function huellaDe(destinatarios: readonly Destinatario[]): string {
+  return createHash("sha256")
+    .update(destinatarios.map((d) => d.id).join("|"))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 /** Aparta el cupo del lote entero, con la misma cuenta que usa la web. */
@@ -272,7 +298,7 @@ async function registrarLote(
     reservas: readonly string[];
     enviados: readonly Enviado[];
     nogs: readonly string[];
-    todos: boolean;
+    completa: boolean;
     ahora: Date;
   },
 ): Promise<void> {
@@ -290,7 +316,7 @@ async function registrarLote(
       return;
     }
     await iniciarPrueba(client, lote.alertaId, lote.ahora);
-    if (!lote.todos) {
+    if (!lote.completa) {
       return;
     }
     await client.query(
