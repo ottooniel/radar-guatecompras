@@ -34,15 +34,24 @@ export async function principal(
   ahora = new Date(),
 ): Promise<void> {
   let hay = false;
-  try {
-    hay = await hayCargaDeHoy(entorno.DATABASE_URL!, ahora);
-    console.log(
-      hay ? "Ya hay carga de hoy: no se repite" : "Sin carga de hoy: se carga",
-    );
-  } catch {
-    // Sin el detalle: puede traer la cadena de conexión. Un fallo del chequeo
-    // no deja sin ETL el día; si la base no responde, falla la carga.
-    console.log("::warning::No se pudo consultar etl_runs; se carga igual");
+  // Un cron de ayer que llega pasada la medianoche UTC cargaría ahora y otra
+  // vez a las 08:17.
+  if (ahora < inicioDeCarga(ahora)) {
+    hay = true;
+    console.log("Cron atrasado del día anterior: no se carga");
+  } else {
+    try {
+      hay = await hayCargaDeHoy(entorno.DATABASE_URL!, ahora);
+      console.log(
+        hay
+          ? "Ya hay carga de hoy: no se repite"
+          : "Sin carga de hoy: se carga",
+      );
+    } catch {
+      // Sin el detalle: puede traer la cadena de conexión. Un fallo del chequeo
+      // no deja sin ETL el día; si la base no responde, falla la carga.
+      console.log("::warning::No se pudo consultar etl_runs; se carga igual");
+    }
   }
   if (entorno.GITHUB_OUTPUT) {
     await appendFile(entorno.GITHUB_OUTPUT, `hay=${hay}\n`);

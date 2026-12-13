@@ -56,6 +56,16 @@ describe.skipIf(databaseUrl === undefined)("cli-hay-carga", () => {
     );
   });
 
+  it("antes de las 08:00 UTC no carga; desde las 08:00, sí", async () => {
+    await client.query("UPDATE etl_runs SET status = 'error'");
+    const antes = await correr(url, new Date("2026-11-28T07:59:59Z"));
+    expect(antes.output).toBe("hay=true\n");
+    expect(antes.log).toContain("Cron atrasado del día anterior: no se carga");
+    await expect(
+      correr(url, new Date("2026-11-28T08:00:00Z")),
+    ).resolves.toMatchObject({ output: "hay=false\n" });
+  });
+
   it("si no puede consultar, avisa sin la URL y deja cargar", async () => {
     const { output, log } = await correr(
       "postgres://radar:clave-secreta@localhost:1/radar",
