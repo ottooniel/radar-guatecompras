@@ -11,12 +11,16 @@ import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
-import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  aProveedor,
+  aTitulo,
+  modalidadSinArticulo,
+} from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { modalidadSinArticulo, quien } from "./FilaCompra";
+import { quien } from "./FilaCompra";
 import { Icono } from "./iconos";
 import {
   AVISO_CERCANAS,

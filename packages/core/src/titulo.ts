@@ -272,3 +272,10 @@ function letra(char: string): boolean {
 function espacioOApertura(char: string): boolean {
   return /[\s¿¡«»"'“”]/u.test(char);
 }
+
+/** «Compra directa con oferta electrónica», sin el artículo de la ley. */
+export function modalidadSinArticulo(modalidad: string | null): string {
+  return (
+    aTitulo(modalidad?.replace(/\s*\(.*$/su, "")) || "Modalidad no publicada"
+  );
+}

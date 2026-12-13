@@ -210,7 +210,7 @@ export function correoDeConfirmacion({
   };
 }
 
-function escapar(texto: string): string {
+export function escapar(texto: string): string {
   return texto
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

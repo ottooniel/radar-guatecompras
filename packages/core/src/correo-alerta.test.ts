@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  correoDeAlerta,
+  type CompraDeCorreo,
+  type DatosDelCorreo,
+} from "./correo-alerta";
+import { verificar } from "./tokens";
+
+const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
+const AHORA = new Date("2026-11-28T00:00:00-06:00");
+
+const compra = (i: number): CompraDeCorreo => ({
+  nog: String(25_000_000 + i),
+  titulo: "COMPRA DE CLORO <b>",
+  entidad: "MINISTERIO DE EDUCACIÓN",
+  unidad: "DIRECCIÓN DEPARTAMENTAL",
+  modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+  publicada: new Date("2026-11-27T02:00:00-06:00"),
+  plazo:
+    i === 0
+      ? { n: 31, mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 20 }
+      : { n: 2, mediana: 5, p25: 4, p75: 9, minimo: 4, maximo: 9 },
+});
+
+const de = (cambios: Partial<DatosDelCorreo> = {}) =>
+  correoDeAlerta({
+    secreto: SECRETO,
+    sitio: "https://radar.example",
+    alerta: {
+      id: "alerta-1",
+      nombre: "insumos de limpieza",
+      departamentos: ["Guatemala", "Sacatepéquez"],
+      frecuencia: "diaria",
+      enlacesVersion: 3,
+    },
+    compras: Array.from({ length: 6 }, (_, i) => compra(i)),
+    destinatarioId: "dest-1",
+    creador: true,
+    ahora: AHORA,
+    ...cambios,
+  });
+
+const enlaces = (html: string) =>
+  [...html.matchAll(/href="([^"]+)"/g)].map(
+    (m) => new URL(m[1]!.replaceAll("&amp;", "&")),
+  );
+
+describe("correoDeAlerta", () => {
+  it("asunto con número, nombre y fecha corta", () => {
+    expect(de().asunto).toBe(
+      "6 compras abiertas de insumos de limpieza · 28 nov",
+    );
+    expect(de({ compras: [compra(0)] }).asunto).toBe(
+      "1 compra abierta de insumos de limpieza · 28 nov",
+    );
+  });
+
+  it("tablas y estilos en línea, 600 px, sin imágenes ni texto de cierre", () => {
+    const { html, texto } = de();
+    expect(html).not.toMatch(/<style|class=|<img|<link|<script/i);
+    expect(html).toContain("max-width:600px");
+    expect(html).not.toContain("<b>");
+    for (const parte of [html, texto]) {
+      expect(parte).not.toMatch(/cierr|antes de que|la mitad/i);
+      expect(parte).toContain(
+        "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
+      );
+      expect(parte).toContain("Guatemala y Sacatepéquez");
+      expect(parte).toContain("(mediana) · entre 5 y 8 días · con 31 compras");
+      expect(parte).toContain("sin datos suficientes · visto antes: de 4 a 9");
+      expect(parte).toContain("Radar es independiente y no oficial.");
+    }
+    expect(texto).toContain("Compra directa con oferta electrónica");
+  });
+
+  it("todo enlace es https absoluto y con token donde toca", () => {
+    const todos = enlaces(de().html);
+    for (const url of todos) {
+      expect(url.origin).toBe("https://radar.example");
+      if (url.pathname.startsWith("/alertas/")) {
+        expect(url.searchParams.get("t")).toBeTruthy();
+      }
+    }
+    const token = (ruta: string) =>
+      todos.find((u) => u.pathname === ruta)!.searchParams.get("t")!;
+    expect(
+      verificar(SECRETO, token("/alertas/respuesta"), "responder", AHORA)?.id,
+    ).toBe("dest-1");
+    expect(verificar(SECRETO, token("/alertas/baja"), "baja", AHORA)?.id).toBe(
+      "dest-1",
+    );
+    expect(
+      verificar(SECRETO, token("/alertas/pausar"), "pausar", AHORA),
+    ).toEqual({ id: "alerta-1", version: 3 });
+    expect(
+      verificar(
+        SECRETO,
+        token("/oportunidades/alerta/editar"),
+        "editar",
+        AHORA,
+      ),
+    ).toEqual({ id: "alerta-1", version: 3 });
+  });
+
+  it("editar y pausar solo para quien la creó; la baja, para todos", () => {
+    for (const creador of [true, false]) {
+      const { html, texto, encabezados } = de({ creador });
+      for (const parte of [html, texto]) {
+        expect(parte.includes("Editar alerta")).toBe(creador);
+        expect(parte.includes("Pausar una semana")).toBe(creador);
+        expect(parte).toContain("Dejar de recibir");
+      }
+      expect(encabezados!["List-Unsubscribe"]).toMatch(
+        /^<https:\/\/radar\.example\/api\/alertas\/baja\?t=[\w.-]+>$/,
+      );
+      expect(encabezados!["List-Unsubscribe-Post"]).toBe(
+        "List-Unsubscribe=One-Click",
+      );
+    }
+  });
+
+  it("10 compras como máximo y «Ver las N» solo si hay más", () => {
+    expect(de().html).not.toContain("Ver las");
+    const muchas = de({
+      compras: Array.from({ length: 12 }, (_, i) => compra(i)),
+    });
+    expect(muchas.html).toContain("Ver las 12 en Radar");
+    expect(muchas.texto).toContain("Ver las 12 en Radar: https://");
+    expect(muchas.html.match(/Ver detalle/g)).toHaveLength(10);
+  });
+});
