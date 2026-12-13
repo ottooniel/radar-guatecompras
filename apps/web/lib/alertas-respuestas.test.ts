@@ -199,6 +199,26 @@ describe.skipIf(databaseUrl === undefined)("enlaces del correo", () => {
     expect(await estado()).toMatchObject({ estado: "pausada", pausada: true });
   });
 
+  it("sin confirmados pero con un pendiente, la alerta queda pendiente", async () => {
+    const db = obtenerPool();
+    const { rows } = await db.query<{ id: string; alerta: string }>(
+      `WITH a AS (
+         INSERT INTO alertas (nombre, palabras, frecuencia, estado)
+         VALUES ('otra', '{cloro}', 'diaria', 'activa') RETURNING id
+       )
+       INSERT INTO alerta_destinatarios (alerta_id, email, estado)
+       SELECT a.id, e, s FROM a, (VALUES ('c@example.com', 'confirmado'),
+         ('d@example.com', 'pendiente')) AS v(e, s)
+       RETURNING id, alerta_id AS alerta, estado`,
+    );
+    await unClic(token("baja", rows[0]!.id));
+    const despues = await db.query("SELECT estado FROM alertas WHERE id = $1", [
+      rows[0]!.alerta,
+    ]);
+    expect(despues.rows).toEqual([{ estado: "pendiente" }]);
+    await db.query("DELETE FROM alertas WHERE id = $1", [rows[0]!.alerta]);
+  });
+
   it("baja de un clic; la última deja la alerta en baja", async () => {
     const respuesta = await unClic(token("baja", otro));
     expect(respuesta.status).toBe(200);

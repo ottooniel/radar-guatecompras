@@ -820,8 +820,8 @@ export async function destinatarioQueResponde(
 }
 
 /**
- * Deja de escribirle. Sin nadie confirmado ni pendiente, la alerta queda de
- * baja. Repetirlo no cambia nada.
+ * Deja de escribirle. Sin nadie confirmado, la alerta queda de baja, o
+ * pendiente si alguien todavía puede confirmar. Repetirlo no cambia nada.
  */
 export async function darDeBaja(
   db: Pool,
@@ -840,10 +840,14 @@ export async function darDeBaja(
       [destinatarioId],
     );
     await client.query(
-      `UPDATE alertas SET estado = 'baja', actualizada_en = $2
+      `UPDATE alertas SET actualizada_en = $2,
+         estado = CASE WHEN EXISTS (
+           SELECT 1 FROM alerta_destinatarios
+           WHERE alerta_id = $1 AND estado = 'pendiente'
+         ) THEN 'pendiente' ELSE 'baja' END
        WHERE id = $1 AND estado <> 'baja' AND NOT EXISTS (
          SELECT 1 FROM alerta_destinatarios
-         WHERE alerta_id = $1 AND estado <> 'baja'
+         WHERE alerta_id = $1 AND estado = 'confirmado'
        )`,
       [alertaId, ahora],
     );

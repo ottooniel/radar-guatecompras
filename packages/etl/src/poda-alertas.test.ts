@@ -53,4 +53,30 @@ describe.skipIf(databaseUrl === undefined)("podarAlertasPendientes", () => {
     );
     expect(sueltos.rows[0]).toEqual({ n: 2 });
   });
+
+  it("quita los pendientes vencidos de una alerta con confirmados", async () => {
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO alertas (nombre, palabras, frecuencia)
+       VALUES ('mixta', '{cloro}', 'diaria') RETURNING id`,
+    );
+    await client.query(
+      `INSERT INTO alerta_destinatarios (alerta_id, email, estado, creado_en)
+       SELECT $1, e, s, now() - make_interval(days => n)
+       FROM (VALUES ('si@example.com', 'confirmado', 30),
+         ('tarde@example.com', 'pendiente', 8),
+         ('aun@example.com', 'pendiente', 6),
+         ('fue@example.com', 'baja', 30)) AS v(e, s, n)`,
+      [rows[0]!.id],
+    );
+    await podarAlertasPendientes(client);
+    const quedan = await client.query<{ email: string }>(
+      "SELECT email FROM alerta_destinatarios WHERE alerta_id = $1 ORDER BY 1",
+      [rows[0]!.id],
+    );
+    expect(quedan.rows.map((f) => f.email)).toEqual([
+      "aun@example.com",
+      "fue@example.com",
+      "si@example.com",
+    ]);
+  });
 });
