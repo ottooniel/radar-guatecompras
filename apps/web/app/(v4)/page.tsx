@@ -61,7 +61,7 @@ export default async function PaginaInicio() {
           </h2>
           <p className="d">
             {alertas
-              ? "Escribe qué vendes y dónde entregas, y cada mañana te mandamos las compras publicadas el día anterior."
+              ? "Escribe qué vendes y dónde entregas, y cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras."
               : "Escribe qué vendes y dónde entregas, y ve solo los concursos en los que todavía puedes ofertar."}
           </p>
           <CifraAbiertas abiertas={cifras?.abiertas} />

@@ -88,7 +88,7 @@ export function Bandeja({
           <p>
             Escribe qué vendes y dónde entregas para ver solo tus compras.
             {alertas &&
-              " Con una alerta, cada mañana te mandamos las compras publicadas el día anterior."}
+              " Con una alerta, cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras."}
           </p>
           {alertas && (
             <>
