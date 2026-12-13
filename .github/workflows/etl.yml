@@ -6,8 +6,13 @@ on:
     # los cron en horas de carga (con 09:30 UTC llegaban 8 a 17 horas tarde,
     # de día, cuando la web tiene tráfico).
     - cron: "17 8 * * *"
+  # Un cron externo dispara lo mismo con origen=cron (docs/cron-externo.md).
   workflow_dispatch:
     inputs:
+      origen:
+        description: "«cron» no repite la carga del día; cualquier otro valor carga siempre"
+        type: string
+        default: manual
       rehacer_busqueda:
         description: "Rehacer la búsqueda de procesos con datos de pacientes (una vez, tras cambiar la regla)"
         type: boolean
@@ -21,8 +26,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Dos disparadores para un ETL: dos cargas en menos de 24 h agotan el IO de
+  # Supabase. Una corrida manual nunca se salta.
+  revisar:
+    name: ¿ya hay carga de hoy?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hay: ${{ steps.hoy.outputs.hay }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'schedule' || inputs.origen == 'cron'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Consultar etl_runs
+        id: hoy
+        if: github.event_name == 'schedule' || inputs.origen == 'cron'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node --experimental-strip-types packages/etl/src/cli-hay-carga.ts
+
   cargar:
     name: etl y carga
+    needs: revisar
+    if: needs.revisar.outputs.hay != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
