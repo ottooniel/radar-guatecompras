@@ -67,6 +67,7 @@ El detalle de la API, el ETL, la base de datos y las pruebas está en [docs/refe
 - Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal: el lunes y, si ese día no salió, martes o miércoles) que no le haya mandado antes. Sin compras nuevas no hay correo.
 - Si Resend rechaza de forma definitiva una dirección (400 o 422 al escribirle sola), queda de baja y el resumen dice cuántas. En `correo_registro` queda «Resend rechazó la dirección».
 - Un correo por alerta y por día, y repetir la corrida no repite nada. El tope diario (90) se comparte con las confirmaciones.
+- La prueba de 14 días no corta nada: `prueba_hasta` se guarda con el primer correo aceptado y hoy no se lee; qué pasa al vencer es una decisión comercial pendiente.
 - Si la carga de hoy no terminó bien, no manda y lo dice en el resumen del job.
 
 Probarlo en seco (escribe los correos en `.correos/`, sin mandar ni registrar):
