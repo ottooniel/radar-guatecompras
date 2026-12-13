@@ -68,6 +68,11 @@ try {
         `Compras: ${resumen.compras}`,
         `Fallidos: ${resumen.fallidos}`,
         `Direcciones rechazadas y dadas de baja: ${resumen.rechazadas}`,
+        ...(resumen.bajasDetenidas
+          ? [
+              "Se detuvieron las bajas automáticas: revisa los errores de Resend",
+            ]
+          : []),
         `Alertas con error: ${resumen.errores}`,
         `Tope diario: ${resumen.tope ? `alcanzado, alertas sin mandar: ${resumen.sinMandar}` : "no se alcanzó"}`,
         ...(resumen.sinTiempo

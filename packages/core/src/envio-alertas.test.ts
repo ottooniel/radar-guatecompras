@@ -362,6 +362,26 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     ).toEqual({ estado: "baja", ultimo_envio_en: null, prueba_hasta: null });
   });
 
+  it("con cuatro rechazos solo da de baja a tres", async () => {
+    await alerta(
+      Object.fromEntries(
+        ["a", "b", "c", "d"].map((n) => [`${n}@example.com`, "confirmado"]),
+      ) as Record<string, "confirmado">,
+    );
+    const { enviar } = resendQue(() => 422);
+    await expect(correr({ enviar })).resolves.toMatchObject({
+      rechazadas: 3,
+      fallidos: 1,
+      bajasDetenidas: true,
+    });
+    expect((await estados()).sort()).toEqual([
+      "baja",
+      "baja",
+      "baja",
+      "confirmado",
+    ]);
+  });
+
   it("la prueba empieza con el primer lote aceptado y no se corre", async () => {
     const id = await alerta({ "a@example.com": "confirmado" });
     const prueba = () =>

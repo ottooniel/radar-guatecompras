@@ -32,6 +32,8 @@ export const DIAS_CANDIDATAS = { diaria: 3, semanal: 8 } as const;
 /** Resend limita los pedidos por segundo. */
 const PAUSA_ENTRE_LOTES_MS = 600;
 const TIEMPO_DE_CORRIDA_MS = 10 * 60 * 1000;
+/** Si Resend cambia sus errores, que no se lleve a todos en una corrida. */
+const MAX_BAJAS_POR_CORRIDA = 3;
 
 export interface ContextoDeAlertas {
   enviar: EnviarCorreos;
@@ -55,6 +57,8 @@ export interface ResumenDeEnvio {
   fallidos: number;
   /** Direcciones que Resend rechazó: quedan de baja y no cuentan como fallo. */
   rechazadas: number;
+  /** Hubo más rechazos que el máximo: el resto quedó como fallido. */
+  bajasDetenidas: boolean;
   /** Alertas que no se pudieron procesar. */
   errores: number;
   /** Se paró por el tope diario o por el tiempo de la corrida. */
@@ -184,12 +188,14 @@ export async function enviarAlertas(
     compras: 0,
     fallidos: 0,
     rechazadas: 0,
+    bajasDetenidas: false,
     errores: 0,
     tope: false,
     sinMandar: 0,
     sinTiempo: false,
   };
   const fin = Date.now() + TIEMPO_DE_CORRIDA_MS;
+  let bajas = 0;
   for (const alerta of alertas) {
     const destinatarios = alerta.destinatarios.filter(
       (d) =>
@@ -247,7 +253,7 @@ export async function enviarAlertas(
         destinatarios.length === alerta.destinatarios.length
           ? `alerta-${alerta.id}-${hoy}`
           : `alerta-${alerta.id}-${hoy}-${huellaDe(destinatarios)}`;
-      const enviados: Enviado[] = await contexto
+      const respuestas: Enviado[] = await contexto
         .enviar(correos, clave)
         .catch(() =>
           correos.map(() => ({
@@ -255,6 +261,13 @@ export async function enviarAlertas(
             detalle: "No se pudo enviar",
           })),
         );
+      const enviados = respuestas.map((e) => {
+        if (!esRechazo(e) || ++bajas <= MAX_BAJAS_POR_CORRIDA) {
+          return e;
+        }
+        resumen.bajasDetenidas = true;
+        return { ...e, definitivo: false };
+      });
       const aceptados = enviados.filter((e) => e.estado !== "fallido");
       const rechazadas = enviados.filter(esRechazo).length;
       // La alerta se da por enviada cuando nadie queda pendiente de su correo
