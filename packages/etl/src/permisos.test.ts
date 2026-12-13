@@ -132,14 +132,6 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
       ),
     ).rejects.toMatchObject({ code: "42501" });
     await expect(
-      client.query("SELECT 1 FROM subscriptions"),
-    ).rejects.toMatchObject({
-      code: "42501",
-    });
-    await expect(
-      client.query("SELECT 1 FROM alerts_sent"),
-    ).rejects.toMatchObject({ code: "42501" });
-    await expect(
       client.query("SELECT 1 FROM schema_migrations"),
     ).rejects.toMatchObject({ code: "42501" });
 
@@ -154,6 +146,52 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
       "SELECT rolconfig FROM pg_roles WHERE rolname = 'radar_web'",
     );
     expect(guardado.rows[0]?.rolconfig).toContain("statement_timeout=15s");
+  });
+
+  it("radar_web escribe en las tablas de alertas, sin borrar", async () => {
+    await client.query("SET ROLE radar_web");
+    const alerta = await client.query<{ id: string }>(
+      "INSERT INTO alertas (nombre, palabras, frecuencia) VALUES ('x', '{x}', 'diaria') RETURNING id",
+    );
+    const id = alerta.rows[0]?.id;
+    const destino = await client.query<{ id: string }>(
+      "INSERT INTO alerta_destinatarios (alerta_id, email) VALUES ($1, 'a@example.com') RETURNING id",
+      [id],
+    );
+    // alerta_envios es del envío programado: la web solo la lee.
+    await client.query("SELECT * FROM alerta_envios");
+    await expect(
+      client.query(
+        "INSERT INTO alerta_envios (alerta_id, nog) VALUES ($1, 1)",
+        [id],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+    await client.query(
+      "INSERT INTO alerta_respuestas (alerta_id, nog, respuesta) VALUES ($1, 1, 'si')",
+      [id],
+    );
+    await client.query(
+      "INSERT INTO correo_registro (tipo, destinatario_id, estado) VALUES ('confirmar', $1, 'archivo')",
+      [destino.rows[0]?.id],
+    );
+    for (const [tabla, columna] of [
+      ["alertas", "nombre"],
+      ["alerta_destinatarios", "email"],
+      ["alerta_respuestas", "nog"],
+      ["correo_registro", "estado"],
+    ]) {
+      const cambiadas = await client.query(
+        `UPDATE ${tabla} SET ${columna} = ${columna}`,
+      );
+      expect(cambiadas.rowCount).toBe(1);
+      await expect(client.query(`DELETE FROM ${tabla}`)).rejects.toMatchObject({
+        code: "42501",
+      });
+    }
+    await expect(
+      client.query("UPDATE tenders SET title = title"),
+    ).rejects.toMatchObject({ code: "42501" });
+    await client.query("RESET ROLE");
   });
 
   it("al entrar como radar_web el timeout es 15s", async () => {

@@ -15,6 +15,16 @@ export interface OpcionesAbiertas {
   q?: string | null;
   /** Sin distinguir mayúsculas ni tildes. Vacío = todo el país. */
   departamentos?: readonly string[];
+  /** Palabras o frases ya separadas; si viene, se ignora `q`. */
+  palabras?: readonly string[];
+  /** Lo mismo para `excluir`. */
+  excluidas?: readonly string[];
+  /** Rubros (categoria_aprox). Vacío = cualquiera; con rubros, las compras sin rubro quedan fuera. */
+  rubros?: readonly string[];
+  /** Unidades compradoras (GCUC). Vacío = cualquiera. */
+  unidades?: readonly string[];
+  /** Subconjunto de MODALIDADES_ABIERTAS. Vacío = todas. */
+  modalidades?: readonly string[];
   /** Fuera todo proceso que contenga alguna de estas palabras. */
   excluir?: string | null;
   soloNuevas?: boolean;
@@ -109,9 +119,10 @@ export const CLAVE_CASI_IGUALES = `
  * a `ahora`, la misma ventana del correo diario.
  *
  * $1 palabras, $2 palabras excluidas, $3 departamentos, $4 NOG, $5 modalidades,
- * $6 ahora.
+ * $6 ahora, $7 rubros, $8 unidades. `periodo` es lo único que cambia entre la
+ * bandeja y la vista previa de una alerta.
  */
-const BASE = `
+export const baseDeCompras = (periodo: string) => `
 WITH palabras AS MATERIALIZED (
   SELECT p.palabra, p.orden, plainto_tsquery('spanish', unaccent(p.palabra)) AS ts
   FROM unnest($1::text[]) WITH ORDINALITY AS p(palabra, orden)
@@ -139,11 +150,9 @@ abiertas AS (
     ) AS dia_anterior
   FROM tenders AS t
   CROSS JOIN ventana AS v
-  WHERE t.status_detail = 'Vigente'
+  WHERE ${periodo}
     AND t.tipo_numero = 'NOG'
     AND t.method_detail ILIKE ANY ($5::text[])
-    AND t.date_published
-      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'
     AND (
       cardinality($1::text[]) = 0
       OR EXISTS (SELECT 1 FROM palabras AS p WHERE t.search @@ p.ts)
@@ -156,8 +165,14 @@ abiertas AS (
       )
     )
     AND ($4::bigint[] IS NULL OR t.nog = ANY ($4::bigint[]))
+    AND (cardinality($7::text[]) = 0 OR t.categoria_aprox = ANY ($7::text[]))
+    AND (cardinality($8::text[]) = 0 OR t.unit_gcuc = ANY ($8::text[]))
 )
 `;
+
+const BASE = baseDeCompras(`t.status_detail = 'Vigente'
+    AND t.date_published
+      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'`);
 
 /** Meses con carga correcta: el periodo que cubren las parecidas. */
 export const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
@@ -206,16 +221,16 @@ LEFT JOIN plazos_habituales AS ph
 `;
 
 /**
- * $7 solo nuevas, $8 límite, $9 desplazamiento, $10 agrupar, $11 grupo. La
- * ventana de casi iguales ordena columnas angostas (tenders trae el
- * embedding); el resto de columnas se lee solo para la página.
+ * $1 a $8 de baseDeCompras; $9 solo nuevas, $10 límite, $11 desplazamiento,
+ * $12 agrupar, $13 grupo. La ventana de casi iguales ordena columnas angostas
+ * (tenders trae el embedding); el resto se lee solo para la página.
  */
 export const SQL_ABIERTAS = `
 ${BASE},
 filtradas AS (
   SELECT a.nog, a.date_published, a.nueva, ${CLAVE_CASI_IGUALES} AS clave
   FROM abiertas AS a
-  WHERE $7::boolean IS NOT TRUE OR a.nueva
+  WHERE $9::boolean IS NOT TRUE OR a.nueva
 ),
 agrupadas AS (
   SELECT
@@ -230,9 +245,9 @@ visibles AS (
   SELECT g.nog, g.date_published, g.nueva, g.grupo_n
   FROM agrupadas AS g
   WHERE CASE
-    WHEN $11::bigint IS NOT NULL
-      THEN g.clave = (SELECT x.clave FROM agrupadas AS x WHERE x.nog = $11::bigint)
-    WHEN $10::boolean
+    WHEN $13::bigint IS NOT NULL
+      THEN g.clave = (SELECT x.clave FROM agrupadas AS x WHERE x.nog = $13::bigint)
+    WHEN $12::boolean
       THEN g.grupo_n < ${UMBRAL_CASI_IGUALES} OR g.grupo_i = 1
     ELSE true
   END
@@ -243,8 +258,8 @@ pagina AS (
     SELECT *
     FROM visibles
     ORDER BY date_published DESC NULLS LAST, nog DESC
-    LIMIT $8::int
-    OFFSET $9::int
+    LIMIT $10::int
+    OFFSET $11::int
   ) AS v
   JOIN tenders AS d ON d.nog = v.nog
 )
@@ -277,7 +292,7 @@ SELECT
   par.minimo AS par_minimo,
   par.maximo AS par_maximo,
   CASE
-    WHEN $10::boolean AND $11::bigint IS NULL
+    WHEN $12::boolean AND $13::bigint IS NULL
       AND t.grupo_n >= ${UMBRAL_CASI_IGUALES}
       THEN t.grupo_n
     ELSE 0
@@ -297,18 +312,29 @@ ${JOIN_PLAZO}CROSS JOIN LATERAL (
 ORDER BY t.date_published DESC NULLS LAST, t.nog DESC
 `;
 
+/** Los parámetros $1 a $8 de baseDeCompras. */
+export function parametrosDeBase(
+  opciones: Omit<OpcionesAbiertas, "pagina" | "limit" | "soloNuevas">,
+): unknown[] {
+  return [
+    opciones.palabras ?? separarPalabras(opciones.q),
+    opciones.excluidas ?? separarPalabras(opciones.excluir),
+    [...(opciones.departamentos ?? [])],
+    opciones.nogs === undefined ? null : [...opciones.nogs],
+    opciones.modalidades?.length
+      ? [...opciones.modalidades]
+      : [...MODALIDADES_ABIERTAS],
+    opciones.ahora.toISOString(),
+    [...(opciones.rubros ?? [])],
+    [...(opciones.unidades ?? [])],
+  ];
+}
+
 export async function buscarAbiertas(
   db: Pool,
   opciones: OpcionesAbiertas,
 ): Promise<PaginaAbiertas> {
-  const filtro = [
-    separarPalabras(opciones.q),
-    separarPalabras(opciones.excluir),
-    [...(opciones.departamentos ?? [])],
-    opciones.nogs === undefined ? null : [...opciones.nogs],
-    [...MODALIDADES_ABIERTAS],
-    opciones.ahora.toISOString(),
-  ];
+  const filtro = parametrosDeBase(opciones);
   const [filas, conteos] = await Promise.all([
     db.query<FilaAbierta>(SQL_ABIERTAS, [
       ...filtro,

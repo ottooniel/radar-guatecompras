@@ -1,0 +1,48 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { renovarEnlaces } from "@/app/(v4)/oportunidades/alerta/acciones";
+import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
+
+/** Para cuando un enlace de la alerta llegó a quien no debía. */
+export function CambiarEnlaces({ token }: { token: string }) {
+  const [mensaje, setMensaje] = useState("");
+  const [enviando, iniciar] = useTransition();
+  const router = useRouter();
+  const guardada = useMisAlertas().find((a) => a.id === idDeToken(token));
+  return (
+    <div className="enlaces" role="status">
+      <p className="t-sm mut">
+        ¿Compartiste un enlace de esta alerta con quien no debías? Cámbialos:
+        los de antes dejan de servir.
+      </p>
+      <button
+        type="button"
+        className="lnk"
+        disabled={enviando}
+        onClick={() =>
+          iniciar(async () => {
+            const r = await renovarEnlaces(token);
+            if (!r.ok) {
+              setMensaje(r.mensaje);
+              return;
+            }
+            guardarAlerta({
+              id: idDeToken(r.ver),
+              ver: r.ver,
+              editar: r.editar,
+              nombre: guardada?.nombre ?? "Tu alerta",
+              zona: guardada?.zona ?? "",
+            });
+            setMensaje("Listo: los enlaces de antes ya no sirven.");
+            router.replace(`/oportunidades/alerta/editar?t=${r.editar}`);
+          })
+        }
+      >
+        Cambiar mis enlaces
+      </button>
+      {mensaje && <p>{mensaje}</p>}
+    </div>
+  );
+}

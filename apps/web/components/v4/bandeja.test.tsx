@@ -160,6 +160,7 @@ describe("bandeja", () => {
     consulta: string,
     pagina: Partial<PaginaAbiertas> = {},
     guardadas: PaginaAbiertas | null = null,
+    alertas = true,
   ): string {
     const leido = leerBandeja(new URLSearchParams(consulta));
     if (!leido.ok) {
@@ -173,9 +174,17 @@ describe("bandeja", () => {
         tamano={20}
         actualizacion="2026-11-24T09:30:00Z"
         ahora={AHORA}
+        alertas={alertas}
       />,
     );
   }
+
+  it("con las alertas apagadas no ofrece ni menciona alertas ni correos", () => {
+    for (const consulta of ["", "q=cloro&departamento=Guatemala"]) {
+      const html = pintar(consulta, { compras: [COMPRA] }, null, false);
+      expect(html).not.toMatch(/alerta|correo|te avisa|cada mañana/i);
+    }
+  });
 
   it("v4.2: casi iguales en una fila con «Ver las N» que filtra", () => {
     const html = pintar("q=supervision&vista=todas", {
@@ -221,17 +230,22 @@ describe("bandeja", () => {
     expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
   });
 
-  it("sin búsqueda invita, sin botón ni enlace a crear la alerta", () => {
+  it("sin búsqueda invita a buscar o a crear la alerta", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Busca las compras de tu rubro");
     expect(html).toContain(
       "Escribe qué vendes y dónde entregas para ver solo tus compras.",
     );
-    expect(html).not.toMatch(/te avisa/);
+    expect(html).toContain(
+      "cada mañana te mandamos las compras publicadas el día anterior",
+    );
+    expect(html).not.toMatch(/antes de que cierre/);
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
     expect(html).not.toContain("Cambiar");
-    expect(html).not.toContain("Crear mi alerta");
+    expect(html).toMatch(
+      /href="\/oportunidades\/alerta">Crear mi alerta gratis/,
+    );
     expect(html).not.toContain("Tu búsqueda");
     // v4.2: la nota va plegada en <details class="how">.
     expect(html).toContain(

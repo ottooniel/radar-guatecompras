@@ -54,8 +54,6 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
         items,
         awards,
         buyers,
-        subscriptions,
-        alerts_sent,
         etl_runs
       RESTART IDENTITY CASCADE
     `);
@@ -202,6 +200,24 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "items",
       "tenders",
     ]);
+  }, 60_000);
+
+  it("al final borra el registro de correos de más de 90 días", async () => {
+    await db().query(`
+      INSERT INTO correo_registro (tipo, estado, detalle, en) VALUES
+        ('confirmar', 'archivo', 'viejo', now() - interval '91 days'),
+        ('confirmar', 'archivo', 'reciente', now() - interval '89 days')
+    `);
+    await cargarOcds({
+      raiz,
+      databaseUrl: url,
+      desde: "2026-11",
+      hasta: "2026-11",
+      log: () => undefined,
+    });
+    const { rows } = await db().query("SELECT detalle FROM correo_registro");
+    expect(rows).toEqual([{ detalle: "reciente" }]);
+    await db().query("DELETE FROM correo_registro");
   }, 60_000);
 
   it("carga todas las ofertas y no guarda las versiones", async () => {
@@ -421,6 +437,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0011_compras_cercanas.sql",
       "0012_permisos.sql",
       "0013_permisos_finos.sql",
+      "0014_alertas.sql",
     ]);
   });
 
@@ -430,8 +447,6 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       tenders: 200,
       items: 546,
       awards: 44,
-      subscriptions: 0,
-      alerts_sent: 0,
       etl_runs: 1,
     });
     expect(primero.buyers).toBeGreaterThan(0);
@@ -932,8 +947,6 @@ const TABLAS = [
   "awards",
   "bids",
   "buyers",
-  "subscriptions",
-  "alerts_sent",
   "etl_runs",
 ] as const;
 

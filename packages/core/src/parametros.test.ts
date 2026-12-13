@@ -89,6 +89,8 @@ it("bandeja: departamento repetible y con nombre oficial", () => {
       q: "cloro detergente",
       departamentos: ["Guatemala", "Sacatepéquez"],
       excluir: null,
+      rubros: [],
+      unidades: [],
       vista: "nuevas",
       nogs: [],
       grupo: null,
@@ -195,4 +197,20 @@ it("los mensajes que repiten la URL cortan el valor a 40 caracteres", () => {
     error: `La pestaña “${cortado}” no existe`,
   });
   expect(recortar("corto")).toBe("corto");
+});
+
+it("bandeja: rubro y unidad repetibles, hasta 10 de cada uno", () => {
+  const leido = leerBandeja(
+    new URLSearchParams("rubro=A&rubro=A&unidad=6-1&unidad=212-4"),
+  );
+  expect(leido.ok && leido.busqueda).toMatchObject({
+    rubros: ["A"],
+    unidades: ["6-1", "212-4"],
+    vista: "nuevas",
+  });
+  const once = Array.from({ length: 11 }, (_, i) => `unidad=${i}`).join("&");
+  expect(leerBandeja(new URLSearchParams(once))).toEqual({
+    ok: false,
+    error: "Se pueden elegir hasta 10 unidades",
+  });
 });

@@ -27,7 +27,7 @@ const LIMITE_INVALIDO = "El límite va de 1 a 20";
 
 /**
  * Compras abiertas para el MCP. Los mismos parámetros que la bandeja
- * (q, excluir, departamento repetible, vista, pagina), sin nog: las
+ * (q, excluir, departamento, rubro y unidad repetibles, vista, pagina), sin nog: las
  * guardadas viven en el navegador. Sin grupo: la API no junta compras casi
  * iguales. limit va de 1 a 20; si falta, son 10.
  */
@@ -62,6 +62,8 @@ export async function GET(request: Request): Promise<Response> {
       q: busqueda.q,
       departamentos: busqueda.departamentos,
       excluir: busqueda.excluir,
+      rubros: busqueda.rubros,
+      unidades: busqueda.unidades,
       soloNuevas: busqueda.vista === "nuevas",
       pagina: busqueda.pagina,
       limit: limite.limit,
@@ -76,6 +78,9 @@ export async function GET(request: Request): Promise<Response> {
         q: busqueda.q,
         excluir: busqueda.excluir,
         departamento: busqueda.departamentos,
+        // Solo si vienen: sin ellos la respuesta no cambia.
+        ...(busqueda.rubros.length > 0 && { rubro: busqueda.rubros }),
+        ...(busqueda.unidades.length > 0 && { unidad: busqueda.unidades }),
         vista: busqueda.vista,
         pagina: busqueda.pagina,
         limit: limite.limit,

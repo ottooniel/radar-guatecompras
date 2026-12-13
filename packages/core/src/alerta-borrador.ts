@@ -1,0 +1,200 @@
+/**
+ * Lo que la persona escribe al crear una alerta. Sin base ni módulos de Node:
+ * lo usan también los componentes del navegador.
+ */
+import { z } from "zod";
+import { DEPARTAMENTOS } from "./lugares";
+import { MODALIDADES_ABIERTAS } from "./modalidades";
+import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
+
+export const FRECUENCIAS = ["diaria", "semanal"] as const;
+export type Frecuencia = (typeof FRECUENCIAS)[number];
+export const MAX_DESTINATARIOS = 5;
+/** Lo que se promete según la frecuencia: paso 3, bandeja y correo. */
+export const PROMESAS: Record<Frecuencia, string> = {
+  diaria:
+    "Cada mañana te mandamos las compras publicadas el día anterior, solo si hay nuevas.",
+  semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
+};
+export const MAX_PALABRAS = 20;
+export const MAX_LARGO_PALABRA = 40;
+/** Más de esto en 30 días: «La alerta trae demasiado». */
+export const DEMASIADAS = 60;
+
+/** Nombre corto de cada patrón de MODALIDADES_ABIERTAS, en el mismo orden. */
+export const NOMBRES_MODALIDADES = [
+  "Compra directa con oferta electrónica",
+  "Cotización",
+  "Licitación pública",
+  "Subasta electrónica inversa",
+] as const;
+
+/**
+ * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
+ * Se cortan por comas, «y», puntuación y saltos de línea.
+ */
+export function palabrasDeTexto(texto: string): string[] {
+  return sinRepetidas(
+    texto
+      .split(/[,;:.\n]+|\s+(?:y|e)\s+/iu)
+      .map((parte) =>
+        parte
+          .replace(/\s+/gu, " ")
+          .trim()
+          .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
+          .trim()
+          .slice(0, MAX_LARGO_PALABRA),
+      )
+      .filter((parte) => parte !== ""),
+  );
+}
+
+export function sinRepetidas(palabras: readonly string[]): string[] {
+  const vistas = new Map<string, string>();
+  for (const palabra of palabras) {
+    const clave = palabra.toLocaleLowerCase("es-GT");
+    if (!vistas.has(clave)) {
+      vistas.set(clave, palabra);
+    }
+  }
+  return [...vistas.values()];
+}
+
+/** «o•••@gmail.com» */
+export function enmascarar(email: string): string {
+  const arroba = email.lastIndexOf("@");
+  return `${email.slice(0, 1)}•••${email.slice(arroba)}`;
+}
+
+/**
+ * Las palabras van en un correo a terceros: sin «:», «/», «.» ni «@», nada de
+ * lo que se escriba puede formar un enlace.
+ */
+const frase = z
+  .string()
+  .trim()
+  .transform((v) => v.normalize("NFC"))
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(
+        MAX_LARGO_PALABRA,
+        `Cada palabra admite hasta ${MAX_LARGO_PALABRA} caracteres`,
+      )
+      .regex(
+        /^[\p{L}\p{N} ,'-]+$/u,
+        "Usa solo letras, números, espacios, comas, apóstrofos y guiones",
+      ),
+  );
+
+const frases = z
+  .array(frase)
+  .max(MAX_PALABRAS, `Se admiten hasta ${MAX_PALABRAS} palabras`)
+  .transform(sinRepetidas);
+
+const textos = (max: number, mensaje: string) =>
+  z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(80)
+        .refine((v) => !v.includes("\0"), mensaje),
+    )
+    .max(max, mensaje)
+    .transform((v) => [...new Set(v)]);
+
+const filtros = {
+  palabras: frases.refine((v) => v.length > 0, {
+    message: "Agrega al menos una palabra de lo que vendes",
+  }),
+  excluir: frases,
+  todoElPais: z.boolean(),
+  departamentos: z
+    .array(z.enum(DEPARTAMENTOS as unknown as [string, ...string[]]))
+    .max(22),
+  rubros: textos(MAX_RUBROS, `Elige hasta ${MAX_RUBROS} rubros`),
+  unidades: textos(MAX_UNIDADES, `Elige hasta ${MAX_UNIDADES} unidades`),
+  modalidades: z
+    .array(z.enum(MODALIDADES_ABIERTAS))
+    .min(1, "Elige al menos una modalidad"),
+};
+
+const conLugar = (
+  valor: { todoElPais: boolean; departamentos: string[] },
+  ctx: z.RefinementCtx,
+) => {
+  if (!valor.todoElPais && valor.departamentos.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["departamentos"],
+      message: "Elige al menos un departamento o «Todo el país»",
+    });
+  }
+};
+
+export const esquemaFiltros = z.object(filtros).superRefine(conLugar);
+
+const correo = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(
+    z
+      .email("Revisa el correo: le falta algo, por ejemplo la @")
+      .max(254, "Revisa el correo: es demasiado largo"),
+  );
+
+const correos = z
+  .array(correo)
+  .max(MAX_DESTINATARIOS, `Se admiten hasta ${MAX_DESTINATARIOS} correos`)
+  .refine((v) => new Set(v).size === v.length, "Hay un correo repetido");
+
+const frecuencia = z.enum(FRECUENCIAS);
+
+export const esquemaBorrador = z
+  .object({
+    ...filtros,
+    frecuencia,
+    correos: correos.refine((v) => v.length > 0, "Escribe tu correo"),
+  })
+  .superRefine(conLugar);
+
+/** Al editar, `correos` son solo los que se agregan; `quitar`, los ids. */
+export const esquemaCambios = z
+  .object({
+    ...filtros,
+    frecuencia,
+    correos,
+    quitar: z.array(z.uuid()).max(20),
+  })
+  .superRefine(conLugar);
+
+export type Filtros = z.output<typeof esquemaFiltros>;
+export type BorradorValido = z.output<typeof esquemaBorrador>;
+export type CambiosValidos = z.output<typeof esquemaCambios>;
+/** Lo que manda el formulario, sin validar. */
+export type Formulario = z.input<typeof esquemaCambios>;
+
+export type Campo =
+  | "palabras"
+  | "excluir"
+  | "departamentos"
+  | "rubros"
+  | "unidades"
+  | "modalidades"
+  | "correos"
+  | "frecuencia";
+
+export type Errores = Partial<Record<Campo, string>>;
+
+/** El primer mensaje de cada campo. */
+export function erroresDe(error: z.ZodError): Errores {
+  const salida: Errores = {};
+  for (const issue of error.issues) {
+    const campo = String(issue.path[0]) as Campo;
+    salida[campo] ??= issue.message;
+  }
+  return salida;
+}

@@ -24,6 +24,12 @@ export default defineConfig({
     command: `pnpm --filter @radar-guatecompras/web exec next dev -p ${PUERTO}`,
     url: `http://localhost:${PUERTO}/oportunidades`,
     timeout: 120_000,
-    env: { DATABASE_URL: urlBase(), RADAR_AHORA: AHORA },
+    env: {
+      DATABASE_URL: urlBase(),
+      RADAR_AHORA: AHORA,
+      // Aunque haya llave en apps/web/.env.local, e2e nunca manda correos.
+      CORREO_PROVEEDOR: "archivo",
+      ALERTAS_ABIERTAS: "1",
+    },
   },
 });

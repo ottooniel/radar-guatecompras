@@ -99,3 +99,14 @@ export async function podarYActualizarBuyers(
     };
   });
 }
+
+/** Cuánto se guarda del registro de correos (lo borra el dueño, no la web). */
+export const DIAS_REGISTRO_CORREO = 90;
+
+export async function podarCorreos(client: Client): Promise<number> {
+  const { rowCount } = await client.query(
+    "DELETE FROM correo_registro WHERE en < now() - make_interval(days => $1)",
+    [DIAS_REGISTRO_CORREO],
+  );
+  return rowCount ?? 0;
+}

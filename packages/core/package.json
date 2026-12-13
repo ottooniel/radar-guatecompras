@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./alerta-borrador": "./src/alerta-borrador.ts",
+    "./alertas": "./src/alertas.ts",
+    "./correo": "./src/correo.ts",
+    "./tokens": "./src/tokens.ts",
     "./analisis": "./src/analisis.ts",
     "./busqueda-guardada": "./src/busqueda-guardada.ts",
     "./ca-supabase": "./src/ca-supabase.ts",

@@ -11,6 +11,7 @@ import {
   conDepartamento,
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { textoPublicada } from "@/lib/fechas";
 import { Guardar } from "./Guardar";
 import { Pendiente } from "./Pendiente";
@@ -21,12 +22,15 @@ export function FilaCompra({
   meses,
   ahora,
   volver = "",
+  pie,
 }: {
   compra: CompraAbierta;
   meses: number;
   ahora: Date;
   /** Búsqueda de la bandeja, para que el detalle vuelva a ella. */
   volver?: string;
+  /** Bajo la compra: «¿Te sirve?» en la bandeja de una alerta. */
+  pie?: ReactNode;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
   const modalidad = modalidadSinArticulo(compra.modalidad);
@@ -73,6 +77,7 @@ export function FilaCompra({
             Coincide con <b>{compra.coincide.join(", ")}</b>
           </p>
         )}
+        {pie}
       </div>
       <Datos compra={compra} meses={meses} />
     </li>
