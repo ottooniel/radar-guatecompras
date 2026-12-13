@@ -9,6 +9,7 @@ import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 export function CambiarEnlaces({ token }: { token: string }) {
   const [mensaje, setMensaje] = useState("");
   const [enviando, iniciar] = useTransition();
+  const [porConfirmar, setPorConfirmar] = useState(false);
   const router = useRouter();
   const guardada = useMisAlertas().find((a) => a.id === idDeToken(token));
   return (
@@ -17,11 +18,21 @@ export function CambiarEnlaces({ token }: { token: string }) {
         ¿Compartiste un enlace de esta alerta con quien no debías? Cámbialos:
         los de antes dejan de servir.
       </p>
+      {porConfirmar && (
+        <p className="t-sm">
+          Los demás destinatarios pierden su enlace de ver hasta el próximo
+          aviso.
+        </p>
+      )}
       <button
         type="button"
         className="lnk"
         disabled={enviando}
-        onClick={() =>
+        onClick={() => {
+          if (!porConfirmar) {
+            setPorConfirmar(true);
+            return;
+          }
           iniciar(async () => {
             const r = await renovarEnlaces(token);
             if (!r.ok) {
@@ -36,12 +47,22 @@ export function CambiarEnlaces({ token }: { token: string }) {
               zona: guardada?.zona ?? "",
             });
             setMensaje("Listo: los enlaces de antes ya no sirven.");
+            setPorConfirmar(false);
             router.replace(`/oportunidades/alerta/editar?t=${r.editar}`);
-          })
-        }
+          });
+        }}
       >
-        Cambiar mis enlaces
+        {porConfirmar ? "Sí, cambiar mis enlaces" : "Cambiar mis enlaces"}
       </button>
+      {porConfirmar && (
+        <button
+          type="button"
+          className="lnk"
+          onClick={() => setPorConfirmar(false)}
+        >
+          Cancelar
+        </button>
+      )}
       {mensaje && <p>{mensaje}</p>}
     </div>
   );

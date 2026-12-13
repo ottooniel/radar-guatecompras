@@ -147,6 +147,27 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
   };
 }
 
+/** La IP fija de local y e2e. */
+export const IP_DE_PRUEBA = "127.0.0.1";
+
+/**
+ * La IP del visitante. Solo en Vercel se cree en los encabezados (fuera los
+ * pone cualquiera): x-real-ip y, si falta, la primera de x-forwarded-for.
+ */
+export function ipDeVisitante(
+  encabezados: Headers,
+  fuente: Fuente = process.env,
+): string | null {
+  if (!fuente.VERCEL) {
+    return IP_DE_PRUEBA;
+  }
+  return (
+    encabezados.get("x-real-ip")?.trim() ||
+    encabezados.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    null
+  );
+}
+
 const SITIO_INVALIDO =
   "SITIO_URL debe ser el origen del sitio, sin ruta: https://… en producción (http://localhost:3000 en local)";
 

@@ -29,6 +29,8 @@ export const MAX_PENDIENTES_POR_CORREO = 3;
 export const MAX_CREACIONES_POR_HORA = 5;
 export const MAX_POR_IP_POR_HORA = 3;
 export const MAX_POR_IP_AL_DIA = 10;
+/** Correos de confirmación: que una IP no agote el cupo diario de todos. */
+export const MAX_CONFIRMACIONES_POR_IP_AL_DIA = 10;
 /** Lo que se quedó pendiente más de esto ya no cuenta ni recibe reenvíos. */
 export const HORAS_PENDIENTE = 48;
 export const MAX_CONFIRMACIONES_AL_DIA = 5;
@@ -259,12 +261,15 @@ async function transaccion<T>(
   }
 }
 
+const AVISO_POR_CORREOS =
+  "No podemos crear más alertas con esos correos por ahora. Inténtalo más tarde.";
+const AVISO_POR_IP =
+  "Hay demasiadas solicitudes desde tu conexión. Inténtalo más tarde.";
+
 /** Demasiadas solicitudes: el mensaje no dice qué correo ni por qué. */
 export class LimiteDeAbuso extends Error {
-  constructor() {
-    super(
-      "No podemos crear más alertas con esos correos por ahora. Inténtalo más tarde.",
-    );
+  constructor(mensaje = AVISO_POR_CORREOS) {
+    super(mensaje);
     this.name = "LimiteDeAbuso";
   }
 }
@@ -308,6 +313,7 @@ async function exigirCupo(
 async function exigirCupoDeIp(
   client: PoolClient,
   ipHash: string,
+  nuevos: number,
   ahora: Date,
 ): Promise<void> {
   const { rows } = await client.query<{ hora: number; dia: number }>(
@@ -319,9 +325,33 @@ async function exigirCupoDeIp(
     [ipHash, ahora],
   );
   const { hora, dia } = rows[0]!;
-  if (hora >= MAX_POR_IP_POR_HORA || dia >= MAX_POR_IP_AL_DIA) {
-    throw new LimiteDeAbuso();
+  if (
+    hora >= MAX_POR_IP_POR_HORA ||
+    dia >= MAX_POR_IP_AL_DIA ||
+    (await confirmacionesDeIp(client, ipHash, ahora)) + nuevos >
+      MAX_CONFIRMACIONES_POR_IP_AL_DIA
+  ) {
+    throw new LimiteDeAbuso(AVISO_POR_IP);
   }
+}
+
+/** Confirmaciones del último día de las alertas creadas desde esa IP. */
+async function confirmacionesDeIp(
+  client: PoolClient,
+  ipHash: string,
+  ahora: Date,
+): Promise<number> {
+  const { rows } = await client.query<{ n: number }>(
+    `SELECT count(*)::int AS n
+     FROM correo_registro r
+     JOIN alerta_destinatarios d ON d.id = r.destinatario_id
+     JOIN alertas a ON a.id = d.alerta_id
+     WHERE a.ip_hash = $1 AND r.tipo = 'confirmar'
+       AND r.en > $2::timestamptz - interval '1 day'
+       AND ${CUENTA.replace("$3", "$2")}`,
+    [ipHash, ahora],
+  );
+  return rows[0]!.n;
 }
 
 function nombreDe(palabras: readonly string[]): string {
@@ -354,7 +384,7 @@ export async function crearAlerta(
   return transaccion(db, [...borrador.correos, ...candados], async (client) => {
     await exigirCupo(client, borrador.correos, ahora);
     if (ipHash !== null) {
-      await exigirCupoDeIp(client, ipHash, ahora);
+      await exigirCupoDeIp(client, ipHash, borrador.correos.length, ahora);
     }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
@@ -493,6 +523,7 @@ async function reservar(
     suyos: number;
     reciente: boolean;
     n: number;
+    ip_hash: string | null;
   }>(
     `SELECT
        (SELECT count(*)::int FROM correo_registro r
@@ -508,17 +539,23 @@ async function reservar(
         WHERE destinatario_id = $1 AND tipo = 'confirmar' AND estado <> 'tope'
           AND en > $3::timestamptz - make_interval(secs => $4)) AS reciente,
        (SELECT count(*)::int FROM correo_registro
-        WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n`,
+        WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n,
+       (SELECT a.ip_hash FROM alerta_destinatarios d
+        JOIN alertas a ON a.id = d.alerta_id WHERE d.id = $1) AS ip_hash`,
     [destinatario.id, destinatario.email, ahora, ESPERA_REENVIO_S],
   );
-  const { hoy, confirmaciones, suyos, reciente, n } = rows[0]!;
+  const { hoy, confirmaciones, suyos, reciente, n, ip_hash } = rows[0]!;
   if (reciente) {
     return "espera";
   }
   const tope =
     hoy >= topeDiario ||
     confirmaciones >= topeConfirmaciones ||
-    suyos >= MAX_CONFIRMACIONES_AL_DIA;
+    suyos >= MAX_CONFIRMACIONES_AL_DIA ||
+    // Cubre también editar y reenviar, no solo crear.
+    (ip_hash !== null &&
+      (await confirmacionesDeIp(client, ip_hash, ahora)) >=
+        MAX_CONFIRMACIONES_POR_IP_AL_DIA);
   const nueva = await client.query<{ id: string }>(
     `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
      VALUES ('confirmar', $1, $2, $3, $4) RETURNING id`,

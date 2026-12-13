@@ -21,12 +21,18 @@ export type Enviado =
   | { estado: "enviado" | "archivo"; id: string | null }
   | { estado: "fallido"; detalle: string };
 
-/** Un lote; devuelve un resultado por correo, en el mismo orden. */
-export type EnviarCorreos = (correos: readonly Correo[]) => Promise<Enviado[]>;
+/**
+ * Un lote; devuelve un resultado por correo, en el mismo orden. `clave` es la
+ * Idempotency-Key; sin ella sale de las referencias.
+ */
+export type EnviarCorreos = (
+  correos: readonly Correo[],
+  clave?: string,
+) => Promise<Enviado[]>;
 
 const INTENTOS = 2;
 const TIEMPO_INTENTO_MS = 8000;
-/** Tope de todo el envío: la persona está esperando la respuesta. */
+/** Tope de todo un envío desde la web: la persona está esperando. */
 export const TIEMPO_TOTAL_MS = 15_000;
 
 export function envioResend({
@@ -35,21 +41,23 @@ export function envioResend({
   pedir = fetch,
   esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
   reloj = Date.now,
+  tiempoTotalMs = TIEMPO_TOTAL_MS,
+  intentos = INTENTOS,
 }: {
   llave: string;
   remitente: string;
   pedir?: typeof fetch;
   esperar?: (ms: number) => Promise<unknown>;
   reloj?: () => number;
+  tiempoTotalMs?: number;
+  intentos?: number;
 }): EnviarCorreos {
   // https://resend.com/docs/api-reference/emails/send-batch-emails
-  return async (correos) => {
-    if (correos.length === 0) {
-      return [];
-    }
-    const clave = createHash("sha256")
-      .update(correos.map((c) => c.referencia).join("|"))
-      .digest("hex");
+  const lote = async (
+    correos: readonly Correo[],
+    clave: string,
+    fin: number,
+  ): Promise<Enviado[]> => {
     const cuerpo = JSON.stringify(
       correos.map((c) => ({
         from: remitente,
@@ -60,9 +68,9 @@ export function envioResend({
         headers: c.encabezados,
       })),
     );
-    const fin = reloj() + TIEMPO_TOTAL_MS;
+    let rechazado = false;
     let detalle = "Se acabó el tiempo de envío";
-    for (let intento = 1; intento <= INTENTOS; intento += 1) {
+    for (let intento = 1; intento <= intentos; intento += 1) {
       const queda = fin - reloj();
       if (queda <= 0) {
         break;
@@ -74,7 +82,7 @@ export function envioResend({
           headers: {
             Authorization: `Bearer ${llave}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": `lote-${clave}`,
+            "Idempotency-Key": clave,
             "User-Agent": "radar-guatecompras",
           },
           body: cuerpo,
@@ -92,6 +100,8 @@ export function envioResend({
         // Solo el código: el cuerpo del error puede traer el correo.
         detalle = `Resend respondió ${respuesta.status}`;
         if (respuesta.status !== 429 && respuesta.status < 500) {
+          // 409: la clave ya se usó; reintentar con otras duplicaría.
+          rechazado = respuesta.status !== 409;
           break;
         }
         const segundos = Number(respuesta.headers.get("retry-after"));
@@ -102,13 +112,38 @@ export function envioResend({
         detalle = "No se pudo conectar con Resend";
       }
       // Si la espera no cabe en lo que queda, ya no se reintenta.
-      if (intento === INTENTOS || espera >= fin - reloj()) {
+      if (intento === intentos || espera >= fin - reloj()) {
         break;
       }
       await esperar(espera);
     }
+    // El lote es todo o nada: un destinatario malo no deja sin correo a los
+    // demás.
+    if (rechazado && correos.length > 1) {
+      const sueltos: Enviado[] = [];
+      for (const correo of correos) {
+        sueltos.push(
+          ...(await lote([correo], `${clave}-${huella([correo])}`, fin)),
+        );
+      }
+      return sueltos;
+    }
     return correos.map(() => ({ estado: "fallido", detalle }));
   };
+  return async (correos, clave) =>
+    correos.length === 0
+      ? []
+      : lote(
+          correos,
+          clave ?? `lote-${huella(correos)}`,
+          reloj() + tiempoTotalMs,
+        );
+}
+
+function huella(correos: readonly Correo[]): string {
+  return createHash("sha256")
+    .update(correos.map((c) => c.referencia).join("|"))
+    .digest("hex");
 }
 
 /** Escribe cada correo en `directorio`. En la consola, nunca el enlace. */

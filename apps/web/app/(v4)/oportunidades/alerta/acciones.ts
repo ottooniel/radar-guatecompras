@@ -27,7 +27,7 @@ import {
   mandarConfirmaciones,
 } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
-import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
+import { alertasAbiertas, AVISO_APAGADAS, ipDeVisitante } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
 
 export type Resultado =
@@ -68,8 +68,7 @@ export async function crear(
   }
   try {
     const db = obtenerPool();
-    // Vercel pone la IP del visitante de primera.
-    const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+    const ip = ipDeVisitante(await headers());
     const creada = await crearAlerta(
       db,
       leido.data,

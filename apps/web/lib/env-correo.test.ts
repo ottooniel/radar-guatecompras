@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leerCorreo } from "./env";
+import { ipDeVisitante, leerCorreo } from "./env";
 
 const SECRETO = "x".repeat(40);
 
@@ -65,5 +65,28 @@ describe("leerCorreo", () => {
         CORREO_PROVEEDOR: "archivo",
       }),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("ipDeVisitante", () => {
+  const encabezados = new Headers({
+    "x-real-ip": "203.0.113.1",
+    "x-forwarded-for": "203.0.113.2, 10.0.0.1",
+  });
+
+  it("fuera de Vercel no cree en los encabezados", () => {
+    expect(ipDeVisitante(encabezados, {})).toBe("127.0.0.1");
+  });
+
+  it("en Vercel: x-real-ip y, si falta, la primera de x-forwarded-for", () => {
+    const vercel = { VERCEL: "1" };
+    expect(ipDeVisitante(encabezados, vercel)).toBe("203.0.113.1");
+    expect(
+      ipDeVisitante(
+        new Headers({ "x-forwarded-for": "203.0.113.2, 10.0.0.1" }),
+        vercel,
+      ),
+    ).toBe("203.0.113.2");
+    expect(ipDeVisitante(new Headers(), vercel)).toBeNull();
   });
 });

@@ -388,6 +388,39 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     await expect(crear(31)).resolves.toBeDefined();
   });
 
+  it("10 confirmaciones por IP al día, con aviso neutro", async () => {
+    const enviar = contexto({ ahora: AHORA });
+    const crear = (i: number, ipHash: string) =>
+      crearAlerta(
+        db,
+        borrador([0, 1, 2, 3, 4].map((n) => `cupo-ip-${i}-${n}@example.com`)),
+        new Date(AHORA.getTime() + i * 2 * 3_600_000),
+        ipHash,
+      );
+    for (const i of [0, 1]) {
+      const creada = await crear(i, "ip-con-cupo");
+      const alerta = (await leerAlerta(db, creada.id))!;
+      await enviarConfirmaciones(db, alerta, creada.destinatarios, enviar);
+    }
+    await expect(crear(2, "ip-con-cupo")).rejects.toThrow(
+      "Hay demasiadas solicitudes desde tu conexión. Inténtalo más tarde.",
+    );
+    // Reenviar tampoco pasa del cupo.
+    const { rows } = await db.query<{ id: string; alerta: string }>(
+      `SELECT d.id, d.alerta_id AS alerta FROM alerta_destinatarios d
+       WHERE d.email = 'cupo-ip-0-0@example.com'`,
+    );
+    const alerta = (await leerAlerta(db, rows[0]!.alerta))!;
+    await expect(
+      enviarConfirmacion(
+        db,
+        alerta,
+        alerta.destinatarios.find((d) => d.id === rows[0]!.id)!,
+        contexto({ ahora: new Date(AHORA.getTime() + 3 * 3_600_000) }),
+      ),
+    ).resolves.toBe("tope");
+  });
+
   it("lo pendiente de más de 48 h no bloquea ni recibe reenvíos", async () => {
     const correo = "viejas@example.com";
     let ultima = "";

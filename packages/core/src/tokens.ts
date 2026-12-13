@@ -72,9 +72,31 @@ export function verificar(
     : { id, version: Number(version ?? 0) };
 }
 
-/** La IP se guarda así, nunca en claro. */
+/**
+ * La IP se guarda así, nunca en claro. En IPv6 cuenta el prefijo /64: una
+ * conexión normal tiene un /64 entero para rotar direcciones.
+ */
 export function huellaDeIp(secreto: string, ip: string): string {
-  return firma(secreto, `ip:${ip}`);
+  return firma(secreto, `ip:${prefijoDeIp(ip)}`);
+}
+
+/** IPv4 (también «::ffff:1.2.3.4») entera; IPv6, sus primeros 4 grupos. */
+function prefijoDeIp(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) {
+    return ip.slice(ip.lastIndexOf(":") + 1);
+  }
+  const [antes = "", despues] = ip.toLowerCase().split("%")[0]!.split("::");
+  const izquierda = antes === "" ? [] : antes.split(":");
+  const derecha = !despues ? [] : despues.split(":");
+  const ceros = Array<string>(
+    despues === undefined
+      ? 0
+      : Math.max(0, 8 - izquierda.length - derecha.length),
+  ).fill("0");
+  return [...izquierda, ...ceros, ...derecha]
+    .slice(0, 4)
+    .map((grupo) => grupo.replace(/^0+(?=.)/, ""))
+    .join(":");
 }
 
 function firma(secreto: string, datos: string): string {
