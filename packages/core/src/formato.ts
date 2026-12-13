@@ -164,3 +164,12 @@ export function etiquetaCategoria(valor: string): string {
 export function urlGuatecompras(nog: string): string {
   return `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${encodeURIComponent(nog)}`;
 }
+
+const DIA_GT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Guatemala",
+});
+
+/** «2026-11-28»: el día en Guatemala. */
+export function diaEnGuatemala(fecha: Date): string {
+  return DIA_GT.format(fecha);
+}

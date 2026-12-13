@@ -302,6 +302,14 @@ details.mods .check {
   max-width: 56ch;
   padding: 8px 0 24px;
 }
+.ok h1:focus {
+  outline: none;
+}
+.cf-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
 .ok .acts2 {
   display: flex;
   flex-wrap: wrap;

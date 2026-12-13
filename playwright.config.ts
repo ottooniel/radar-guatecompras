@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { AHORA, urlBase } from "./e2e/entorno";
+import { AHORA, SECRETO, urlBase } from "./e2e/entorno";
 
 const PUERTO = 3100;
 const ANCHOS = [390, 768, 1000, 1440];
@@ -30,6 +30,7 @@ export default defineConfig({
       // Aunque haya llave en apps/web/.env.local, e2e nunca manda correos.
       CORREO_PROVEEDOR: "archivo",
       ALERTAS_ABIERTAS: "1",
+      ALERTAS_SECRETO: SECRETO,
     },
   },
 });

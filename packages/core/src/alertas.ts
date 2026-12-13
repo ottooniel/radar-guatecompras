@@ -17,6 +17,8 @@ import {
   type Enviado,
   type EnviarCorreos,
 } from "./correo";
+import { ocultarEnTitulo } from "./datos-personales";
+import { diaEnGuatemala } from "./formato";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import {
   baseDeCompras,
@@ -29,6 +31,8 @@ export const MAX_PENDIENTES_POR_CORREO = 3;
 export const MAX_CREACIONES_POR_HORA = 5;
 export const MAX_POR_IP_POR_HORA = 3;
 export const MAX_POR_IP_AL_DIA = 10;
+/** Correos de confirmación: que una IP no agote el cupo diario de todos. */
+export const MAX_CONFIRMACIONES_POR_IP_AL_DIA = 10;
 /** Lo que se quedó pendiente más de esto ya no cuenta ni recibe reenvíos. */
 export const HORAS_PENDIENTE = 48;
 export const MAX_CONFIRMACIONES_AL_DIA = 5;
@@ -232,7 +236,7 @@ export async function cambiarEnlaces(db: Pool, id: string): Promise<void> {
  * Una transacción con candado: dos solicitudes a la vez no se saltan los
  * límites.
  */
-async function transaccion<T>(
+export async function transaccion<T>(
   db: Pool,
   candados: readonly string[],
   accion: (client: PoolClient) => Promise<T>,
@@ -259,12 +263,15 @@ async function transaccion<T>(
   }
 }
 
+const AVISO_POR_CORREOS =
+  "No podemos crear más alertas con esos correos por ahora. Inténtalo más tarde.";
+const AVISO_POR_IP =
+  "Hay demasiadas solicitudes desde tu conexión. Inténtalo más tarde.";
+
 /** Demasiadas solicitudes: el mensaje no dice qué correo ni por qué. */
 export class LimiteDeAbuso extends Error {
-  constructor() {
-    super(
-      "No podemos crear más alertas con esos correos por ahora. Inténtalo más tarde.",
-    );
+  constructor(mensaje = AVISO_POR_CORREOS) {
+    super(mensaje);
     this.name = "LimiteDeAbuso";
   }
 }
@@ -308,6 +315,7 @@ async function exigirCupo(
 async function exigirCupoDeIp(
   client: PoolClient,
   ipHash: string,
+  nuevos: number,
   ahora: Date,
 ): Promise<void> {
   const { rows } = await client.query<{ hora: number; dia: number }>(
@@ -319,9 +327,33 @@ async function exigirCupoDeIp(
     [ipHash, ahora],
   );
   const { hora, dia } = rows[0]!;
-  if (hora >= MAX_POR_IP_POR_HORA || dia >= MAX_POR_IP_AL_DIA) {
-    throw new LimiteDeAbuso();
+  if (
+    hora >= MAX_POR_IP_POR_HORA ||
+    dia >= MAX_POR_IP_AL_DIA ||
+    (await confirmacionesDeIp(client, ipHash, ahora)) + nuevos >
+      MAX_CONFIRMACIONES_POR_IP_AL_DIA
+  ) {
+    throw new LimiteDeAbuso(AVISO_POR_IP);
   }
+}
+
+/** Confirmaciones del último día de las alertas creadas desde esa IP. */
+async function confirmacionesDeIp(
+  client: PoolClient,
+  ipHash: string,
+  ahora: Date,
+): Promise<number> {
+  const { rows } = await client.query<{ n: number }>(
+    `SELECT count(*)::int AS n
+     FROM correo_registro r
+     JOIN alerta_destinatarios d ON d.id = r.destinatario_id
+     JOIN alertas a ON a.id = d.alerta_id
+     WHERE a.ip_hash = $1 AND r.tipo = 'confirmar'
+       AND r.en > $2::timestamptz - interval '1 day'
+       AND ${CUENTA.replace("$3", "$2")}`,
+    [ipHash, ahora],
+  );
+  return rows[0]!.n;
 }
 
 function nombreDe(palabras: readonly string[]): string {
@@ -354,7 +386,7 @@ export async function crearAlerta(
   return transaccion(db, [...borrador.correos, ...candados], async (client) => {
     await exigirCupo(client, borrador.correos, ahora);
     if (ipHash !== null) {
-      await exigirCupoDeIp(client, ipHash, ahora);
+      await exigirCupoDeIp(client, ipHash, borrador.correos.length, ahora);
     }
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
@@ -478,7 +510,7 @@ function recortar(resumen: string): string {
  * Cuentan los que salieron y los que van saliendo; los fallidos no gastan
  * cupo, ni una reserva que lleva más de 5 minutos colgada. $3 es «ahora».
  */
-const CUENTA = `(r.estado IN ('enviado', 'archivo') OR
+export const CUENTA = `(r.estado IN ('enviado', 'archivo') OR
   (r.detalle = 'enviando' AND r.en > $3::timestamptz - interval '5 minutes'))`;
 
 /** Aparta cupo para un correo; dentro de la transacción con candado. */
@@ -493,6 +525,7 @@ async function reservar(
     suyos: number;
     reciente: boolean;
     n: number;
+    ip_hash: string | null;
   }>(
     `SELECT
        (SELECT count(*)::int FROM correo_registro r
@@ -508,17 +541,23 @@ async function reservar(
         WHERE destinatario_id = $1 AND tipo = 'confirmar' AND estado <> 'tope'
           AND en > $3::timestamptz - make_interval(secs => $4)) AS reciente,
        (SELECT count(*)::int FROM correo_registro
-        WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n`,
+        WHERE destinatario_id = $1 AND tipo = 'confirmar') AS n,
+       (SELECT a.ip_hash FROM alerta_destinatarios d
+        JOIN alertas a ON a.id = d.alerta_id WHERE d.id = $1) AS ip_hash`,
     [destinatario.id, destinatario.email, ahora, ESPERA_REENVIO_S],
   );
-  const { hoy, confirmaciones, suyos, reciente, n } = rows[0]!;
+  const { hoy, confirmaciones, suyos, reciente, n, ip_hash } = rows[0]!;
   if (reciente) {
     return "espera";
   }
   const tope =
     hoy >= topeDiario ||
     confirmaciones >= topeConfirmaciones ||
-    suyos >= MAX_CONFIRMACIONES_AL_DIA;
+    suyos >= MAX_CONFIRMACIONES_AL_DIA ||
+    // Cubre también editar y reenviar, no solo crear.
+    (ip_hash !== null &&
+      (await confirmacionesDeIp(client, ip_hash, ahora)) >=
+        MAX_CONFIRMACIONES_POR_IP_AL_DIA);
   const nueva = await client.query<{ id: string }>(
     `INSERT INTO correo_registro (tipo, destinatario_id, estado, detalle, en)
      VALUES ('confirmar', $1, $2, $3, $4) RETURNING id`,
@@ -733,4 +772,128 @@ export async function leerRespuestas(
     [alertaId, nogs, destinatarioId],
   );
   return Object.fromEntries(rows.map((f) => [f.nog, f.respuesta]));
+}
+
+export interface DestinatarioDeCorreo extends Destinatario {
+  alertaId: string;
+  alerta: string;
+  alertaEstado: Alerta["estado"];
+}
+
+/** El de un enlace de respuesta o de baja, aunque ya se haya dado de baja. */
+export async function destinatarioDeCorreo(
+  db: Pool,
+  id: string,
+): Promise<DestinatarioDeCorreo | null> {
+  if (!esUuid(id)) {
+    return null;
+  }
+  const { rows } = await db.query<DestinatarioDeCorreo>(
+    `SELECT d.id, d.email, d.estado, a.id AS "alertaId", a.nombre AS alerta,
+       a.estado AS "alertaEstado"
+     FROM alerta_destinatarios d
+     JOIN alertas a ON a.id = d.alerta_id
+     WHERE d.id = $1::uuid`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Quien puede decir si le sirve la compra `nog`: sigue en la alerta y la
+ * alerta se la mandó (alerta_envios).
+ */
+export async function destinatarioQueResponde(
+  db: Pool,
+  id: string,
+  nog: string,
+): Promise<DestinatarioDeCorreo | null> {
+  const destinatario = await destinatarioDeCorreo(db, id);
+  if (destinatario === null || destinatario.estado === "baja") {
+    return null;
+  }
+  const { rows } = await db.query(
+    "SELECT 1 FROM alerta_envios WHERE alerta_id = $1 AND nog = $2::bigint",
+    [destinatario.alertaId, nog],
+  );
+  return rows.length > 0 ? destinatario : null;
+}
+
+/**
+ * Deja de escribirle. Sin nadie confirmado, la alerta queda de baja, o
+ * pendiente si alguien todavía puede confirmar. Repetirlo no cambia nada.
+ */
+export async function darDeBaja(
+  db: Pool,
+  destinatarioId: string,
+  ahora: Date,
+): Promise<boolean> {
+  const destinatario = await destinatarioDeCorreo(db, destinatarioId);
+  if (destinatario === null) {
+    return false;
+  }
+  const { alertaId } = destinatario;
+  // Con candado: dos últimas bajas a la vez no dejan la alerta viva.
+  await transaccion(db, [alertaId], (client) =>
+    darDeBajaEn(client, alertaId, destinatarioId, ahora),
+  );
+  return true;
+}
+
+/** Lo mismo dentro de una transacción que ya tiene el candado de la alerta. */
+export async function darDeBajaEn(
+  client: PoolClient,
+  alertaId: string,
+  destinatarioId: string,
+  ahora: Date,
+): Promise<void> {
+  await client.query(
+    "UPDATE alerta_destinatarios SET estado = 'baja' WHERE id = $1",
+    [destinatarioId],
+  );
+  await client.query(
+    `UPDATE alertas SET actualizada_en = $2,
+       estado = CASE WHEN EXISTS (
+         SELECT 1 FROM alerta_destinatarios
+         WHERE alerta_id = $1 AND estado = 'pendiente'
+       ) THEN 'pendiente' ELSE 'baja' END
+     WHERE id = $1 AND estado <> 'baja' AND NOT EXISTS (
+       SELECT 1 FROM alerta_destinatarios
+       WHERE alerta_id = $1 AND estado = 'confirmado'
+     )`,
+    [alertaId, ahora],
+  );
+}
+
+/** Los días siguientes sin correo: el de hoy más 7. */
+export function finDePausa(ahora: Date): Date {
+  const hoy = Date.parse(`${diaEnGuatemala(ahora)}T00:00:00-06:00`);
+  return new Date(hoy + 8 * 24 * 60 * 60 * 1000);
+}
+
+/** `false` si la alerta está pendiente o de baja. */
+export async function pausarAlerta(
+  db: Pool,
+  id: string,
+  ahora: Date,
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE alertas
+     SET estado = 'pausada', pausada_hasta = $2, actualizada_en = $3
+     WHERE id = $1 AND estado IN ('activa', 'pausada')`,
+    [id, finDePausa(ahora), ahora],
+  );
+  return rowCount === 1;
+}
+
+/** El título de la compra de un enlace; `null` si ya no está en la base. */
+export async function tituloDeCompra(
+  db: Pool,
+  nog: string,
+): Promise<string | null> {
+  const { rows } = await db.query<{ title: string | null }>(
+    "SELECT title FROM tenders WHERE nog = $1::bigint",
+    [nog],
+  );
+  return ocultarEnTitulo(rows[0]?.title ?? null);
 }

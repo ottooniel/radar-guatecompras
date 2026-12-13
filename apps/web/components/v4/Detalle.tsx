@@ -6,11 +6,15 @@ import {
 } from "@radar-guatecompras/core/formato";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { DetalleOportunidad } from "@radar-guatecompras/core/oportunidades";
-import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  aDepartamento,
+  aTitulo,
+  modalidadSinArticulo,
+} from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { modalidadSinArticulo, quien } from "./FilaCompra";
+import { quien } from "./FilaCompra";
 import { Guardar } from "./Guardar";
 import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";

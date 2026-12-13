@@ -20,3 +20,6 @@ export function urlBase(): string {
   url.pathname = `/${BASE}`;
   return url.toString();
 }
+
+/** El de e2e: firma los enlaces de correo que las pruebas abren. */
+export const SECRETO = "secreto-solo-de-e2e-de-mas-de-32-caracteres";

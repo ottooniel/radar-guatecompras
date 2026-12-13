@@ -1,4 +1,5 @@
 import "server-only";
+import { REMITENTE_POR_OMISION } from "@radar-guatecompras/core/correo";
 import { z } from "zod";
 
 /**
@@ -46,7 +47,6 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
-const REMITENTE = "Radar Guatecompras <alertas@radarguatecompras.com>";
 /** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
 
@@ -136,7 +136,7 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
     config: {
       proveedor: archivo ? "archivo" : "resend",
       llave: datos.RESEND_API_KEY ?? "",
-      remitente: datos.ALERTAS_REMITENTE ?? REMITENTE,
+      remitente: datos.ALERTAS_REMITENTE ?? REMITENTE_POR_OMISION,
       secreto,
       topeDiario: datos.CORREO_TOPE_DIARIO,
       topeConfirmaciones: Math.min(
@@ -145,6 +145,31 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
       ),
     },
   };
+}
+
+/** La IP fija de local y e2e. */
+export const IP_DE_PRUEBA = "127.0.0.1";
+
+/**
+ * La IP del visitante. Solo en Vercel se cree en los encabezados (fuera los
+ * pone cualquiera): x-real-ip y, si falta, la primera de x-forwarded-for.
+ *
+ * Fuera de Vercel todas las visitas cuentan como una sola IP, así que los
+ * límites por IP son globales. Un despliegue propio necesita un proxy de
+ * confianza o cambiar esta lectura.
+ */
+export function ipDeVisitante(
+  encabezados: Headers,
+  fuente: Fuente = process.env,
+): string | null {
+  if (!fuente.VERCEL) {
+    return IP_DE_PRUEBA;
+  }
+  return (
+    encabezados.get("x-real-ip")?.trim() ||
+    encabezados.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    null
+  );
 }
 
 const SITIO_INVALIDO =

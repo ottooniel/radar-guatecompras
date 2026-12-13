@@ -6,6 +6,7 @@
     "./alerta-borrador": "./src/alerta-borrador.ts",
     "./alertas": "./src/alertas.ts",
     "./correo": "./src/correo.ts",
+    "./envio-alertas": "./src/envio-alertas.ts",
     "./tokens": "./src/tokens.ts",
     "./analisis": "./src/analisis.ts",
     "./busqueda-guardada": "./src/busqueda-guardada.ts",

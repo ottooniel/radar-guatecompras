@@ -28,7 +28,11 @@ import {
   formatoMontoRedondeado,
   UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
-import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  aProveedor,
+  aTitulo,
+  modalidadSinArticulo,
+} from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fechaCorta } from "@/lib/fechas";
@@ -39,7 +43,6 @@ import {
   Pregunta,
   PestanasAnalisis,
 } from "./ExplorarCliente";
-import { modalidadSinArticulo } from "./FilaCompra";
 import { Icono } from "./iconos";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";

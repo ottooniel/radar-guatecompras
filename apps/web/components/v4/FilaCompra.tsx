@@ -9,6 +9,7 @@ import {
   aDepartamento,
   aTitulo,
   conDepartamento,
+  modalidadSinArticulo,
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -165,13 +166,6 @@ export function Datos({
         </dd>
       </div>
     </dl>
-  );
-}
-
-/** «Compra directa con oferta electrónica», sin el artículo de la ley. */
-export function modalidadSinArticulo(modalidad: string | null): string {
-  return (
-    aTitulo(modalidad?.replace(/\s*\(.*$/su, "")) || "Modalidad no publicada"
   );
 }
 

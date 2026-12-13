@@ -19,14 +19,29 @@ export interface Correo {
 
 export type Enviado =
   | { estado: "enviado" | "archivo"; id: string | null }
-  | { estado: "fallido"; detalle: string };
+  | {
+      estado: "fallido";
+      detalle: string;
+      /** El código HTTP de Resend, si respondió. */
+      codigo?: number;
+      /** La dirección no sirve: reintentar no cambia nada. */
+      definitivo?: boolean;
+    };
 
-/** Un lote; devuelve un resultado por correo, en el mismo orden. */
-export type EnviarCorreos = (correos: readonly Correo[]) => Promise<Enviado[]>;
+/**
+ * Un lote; devuelve un resultado por correo, en el mismo orden. `clave` es la
+ * Idempotency-Key; sin ella sale de las referencias.
+ */
+export type EnviarCorreos = (
+  correos: readonly Correo[],
+  clave?: string,
+) => Promise<Enviado[]>;
 
+export const REMITENTE_POR_OMISION =
+  "Radar Guatecompras <alertas@radarguatecompras.com>";
 const INTENTOS = 2;
 const TIEMPO_INTENTO_MS = 8000;
-/** Tope de todo el envío: la persona está esperando la respuesta. */
+/** Tope de todo un envío desde la web: la persona está esperando. */
 export const TIEMPO_TOTAL_MS = 15_000;
 
 export function envioResend({
@@ -35,21 +50,23 @@ export function envioResend({
   pedir = fetch,
   esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
   reloj = Date.now,
+  tiempoTotalMs = TIEMPO_TOTAL_MS,
+  intentos = INTENTOS,
 }: {
   llave: string;
   remitente: string;
   pedir?: typeof fetch;
   esperar?: (ms: number) => Promise<unknown>;
   reloj?: () => number;
+  tiempoTotalMs?: number;
+  intentos?: number;
 }): EnviarCorreos {
   // https://resend.com/docs/api-reference/emails/send-batch-emails
-  return async (correos) => {
-    if (correos.length === 0) {
-      return [];
-    }
-    const clave = createHash("sha256")
-      .update(correos.map((c) => c.referencia).join("|"))
-      .digest("hex");
+  const lote = async (
+    correos: readonly Correo[],
+    clave: string,
+    fin: number,
+  ): Promise<Enviado[]> => {
     const cuerpo = JSON.stringify(
       correos.map((c) => ({
         from: remitente,
@@ -60,21 +77,24 @@ export function envioResend({
         headers: c.encabezados,
       })),
     );
-    const fin = reloj() + TIEMPO_TOTAL_MS;
+    let rechazado = false;
+    let codigo: number | undefined;
+    let definitivo = false;
     let detalle = "Se acabó el tiempo de envío";
-    for (let intento = 1; intento <= INTENTOS; intento += 1) {
+    for (let intento = 1; intento <= intentos; intento += 1) {
       const queda = fin - reloj();
       if (queda <= 0) {
         break;
       }
       let espera = 500;
+      codigo = undefined;
       try {
         const respuesta = await pedir("https://api.resend.com/emails/batch", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${llave}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": `lote-${clave}`,
+            "Idempotency-Key": clave,
             "User-Agent": "radar-guatecompras",
           },
           body: cuerpo,
@@ -91,7 +111,15 @@ export function envioResend({
         }
         // Solo el código: el cuerpo del error puede traer el correo.
         detalle = `Resend respondió ${respuesta.status}`;
+        codigo = respuesta.status;
         if (respuesta.status !== 429 && respuesta.status < 500) {
+          // 409: la clave ya se usó; reintentar con otras duplicaría.
+          rechazado = respuesta.status !== 409;
+          // Solo al escribirle a una sola persona se sabe que es su dirección.
+          definitivo =
+            correos.length === 1 &&
+            (codigo === 400 || codigo === 422) &&
+            (await esDeLaDireccion(respuesta));
           break;
         }
         const segundos = Number(respuesta.headers.get("retry-after"));
@@ -99,16 +127,62 @@ export function envioResend({
           espera = segundos * 1000;
         }
       } catch {
+        codigo = undefined;
         detalle = "No se pudo conectar con Resend";
       }
       // Si la espera no cabe en lo que queda, ya no se reintenta.
-      if (intento === INTENTOS || espera >= fin - reloj()) {
+      if (intento === intentos || espera >= fin - reloj()) {
         break;
       }
       await esperar(espera);
     }
-    return correos.map(() => ({ estado: "fallido", detalle }));
+    // El lote es todo o nada: un destinatario malo no deja sin correo a los
+    // demás.
+    if (rechazado && correos.length > 1) {
+      const sueltos: Enviado[] = [];
+      for (const correo of correos) {
+        sueltos.push(
+          ...(await lote([correo], `${clave}-${huella([correo])}`, fin)),
+        );
+      }
+      return sueltos;
+    }
+    return correos.map(() => ({
+      estado: "fallido",
+      detalle,
+      ...(codigo !== undefined && { codigo }),
+      ...(definitivo && { definitivo }),
+    }));
   };
+  return async (correos, clave) =>
+    correos.length === 0
+      ? []
+      : lote(
+          correos,
+          clave ?? `lote-${huella(correos)}`,
+          reloj() + tiempoTotalMs,
+        );
+}
+
+/**
+ * Da de baja, así que solo vale el error que nombra el campo `to`. Cualquier
+ * otra cosa es un fallo normal. El cuerpo solo se mira aquí.
+ * https://resend.com/docs/api-reference/errors
+ */
+async function esDeLaDireccion(respuesta: Response): Promise<boolean> {
+  const { name, message } = (await respuesta.json().catch(() => ({}))) as {
+    name?: string;
+    message?: string;
+  };
+  return (
+    name === "validation_error" && /`to`|\bto field\b/i.test(message ?? "")
+  );
+}
+
+function huella(correos: readonly Correo[]): string {
+  return createHash("sha256")
+    .update(correos.map((c) => c.referencia).join("|"))
+    .digest("hex");
 }
 
 /** Escribe cada correo en `directorio`. En la consola, nunca el enlace. */
@@ -123,7 +197,8 @@ export function envioArchivo(directorio: string): EnviarCorreos {
       );
       await writeFile(
         ruta,
-        `<!-- para: ${para} · asunto: ${asunto} -->\n${html}`,
+        // Escapados: ni «-->» ni una etiqueta salen del comentario.
+        `<!-- para: ${escapar(para)} · asunto: ${escapar(asunto)} -->\n${html}`,
       );
       console.info(`Correo en ${ruta}`);
       salida.push({ estado: "archivo", id: null });
@@ -175,7 +250,7 @@ export function correoDeConfirmacion({
   };
 }
 
-function escapar(texto: string): string {
+export function escapar(texto: string): string {
   return texto
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

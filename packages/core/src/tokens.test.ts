@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firmar, verificar } from "./tokens";
+import { firmar, huellaDeIp, verificar } from "./tokens";
 
 const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
 const AHORA = new Date("2026-11-24T12:00:00-06:00");
@@ -55,5 +55,17 @@ describe("tokens firmados", () => {
       const t = firmar(SECRETO, proposito, "a", AHORA);
       expect(verificar(SECRETO, t, proposito, en(3650))).not.toBeNull();
     }
+  });
+});
+
+describe("huellaDeIp", () => {
+  const h = (ip: string) => huellaDeIp(SECRETO, ip);
+
+  it("IPv6 cuenta por /64; IPv4, entera", () => {
+    expect(h("2001:db8:1:2::1")).toBe(h("2001:0db8:0001:0002:ffff:1:2:3"));
+    expect(h("2001:db8:1:2::1")).not.toBe(h("2001:db8:1:3::1"));
+    expect(h("2001:db8::1")).toBe(h("2001:db8:0:0:9::"));
+    expect(h("::ffff:203.0.113.7")).toBe(h("203.0.113.7"));
+    expect(h("203.0.113.7")).not.toBe(h("203.0.113.8"));
   });
 });

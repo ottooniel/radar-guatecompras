@@ -8,7 +8,11 @@ import {
   type Envio,
 } from "@radar-guatecompras/core/alertas";
 import { envioArchivo, envioResend } from "@radar-guatecompras/core/correo";
-import { firmar } from "@radar-guatecompras/core/tokens";
+import {
+  firmar,
+  verificar,
+  type Proposito,
+} from "@radar-guatecompras/core/tokens";
 import { headers } from "next/headers";
 import { obtenerPool } from "./db";
 import {
@@ -47,6 +51,20 @@ export async function alertaDelToken(
     proposito,
     new Date(),
   );
+}
+
+/**
+ * El id de un enlace de un correo ya enviado. No mira ALERTAS_ABIERTAS: esos
+ * enlaces funcionan siempre.
+ */
+export function idDeCorreo(
+  token: string,
+  proposito: Extract<Proposito, "responder" | "baja" | "pausar">,
+): { id: string; version: number } | null {
+  const leido = configDeCorreo();
+  return leido.ok
+    ? verificar(leido.config.secreto, token, proposito, new Date())
+    : null;
 }
 
 export async function mandarConfirmaciones(
