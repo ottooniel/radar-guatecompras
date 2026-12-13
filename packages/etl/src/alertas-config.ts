@@ -6,6 +6,11 @@ import type { ResumenDeEnvio } from "@radar-guatecompras/core/envio-alertas";
 export interface ConfigDeAlertas {
   enSeco: boolean;
   soloCorreo: string | undefined;
+  /**
+   * Corre justo después del ETL. Si ese ETL no cargó (ya había carga o era un
+   * cron atrasado), no hay nada que mandar y no es un error.
+   */
+  trasEtl: boolean;
   ahora: Date;
   secreto: string;
   sitio: string;
@@ -29,6 +34,7 @@ export function leerConfigDeAlertas(
       "dry-run": { type: "boolean", default: false },
       fecha: { type: "string" },
       "solo-correo": { type: "string" },
+      "tras-etl": { type: "boolean", default: false },
     },
   });
   const enSeco = values["dry-run"];
@@ -76,6 +82,7 @@ export function leerConfigDeAlertas(
   return {
     enSeco,
     soloCorreo: values["solo-correo"]?.trim().toLowerCase() || undefined,
+    trasEtl: values["tras-etl"],
     ahora,
     secreto,
     sitio: sitio.origin,

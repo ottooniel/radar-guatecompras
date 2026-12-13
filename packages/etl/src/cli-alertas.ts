@@ -43,7 +43,12 @@ try {
           "SELECT 1 FROM etl_runs WHERE status = 'ok' AND finished_at >= $1 LIMIT 1",
           [inicioDeCarga(config.ahora)],
         );
-    if (rows.length === 0) {
+    if (rows.length === 0 && config.trasEtl) {
+      // El ETL que la disparó no cargó: los cron de respaldo lo reintentan.
+      await informar([
+        "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 08:00 UTC).",
+      ]);
+    } else if (rows.length === 0) {
       await informar([
         "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 08:00 UTC).",
       ]);
