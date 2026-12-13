@@ -30,6 +30,8 @@ export type EnviarCorreos = (
   clave?: string,
 ) => Promise<Enviado[]>;
 
+export const REMITENTE_POR_OMISION =
+  "Radar Guatecompras <alertas@radarguatecompras.com>";
 const INTENTOS = 2;
 const TIEMPO_INTENTO_MS = 8000;
 /** Tope de todo un envío desde la web: la persona está esperando. */

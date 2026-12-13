@@ -1,4 +1,5 @@
 import "server-only";
+import { REMITENTE_POR_OMISION } from "@radar-guatecompras/core/correo";
 import { z } from "zod";
 
 /**
@@ -46,7 +47,6 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
-const REMITENTE = "Radar Guatecompras <alertas@radarguatecompras.com>";
 /** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
 
@@ -136,7 +136,7 @@ export function leerCorreo(fuente: Fuente = process.env): LecturaCorreo {
     config: {
       proveedor: archivo ? "archivo" : "resend",
       llave: datos.RESEND_API_KEY ?? "",
-      remitente: datos.ALERTAS_REMITENTE ?? REMITENTE,
+      remitente: datos.ALERTAS_REMITENTE ?? REMITENTE_POR_OMISION,
       secreto,
       topeDiario: datos.CORREO_TOPE_DIARIO,
       topeConfirmaciones: Math.min(

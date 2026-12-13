@@ -10,6 +10,7 @@
     "etl": "tsx packages/etl/src/cli.ts",
     "migrate": "tsx packages/etl/src/cli-migrar.ts",
     "load": "tsx packages/etl/src/cli-cargar.ts",
+    "alertas": "tsx packages/etl/src/cli-alertas.ts",
     "r2": "tsx packages/etl/src/cli-r2.ts",
     "tls": "tsx packages/etl/src/cli-tls.ts",
     "lint": "eslint . && prettier --check .",
