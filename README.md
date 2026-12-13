@@ -8,6 +8,8 @@ Compras públicas de Guatemala para quien vende al Estado y para quien las anali
 
 Radar es independiente y no es un sitio oficial. Los indicadores describen datos publicados; no son una acusación. Adjudicado no es pagado.
 
+Algunos títulos y descripciones de Guatecompras traen el nombre, el número de afiliación o el DPI de un paciente. Radar los oculta en la web, el CSV, la API y el MCP, y no los indexa para la búsqueda. La regla es automática y tiene un límite conocido: solo detecta el nombre que sigue a «paciente» (también tras palabras como «pediátrico» o «adulto mayor»), «beneficiario» o «a nombre de», y el número que sigue a «afiliado», «afiliación», «DPI» o «CUI». Un dato escrito de otra forma puede quedar visible; no es una protección total. Si ves uno, abre un issue con el NOG.
+
 ## Usar el MCP
 
 Hace falta Node.js 22. En Claude Desktop, Cursor o VS Code, agrega el servidor a la configuración:

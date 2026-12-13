@@ -36,9 +36,9 @@ export default async function PaginaOportunidades({
   const token = search.get("alerta");
   const alerta = token === null ? null : await alertaDelToken(token, "ver");
   if (alerta !== null) {
-    // Los filtros son los de la alerta; de la URL solo pestaña y página.
+    // Los filtros son los de la alerta; de la URL solo pestaña, página y grupo.
     for (const clave of [...search.keys()]) {
-      if (!["vista", "pagina", "nog"].includes(clave)) {
+      if (!["vista", "pagina", "nog", "grupo"].includes(clave)) {
         search.delete(clave);
       }
     }
@@ -70,6 +70,9 @@ export default async function PaginaOportunidades({
           }
         : consultaDeAlerta(alerta)),
       soloNuevas: busqueda.vista === "nuevas",
+      // v4.2: las compras casi iguales van en una fila; «Ver las N» las abre.
+      agrupar: !enGuardadas,
+      grupo: enGuardadas ? null : busqueda.grupo,
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
       limit: enGuardadas ? 0 : TAMANO_PAGINA,

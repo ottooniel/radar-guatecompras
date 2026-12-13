@@ -83,7 +83,7 @@ describe("bloque de parecidas", () => {
       lista: [],
     });
     expect(texto(html)).toContain(
-      "Ninguna compra parecida de esta misma unidad en los últimos 5 meses, ya adjudicada.",
+      "Ninguna compra parecida de esta unidad adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
     expect(html).not.toContain("t-fig");
@@ -99,14 +99,14 @@ describe("bloque de parecidas", () => {
     const html = pintar(pocas(1), 1);
     const t = texto(html);
     expect(t).toContain(
-      "1 compra parecida de esta misma unidad en el último mes, ya adjudicada. Es menos de 5: sin datos suficientes para una mediana. Abajo, el valor observado.",
+      "1 compra parecida de esta unidad, adjudicada en el último mes. Sin datos suficientes para una mediana: abajo, el valor observado.",
     );
     expect(t).toContain("Montos adjudicados Q5,901");
     expect(t).toContain("Ofertas recibidas 2");
     expect(t).toContain("Días en evaluación 10 días");
     expect(observados(html)).toEqual([]);
-    // Monto exacto en la tabla, con centavos.
-    expect(t).toContain("Q5,900.50");
+    // v4.2: monto de la tabla sin centavos.
+    expect(t).toContain("Q5,901");
     expect(html).toContain(
       '<caption class="sr">Compras parecidas adjudicadas</caption>',
     );
@@ -118,7 +118,7 @@ describe("bloque de parecidas", () => {
     const html = pintar(pocas(4));
     const t = texto(html);
     expect(t).toContain(
-      "4 compras parecidas de esta misma unidad en los últimos 5 meses, ya adjudicadas. Son menos de 5: sin datos suficientes para una mediana. Abajo, los valores observados.",
+      "4 compras parecidas de esta unidad, adjudicadas en los últimos 5 meses. Sin datos suficientes para una mediana: abajo, los valores observados.",
     );
     expect(t).toContain("Q5,901 a Q8,901");
     expect(t).toContain("2 a 5");
@@ -129,7 +129,7 @@ describe("bloque de parecidas", () => {
       "10, 11, 12 y 13, del cierre a la adjudicación",
     ]);
     expect(html.match(/<tr>/g)).toHaveLength(5);
-    expect(t).toContain("Q8,900.50");
+    expect(t).toContain("Q8,901");
   });
 
   it("5 o más: mediana y «la mitad, entre X y Y» con n", () => {
@@ -167,7 +167,7 @@ describe("bloque de parecidas", () => {
     });
     const t = texto(html);
     expect(t).toContain(
-      "31 compras parecidas de esta misma unidad en los últimos 5 meses, ya adjudicadas. Abajo, las 10 más recientes.",
+      "31 compras parecidas de esta unidad, adjudicadas en los últimos 5 meses. Abajo, las 10 más recientes.",
     );
     expect(t).not.toContain("Sin datos suficientes");
     expect(t).toContain(
@@ -328,9 +328,7 @@ describe("detalle", () => {
     expect(t).toContain(
       "Consúltalo en Guatecompras Los datos abiertos no lo traen mientras está vigente.",
     );
-    expect(t).toContain(
-      "6 días (mediana) La mitad, entre 5 y 8. Estimado con 31 cotizaciones anteriores.",
-    );
+    expect(t).toContain("6 días Por lo general, entre 5 y 8.");
     const wa = /href="(https:\/\/wa\.me\/\?text=[^"]+)"/.exec(html)?.[1] ?? "";
     const mensaje = new URL(wa.replaceAll("&amp;", "&")).searchParams.get(
       "text",
@@ -388,14 +386,22 @@ describe("detalle", () => {
     expect(t).toContain("Cierre de ofertas 23 nov 2026, 8:00 a. m.");
   });
 
-  it("plazo: «Todas en X días» o «La mitad, en X días»", () => {
+  it("plazo: «Todas en X días» o «Por lo general, X días»", () => {
     const plazo = { n: 6, mediana: 4, p25: 4, p75: 4, minimo: 4, maximo: 4 };
-    expect(texto(detalle({ plazo }))).toContain(
-      "4 días (mediana) Todas en 4 días. Estimado con 6 cotizaciones anteriores.",
-    );
+    expect(texto(detalle({ plazo }))).toContain("4 días Todas en 4 días.");
     expect(texto(detalle({ plazo: { ...plazo, minimo: 2 } }))).toContain(
-      "La mitad, en 4 días.",
+      "Por lo general, 4 días.",
     );
+  });
+
+  it("v4.2: título colapsable y «Quién compra» sin repetir el NOG", () => {
+    const html = detalle({ abierta: true, ficha: FICHA });
+    expect(html).toMatch(
+      /<h1 id="[^"]+" class="t-page ttl" data-full="false">/,
+    );
+    const quien = html.slice(html.indexOf('id="h-quien"'));
+    expect(quien.slice(0, quien.indexOf("</dl>"))).not.toContain("NOG");
+    expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");
   });
 
   it("NPG: se rotula NPG y no enlaza a Guatecompras con ?nog=", () => {

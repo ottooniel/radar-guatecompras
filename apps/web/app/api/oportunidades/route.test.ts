@@ -63,6 +63,17 @@ describe("parámetros de /api/oportunidades", () => {
     expect((await pedir(`?unidad=${"1".repeat(41)}`)).status).toBe(400);
   });
 
+  it("grupo no entra: la API no junta compras casi iguales", async () => {
+    for (const valor of ["abc", "30576679", ""]) {
+      const respuesta = await pedir(`?grupo=${valor}`);
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.json).toEqual({
+        error:
+          "Esta API no junta compras casi iguales: cada compra viene en su fila",
+      });
+    }
+  });
+
   it("nog y la pestaña guardadas no entran", async () => {
     expect((await pedir("?nog=29956382")).json.error).toMatch(/navegador/);
     expect((await pedir("?vista=guardadas")).status).toBe(400);

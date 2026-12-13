@@ -235,6 +235,8 @@ export interface BusquedaBandeja {
   vista: VistaBandeja;
   /** NOG guardados en el navegador; solo con vista=guardadas. */
   nogs: string[];
+  /** v4.2: NOG de un grupo de casi iguales («Ver las N»). */
+  grupo: string | null;
   pagina: number;
 }
 
@@ -280,6 +282,7 @@ const NOMBRES_BANDEJA: Record<string, string> = {
   excluir: "lo que excluyes",
   vista: "la pestaña",
   nog: "las guardadas",
+  grupo: "el grupo",
   pagina: "la página",
 };
 
@@ -309,6 +312,10 @@ const esquemaBandeja = z.object({
   nogs: z
     .array(z.string().regex(/^[1-9]\d{0,17}$/, "Revisa los NOG guardados"))
     .max(MAX_GUARDADAS, `Se pueden ver hasta ${MAX_GUARDADAS} guardadas`),
+  grupo: z
+    .string()
+    .regex(/^[1-9]\d{0,17}$/, "Revisa el grupo de compras casi iguales")
+    .nullable(),
   pagina: z.coerce
     .number({ error: PAGINA_INVALIDA })
     .int(PAGINA_INVALIDA)
@@ -349,6 +356,7 @@ export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
     unidades,
     vista: uno("vista") ?? (conBusqueda ? "nuevas" : "todas"),
     nogs: uno("nog")?.split(",") ?? [],
+    grupo: uno("grupo"),
     pagina: uno("pagina") ?? "1",
   });
   if (!parsed.success) {

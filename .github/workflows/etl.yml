@@ -7,6 +7,11 @@ on:
     # de día, cuando la web tiene tráfico).
     - cron: "17 8 * * *"
   workflow_dispatch:
+    inputs:
+      rehacer_busqueda:
+        description: "Rehacer la búsqueda de procesos con datos de pacientes (una vez, tras cambiar la regla)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +71,7 @@ jobs:
       - name: Cargar a Postgres
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RADAR_REHACER_BUSQUEDA: ${{ inputs.rehacer_busqueda && '1' || '' }}
         run: pnpm load --desde "${{ steps.rango.outputs.desde }}" --hasta "${{ steps.rango.outputs.hasta }}"
 
       - name: Comprobar secretos R2

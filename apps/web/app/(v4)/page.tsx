@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
 };
 
-/** Inicio (Inicio.dc.html): elegir entre Oportunidades y Análisis. */
+/** Inicio (Inicio-v42.dc.html): elegir entre Oportunidades y Análisis. */
 export default async function PaginaInicio() {
   const ahora = leerAhora();
   const cifras = await leerCifrasInicio();
@@ -38,10 +38,13 @@ export default async function PaginaInicio() {
     >
       <section className="hero">
         <Circuito />
-        <h1>Las compras públicas de Guatemala, a tiempo y en claro</h1>
+        <h1>
+          Las compras públicas de Guatemala,{" "}
+          <span className="nw">a tiempo y en claro</span>
+        </h1>
         <p>
-          Datos abiertos de Guatecompras, actualizados cada mañana. ¿Qué vienes
-          a hacer?
+          Datos abiertos de Guatecompras, actualizados cada mañana.{" "}
+          <span className="nw">¿Qué vienes a hacer?</span>
         </p>
       </section>
 
@@ -61,6 +64,7 @@ export default async function PaginaInicio() {
               ? "Escribe qué vendes y dónde entregas, y cada mañana te mandamos las compras publicadas el día anterior."
               : "Escribe qué vendes y dónde entregas, y ve solo los concursos en los que todavía puedes ofertar."}
           </p>
+          <CifraAbiertas abiertas={cifras?.abiertas} />
           <div className="row">
             {alertas && (
               <Link className="btn btn-pri" href="/oportunidades/alerta">
@@ -74,7 +78,6 @@ export default async function PaginaInicio() {
               Ver compras abiertas
             </Link>
           </div>
-          <p className="t-sm mut3">{textoAbiertas(cifras?.abiertas)}</p>
         </section>
         <section className="door" data-mod="an" aria-labelledby="h-an">
           <p className="mk">
@@ -89,6 +92,7 @@ export default async function PaginaInicio() {
             Tiempos de adjudicación, número de ofertas y rangos de montos, por
             entidad, unidad, producto o proveedor.
           </p>
+          <CifraMeses meses={cifras?.meses} />
           <form className="ask" action="/analisis" method="get">
             <label className="sr" htmlFor="q">
               Qué buscas
@@ -105,11 +109,6 @@ export default async function PaginaInicio() {
               Analizar
             </button>
           </form>
-          <p className="t-sm mut3">
-            {cifras === null
-              ? "Datos de los últimos 5 meses cargados."
-              : textoMeses(cifras.meses)}
-          </p>
         </section>
       </div>
 
@@ -134,13 +133,38 @@ export default async function PaginaInicio() {
   );
 }
 
-function textoAbiertas(abiertas: number | undefined): string {
+/** Cifra v4.2 («1,412» + texto); sin base, solo el texto. */
+function CifraAbiertas({ abiertas }: { abiertas: number | undefined }) {
   if (abiertas === undefined) {
-    return "Compras abiertas de todo el país, cada mañana.";
+    return (
+      <p className="t-sm mut3">
+        Compras abiertas de todo el país, cada mañana.
+      </p>
+    );
   }
-  return abiertas === 1
-    ? "Hoy hay 1 compra abierta en todo el país."
-    : `Hoy hay ${abiertas.toLocaleString("en-US")} compras abiertas en todo el país.`;
+  return (
+    <p className="fig">
+      <span className="t-fig num">{abiertas.toLocaleString("en-US")}</span>{" "}
+      <span>
+        {abiertas === 1 ? "compra abierta" : "compras abiertas"} hoy en todo el
+        país
+      </span>
+    </p>
+  );
+}
+
+/** Cifra v4.2 («5 meses» + rango de fechas) desde los meses cargados. */
+function CifraMeses({ meses }: { meses: readonly string[] | undefined }) {
+  const texto = meses === undefined ? null : textoMeses(meses);
+  if (texto === null) {
+    return <p className="t-sm mut3">Datos de los últimos 5 meses cargados.</p>;
+  }
+  return (
+    <p className="fig">
+      <span className="t-fig num">{texto.cifra}</span>{" "}
+      <span>{texto.detalle}</span>
+    </p>
+  );
 }
 
 function Circuito() {
@@ -150,17 +174,17 @@ function Circuito() {
       viewBox="0 0 560 150"
       aria-hidden="true"
       fill="none"
-      stroke="#DCE3F0"
+      stroke="#C3CEE2"
       strokeWidth="1.5"
     >
       <path d="M560 30H380l-26 26H230l-22 22H120" />
       <path d="M560 92H420l-20-20H300l-30 30H180" />
       <path d="M470 0v18l14 14" />
       <path d="M330 150v-24l20-20h90" />
-      <circle cx="120" cy="78" r="3" fill="#DCE3F0" />
-      <circle cx="354" cy="56" r="3" fill="#DCE3F0" />
-      <circle cx="180" cy="102" r="3" fill="#DCE3F0" />
-      <circle cx="440" cy="106" r="3" fill="#DCE3F0" />
+      <circle cx="120" cy="78" r="3" fill="#C3CEE2" />
+      <circle cx="354" cy="56" r="3" fill="#C3CEE2" />
+      <circle cx="180" cy="102" r="3" fill="#C3CEE2" />
+      <circle cx="440" cy="106" r="3" fill="#C3CEE2" />
     </svg>
   );
 }

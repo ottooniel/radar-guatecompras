@@ -391,6 +391,67 @@
 .exp .calc p {
   font-size: 14.5px;
 }
+/* v4.2: «Cómo se calcula» en secciones plegables. */
+.exp .calc details {
+  border-top: 1px solid var(--line);
+}
+.exp .calc details:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.exp .calc summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+.exp .calc details p {
+  padding: 0 0 12px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+/* v4.2: en Procesos el título enlaza y el NOG va debajo. */
+.exp .recs td.t .pn {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* Azul de enlace (revisión del PR #51): en negro no se veía que enlaza. */
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: none;
+  max-width: 46ch;
+}
+.exp .recs td.t .pn:hover {
+  color: var(--blue-ink);
+  text-decoration: underline;
+}
+/* Con teclado, el título enfocado se lee entero. */
+.exp .recs td.t .pn:focus-visible {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+.exp .recs td.t .nog {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.exp .recs td.u .u1 {
+  display: block;
+}
+.exp .recs td.u .ent {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.exp .recs td.dd {
+  color: var(--anil);
+  font-weight: 600;
+}
 
 @container (min-width: 620px) {
   .exp .ask {
@@ -554,6 +615,12 @@
 @container (min-width: 1000px) {
   .exp .circ {
     display: block;
+  }
+  /* Las unidades reales son largas: en una línea empujan la tabla fuera del
+     panel y dejan el título angosto. Se parten a 30ch. */
+  .exp .recs td.u .u1,
+  .exp .recs td.u .ent {
+    max-width: 30ch;
   }
   .exp .acts {
     flex-direction: row;

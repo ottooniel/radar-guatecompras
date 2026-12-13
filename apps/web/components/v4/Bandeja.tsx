@@ -15,7 +15,7 @@ import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
 import { responder } from "@/app/(v4)/oportunidades/(bandeja)/acciones";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
-import { FilaCompra } from "./FilaCompra";
+import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
@@ -76,6 +76,9 @@ export function Bandeja({
         : pagina.total;
   const cerradas =
     guardadas === null ? 0 : busqueda.nogs.length - guardadas.total;
+  // Filas a paginar: un grupo de casi iguales cuenta una.
+  const filas = guardadas === null ? (pagina.filas ?? total) : total;
+  const enGrupo = guardadas === null && busqueda.grupo !== null;
   return (
     <>
       <Titulo actualizacion={actualizacion} ahora={ahora} />
@@ -134,7 +137,7 @@ export function Bandeja({
               nogs={busqueda.nogs}
               pestanas={VISTAS_BANDEJA.map((otra) => ({
                 vista: otra,
-                href: enlace(propia, otra),
+                href: enlace({ ...propia, grupo: null }, otra),
                 n:
                   otra === "nuevas"
                     ? pagina.nuevas
@@ -151,23 +154,45 @@ export function Bandeja({
                 Se guardan solo en este navegador.
               </p>
             )}
+            {enGrupo && compras.length > 0 && (
+              <p className="t-sm grp-nota">
+                {numero(filas)} compras casi iguales: misma unidad, mismo día y
+                mismo título salvo el número.{" "}
+                <Link
+                  className="lnk"
+                  href={enlace({ ...propia, grupo: null }, vista)}
+                  prefetch={false}
+                >
+                  Ver todas las compras
+                </Link>
+              </p>
+            )}
             {compras.length > 0 ? (
               <ol className="rows items">
-                {compras.map((compra) => (
-                  <FilaCompra
-                    key={compra.nog}
-                    compra={compra}
-                    meses={pagina.meses}
-                    ahora={ahora}
-                    volver={consulta(propia)}
-                    pie={
-                      alerta &&
-                      guardadas === null && (
-                        <Sirve alerta={alerta} nog={compra.nog} />
-                      )
-                    }
-                  />
-                ))}
+                {compras.map((compra) =>
+                  compra.casiIguales > 0 ? (
+                    <FilaGrupo
+                      key={compra.nog}
+                      compra={compra}
+                      ahora={ahora}
+                      href={enlace({ ...propia, grupo: compra.nog }, vista)}
+                    />
+                  ) : (
+                    <FilaCompra
+                      key={compra.nog}
+                      compra={compra}
+                      meses={pagina.meses}
+                      ahora={ahora}
+                      volver={consulta(propia)}
+                      pie={
+                        alerta &&
+                        guardadas === null && (
+                          <Sirve alerta={alerta} nog={compra.nog} />
+                        )
+                      }
+                    />
+                  ),
+                )}
               </ol>
             ) : total > 0 ? (
               <div className="empty">
@@ -189,26 +214,23 @@ export function Bandeja({
               </p>
             )}
             {guardadas === null && compras.length > 0 && (
-              <Paginas busqueda={propia} total={total} tamano={tamano} />
+              <Paginas busqueda={propia} total={filas} tamano={tamano} />
             )}
           </div>
-          <p className="note">
-            <span className="n-only">
-              Las compras van de la más reciente a la más antigua.{" "}
-            </span>
-            Se muestran las compras publicadas en los últimos{" "}
-            {DIAS_PUBLICACION_ABIERTA} días. El cierre de ofertas no viene en
-            los datos abiertos mientras la compra está vigente: consúltalo en la
-            ficha de Guatecompras, que se abre desde el detalle de cada compra.
-            El plazo habitual es una estimación, no la fecha oficial: días entre
-            la publicación y el paso a evaluación en compras anteriores de la
-            misma unidad y modalidad. Damos la mediana y el rango donde cae la
-            mitad central de los casos, solo con 5 compras o más. «Compras
-            parecidas aquí» son las de la misma unidad y el mismo rubro
-            adjudicadas {enUltimosMeses(pagina.meses)}; con menos de 5 mostramos
-            el monto menor y el mayor. El rubro lo deducimos de los códigos de
-            los productos: no es la categoría oficial.
-          </p>
+          <details className="how">
+            <summary>Cómo calculamos el plazo y las compras parecidas</summary>
+            <p>
+              Se muestran las compras publicadas en los últimos{" "}
+              {DIAS_PUBLICACION_ABIERTA} días. El plazo habitual es una
+              estimación, no la fecha oficial: días entre la publicación y el
+              paso a evaluación en compras anteriores de la misma unidad y
+              modalidad. «Compras parecidas aquí» son las de la misma unidad y
+              el mismo rubro adjudicadas {enUltimosMeses(pagina.meses)}; el
+              rubro lo deducimos de los códigos de los productos y no es la
+              categoría oficial. El cierre oficial está en la ficha de
+              Guatecompras.
+            </p>
+          </details>
         </section>
       </div>
     </>
@@ -524,7 +546,7 @@ function Vacio({
         <p>
           <Link
             className="lnk"
-            href={enlace(busqueda, "todas")}
+            href={enlace({ ...busqueda, grupo: null }, "todas")}
             scroll={false}
             prefetch={false}
           >
@@ -605,6 +627,9 @@ function enlace(busqueda: Busqueda, vista: VistaBandeja, pagina = 1): string {
     agregarFiltros(search, busqueda);
   }
   search.set("vista", vista);
+  if (busqueda.grupo !== null) {
+    search.set("grupo", busqueda.grupo);
+  }
   if (pagina > 1) {
     search.set("pagina", String(pagina));
   }

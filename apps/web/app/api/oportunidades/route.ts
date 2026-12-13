@@ -28,7 +28,8 @@ const LIMITE_INVALIDO = "El límite va de 1 a 20";
 /**
  * Compras abiertas para el MCP. Los mismos parámetros que la bandeja
  * (q, excluir, departamento, rubro y unidad repetibles, vista, pagina), sin nog: las
- * guardadas viven en el navegador. limit va de 1 a 20; si falta, son 10.
+ * guardadas viven en el navegador. Sin grupo: la API no junta compras casi
+ * iguales. limit va de 1 a 20; si falta, son 10.
  */
 export async function GET(request: Request): Promise<Response> {
   const search = new URL(request.url).searchParams;
@@ -39,6 +40,12 @@ export async function GET(request: Request): Promise<Response> {
     return jsonError(
       400,
       "La pestaña guardadas no está en esta API: viven en el navegador",
+    );
+  }
+  if (search.has("grupo")) {
+    return jsonError(
+      400,
+      "Esta API no junta compras casi iguales: cada compra viene en su fila",
     );
   }
   const limite = leerLimite(search);

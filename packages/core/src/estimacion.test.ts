@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimarPlazo, textoPlazo } from "./estimacion";
+import { estimarPlazo, textoParecidas, textoPlazo } from "./estimacion";
 
 const base = { mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 15 };
 
@@ -14,32 +14,28 @@ describe("estimarPlazo", () => {
       hasta: 8,
     });
     expect(textoPlazo(e)).toEqual({
-      valor: "6 días (mediana)",
-      detalle: "la mitad, entre 5 y 8 · estimado con 31 compras",
+      valor: "6 días",
+      detalle: "entre 5 y 8 días",
     });
   });
 
-  it("quita «la mitad» en la versión corta del celular", () => {
+  it("el rango sale de los percentiles, no de un texto fijo", () => {
+    const e = estimarPlazo({ ...base, n: 9, p25: 11.4, p75: 20.6 });
+    expect(textoPlazo(e).detalle).toBe("entre 11 y 21 días");
     expect(
-      textoPlazo(estimarPlazo({ ...base, n: 5 }), { corto: true }).detalle,
-    ).toBe("entre 5 y 8 · estimado con 5 compras");
+      textoPlazo(estimarPlazo({ ...base, n: 9, p25: 7, p75: 7 })).detalle,
+    ).toBe("por lo general, 7 días");
   });
 
-  it("con menos de 5 no da mediana y muestra lo observado", () => {
-    const e = estimarPlazo({ ...base, n: 4 });
-    expect(e.tipo).toBe("insuficiente");
-    expect(textoPlazo(e)).toEqual({
-      valor: "De 2 a 15 días en 4 compras",
-      detalle: "pocas para una mediana",
-    });
-  });
-
-  it("con un solo valor observado lo dice primero", () => {
-    const e = estimarPlazo({ ...base, n: 2, minimo: 13, maximo: 13 });
-    expect(textoPlazo(e)).toEqual({
-      valor: "13 días en 2 compras",
-      detalle: "pocas para una mediana",
-    });
+  it("con menos de 5 no da cifra", () => {
+    for (const n of [1, 2, 4]) {
+      const e = estimarPlazo({ ...base, n });
+      expect(e.tipo).toBe("insuficiente");
+      expect(textoPlazo(e)).toEqual({
+        valor: "Sin datos suficientes",
+        detalle: "pocas compras anteriores",
+      });
+    }
   });
 
   it("sin compras dice «Sin datos» y nada más", () => {
@@ -63,5 +59,38 @@ describe("estimarPlazo", () => {
 
   it("sin grupo no inventa nada", () => {
     expect(estimarPlazo(null)).toEqual({ tipo: "sin_datos" });
+  });
+});
+
+describe("comas de miles (v4.2)", () => {
+  it("en días y en el conteo de parecidas", () => {
+    expect(
+      textoPlazo(
+        estimarPlazo({
+          n: 40,
+          mediana: 1200,
+          p25: 1000,
+          p75: 1500,
+          minimo: 1,
+          maximo: 2000,
+        }),
+      ),
+    ).toEqual({ valor: "1,200 días", detalle: "entre 1,000 y 1,500 días" });
+    expect(
+      textoParecidas(
+        {
+          n: 1234,
+          mediana: "5900",
+          p25: "3000",
+          p75: "18400",
+          minimo: "1",
+          maximo: "90000",
+        },
+        { meses: 5 },
+      ),
+    ).toEqual({
+      valor: "1,234 en 5 meses",
+      detalle: "mediana Q5,900 · la mitad, entre Q3,000 y Q18,400",
+    });
   });
 });

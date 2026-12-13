@@ -151,8 +151,69 @@
   flex-direction: column;
   gap: 4px;
 }
-.list .note {
+/* v4.2: compras casi iguales en una fila. */
+.items > li.grp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 12px;
+  margin: 6px 0;
+  background: var(--surface);
+  border-radius: 8px;
+  border-top: 0;
+}
+.grp-h {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.grp-h > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.grp-h h3 {
+  font-size: inherit;
+}
+.grp-n {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  font-weight: 700;
+  font-size: 14px;
+}
+.grp-nota {
+  margin: 8px 0;
+}
+/* v4.2: la nota va plegada. */
+.how {
   margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+.how summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  color: var(--ink);
+}
+.how p {
+  margin-top: 4px;
 }
 .al {
   display: flex;
