@@ -23,7 +23,12 @@ import {
 import { ocultarEnTitulo } from "./datos-personales";
 import { describirFallo } from "./fallos";
 import { diaEnGuatemala } from "./formato";
-import { baseDeCompras, JOIN_PLAZO, parametrosDeBase } from "./oportunidades";
+import {
+  baseDeCompras,
+  CLAVE_CASI_IGUALES,
+  JOIN_PLAZO,
+  parametrosDeBase,
+} from "./oportunidades";
 
 export { MAX_COMPRAS_EN_CORREO };
 
@@ -145,6 +150,12 @@ FROM abiertas AS t
 ${JOIN_PLAZO}ORDER BY t.date_published DESC, t.nog DESC
 `;
 
+/** La misma clave con la que agrupa la bandeja; el correo arma los bloques. */
+const SQL_CLAVES = `
+SELECT a.nog::text AS nog, ${CLAVE_CASI_IGUALES} AS clave
+FROM tenders AS a WHERE a.nog = ANY ($1::bigint[])
+`;
+
 export async function candidatasDeAlerta(
   db: Pool,
   alerta: AlertaActiva,
@@ -155,7 +166,15 @@ export async function candidatasDeAlerta(
     alerta.id,
     DIAS_CANDIDATAS[alerta.frecuencia],
   ]);
-  return rows.map((c) => ({ ...c, titulo: ocultarEnTitulo(c.titulo) }));
+  const claves = await db.query<{ nog: string; clave: string }>(SQL_CLAVES, [
+    rows.map((c) => c.nog),
+  ]);
+  const clave = new Map(claves.rows.map((f) => [f.nog, f.clave]));
+  return rows.map((c) => ({
+    ...c,
+    titulo: ocultarEnTitulo(c.titulo),
+    clave: clave.get(c.nog),
+  }));
 }
 
 export async function enviarAlertas(

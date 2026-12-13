@@ -119,6 +119,35 @@ describe("correoDeAlerta", () => {
     }
   });
 
+  const igual = (i: number): CompraDeCorreo => ({
+    ...compra(i),
+    titulo: `SERVICIO DE CLORO 2; Evento ${670 + i}-2026.`,
+    clave: "misma",
+  });
+
+  it("dos casi iguales van por separado", () => {
+    const { html } = de({ compras: [igual(1), igual(2)] });
+    expect(html).not.toContain("casi iguales");
+    expect(html.match(/Ver detalle/g)).toHaveLength(2);
+  });
+
+  it("un grupo cuenta uno contra el máximo y no se parte", () => {
+    const { html, texto, asunto } = de({
+      compras: [
+        ...Array.from({ length: 9 }, (_, i) => compra(i)),
+        ...[20, 21, 22, 23].map(igual),
+        compra(30),
+      ],
+    });
+    expect(asunto).toContain("14 compras abiertas");
+    expect(html.match(/<h2/g)).toHaveLength(10);
+    expect(texto).toContain("Servicio de cloro 2\n");
+    for (const n of [690, 691, 692, 693]) {
+      expect(texto).toContain(`Evento ${n}-2026: https://`);
+    }
+    expect(html).toContain("Ver las 14 en Radar");
+  });
+
   it("10 compras como máximo y «Ver las N» solo si hay más", () => {
     expect(de().html).not.toContain("Ver las");
     const muchas = de({
