@@ -165,8 +165,8 @@ export function envioResend({
 }
 
 /**
- * Un 400 o 422 también sale por la llave, el remitente o un campo común, y eso
- * pasa con todos: no es culpa de la dirección. El cuerpo solo se mira aquí.
+ * Da de baja, así que solo vale el error que nombra el campo `to`. Cualquier
+ * otra cosa es un fallo normal. El cuerpo solo se mira aquí.
  * https://resend.com/docs/api-reference/errors
  */
 async function esDeLaDireccion(respuesta: Response): Promise<boolean> {
@@ -175,8 +175,7 @@ async function esDeLaDireccion(respuesta: Response): Promise<boolean> {
     message?: string;
   };
   return (
-    (name === undefined || name === "validation_error") &&
-    !/api key|`(from|subject|html|text|headers|reply_to)`/i.test(message ?? "")
+    name === "validation_error" && /`to`|\bto field\b/i.test(message ?? "")
   );
 }
 
