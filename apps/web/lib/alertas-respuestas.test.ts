@@ -6,8 +6,11 @@ import {
   pausarDesdeCorreo,
   responderCorreo,
 } from "@/app/(v4)/alertas/acciones";
+import LayoutBaja from "@/app/(v4)/alertas/baja/layout";
 import PaginaBaja from "@/app/(v4)/alertas/baja/page";
+import LayoutPausar from "@/app/(v4)/alertas/pausar/layout";
 import PaginaPausar from "@/app/(v4)/alertas/pausar/page";
+import LayoutRespuesta from "@/app/(v4)/alertas/respuesta/layout";
 import PaginaRespuesta from "@/app/(v4)/alertas/respuesta/page";
 import { GET, POST } from "@/app/api/alertas/baja/route";
 import { firmar, type Proposito } from "@radar-guatecompras/core/tokens";
@@ -102,6 +105,17 @@ describe.skipIf(databaseUrl === undefined)("enlaces del correo", () => {
     respuestas: 0,
     bajas: 0,
   };
+
+  it("el marco no avisa de datos atrasados, aunque lo estén", async () => {
+    await obtenerPool().query(
+      "UPDATE etl_runs SET finished_at = '2026-11-01T03:30:00-06:00'",
+    );
+    for (const Layout of [LayoutBaja, LayoutPausar, LayoutRespuesta]) {
+      const marco = await Layout({ children: null });
+      expect(marco.props).toMatchObject({ atrasada: false });
+      expect(marco.props.actualizacion).not.toBeNull();
+    }
+  });
 
   it("abrir las páginas no cambia nada", async () => {
     await expect(
