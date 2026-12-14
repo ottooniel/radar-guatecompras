@@ -107,6 +107,15 @@ export function saleEnRojo(resumen: ResumenDeEnvio): boolean {
   );
 }
 
+/**
+ * Sin carga de hoy, ¿el job sale en rojo? No si lo disparó un ETL que no cargó
+ * (`--tras-etl`) ni si es un cron atrasado de ayer: antes de las 08:00 UTC la
+ * carga de hoy todavía no toca.
+ */
+export function sinCargaEsError(ahora: Date, trasEtl: boolean): boolean {
+  return !trasEtl && ahora >= inicioDeCarga(ahora);
+}
+
 /** Las 08:00 UTC del día de `ahora`: desde ahí cuenta la carga de hoy. */
 export function inicioDeCarga(ahora: Date): Date {
   return new Date(`${ahora.toISOString().slice(0, 10)}T08:00:00Z`);

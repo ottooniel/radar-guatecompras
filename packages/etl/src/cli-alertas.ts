@@ -10,6 +10,7 @@ import {
   inicioDeCarga,
   leerConfigDeAlertas,
   saleEnRojo,
+  sinCargaEsError,
 } from "./alertas-config.js";
 import { aplicarEntorno, exigirDatabaseUrl } from "./entorno.js";
 import { raizDelRepo } from "./rutas.js";
@@ -43,16 +44,18 @@ try {
           "SELECT 1 FROM etl_runs WHERE status = 'ok' AND finished_at >= $1 LIMIT 1",
           [inicioDeCarga(config.ahora)],
         );
-    if (rows.length === 0 && config.trasEtl) {
-      // El ETL que la disparó no cargó: los cron de respaldo lo reintentan.
+    if (rows.length === 0) {
+      const error = sinCargaEsError(config.ahora, config.trasEtl);
       await informar([
-        "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 08:00 UTC).",
+        error
+          ? "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 08:00 UTC)."
+          : config.trasEtl
+            ? "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 08:00 UTC)."
+            : "No se mandó nada: cron atrasado del día anterior; la carga de hoy corre a las 08:17 UTC.",
       ]);
-    } else if (rows.length === 0) {
-      await informar([
-        "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 08:00 UTC).",
-      ]);
-      process.exitCode = 1;
+      if (error) {
+        process.exitCode = 1;
+      }
     } else {
       const resumen = await enviarAlertas(db, {
         enviar:

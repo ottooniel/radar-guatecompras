@@ -12,6 +12,8 @@ on:
     - cron: "17 12 * * *"
     # 18:17 UTC = 12:17 p. m.: si el ETL se atrasó (el primero sale en rojo sin
     # mandar) o algo falló. Correr dos veces no repite correos.
+    # Si GitHub lo atrasa pasada la medianoche UTC (antes de las 08:00),
+    # termina en verde sin mandar: la carga de ese día aún no corre.
     - cron: "17 18 * * *"
   workflow_dispatch:
     inputs:
