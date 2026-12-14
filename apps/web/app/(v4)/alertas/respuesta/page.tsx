@@ -48,6 +48,7 @@ export default async function PaginaRespuesta({
         cuerpo: `Alerta «${destinatario.alerta}». Confirma tu respuesta.`,
       }}
       boton={si ? "Sí, me sirve" : "No me sirve"}
+      botonEnviando="Guardando…"
     >
       <p className="cf-item">
         <span className="mut">Compra:</span>{" "}

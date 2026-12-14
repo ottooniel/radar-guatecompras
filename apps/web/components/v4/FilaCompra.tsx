@@ -122,6 +122,7 @@ export function FilaGrupo({
       </div>
       <Link className="btn btn-sec" href={href} prefetch={false}>
         Ver las {n}
+        <Pendiente zona="panel-compras" />
       </Link>
     </li>
   );

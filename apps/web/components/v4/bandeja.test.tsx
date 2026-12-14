@@ -186,6 +186,56 @@ describe("bandeja", () => {
     }
   });
 
+  describe("«¿Te sirve?» en la bandeja de una alerta", () => {
+    const sirve = (
+      respuestas: Record<string, "si" | "no">,
+      alertas = true,
+    ): string => {
+      const leido = leerBandeja(new URLSearchParams("vista=todas"));
+      if (!leido.ok) {
+        throw new Error(leido.error);
+      }
+      return renderToStaticMarkup(
+        <Bandeja
+          busqueda={leido.busqueda}
+          pagina={{ ...PAGINA, compras: [COMPRA] }}
+          guardadas={null}
+          tamano={20}
+          actualizacion="2026-11-24T09:30:00Z"
+          ahora={AHORA}
+          alertas={alertas}
+          alerta={{
+            ver: "token",
+            nombre: "Cloro",
+            frecuencia: "diaria",
+            activa: true,
+            respuestas,
+          }}
+        />,
+      );
+    };
+    const presionados = (html: string) =>
+      [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+
+    it("sin respuesta: nada presionado y dice para qué sirve", () => {
+      const html = sirve({});
+      expect(html).toContain("¿Te sirve?");
+      expect(presionados(html)).toEqual([]);
+      expect(html).toContain(
+        "Nos ayuda a mejorar tus avisos. No oculta ninguna compra.",
+      );
+      expect(html).toMatch(/aria-live="polite"/);
+    });
+
+    it("con respuesta «si», Sí presionado", () => {
+      expect(presionados(sirve({ [COMPRA.nog]: "si" }))).toEqual(["Sí"]);
+    });
+
+    it("con las alertas apagadas no aparece", () => {
+      expect(sirve({}, false)).not.toContain("¿Te sirve?");
+    });
+  });
+
   it("v4.2: casi iguales en una fila con «Ver las N» que filtra", () => {
     const html = pintar("q=supervision&vista=todas", {
       total: 41,

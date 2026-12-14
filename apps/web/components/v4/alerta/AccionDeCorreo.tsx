@@ -22,6 +22,7 @@ export function AccionDeCorreo({
   campos,
   antes,
   boton,
+  botonEnviando,
   children,
 }: {
   accion: (
@@ -31,6 +32,8 @@ export function AccionDeCorreo({
   campos: Record<string, string>;
   antes: Vista;
   boton: string;
+  /** El texto del botón mientras envía: «Pausando…». */
+  botonEnviando: string;
   /** Va bajo el texto mientras no se haya confirmado. */
   children?: ReactNode;
 }) {
@@ -51,12 +54,12 @@ export function AccionDeCorreo({
       {!listo && (
         <>
           {children}
-          <form action={enviar}>
+          <form action={enviar} aria-busy={enviando || undefined}>
             {Object.entries(campos).map(([nombre, valor]) => (
               <input key={nombre} type="hidden" name={nombre} value={valor} />
             ))}
             <button className="btn btn-pri" type="submit" disabled={enviando}>
-              {boton}
+              {enviando ? botonEnviando : boton}
             </button>
             {hecho && "error" in hecho && (
               <p className="err" role="alert">

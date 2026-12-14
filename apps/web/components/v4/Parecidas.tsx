@@ -6,6 +6,7 @@ import type {
 } from "@radar-guatecompras/core/oportunidades";
 import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
+import { Pendiente } from "./Pendiente";
 import { fechaCorta } from "@/lib/fechas";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
@@ -89,6 +90,7 @@ export function Parecidas({
         <p>
           <Link className="hit" href={analisis.href} prefetch={false}>
             {analisis.texto}
+            <Pendiente />
           </Link>
         </p>
       )}

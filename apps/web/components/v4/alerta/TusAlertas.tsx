@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
+import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { Pendiente } from "../Pendiente";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
 export interface AlertaActual {
@@ -50,6 +52,7 @@ export function TusAlertas({ actual }: { actual?: AlertaActual }) {
             >
               <span className="al-n">{a.nombre}</span>
               <span className="al-z">{a.zona}</span>
+              <Pendiente zona="panel-compras" />
             </Link>
           </li>
         ))}
@@ -61,6 +64,7 @@ export function TusAlertas({ actual }: { actual?: AlertaActual }) {
           prefetch={false}
         >
           Editar esta alerta
+          <Pendiente zona="panel-compras" />
         </Link>
       )}
     </div>
@@ -77,10 +81,13 @@ export function SinConfirmar({ ver }: { ver: string }) {
         type="button"
         className="lnk"
         disabled={enviando}
+        aria-busy={enviando || undefined}
         onClick={() =>
           iniciar(async () => {
-            const r = await reenviar(ver);
-            if (r.estado === "aviso") {
+            const r = await sinCaerse(() => reenviar(ver));
+            if (r === null) {
+              setMensaje(SIN_CONEXION);
+            } else if (r.estado === "aviso") {
               setMensaje(r.mensaje);
             } else if (r.estado === "ok") {
               const resultados = r.envios.map((e) => e.resultado);
@@ -97,7 +104,7 @@ export function SinConfirmar({ ver }: { ver: string }) {
           })
         }
       >
-        Reenviar enlace
+        {enviando ? "Reenviando…" : "Reenviar enlace"}
       </button>
       {mensaje && <p>{mensaje}</p>}
     </div>

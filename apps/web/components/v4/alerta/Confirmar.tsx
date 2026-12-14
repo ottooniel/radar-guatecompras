@@ -50,10 +50,10 @@ export function Confirmar({ token }: { token: string }) {
     );
   }
   return (
-    <form action={accion}>
+    <form action={accion} aria-busy={enviando || undefined}>
       <input type="hidden" name="t" value={token} />
       <button className="btn btn-pri" type="submit" disabled={enviando}>
-        Confirmar mi correo
+        {enviando ? "Confirmando…" : "Confirmar mi correo"}
       </button>
       {hecho && (
         <p className="err" role="alert">

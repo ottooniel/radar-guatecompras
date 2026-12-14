@@ -39,6 +39,7 @@ export default async function PaginaPausar({
         cuerpo: `No mandamos el correo de «${alerta.nombre}» hasta el ${hastaCuando(finDePausa(new Date()))}, a ninguno de sus destinatarios. Después vuelve sola.`,
       }}
       boton="Pausar una semana"
+      botonEnviando="Pausando…"
     />
   );
 }

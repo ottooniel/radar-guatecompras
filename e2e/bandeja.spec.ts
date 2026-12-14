@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { firmar } from "../packages/core/src/tokens";
+import { crearCliente } from "../packages/etl/src/postgres";
+import { SECRETO, urlBase } from "./entorno";
+import { esperarHidratacion } from "./hidratacion";
 
 const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
 
@@ -156,6 +160,9 @@ test("guardar una compra la deja en Guardadas, también al recargar", async ({
   await expect(
     page.getByRole("button", { name: `Guardada: ${titulo}`, exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByText("Guardada en la pestaña Guardadas, solo en este navegador."),
+  ).toHaveCount(1);
   await pestana(page, /^Guardadas/).click();
   await expect(titulos(page)).toHaveText([titulo]);
   await abrir(page, "/oportunidades?vista=guardadas");
@@ -317,4 +324,206 @@ test("un grupo inválido se explica en palabras", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText(
     "Revisa el grupo de compras casi iguales",
   );
+});
+
+async function consultar<T>(sql: string): Promise<T[]> {
+  const client = crearCliente(urlBase());
+  await client.connect();
+  try {
+    return (await client.query(sql)).rows as T[];
+  } finally {
+    await client.end();
+  }
+}
+
+test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
+  let ruta = "";
+
+  test.beforeEach(async ({}, info) => {
+    test.skip(info.project.name === "768", "a 390 y 1440");
+    await consultar(
+      "TRUNCATE alertas, alerta_destinatarios, alerta_respuestas, correo_registro CASCADE",
+    );
+    const [{ id }] = (await consultar<{ id: string }>(
+      `INSERT INTO alertas (nombre, palabras, frecuencia, estado)
+       VALUES ('mejoramiento', '{mejoramiento}', 'diaria', 'activa')
+       RETURNING id`,
+    )) as [{ id: string }];
+    await consultar(
+      `INSERT INTO alerta_destinatarios (alerta_id, email, estado)
+       VALUES ('${id}', 'ana@example.com', 'confirmado')`,
+    );
+    ruta = `/oportunidades?alerta=${firmar(SECRETO, "ver", id, new Date(), 1)}&vista=todas`;
+  });
+
+  const fila = (page: Page) => page.locator("form.sirve").first();
+  const boton = (f: Locator, nombre: "Sí" | "No") =>
+    f.getByRole("button", { name: nombre, exact: true });
+  const nogDe = (f: Locator) => f.locator('input[name="nog"]').inputValue();
+  /** Las llamadas a la acción: POST con la cabecera Next-Action. */
+  const accion = (page: Page, manejar: Parameters<Page["route"]>[1]) =>
+    page.route(
+      (url) => url.pathname === "/oportunidades",
+      async (r, pedido) =>
+        pedido.method() === "POST" && pedido.headers()["next-action"]
+          ? manejar(r, pedido)
+          : r.continue(),
+    );
+  const capturar = (page: Page, estado: string) =>
+    fila(page)
+      .locator("xpath=ancestor::li[1]")
+      .screenshot({
+        path: `e2e/resultados/capturas/sirve-${estado}-${test.info().project.name}.png`,
+        style: "nextjs-portal { display: none }",
+      });
+
+  async function abrirAlerta(page: Page) {
+    await page.goto(ruta);
+    await esperarHidratacion(page, "form.sirve");
+  }
+
+  test("presiona al instante, confirma, cambia y queda al recargar", async ({
+    page,
+  }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    const nog = await nogDe(f);
+    await expect(f).toContainText(
+      "Nos ayuda a mejorar tus avisos. No oculta ninguna compra.",
+    );
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
+    await capturar(page, "sin-responder");
+
+    // Hover y presionado se distinguen.
+    await boton(f, "No").hover();
+    const estilo = (b: Locator) =>
+      b.evaluate((el) => {
+        const c = getComputedStyle(el);
+        return `${c.backgroundColor} ${c.borderColor}`;
+      });
+    const hover = await estilo(boton(f, "No"));
+
+    let soltar = () => {};
+    const retenida = new Promise<void>((r) => (soltar = r));
+    await accion(page, async (r) => {
+      await Promise.race([retenida, new Promise((t) => setTimeout(t, 2000))]);
+      await r.continue();
+    });
+    await boton(f, "Sí").click();
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "true", {
+      timeout: 1000,
+    });
+    await expect(f).toHaveAttribute("aria-busy", "true");
+    await page.mouse.move(0, 0);
+    expect(await estilo(boton(f, "Sí"))).not.toBe(hover);
+    soltar();
+    const vivo = f.locator('[aria-live="polite"]');
+    await expect(vivo).toHaveText("Gracias, anotado.");
+    await expect(f).not.toHaveAttribute("aria-busy", "true");
+    await capturar(page, "presionado");
+    const caja = await boton(f, "Sí").boundingBox();
+    expect(caja!.height).toBeGreaterThanOrEqual(44);
+
+    await boton(f, "No").click();
+    await expect(vivo).toHaveText("Cambiado a: no te sirve.");
+    await expect(boton(f, "No")).toHaveAttribute("aria-pressed", "true");
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
+    expect(
+      await consultar(
+        `SELECT respuesta FROM alerta_respuestas WHERE nog = ${nog}`,
+      ),
+    ).toEqual([{ respuesta: "no" }]);
+
+    await page.reload();
+    await expect(boton(fila(page), "No")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+  test("si la acción falla, vuelve a como estaba y lo dice", async ({
+    page,
+  }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    await accion(page, (r) => r.fulfill({ status: 500, body: "fallo" }));
+    await boton(f, "Sí").click();
+    await expect(f.getByRole("alert")).toBeVisible();
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
+    await capturar(page, "error");
+    expect(await consultar("SELECT 1 FROM alerta_respuestas")).toHaveLength(0);
+  });
+
+  test("sin conexión, la página no se cae", async ({ page, context }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    await context.setOffline(true);
+    await boton(f, "Sí").click();
+    await expect(f.getByRole("alert")).toHaveText(
+      "No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.",
+    );
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
+    await expect(page.getByText("Radar tardó en responder")).toHaveCount(0);
+    await context.setOffline(false);
+  });
+
+  test.describe("sin JS", () => {
+    test.use({ javaScriptEnabled: false });
+
+    // Sin JS la bandeja pide JavaScript (loading.tsx), pero el HTML trae el
+    // formulario: su POST tiene que guardar y volver a la bandeja.
+    test("guarda y vuelve a la bandeja con Sí presionado", async ({ page }) => {
+      await page.goto(ruta);
+      const nog = await nogDe(fila(page));
+      const [respuesta] = await Promise.all([
+        page.waitForResponse((r) => r.request().method() === "POST"),
+        fila(page).evaluate((f: HTMLFormElement) =>
+          f.requestSubmit(f.querySelector<HTMLButtonElement>('[value="si"]')),
+        ),
+      ]);
+      expect(respuesta.status()).toBe(200);
+      await page.waitForLoadState();
+      await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
+      await expect(page.locator("noscript h1")).toHaveText(
+        "Compras abiertas para tu negocio",
+      );
+      const suya = page.locator("form.sirve", {
+        has: page.locator(`input[value="${nog}"]`),
+      });
+      // Oculto (lo muestra React): por CSS, no por rol.
+      await expect(suya.locator('button[value="si"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(
+        await consultar(
+          `SELECT respuesta FROM alerta_respuestas WHERE nog = ${nog}`,
+        ),
+      ).toEqual([{ respuesta: "si" }]);
+    });
+  });
+});
+
+test("con la navegación lenta, «Ver las N» y «Ver todas las compras» atenúan la lista", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  // Las navegaciones del cliente piden el RSC con la cabecera `rsc`.
+  await page.route("**/oportunidades?*", async (r, pedido) => {
+    if (pedido.headers()["rsc"]) {
+      await new Promise((t) => setTimeout(t, 1500));
+    }
+    await r.continue();
+  });
+  const panel = page.locator("#panel-compras");
+  await page.getByRole("link", { name: "Ver las 20" }).click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(page).toHaveURL(/[?&]grupo=\d+/);
+  await expect(panel).not.toHaveAttribute("aria-busy", "true");
+  await page.getByRole("link", { name: "Ver todas las compras" }).click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(panel).not.toHaveAttribute("aria-busy", "true");
 });

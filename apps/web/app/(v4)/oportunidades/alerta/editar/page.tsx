@@ -1,11 +1,12 @@
 import { enmascarar } from "@radar-guatecompras/core/alerta-borrador";
+import { enlaceDeAlerta } from "@radar-guatecompras/core/alertas";
 import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CambiarEnlaces } from "@/components/v4/alerta/CambiarEnlaces";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
-import { alertaDelToken } from "@/lib/alertas";
+import { alertaDelToken, configDeCorreo } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
@@ -39,11 +40,21 @@ export default async function PaginaEditarAlerta({
     );
   }
   const opciones = await opcionesDeAlerta();
+  // alertaDelToken ya comprobó que hay secreto.
+  const correo = configDeCorreo();
+  const ver =
+    correo.ok &&
+    enlaceDeAlerta(correo.config.secreto, "ver", alerta, new Date());
   return (
     <>
       <div className="ph">
         <h1 className="t-page">Edita tu alerta</h1>
         <p className="t-sm mut">Los cambios valen desde el próximo aviso.</p>
+        {ver && (
+          <Link className="lnk" href={`/oportunidades?alerta=${ver}`}>
+            Ver la bandeja de esta alerta
+          </Link>
+        )}
       </div>
       <FormularioAlerta
         token={token}
