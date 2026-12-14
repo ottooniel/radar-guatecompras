@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
+import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
 export interface AlertaActual {
@@ -79,8 +80,10 @@ export function SinConfirmar({ ver }: { ver: string }) {
         disabled={enviando}
         onClick={() =>
           iniciar(async () => {
-            const r = await reenviar(ver);
-            if (r.estado === "aviso") {
+            const r = await sinCaerse(() => reenviar(ver));
+            if (r === null) {
+              setMensaje(SIN_CONEXION);
+            } else if (r.estado === "aviso") {
               setMensaje(r.mensaje);
             } else if (r.estado === "ok") {
               const resultados = r.envios.map((e) => e.resultado);

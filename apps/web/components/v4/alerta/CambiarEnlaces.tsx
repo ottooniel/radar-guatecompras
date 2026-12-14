@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { renovarEnlaces } from "@/app/(v4)/oportunidades/alerta/acciones";
+import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
 /** Para cuando un enlace de la alerta llegó a quien no debía. */
@@ -34,9 +35,9 @@ export function CambiarEnlaces({ token }: { token: string }) {
             return;
           }
           iniciar(async () => {
-            const r = await renovarEnlaces(token);
-            if (!r.ok) {
-              setMensaje(r.mensaje);
+            const r = await sinCaerse(() => renovarEnlaces(token));
+            if (r === null || !r.ok) {
+              setMensaje(r?.mensaje ?? SIN_CONEXION);
               return;
             }
             guardarAlerta({

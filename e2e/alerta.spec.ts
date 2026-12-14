@@ -241,3 +241,31 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   ).toBeVisible();
   await sinDesborde(page);
 });
+
+test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
+  page,
+  context,
+}) => {
+  const porPasos = await abrirFormulario(page);
+  const texto = page.getByLabel("Descríbelo en tus palabras");
+  await texto.fill("escritorios");
+  if (porPasos) {
+    await page.getByRole("button", { name: /^Siguiente/ }).click();
+  }
+  await page.getByRole("checkbox", { name: "Todo el país" }).check();
+  if (porPasos) {
+    await page.getByRole("button", { name: /^Siguiente/ }).click();
+  }
+  const correo = page.getByLabel("Tu correo");
+  await correo.fill("uno@example.com");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(page.locator("p.err[role=alert]")).toHaveText(
+    "No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.",
+  );
+  await expect(page.getByText("Radar tardó en responder")).toHaveCount(0);
+  await expect(correo).toHaveValue("uno@example.com");
+  await expect(texto).toHaveValue("escritorios");
+  await context.setOffline(false);
+  expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
+});
