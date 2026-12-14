@@ -240,6 +240,13 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
     page.getByRole("heading", { name: "Edita tu alerta" }),
   ).toBeVisible();
   await sinDesborde(page);
+  const bandeja = page.getByRole("link", {
+    name: "Ver la bandeja de esta alerta",
+  });
+  expect((await bandeja.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await bandeja.click();
+  await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
+  await expect(page.getByText(/^Te avisamos por correo/)).toBeVisible();
 });
 
 test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
