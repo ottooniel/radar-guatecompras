@@ -1,7 +1,15 @@
 "use client";
 
 import { useLinkStatus } from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+
+function ocupar(elemento: Element | null | undefined, activo: boolean) {
+  if (!activo || !elemento) {
+    return;
+  }
+  elemento.setAttribute("aria-busy", "true");
+  return () => elemento.removeAttribute("aria-busy");
+}
 
 /**
  * Mientras `activo`, la zona con ese id queda atenuada y con aria-busy. Los
@@ -9,18 +17,28 @@ import { useEffect } from "react";
  * nada visible hasta que responde el servidor.
  */
 export function useZonaOcupada(zona: string, activo: boolean): void {
-  useEffect(() => {
-    const elemento = document.getElementById(zona);
-    if (!activo || elemento === null) {
-      return;
-    }
-    elemento.setAttribute("aria-busy", "true");
-    return () => elemento.removeAttribute("aria-busy");
-  }, [zona, activo]);
+  useEffect(
+    () => ocupar(document.getElementById(zona), activo),
+    [zona, activo],
+  );
 }
 
-/** Dentro de un <Link>: ocupa `zona` mientras ese enlace navega. */
-export function Pendiente({ zona }: { zona: string }) {
-  useZonaOcupada(zona, useLinkStatus().pending);
-  return null;
+/**
+ * Dentro de un <Link>: ocupa `zona` mientras ese enlace navega. Sin zona (va a
+ * otra página), se atenúa el propio enlace.
+ */
+export function Pendiente({ zona }: { zona?: string }) {
+  const { pending } = useLinkStatus();
+  const marca = useRef<HTMLSpanElement>(null);
+  useEffect(
+    () =>
+      ocupar(
+        zona === undefined
+          ? marca.current?.closest("a")
+          : document.getElementById(zona),
+        pending,
+      ),
+    [zona, pending],
+  );
+  return zona === undefined ? <span ref={marca} hidden /> : null;
 }

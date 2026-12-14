@@ -18,6 +18,7 @@ import {
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { Pendiente } from "./Pendiente";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
 import { quien } from "./FilaCompra";
@@ -139,6 +140,7 @@ export function ProcesoAnalisis({
               prefetch={false}
             >
               Ver como oportunidad
+              <Pendiente />
             </Link>
           )}
           <CopiarNog nog={ficha.nog} tipo={numeroDe(ficha.tipoNumero)} />
@@ -214,6 +216,7 @@ export function ProcesoAnalisis({
             : `Comparado con ${parecidos.n === 1 ? "1 proceso" : `${formatoEntero(parecidos.n)} procesos`} de ${aTitulo(parecidos.grupo.entidad) || "la misma entidad"}, ${modalidadSinArticulo(parecidos.grupo.modalidad).toLocaleLowerCase("es")}, rubro «${parecidos.grupo.rubro}», adjudicados en ${periodo(proceso.meses)}.`}{" "}
           <Link className="hit" href="/analisis#calc" prefetch={false}>
             Cómo se calcula
+            <Pendiente />
           </Link>
         </p>
       </section>
@@ -364,6 +367,7 @@ export function ProcesoAnalisis({
                               prefetch={false}
                             >
                               {aTitulo(m.unidad) || `NOG ${m.nog}`}
+                              <Pendiente />
                             </Link>
                             <span className="t-sm mut num nog">
                               NOG&nbsp;{m.nog}
@@ -484,6 +488,7 @@ function GrupoDeFicha({
               prefetch={false}
             >
               {numeroDe(c.tipoNumero)}&nbsp;{c.nog}
+              <Pendiente />
             </Link>
             <span className="num">{exacto(c.montoGtq)}</span>
           </li>

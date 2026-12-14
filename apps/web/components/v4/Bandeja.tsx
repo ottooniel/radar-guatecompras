@@ -164,6 +164,7 @@ export function Bandeja({
                   prefetch={false}
                 >
                   Ver todas las compras
+                  <Pendiente zona="panel-compras" />
                 </Link>
               </p>
             )}

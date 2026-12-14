@@ -46,6 +46,7 @@ export default async function PaginaBaja({
         cuerpo: `Ya no mandaremos el correo de «${destinatario.alerta}» a ${enmascarar(destinatario.email)}.`,
       }}
       boton="Dejar de recibir"
+      botonEnviando="Dando de baja…"
     />
   );
 }

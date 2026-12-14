@@ -85,7 +85,11 @@ export function Enviado({
               })
             }
           >
-            {espera > 0 ? `Reenviar enlace (${espera} s)` : "Reenviar enlace"}
+            {enviando
+              ? "Reenviando…"
+              : espera > 0
+                ? `Reenviar enlace (${espera} s)`
+                : "Reenviar enlace"}
           </button>
         )}
         <Link

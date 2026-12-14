@@ -257,6 +257,7 @@ export function FormularioAlerta({
           className="frm"
           ref={form}
           noValidate
+          aria-busy={guardando || undefined}
           onSubmit={(e) => {
             e.preventDefault();
             guardar();
@@ -663,12 +664,12 @@ export function FormularioAlerta({
                     }
               }
             >
-              {SIGUIENTE[paso - 1]}
+              {paso === 3 && guardando ? "Guardando…" : SIGUIENTE[paso - 1]}
             </button>
           </div>
           <div className="acts">
             <button type="submit" className="btn btn-pri" disabled={guardando}>
-              Guardar alerta
+              {guardando ? "Guardando…" : "Guardar alerta"}
             </button>
             <Link className="btn btn-gh" href="/oportunidades">
               Cancelar

@@ -502,3 +502,25 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
     });
   });
 });
+
+test("con la navegación lenta, «Ver las N» y «Ver todas las compras» atenúan la lista", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  // Las navegaciones del cliente piden el RSC con la cabecera `rsc`.
+  await page.route("**/oportunidades?*", async (r, pedido) => {
+    if (pedido.headers()["rsc"]) {
+      await new Promise((t) => setTimeout(t, 1500));
+    }
+    await r.continue();
+  });
+  const panel = page.locator("#panel-compras");
+  await page.getByRole("link", { name: "Ver las 20" }).click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(page).toHaveURL(/[?&]grupo=\d+/);
+  await expect(panel).not.toHaveAttribute("aria-busy", "true");
+  await page.getByRole("link", { name: "Ver todas las compras" }).click();
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(panel).not.toHaveAttribute("aria-busy", "true");
+});
