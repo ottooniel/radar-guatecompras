@@ -67,7 +67,7 @@ El ETL (`etl.yml`) tiene dos disparadores: el cron de GitHub (08:17 UTC) y, si s
 
 - Al terminar bien el ETL, también si lo corriste a mano: con `ALERTAS_ENVIO=1` ese día salen las alertas. El envío es uno por alerta y por día.
   Si ese ETL no cargó (cron atrasado), no manda y termina en verde; los respaldos lo vuelven a intentar.
-- De respaldo, a las 12:17 UTC (6:17 a. m. en Guatemala) y 18:17 UTC (12:17 p. m.). No repiten correos.
+- De respaldo, a las 12:17 UTC (6:17 a. m. en Guatemala) y 18:17 UTC (12:17 p. m.). No repiten correos. Si GitHub corre uno pasada la medianoche UTC y antes de las 08:00, termina en verde sin mandar.
 
 - Por cada alerta activa manda a cada destinatario confirmado las compras abiertas publicadas en los últimos 3 días (8 la semanal: el lunes y, si ese día no salió, martes o miércoles) que no le haya mandado antes. Sin compras nuevas no hay correo.
 - Si Resend rechaza de forma definitiva una dirección (400 o 422 al escribirle sola), queda de baja y el resumen dice cuántas. En `correo_registro` queda «Resend rechazó la dirección».

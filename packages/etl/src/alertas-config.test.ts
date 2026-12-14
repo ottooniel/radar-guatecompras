@@ -3,6 +3,7 @@ import {
   inicioDeCarga,
   leerConfigDeAlertas,
   saleEnRojo,
+  sinCargaEsError,
 } from "./alertas-config";
 
 const LOCAL = "postgres://radar:radar@localhost:5432/radar";
@@ -95,5 +96,21 @@ describe("saleEnRojo", () => {
   it("en rojo si se detuvieron las bajas automáticas", () => {
     expect(saleEnRojo(limpio)).toBe(false);
     expect(saleEnRojo({ ...limpio, bajasDetenidas: true })).toBe(true);
+  });
+});
+
+describe("sinCargaEsError", () => {
+  it("en rojo desde las 08:00 UTC salvo tras un ETL que no cargó", () => {
+    const tarde = new Date("2026-12-14T12:17:00Z");
+    expect(sinCargaEsError(tarde, false)).toBe(true);
+    expect(sinCargaEsError(tarde, true)).toBe(false);
+    expect(sinCargaEsError(new Date("2026-12-14T08:00:00Z"), false)).toBe(true);
+  });
+
+  it("un cron atrasado antes de las 08:00 UTC no es error", () => {
+    // Alertas #8: el respaldo de las 18:17 UTC del 13 corrió el 14 a las 07:48.
+    expect(sinCargaEsError(new Date("2026-12-14T07:48:52Z"), false)).toBe(
+      false,
+    );
   });
 });
