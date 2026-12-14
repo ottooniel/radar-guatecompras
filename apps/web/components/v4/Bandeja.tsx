@@ -13,12 +13,12 @@ import {
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { textoActualizado } from "@/lib/fechas";
-import { responder } from "@/app/(v4)/oportunidades/(bandeja)/acciones";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
+import { Sirve } from "./Sirve";
 
 /** La alerta cuya bandeja se está viendo. */
 export interface AlertaDeBandeja {
@@ -185,9 +185,14 @@ export function Bandeja({
                       ahora={ahora}
                       volver={consulta(propia)}
                       pie={
+                        alertas &&
                         alerta &&
                         guardadas === null && (
-                          <Sirve alerta={alerta} nog={compra.nog} />
+                          <Sirve
+                            ver={alerta.ver}
+                            nog={compra.nog}
+                            inicial={alerta.respuestas[compra.nog] ?? null}
+                          />
                         )
                       }
                     />
@@ -462,32 +467,6 @@ function Buscando({
         </details>
       )}
     </aside>
-  );
-}
-
-function Sirve({ alerta, nog }: { alerta: AlertaDeBandeja; nog: string }) {
-  const actual = alerta.respuestas[nog];
-  return (
-    <form action={responder} className="sirve">
-      <input type="hidden" name="alerta" value={alerta.ver} />
-      <input type="hidden" name="nog" value={nog} />
-      <span className="t-sm" id={`sirve-${nog}`}>
-        ¿Te sirve?
-      </span>
-      {(["si", "no"] as const).map((valor) => (
-        <button
-          key={valor}
-          type="submit"
-          name="respuesta"
-          value={valor}
-          className="btn btn-sec"
-          aria-pressed={actual === valor}
-          aria-describedby={`sirve-${nog}`}
-        >
-          {valor === "si" ? "Sí" : "No"}
-        </button>
-      ))}
-    </form>
   );
 }
 

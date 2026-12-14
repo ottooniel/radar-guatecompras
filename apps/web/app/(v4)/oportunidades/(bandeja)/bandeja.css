@@ -472,10 +472,47 @@ a.al-b:not([aria-current="page"])::before {
   gap: 8px;
   padding-top: 4px;
 }
+/* Presionado: punto jade (el de .st) y borde --ink; el hueco del punto está
+   siempre para que los botones no salten. */
+.rg .sirve .btn::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
 .rg .sirve .btn[aria-pressed="true"] {
   border-color: var(--ink);
-  background: var(--surface);
-  text-decoration: underline;
+}
+.rg .sirve .btn[aria-pressed="true"]::before {
+  background: var(--jade);
+}
+.sirve-txt,
+.sirve .err {
+  flex-basis: 100%;
+  margin: 0;
+}
+.sirve .err {
+  color: var(--ink);
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.sirve .err::before {
+  content: "!";
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 2px;
 }
 .bsq details.mods .check {
   padding: 6px 0;

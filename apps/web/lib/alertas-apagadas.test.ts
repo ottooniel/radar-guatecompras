@@ -53,6 +53,8 @@ describe("alertas apagadas", () => {
       ok: false,
       mensaje: APAGADAS.mensaje,
     });
-    await expect(responder(new FormData())).resolves.toBeUndefined();
+    expect(await responder(new FormData())).toEqual({
+      error: `${APAGADAS.mensaje}. No guardamos tu respuesta.`,
+    });
   });
 });

@@ -224,6 +224,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   const si = page.getByRole("button", { name: "Sí" }).first();
   await si.click();
   await expect(si).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Gracias, anotado.")).toBeVisible();
   expect(await consultar("SELECT respuesta FROM alerta_respuestas")).toEqual([
     { respuesta: "si" },
   ]);

@@ -7,7 +7,7 @@ export const FALLO = "No pudimos guardarlo. Inténtalo de nuevo.";
 
 export const RESPONDIDA: Vista = {
   titulo: "Gracias.",
-  cuerpo: "Con tu respuesta afinamos la alerta.",
+  cuerpo: "Nos ayuda a mejorar tus avisos. No oculta ninguna compra.",
 };
 
 export const DE_BAJA: Vista = {

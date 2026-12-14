@@ -75,6 +75,9 @@ test("responder desde el correo", async ({ page }) => {
     "Sí, me sirve",
   );
   await expect(titulo(page)).toHaveText("Gracias.");
+  await expect(
+    page.getByText("Nos ayuda a mejorar tus avisos. No oculta ninguna compra."),
+  ).toBeVisible();
   await expect(titulo(page)).toBeFocused();
   await revisar(page);
   expect(await consultar("SELECT respuesta FROM alerta_respuestas")).toEqual([
