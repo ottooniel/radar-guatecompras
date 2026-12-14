@@ -9,6 +9,7 @@ import {
   useState,
   useTransition,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
@@ -468,6 +469,56 @@ export function PestanasAnalisis({
   );
 }
 
+const PREPARANDO =
+  "Preparando el CSV… tu navegador lo mostrará en unos segundos.";
+/** Más filas que esto y el CSV tarda: se avisa. */
+const FILAS_LENTAS = 20_000;
+
+/**
+ * La descarga es nativa (hasta 25 MB, sin fetch): mientras el navegador espera
+ * las cabeceras no se ve nada. Esto avisa unos 6 s.
+ */
+function useAvisoCsv(): [string, (filas?: number) => void] {
+  const [aviso, setAviso] = useState("");
+  useEffect(() => {
+    if (aviso === "") {
+      return;
+    }
+    const espera = setTimeout(() => setAviso(""), 6000);
+    return () => clearTimeout(espera);
+  }, [aviso]);
+  return [
+    aviso,
+    (filas = 0) =>
+      setAviso(
+        filas > FILAS_LENTAS
+          ? `${PREPARANDO} Con muchos procesos puede tardar hasta medio minuto.`
+          : PREPARANDO,
+      ),
+  ];
+}
+
+/** Un enlace CSV de compras cercanas, con el aviso de que se prepara. */
+export function EnlaceCsv({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) {
+  const [aviso, avisar] = useAvisoCsv();
+  return (
+    <>
+      <a className="lnk" href={href} download onClick={() => avisar()}>
+        {children}
+      </a>{" "}
+      <span className="t-sm mut" aria-live="polite">
+        {aviso}
+      </span>
+    </>
+  );
+}
+
 /**
  * Descargar CSV (menú de dos formatos), Guardar búsqueda y Copiar enlace. El
  * menú es <details>: abre con Enter o Espacio y funciona sin JavaScript. Flota
@@ -480,7 +531,10 @@ export function Acciones({
   titulo,
   corte,
   notas,
+  filas,
 }: {
+  /** Procesos con estos filtros: con muchos, el aviso dice que tarda. */
+  filas: number;
   csv: string;
   consulta: string;
   titulo: string;
@@ -491,7 +545,13 @@ export function Acciones({
   const guardada =
     useBusquedas()?.some((b) => b.consulta === consulta) ?? false;
   const [copiado, setCopiado] = useState<boolean | null>(null);
+  const [aviso, avisar] = useAvisoCsv();
+  const [anuncio, setAnuncio] = useState("");
   const menu = useRef<HTMLDetailsElement>(null);
+  const elegir = () => {
+    cerrar(true);
+    avisar(filas);
+  };
   const cerrar = (enfocar: boolean) => {
     const details = menu.current;
     if (details?.open) {
@@ -540,19 +600,14 @@ export function Acciones({
               {n}
             </p>
           ))}
-          <a
-            className="btn btn-sec"
-            href={csv}
-            download
-            onClick={() => cerrar(true)}
-          >
+          <a className="btn btn-sec" href={csv} download onClick={elegir}>
             Una fila por proceso
           </a>
           <a
             className="btn btn-sec"
             href={`${csv}${csv.includes("?") ? "&" : "?"}por=adjudicacion`}
             download
-            onClick={() => cerrar(true)}
+            onClick={elegir}
           >
             Una fila por proveedor adjudicado
           </a>
@@ -562,18 +617,26 @@ export function Acciones({
         type="button"
         className="btn btn-sec"
         aria-pressed={guardada}
-        onClick={() =>
+        onClick={() => {
           alternarBusqueda({
             consulta,
             titulo,
             corte,
             guardada: new Date().toISOString(),
-          })
-        }
+          });
+          setAnuncio(
+            guardada
+              ? ""
+              : "Está en Búsquedas guardadas, arriba a la derecha (en celular, en Más).",
+          );
+        }}
       >
         <Icono nombre="bookmark" />
         {guardada ? "Búsqueda guardada" : "Guardar búsqueda"}
       </button>
+      <span className="sr" aria-live="polite">
+        {anuncio}
+      </span>
       <button
         type="button"
         className="btn btn-gh"
@@ -596,6 +659,9 @@ export function Acciones({
               : "Copiar enlace"}
         </span>
       </button>
+      <span className="t-sm mut" aria-live="polite">
+        {aviso}
+      </span>
     </div>
   );
 }

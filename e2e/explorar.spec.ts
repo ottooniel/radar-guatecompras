@@ -294,7 +294,15 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   page,
 }) => {
   await page.goto("/analisis?unidad=52-154");
+  // Dónde quedó se anuncia solo tras el clic, no al cargar.
+  const anuncio = page.getByText("Está en Búsquedas guardadas", {
+    exact: false,
+  });
+  await expect(anuncio).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  await expect(anuncio).toHaveText(
+    "Está en Búsquedas guardadas, arriba a la derecha (en celular, en Más).",
+  );
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -359,6 +367,24 @@ test("el menú de descarga funciona con teclado y no desborda", async ({
   expect((await descarga).suggestedFilename()).toMatch(
     /^radar-adjudicaciones-\d{4}-\d{2}-\d{2}\.csv$/,
   );
+});
+
+test("al tocar una opción del CSV avisa que se prepara", async ({ page }) => {
+  await page.goto("/analisis");
+  const menu = page.locator("summary", { hasText: "Descargar CSV" });
+  await expect(menu).toBeVisible();
+  await esperarHidratacion(page, ".dl");
+  await menu.click();
+  const descarga = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Una fila por proceso" }).click();
+  const aviso = page.locator(".bt [aria-live=polite]", {
+    hasText: "Preparando el CSV",
+  });
+  await expect(aviso).toHaveText(
+    "Preparando el CSV… tu navegador lo mostrará en unos segundos.",
+  );
+  expect((await descarga).suggestedFilename()).toMatch(/\.csv$/);
+  await expect(aviso).toHaveCount(0, { timeout: 10_000 });
 });
 
 test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({

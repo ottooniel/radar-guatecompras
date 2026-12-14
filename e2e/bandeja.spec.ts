@@ -160,6 +160,9 @@ test("guardar una compra la deja en Guardadas, también al recargar", async ({
   await expect(
     page.getByRole("button", { name: `Guardada: ${titulo}`, exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByText("Guardada en la pestaña Guardadas, solo en este navegador."),
+  ).toHaveCount(1);
   await pestana(page, /^Guardadas/).click();
   await expect(titulos(page)).toHaveText([titulo]);
   await abrir(page, "/oportunidades?vista=guardadas");

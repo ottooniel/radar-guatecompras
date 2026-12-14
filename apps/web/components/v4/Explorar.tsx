@@ -39,6 +39,7 @@ import { fechaCorta } from "@/lib/fechas";
 import {
   Acciones,
   AgregarFiltro,
+  EnlaceCsv,
   Histograma,
   Pregunta,
   PestanasAnalisis,
@@ -437,6 +438,7 @@ export function Explorar({
               titulo={titulo}
               corte={corte}
               notas={notasCsv(csv)}
+              filas={csv}
             />
             {/* v4.2: el CSV ya trae la fecha de corte y los filtros. */}
             {corte !== null && (
@@ -1243,9 +1245,9 @@ export function TablaCercanas({
                             </li>
                           ))}
                         </ul>
-                        <a className="lnk" href={csvDe(g.id)} download>
+                        <EnlaceCsv href={csvDe(g.id)}>
                           Ver {g.n === 1 ? "el" : `los ${numero(g.n)}`} en CSV
-                        </a>
+                        </EnlaceCsv>
                       </details>
                     </td>
                   </tr>
@@ -1262,9 +1264,9 @@ export function TablaCercanas({
                   , ordenados por suma, de mayor a menor.
                 </>
               )}{" "}
-              <a className="lnk" href={csvDe(null)} download>
+              <EnlaceCsv href={csvDe(null)}>
                 Descargar todos en CSV (una fila por compra)
-              </a>
+              </EnlaceCsv>
             </span>
             {mas && (
               <Link
