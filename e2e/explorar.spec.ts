@@ -310,9 +310,12 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
     .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
     .filter({ visible: true });
   await menu.click();
-  await expect(
-    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
-  ).toContainText("Unidad");
+  const dialogo = page.getByRole("dialog", { name: "Búsquedas guardadas" });
+  await expect(dialogo).toContainText("Unidad");
+  await expect(dialogo).toContainText("Se guardan solo en este navegador.");
+  await dialogo.screenshot({
+    path: `e2e/resultados/capturas/busquedas-guardadas-${test.info().project.name}.png`,
+  });
 });
 
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({

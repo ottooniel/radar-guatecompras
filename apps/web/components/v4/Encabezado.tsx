@@ -137,6 +137,7 @@ function MenuAnalisis() {
           </Link>
           <div className="sv">
             <p className="strong">Búsquedas guardadas</p>
+            <p className="mut3">Se guardan solo en este navegador.</p>
             {busquedas === null || busquedas.length === 0 ? (
               <p className="mut">
                 Todavía no guardas búsquedas. Usa «Guardar búsqueda» en una
