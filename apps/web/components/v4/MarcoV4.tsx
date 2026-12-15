@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatoDia } from "@radar-guatecompras/core/formato";
 import { Encabezado } from "./Encabezado";
@@ -45,6 +46,10 @@ export function MarcoV4({
           {fecha === null
             ? "Sin fecha de actualización."
             : `Datos al ${fecha}.`}
+        </p>
+        <p className="foot-legal">
+          <Link href="/privacidad">Privacidad</Link>
+          <Link href="/terminos">Términos de uso</Link>
         </p>
       </footer>
     </div>
