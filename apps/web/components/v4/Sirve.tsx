@@ -1,12 +1,18 @@
 "use client";
 
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
-import { startTransition, useActionState, useOptimistic } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useOptimistic,
+  useState,
+} from "react";
 import {
   responder,
   responderSinJs,
 } from "@/app/(v4)/oportunidades/(bandeja)/acciones";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, sinCaerse } from "@/lib/sin-conexion";
 
 interface Estado {
   /** La última respuesta guardada. */
@@ -31,9 +37,13 @@ export function Sirve({
 }) {
   const [estado, enviar, enviando] = useActionState(
     async (anterior: Estado, datos: FormData): Promise<Estado> => {
-      const r = await sinCaerse(() => responder(datos));
-      if (r === null || "error" in r) {
-        return { ...anterior, mensaje: "", error: r?.error ?? SIN_CONEXION };
+      const r = await sinCaerse(() => responder(datos), "guardar");
+      if (esFallo(r) || "error" in r) {
+        return {
+          ...anterior,
+          mensaje: "",
+          error: esFallo(r) ? r.fallo : r.error,
+        };
       }
       return {
         respuesta: r.respuesta,
@@ -49,6 +59,14 @@ export function Sirve({
     { respuesta: inicial, mensaje: "", error: "" },
   );
   const [actual, marcar] = useOptimistic(estado.respuesta);
+  // Las pestañas y páginas de la bandeja reusan esta fila: al cambiar la
+  // dirección, «Gracias, anotado.» y el error de antes ya no se muestran.
+  const direccion = useSearchParams().toString();
+  const [visto, setVisto] = useState({ direccion, estado });
+  if (visto.direccion !== direccion) {
+    setVisto({ direccion, estado });
+  }
+  const aviso = visto.estado === estado ? null : estado;
   return (
     <form
       action={responderSinJs}
@@ -86,14 +104,14 @@ export function Sirve({
         </button>
       ))}
       <p className="t-sm sirve-txt">
-        <span aria-live="polite">{estado.mensaje}</span>{" "}
+        <span aria-live="polite">{aviso?.mensaje}</span>{" "}
         <span className="mut">
           Nos ayuda a mejorar tus avisos. No oculta ninguna compra.
         </span>
       </p>
-      {estado.error && (
+      {aviso?.error && (
         <p className="err" role="alert">
-          {estado.error}
+          {aviso.error}
         </p>
       )}
     </form>

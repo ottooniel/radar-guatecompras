@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, sinCaerse } from "@/lib/sin-conexion";
 import { Pendiente } from "../Pendiente";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
@@ -84,9 +84,9 @@ export function SinConfirmar({ ver }: { ver: string }) {
         aria-busy={enviando || undefined}
         onClick={() =>
           iniciar(async () => {
-            const r = await sinCaerse(() => reenviar(ver));
-            if (r === null) {
-              setMensaje(SIN_CONEXION);
+            const r = await sinCaerse(() => reenviar(ver), "mandar el enlace");
+            if (esFallo(r)) {
+              setMensaje(r.fallo);
             } else if (r.estado === "aviso") {
               setMensaje(r.mensaje);
             } else if (r.estado === "ok") {

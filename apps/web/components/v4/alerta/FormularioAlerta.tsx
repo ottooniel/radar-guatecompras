@@ -34,7 +34,7 @@ import {
 } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { Icono } from "../iconos";
 import { Enviado } from "./Enviado";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, sinCaerse } from "@/lib/sin-conexion";
 import { guardarAlerta, idDeToken } from "./misAlertas";
 import { SelectorUnidades, type Unidad } from "./SelectorUnidades";
 
@@ -184,11 +184,13 @@ export function FormularioAlerta({
       return;
     }
     iniciar(async () => {
-      const r = await sinCaerse(() =>
-        editando ? editar(token, formulario) : crear(formulario, trampa),
+      const r = await sinCaerse(
+        () =>
+          editando ? editar(token, formulario) : crear(formulario, trampa),
+        "guardar",
       );
-      if (r === null) {
-        setAviso(SIN_CONEXION);
+      if (esFallo(r)) {
+        setAviso(r.fallo);
       } else if (r.estado === "errores") {
         mostrar(r.errores);
       } else if (r.estado === "aviso") {
