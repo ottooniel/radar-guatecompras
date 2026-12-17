@@ -458,6 +458,19 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
     expect(await consultar("SELECT 1 FROM alerta_respuestas")).toHaveLength(0);
   });
 
+  test("si la acción no responde, a los 15 s lo dice", async ({ page }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    // Nunca responde: la fila no se puede quedar ocupada sin decir nada.
+    await accion(page, () => new Promise<void>(() => {}));
+    await boton(f, "Sí").click();
+    await expect(f).toHaveAttribute("aria-busy", "true");
+    await expect(f.getByRole("alert")).toHaveText(
+      "Radar está tardando en responder. Recarga la página para ver si se guardó.",
+      { timeout: 20_000 },
+    );
+  });
+
   test("tras un despliegue, pide recargar", async ({ page }) => {
     await abrirAlerta(page);
     const f = fila(page);

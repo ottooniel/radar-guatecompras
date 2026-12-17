@@ -73,6 +73,7 @@ export function TusAlertas({ actual }: { actual?: AlertaActual }) {
 
 export function SinConfirmar({ ver }: { ver: string }) {
   const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
   const [enviando, iniciar] = useTransition();
   return (
     <div className="t-sm" role="status">
@@ -85,21 +86,27 @@ export function SinConfirmar({ ver }: { ver: string }) {
         onClick={() =>
           iniciar(async () => {
             const r = await sinCaerse(() => reenviar(ver), "mandar el enlace");
+            setMensaje("");
+            setError("");
             if (esFallo(r)) {
-              setMensaje(r.fallo);
+              setError(r.fallo);
             } else if (r.estado === "aviso") {
-              setMensaje(r.mensaje);
+              setError(r.mensaje);
             } else if (r.estado === "ok") {
               const resultados = r.envios.map((e) => e.resultado);
-              setMensaje(
-                resultados.includes("tope")
-                  ? "Llegamos al límite de correos de hoy. Inténtalo mañana."
-                  : resultados.includes("fallido")
-                    ? "No pudimos mandarlo. Inténtalo en un momento."
-                    : resultados.includes("espera")
-                      ? "Acaba de salir uno. Espera un minuto."
-                      : "Enlace reenviado.",
-              );
+              if (resultados.includes("tope")) {
+                setError(
+                  "Llegamos al límite de correos de hoy. Inténtalo mañana.",
+                );
+              } else if (resultados.includes("fallido")) {
+                setError("No pudimos mandarlo. Inténtalo en un momento.");
+              } else {
+                setMensaje(
+                  resultados.includes("espera")
+                    ? "Acaba de salir uno. Espera un minuto."
+                    : "Enlace reenviado.",
+                );
+              }
             }
           })
         }
@@ -107,6 +114,11 @@ export function SinConfirmar({ ver }: { ver: string }) {
         {enviando ? "Reenviando…" : "Reenviar enlace"}
       </button>
       {mensaje && <p>{mensaje}</p>}
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

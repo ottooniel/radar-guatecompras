@@ -61,7 +61,11 @@ export function Enviado({
       {de("espera").length > 0 && (
         <p>El enlace salió hace poco. Revisa también el correo no deseado.</p>
       )}
-      {aviso && <p>{aviso}</p>}
+      {aviso && (
+        <p className="err" role="alert">
+          {aviso}
+        </p>
+      )}
       <div className="acts2">
         {ver !== null && (
           <button

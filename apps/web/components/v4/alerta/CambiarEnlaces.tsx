@@ -9,6 +9,7 @@ import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 /** Para cuando un enlace de la alerta llegó a quien no debía. */
 export function CambiarEnlaces({ token }: { token: string }) {
   const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
   const [enviando, iniciar] = useTransition();
   const [porConfirmar, setPorConfirmar] = useState(false);
   const router = useRouter();
@@ -40,9 +41,11 @@ export function CambiarEnlaces({ token }: { token: string }) {
               "cambiar los enlaces",
             );
             if (esFallo(r) || !r.ok) {
-              setMensaje(esFallo(r) ? r.fallo : r.mensaje);
+              setMensaje("");
+              setError(esFallo(r) ? r.fallo : r.mensaje);
               return;
             }
+            setError("");
             guardarAlerta({
               id: idDeToken(r.ver),
               ver: r.ver,
@@ -68,6 +71,11 @@ export function CambiarEnlaces({ token }: { token: string }) {
         </button>
       )}
       {mensaje && <p>{mensaje}</p>}
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
