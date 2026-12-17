@@ -301,7 +301,7 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await expect(anuncio).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(anuncio).toHaveText(
-    "Está en Búsquedas guardadas, arriba a la derecha (en celular, en Más).",
+    "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
   );
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
@@ -312,10 +312,38 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await menu.click();
   const dialogo = page.getByRole("dialog", { name: "Búsquedas guardadas" });
   await expect(dialogo).toContainText("Unidad");
-  await expect(dialogo).toContainText("Se guardan solo en este navegador.");
+  await expect(dialogo).toHaveAccessibleDescription(
+    "Se guardan solo en este navegador.",
+  );
   await dialogo.screenshot({
     path: `e2e/resultados/capturas/busquedas-guardadas-${test.info().project.name}.png`,
   });
+});
+
+test("si el navegador no deja guardar, lo dice", async ({ page }) => {
+  // Como el modo privado de algunos navegadores: setItem lanza.
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("bloqueado", "QuotaExceededError");
+    };
+  });
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  await expect(
+    page.getByText(
+      "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
+    ),
+  ).toBeAttached();
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription(
+    "Este navegador no deja guardar: se pierden al recargar la página.",
+  );
 });
 
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useBusquedas } from "./busquedas-analisis";
+import { sePuedeGuardar, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 
 export const VISTAS = [
@@ -126,6 +126,7 @@ function MenuAnalisis() {
           id="menu-busquedas"
           role="dialog"
           aria-label="Búsquedas guardadas"
+          aria-describedby="nota-busquedas"
           ref={menu}
         >
           <Link
@@ -137,7 +138,12 @@ function MenuAnalisis() {
           </Link>
           <div className="sv">
             <p className="strong">Búsquedas guardadas</p>
-            <p className="mut3">Se guardan solo en este navegador.</p>
+            {/* El menú solo se abre en el cliente: localStorage ya existe. */}
+            <p className="mut3" id="nota-busquedas">
+              {sePuedeGuardar()
+                ? "Se guardan solo en este navegador."
+                : "Este navegador no deja guardar: se pierden al recargar la página."}
+            </p>
             {busquedas === null || busquedas.length === 0 ? (
               <p className="mut">
                 Todavía no guardas búsquedas. Usa «Guardar búsqueda» en una

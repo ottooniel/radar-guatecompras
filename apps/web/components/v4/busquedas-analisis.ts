@@ -53,20 +53,41 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
-/** Guarda o quita `busqueda` (por su consulta). La más reciente primero. */
-export function alternarBusqueda(busqueda: BusquedaAnalisis): void {
+/**
+ * ¿Este navegador deja guardar? En modo privado de algunos navegadores, o con
+ * el almacenamiento bloqueado, falla y lo guardado se pierde al recargar.
+ */
+export function sePuedeGuardar(): boolean {
+  try {
+    const prueba = `${CLAVE}:prueba`;
+    localStorage.setItem(prueba, "1");
+    localStorage.removeItem(prueba);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Guarda o quita `busqueda` (por su consulta). La más reciente primero.
+ * Devuelve `false` si el navegador no dejó guardar (queda solo en memoria).
+ */
+export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
   const actuales = leerBusquedas();
   busquedas = actuales.some((b) => b.consulta === busqueda.consulta)
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
     : [busqueda, ...actuales].slice(0, MAXIMO);
+  let guardo = true;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(busquedas));
   } catch {
     // Sin almacenamiento, queda solo en memoria.
+    guardo = false;
   }
   for (const oyente of oyentes) {
     oyente();
   }
+  return guardo;
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {

@@ -618,7 +618,7 @@ export function Acciones({
         className="btn btn-sec"
         aria-pressed={guardada}
         onClick={() => {
-          alternarBusqueda({
+          const guardo = alternarBusqueda({
             consulta,
             titulo,
             corte,
@@ -627,7 +627,9 @@ export function Acciones({
           setAnuncio(
             guardada
               ? ""
-              : "Está en Búsquedas guardadas, arriba a la derecha (en celular, en Más).",
+              : guardo
+                ? "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más)."
+                : "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
           );
         }}
       >
