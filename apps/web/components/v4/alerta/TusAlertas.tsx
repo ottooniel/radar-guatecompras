@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { esFallo, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA, sinCaerse } from "@/lib/sin-conexion";
+import { useTardanza } from "@/lib/use-tardanza";
 import { Pendiente } from "../Pendiente";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
@@ -75,8 +76,9 @@ export function SinConfirmar({ ver }: { ver: string }) {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [enviando, iniciar] = useTransition();
+  const tarda = useTardanza(enviando);
   return (
-    <div className="t-sm" role="status">
+    <div className="t-sm">
       <p>Falta confirmar el correo: abre el enlace que te mandamos.</p>
       <button
         type="button"
@@ -113,10 +115,15 @@ export function SinConfirmar({ ver }: { ver: string }) {
       >
         {enviando ? "Reenviando…" : "Reenviar enlace"}
       </button>
-      {mensaje && <p>{mensaje}</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
       {error && (
         <p className="err" role="alert">
           {error}
+        </p>
+      )}
+      {tarda && (
+        <p className="err" role="alert">
+          {SIN_RESPUESTA}
         </p>
       )}
     </div>

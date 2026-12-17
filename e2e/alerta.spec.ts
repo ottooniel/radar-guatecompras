@@ -276,3 +276,85 @@ test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
   await context.setOffline(false);
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
 });
+
+const AVISO_TARDANZA =
+  "Radar está tardando en responder. Recarga la página para ver si se guardó.";
+
+/** Cuelga la server action: el aviso de 15 s tiene que salir igual. */
+async function colgarAccion(page: Page, ruta: string) {
+  await page.route(
+    (url) => url.pathname === ruta,
+    async (r, pedido) => {
+      if (pedido.method() === "POST" && pedido.headers()["next-action"]) {
+        await new Promise<void>(() => {});
+        return;
+      }
+      await r.continue();
+    },
+  );
+}
+
+async function llenarAlerta(page: Page) {
+  const porPasos = await abrirFormulario(page);
+  await page.getByLabel("Descríbelo en tus palabras").fill("escritorios");
+  if (porPasos) {
+    await page.getByRole("button", { name: /^Siguiente/ }).click();
+  }
+  await page.getByRole("checkbox", { name: "Todo el país" }).check();
+  if (porPasos) {
+    await page.getByRole("button", { name: /^Siguiente/ }).click();
+  }
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+}
+
+test("si crear la alerta no responde, a los 15 s lo dice", async ({ page }) => {
+  await llenarAlerta(page);
+  await colgarAccion(page, "/oportunidades/alerta");
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "tardando" }),
+  ).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+});
+
+test("si reenviar el enlace no responde, a los 15 s lo dice", async ({
+  page,
+}) => {
+  await llenarAlerta(page);
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Ir a tu bandeja" }).click();
+  await esperarHidratacion(page, "button.lnk");
+  await colgarAccion(page, "/oportunidades");
+  await page.getByRole("button", { name: "Reenviar enlace" }).click();
+  const aviso = page.getByRole("alert").filter({ hasText: "tardando" });
+  await expect(aviso).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+  const region = page.locator('[role="status"]', { has: aviso });
+  await expect(region).toHaveCount(0);
+});
+
+test("si cambiar los enlaces no responde, a los 15 s lo dice", async ({
+  page,
+}) => {
+  await llenarAlerta(page);
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  const archivos = await readdir(CORREOS);
+  const html = await readFile(join(CORREOS, archivos[0]!), "utf8");
+  const enlace = /href="([^"]+\/alertas\/confirmar\?t=[^"]+)"/.exec(html)![1]!;
+  await page.goto(enlace.replace(/^https?:\/\/[^/]+/, ""));
+  await esperarHidratacion(page, "form");
+  await page.getByRole("button", { name: "Confirmar mi correo" }).click();
+  await page.getByRole("link", { name: "Editar esta alerta" }).click();
+  await esperarHidratacion(page, "form");
+  await colgarAccion(page, "/oportunidades/alerta/editar");
+  await page.getByRole("button", { name: "Cambiar mis enlaces" }).click();
+  await page.getByRole("button", { name: "Sí, cambiar mis enlaces" }).click();
+  const aviso = page.getByRole("alert").filter({ hasText: "tardando" });
+  await expect(aviso).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+  const region = page.locator('[role="status"]', { has: aviso });
+  await expect(region).toHaveCount(0);
+});

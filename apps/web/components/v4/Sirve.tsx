@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import {
   startTransition,
   useActionState,
-  useEffect,
   useOptimistic,
   useState,
 } from "react";
@@ -14,9 +13,7 @@ import {
   responderSinJs,
 } from "@/app/(v4)/oportunidades/(bandeja)/acciones";
 import { esFallo, SIN_RESPUESTA, sinCaerse } from "@/lib/sin-conexion";
-
-/** Sin respuesta en este tiempo, la fila avisa que Radar está tardando. */
-const LIMITE_MS = 15_000;
+import { useTardanza } from "@/lib/use-tardanza";
 
 interface Estado {
   /** La última respuesta guardada. */
@@ -71,19 +68,8 @@ export function Sirve({
     setVisto({ direccion, estado });
   }
   const aviso = visto.estado === estado ? null : estado;
-  // Si la acción no responde, React no suelta la fila hasta que termine: al
-  // menos se dice. Es una actualización aparte, fuera de la transición.
-  const [lenta, setLenta] = useState(false);
-  useEffect(() => {
-    if (!enviando) {
-      return;
-    }
-    const reloj = setTimeout(() => setLenta(true), LIMITE_MS);
-    return () => {
-      clearTimeout(reloj);
-      setLenta(false);
-    };
-  }, [enviando]);
+  // Si la acción no responde, React no suelta la fila hasta que termine.
+  const tarda = useTardanza(enviando);
   return (
     <form
       action={responderSinJs}
@@ -126,7 +112,7 @@ export function Sirve({
           Nos ayuda a mejorar tus avisos. No oculta ninguna compra.
         </span>
       </p>
-      {lenta && enviando && (
+      {tarda && (
         <p className="err" role="alert">
           {SIN_RESPUESTA}
         </p>
