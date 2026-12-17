@@ -295,6 +295,43 @@ describe.skipIf(databaseUrl === undefined)(
       expect(obras?.coincide).not.toContain("supervision");
     });
 
+    it("por relevancia: primero las que tienen la palabra en el título, cada parte de la más reciente a la más antigua", async () => {
+      let mezcladas = 0;
+      for (const q of ["mantenimiento", "equipo", "servicio", "insumos"]) {
+        const relevancia = await buscar({
+          q,
+          agrupar: false,
+          orden: "relevancia",
+        });
+        const recientes = await buscar({
+          q,
+          agrupar: false,
+          orden: "recientes",
+        });
+        expect(relevancia.total).toBe(recientes.total);
+        const marcas = relevancia.compras.map((c) => c.enTitulo);
+        const primeraSin = marcas.indexOf(false);
+        if (primeraSin > 0) mezcladas += 1;
+        if (primeraSin >= 0) {
+          expect(marcas.slice(primeraSin)).not.toContain(true);
+        }
+        for (const parte of [true, false]) {
+          const fechas = relevancia.compras
+            .filter((c) => c.enTitulo === parte)
+            .map((c) => c.fechaPublicacion ?? "");
+          expect(fechas).toEqual([...fechas].sort().reverse());
+        }
+        const fechas = recientes.compras.map((c) => c.fechaPublicacion ?? "");
+        expect(fechas).toEqual([...fechas].sort().reverse());
+      }
+      expect(mezcladas).toBeGreaterThan(0);
+    });
+
+    it("sin palabra buscada, todas cuentan como «en el título»", async () => {
+      const { compras } = await buscar({ limit: 20 });
+      expect(compras.every((c) => c.enTitulo)).toBe(true);
+    });
+
     it("excluir quita filas", async () => {
       const todas = await buscar();
       const supervision = await buscar({ q: "supervisión" });

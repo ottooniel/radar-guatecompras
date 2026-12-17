@@ -223,6 +223,14 @@ export const VISTAS_BANDEJA = ["nuevas", "todas", "guardadas"] as const;
 
 export type VistaBandeja = (typeof VISTAS_BANDEJA)[number];
 
+/**
+ * v6.2: «Más relevantes» pone primero las compras con la palabra en el
+ * título; «Más recientes», solo por fecha.
+ */
+export const ORDENES_BANDEJA = ["relevancia", "recientes"] as const;
+
+export type OrdenBandeja = (typeof ORDENES_BANDEJA)[number];
+
 export interface BusquedaBandeja {
   q: string | null;
   /** Nombres oficiales, sin repetir. */
@@ -233,6 +241,7 @@ export interface BusquedaBandeja {
   /** GCUC de unidades compradoras, sin repetir. */
   unidades: string[];
   vista: VistaBandeja;
+  orden: OrdenBandeja;
   /** NOG guardados en el navegador; solo con vista=guardadas. */
   nogs: string[];
   /** v4.2: NOG de un grupo de casi iguales («Ver las N»). */
@@ -281,6 +290,7 @@ const NOMBRES_BANDEJA: Record<string, string> = {
   q: "la búsqueda",
   excluir: "lo que excluyes",
   vista: "la pestaña",
+  orden: "el orden",
   nog: "las guardadas",
   grupo: "el grupo",
   pagina: "la página",
@@ -309,6 +319,9 @@ const esquemaBandeja = z.object({
   vista: z.enum(VISTAS_BANDEJA, {
     error: (issue) => `La pestaña “${recortar(String(issue.input))}” no existe`,
   }),
+  orden: z.enum(ORDENES_BANDEJA, {
+    error: (issue) => `El orden “${recortar(String(issue.input))}” no existe`,
+  }),
   nogs: z
     .array(z.string().regex(/^[1-9]\d{0,17}$/, "Revisa los NOG guardados"))
     .max(MAX_GUARDADAS, `Se pueden ver hasta ${MAX_GUARDADAS} guardadas`),
@@ -325,9 +338,14 @@ const esquemaBandeja = z.object({
 
 /**
  * Parámetros de /oportunidades. `departamento` se puede repetir. Sin búsqueda,
- * la vista por defecto es «todas»; con búsqueda, «nuevas».
+ * la vista por defecto es «todas»; con búsqueda, «nuevas», salvo que se pida
+ * otra (v6.2: la bandeja abre siempre en «Abiertos»; la API sigue igual). El
+ * orden por defecto es «relevancia».
  */
-export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
+export function leerBandeja(
+  search: URLSearchParams,
+  vistaConBusqueda: VistaBandeja = "nuevas",
+): ResultadoBandeja {
   for (const [clave, nombre] of Object.entries(NOMBRES_BANDEJA)) {
     if (search.getAll(clave).length > 1) {
       return { ok: false, error: `El enlace trae dos veces ${nombre}` };
@@ -354,7 +372,8 @@ export function leerBandeja(search: URLSearchParams): ResultadoBandeja {
     departamentos,
     rubros,
     unidades,
-    vista: uno("vista") ?? (conBusqueda ? "nuevas" : "todas"),
+    vista: uno("vista") ?? (conBusqueda ? vistaConBusqueda : "todas"),
+    orden: uno("orden") ?? "relevancia",
     nogs: uno("nog")?.split(",") ?? [],
     grupo: uno("grupo"),
     pagina: uno("pagina") ?? "1",

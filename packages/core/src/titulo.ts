@@ -74,6 +74,103 @@ export function aTitulo(texto: string | null | undefined): string {
   return restaurarCodigos(actual, protegido.codigos);
 }
 
+/** Palabras que van en minúscula dentro de un nombre propio. */
+const PARTICULAS = new Set([
+  "a",
+  "al",
+  "con",
+  "de",
+  "del",
+  "e",
+  "el",
+  "en",
+  "la",
+  "las",
+  "los",
+  "o",
+  "para",
+  "por",
+  "sin",
+  "u",
+  "y",
+]);
+
+const ROMANOS = /^(?:ii|iii|iv|vi|vii|viii|ix|xi|xii)$/u;
+
+/**
+ * v6.2: nombre de entidad o unidad como lo escribe la gente: «Hospital
+ * General San Juan de Dios», «Municipalidad de San José El Rodeo», «DMP
+ * Guanagazapa». Mayúscula en cada palabra salvo artículos y preposiciones;
+ * palabras sin vocales («DMP») y romanos en mayúsculas; la sigla final entre
+ * guiones («-IGSS-») se quita si el nombre ya dice qué es. Instituciones,
+ * departamentos y municipios conocidos llevan sus tildes (lugares.ts).
+ */
+export function aNombre(texto: string | null | undefined): string {
+  if (texto === null || texto === undefined) {
+    return "";
+  }
+  let limpio = limpiarTitulo(texto);
+  const sigla = /\s*-\s*\p{L}{2,8}\s*-\s*$/u.exec(limpio);
+  if (sigla !== null) {
+    const resto = limpio.slice(0, sigla.index).trim();
+    if (resto.split(/\s+/u).length >= 3) {
+      limpio = resto;
+    }
+  }
+  if (limpio === "") {
+    return "";
+  }
+  const protegido = protegerCodigos(limpio);
+  let actual = protegido.texto
+    .toLocaleLowerCase("es-GT")
+    .split(" ")
+    .map((palabra, i) => aPalabraDeNombre(palabra, i === 0))
+    .join(" ");
+  for (const marca of MARCAS) {
+    actual = actual.replace(
+      new RegExp(marca.patron.source, "giu"),
+      marca.token,
+    );
+  }
+  for (const marca of MARCAS) {
+    actual = actual.replaceAll(marca.token, marca.texto);
+  }
+  actual = aplicarFrases(actual);
+  return restaurarCodigos(actual, protegido.codigos);
+}
+
+function aPalabraDeNombre(palabra: string, primera: boolean): string {
+  if (palabra.includes(HUECO)) {
+    return palabra;
+  }
+  // «sacatepéquez-guatemala» y «-renap-»: cada parte por separado.
+  return palabra
+    .split("-")
+    .map((parte) => {
+      const match = /^(\P{L}*)(\p{L}+)(.*)$/u.exec(parte);
+      if (match === null) {
+        return parte;
+      }
+      const [, antes = "", crudo = "", despues = ""] = match;
+      // «direccion», «comision»: en singular, -ción y -sión llevan tilde.
+      const nucleo = crudo.replace(/([cs])ion$/u, "$1ión");
+      if (!primera && antes === "" && PARTICULAS.has(nucleo)) {
+        return parte;
+      }
+      if (
+        ROMANOS.test(nucleo) ||
+        (nucleo.length >= 2 &&
+          nucleo.length <= 5 &&
+          !despues.startsWith(".") &&
+          !/[aeiouáéíóúü]/u.test(nucleo))
+      ) {
+        return `${antes}${nucleo.toLocaleUpperCase("es-GT")}${despues}`;
+      }
+      return `${antes}${nucleo.charAt(0).toLocaleUpperCase("es-GT")}${nucleo.slice(1)}${despues}`;
+    })
+    .join("-");
+}
+
 /**
  * Proveedor de Guatecompras: «APELLIDO,APELLIDO,,NOMBRE,NOMBRE».
  * Se parten las comas, se botan los vacíos y cada parte pasa por aTitulo.

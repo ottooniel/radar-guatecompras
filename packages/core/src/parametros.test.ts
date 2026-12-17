@@ -92,6 +92,7 @@ it("bandeja: departamento repetible y con nombre oficial", () => {
       rubros: [],
       unidades: [],
       vista: "nuevas",
+      orden: "relevancia",
       nogs: [],
       grupo: null,
       pagina: 1,
@@ -212,5 +213,21 @@ it("bandeja: rubro y unidad repetibles, hasta 10 de cada uno", () => {
   expect(leerBandeja(new URLSearchParams(once))).toEqual({
     ok: false,
     error: "Se pueden elegir hasta 10 unidades",
+  });
+});
+
+it("bandeja v6.2: con búsqueda la página puede abrir en «todas»", () => {
+  const search = new URLSearchParams("q=cloro");
+  expect(leerBandeja(search)).toMatchObject({
+    busqueda: { vista: "nuevas", orden: "relevancia" },
+  });
+  expect(leerBandeja(search, "todas")).toMatchObject({
+    busqueda: { vista: "todas" },
+  });
+  expect(
+    leerBandeja(new URLSearchParams("q=cloro&vista=nuevas"), "todas"),
+  ).toMatchObject({ busqueda: { vista: "nuevas" } });
+  expect(leerBandeja(new URLSearchParams("orden=fecha"))).toMatchObject({
+    ok: false,
   });
 });
