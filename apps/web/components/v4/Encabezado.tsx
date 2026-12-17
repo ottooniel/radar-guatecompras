@@ -21,8 +21,7 @@ function enVista(ruta: string, href: string): boolean {
 }
 
 /**
- * Encabezado del diseño v4.1: marca a la izquierda y las dos vistas. En
- * Inicio suma «Acerca de los datos» (desde 1000 px). En
+ * Encabezado (v6.2 sobre la v4.1): marca a la izquierda y las dos vistas. En
  * Análisis suma «Búsquedas guardadas» y «Cómo se calcula» (bajo «Más» en
  * pantallas angostas).
  */
@@ -52,11 +51,6 @@ export function Encabezado() {
             {vista.texto}
           </Link>
         ))}
-        {ruta === "/" && (
-          <a className="extra" href="#datos">
-            Acerca de los datos
-          </a>
-        )}
         {analisis && <MenuAnalisis />}
       </nav>
     </header>
@@ -185,24 +179,19 @@ function fechaGuardada(iso: string): string {
       });
 }
 
+/** Logo v6.2: una regla con su banda y la mediana. */
 function Logo() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <circle
-        cx="12"
-        cy="12"
-        r="9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
+      <rect x="1" y="1" width="22" height="22" rx="5" fill="#0F1A3D" />
+      <path d="M5 15h14" stroke="#C9D0DC" strokeWidth="1.6" />
+      <rect x="9" y="12.2" width="7" height="5.6" rx="1.2" fill="#E5F3EF" />
       <path
-        d="M12 12l5.5-5.5"
-        stroke="currentColor"
-        strokeWidth="1.8"
+        d="M12.5 9v10"
+        stroke="#fff"
+        strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="12" cy="12" r="2.6" fill="currentColor" />
     </svg>
   );
 }
