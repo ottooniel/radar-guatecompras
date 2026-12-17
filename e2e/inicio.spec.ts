@@ -3,15 +3,14 @@ import { expect, test } from "@playwright/test";
 test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
   const respuesta = await page.goto("/");
   expect(respuesta?.status()).toBe(200);
-  await expect(page.locator("h1")).toHaveText(
-    "Las compras públicas de Guatemala, a tiempo y en claro",
-  );
+  // v6.2: abre con la búsqueda y la lista de ayer, sin héroe.
+  await expect(page.locator("h1")).toHaveText("¿Qué le vendes al Estado?");
   await expect(
-    page.getByText(/compras? abiertas? hoy en todo el país/),
+    page.getByRole("heading", {
+      name: "Publicados desde ayer, 23 de noviembre",
+    }),
   ).toBeVisible();
-  await expect(
-    page.getByText("1 mes de datos, noviembre de 2026"),
-  ).toBeVisible();
+  await expect(page.locator(".hoy li").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const { scroll, cliente } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -25,16 +24,32 @@ test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
   });
 });
 
-test("«Qué buscas» lleva a Análisis con la búsqueda", async ({ page }) => {
+test("la búsqueda de Inicio lleva a la bandeja con lo que vendes", async ({
+  page,
+}) => {
   await page.goto("/");
-  await page.getByLabel("Qué buscas").fill("cloro IGSS");
-  await page.getByRole("button", { name: "Analizar" }).click();
-  await expect(page).toHaveURL(/\/analisis\?q=cloro\+IGSS$/);
-  await expect(page.locator("h1")).toHaveText("Analiza compras públicas");
+  await page.getByLabel("Producto o servicio").fill("mejoramiento");
+  await page.getByRole("button", { name: "Buscar concursos" }).click();
+  await expect(page).toHaveURL(/\/oportunidades\?q=mejoramiento/);
+  await expect(page.locator("h1")).toHaveText("Concursos abiertos");
 });
 
-test("«Ver compras abiertas» lleva a la bandeja", async ({ page }) => {
+test("«Ver los N concursos abiertos» lleva a la bandeja", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Ver compras abiertas" }).click();
+  await page
+    .getByRole("link", { name: /^Ver los \d+ concursos abiertos$/ })
+    .click();
   await expect(page).toHaveURL(/\/oportunidades$/);
+});
+
+test("Inicio enlaza a Análisis para quien analiza compras", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator(".mas")
+    .getByRole("link", { name: /Análisis/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/analisis$/);
 });
