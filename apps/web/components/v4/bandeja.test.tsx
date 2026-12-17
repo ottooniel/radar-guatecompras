@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { Bandeja } from "./Bandeja";
-import { Datos, FilaCompra } from "./FilaCompra";
+import { FilaCompra, MontoTipico } from "./FilaCompra";
 
 const AHORA = new Date("2026-11-24T12:00:00-06:00");
 
@@ -36,6 +36,7 @@ const COMPRA: CompraAbierta = {
   fechaPublicacion: "2026-11-23T20:05:09.000Z",
   nueva: true,
   coincide: ["cloro"],
+  enTitulo: true,
   plazo: PLAZO,
   parecidas: null,
   casiIguales: 0,
@@ -54,95 +55,88 @@ function parecidas(n: number): Parecidas {
       };
 }
 
-/** Textos de la versión ancha (w) y de celular (n), como los deja el CSS. */
-function textos(html: string): { w: string; n: string } {
-  const sin = (otra: string) =>
-    html
-      .replace(
-        new RegExp(`<span class="(?:sub )?${otra}-only">[^<]*</span>`, "g"),
-        "",
-      )
-      .replace(/(?:<[^>]+>)+/g, "|");
-  return { w: sin("n"), n: sin("w") };
+/** El texto visible, con «|» donde había etiquetas. */
+function texto(html: string): string {
+  return html.replace(/(?:<[^>]+>)+/g, "|");
 }
 
-function datos(plazo: Plazo | null, par: Parecidas | null, meses = 5) {
-  return textos(
-    renderToStaticMarkup(
-      <Datos compra={{ plazo, parecidas: par }} meses={meses} />,
-    ),
+function monto(par: Parecidas | null, meses = 5) {
+  return texto(
+    renderToStaticMarkup(<MontoTipico parecidas={par} meses={meses} />),
   );
 }
 
-describe("plazo habitual", () => {
-  it("mediana", () => {
-    const { w, n } = datos(PLAZO, parecidas(0));
-    for (const html of [w, n]) {
-      expect(html).toContain("|Plazo habitual|6 días|entre 5 y 8 días|");
-    }
-    expect(w).not.toMatch(/mediana\)|la mitad|estimado con/);
-  });
-
-  it("insuficiente", () => {
-    const { w } = datos({ ...PLAZO, n: 2, minimo: 2, maximo: 4 }, parecidas(0));
-    expect(w).toContain(
-      "|Plazo habitual|Sin datos suficientes|pocas compras anteriores|",
-    );
-  });
-
-  it("sin datos", () => {
-    expect(datos(null, parecidas(0)).w).toContain("|Plazo habitual|Sin datos|");
-  });
-});
-
-describe("compras parecidas aquí", () => {
+describe("monto típico en la fila (v6.2)", () => {
   it.each([
-    [0, "Ninguna en 5 meses|", "ninguna|"],
-    [1, "1 en 5 meses|por Q2,480|", "1|por Q2,480|"],
-    [2, "2 en 5 meses|de Q2,480 a Q18,401|", "2|de Q2,480 a Q18,401|"],
-    [4, "4 en 5 meses|de Q2,480 a Q18,401|", "4|de Q2,480 a Q18,401|"],
+    [0, "|Sin compras parecidas|Ninguna en los últimos 5 meses.|"],
+    [1, "|Pocas compras para estimar|1 compra parecida, por Q2,480.|"],
     [
-      5,
-      "5 en 5 meses|mediana Q8,100 · la mitad, entre Q5,900 y Q11,700|",
-      "5|mediana Q8,100 · la mitad, entre Q5,900 y Q11,700|",
+      4,
+      "|Pocas compras para estimar|4 compras parecidas, de Q2,480 a Q18,401.|",
     ],
-  ])("%i", (n, ancha, celular) => {
-    const texto = datos(null, parecidas(n));
-    expect(texto.w).toContain(`|Compras parecidas aquí|${ancha}`);
-    expect(texto.n).toContain(`|Parecidas aquí|${celular}`);
+  ])("%i", (n, esperado) => {
+    expect(monto(parecidas(n))).toContain(esperado);
+  });
+
+  it("5 o más: la regla con la mediana y la mitad", () => {
+    const html = renderToStaticMarkup(
+      <MontoTipico parecidas={parecidas(5)} meses={5} />,
+    );
+    expect(texto(html)).toContain(
+      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700.|",
+    );
+    expect(html).toContain('role="img"');
+    expect(html).toContain(
+      'aria-label="Monto típico de compras parecidas: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
+    );
+    expect(html).toContain('class="lim"');
+  });
+
+  it("montos muy por encima del límite: sin la línea punteada", () => {
+    const html = renderToStaticMarkup(
+      <MontoTipico
+        parecidas={{
+          ...parecidas(5),
+          mediana: "1500000",
+          p25: "900000",
+          p75: "2100000",
+        }}
+        meses={5}
+      />,
+    );
+    expect(html).not.toContain('class="lim"');
+    expect(html).not.toContain("punteada");
   });
 
   it("el periodo sale de los meses cargados", () => {
-    expect(datos(null, parecidas(0), 1).w).toContain("|Ninguna en 1 mes|");
-    expect(datos(null, parecidas(4), 3).w).toContain("|4 en 3 meses|");
-    expect(datos(null, parecidas(4), 0).w).toContain("|4|de ");
+    expect(monto(parecidas(0), 1)).toContain("|Ninguna en el último mes.|");
   });
 
   it("sin unidad o rubro", () => {
-    expect(datos(PLAZO, null).w).toContain("|Sin datos suficientes|");
+    expect(monto(null)).toContain(
+      "|Sin datos para comparar|La compra no publica su unidad o su rubro.|",
+    );
   });
 });
 
-it("una compra: nueva, publicada, quién, modalidad corta y coincidencias", () => {
+it("un concurso: título, unidad y entidad, modalidad corta, NOG y fecha", () => {
   const html = renderToStaticMarkup(
     <ol>
       <FilaCompra compra={COMPRA} meses={5} ahora={AHORA} />
     </ol>,
   );
-  const { w, n } = textos(html);
+  const t = texto(html);
   expect(html).toContain('href="/oportunidades/32146396"');
   // <Pendiente> atenúa la fila mientras abre el detalle.
   expect(html).toContain('<li class="it" id="compra-32146396">');
   expect(html).toContain('aria-label="Guardar: Compra de cloro"');
-  expect(w).toContain("|Nueva · |Publicada ayer|");
-  expect(w).toContain(
-    "|Municipalidad de Chisec, Alta Verapaz · Encargado de compras|",
+  // Nombres como los escribe la gente: la unidad arriba y la entidad abajo.
+  expect(t).toContain(
+    "|Encargado de Compras|Municipalidad de Chisec, Alta Verapaz|",
   );
-  expect(w).toContain(
-    "|Compra directa con oferta electrónica\u00a0· 1 producto\u00a0· NOG\u00a032146396|",
-  );
-  expect(n).toContain("|Compra directa\u00a0· 1 producto");
-  expect(w).toContain("|Coincide con |cloro|");
+  expect(t).toContain("|Compra directa|NOG |32146396|Nuevo, publicado ayer|");
+  // v6.2: lo que se repite en todas las filas ya no va en cada una.
+  expect(t).not.toMatch(/Coincide con|Plazo habitual|producto/);
 });
 
 describe("bandeja", () => {
@@ -251,14 +245,14 @@ describe("bandeja", () => {
       ],
     });
     expect(html).toContain('<li class="grp" id="compra-30576954">');
-    expect(html).toContain("20 compras casi iguales · ");
+    expect(html).toContain("20 concursos casi iguales");
     // 20 en total: la fila muestra una y la insignia cuenta las otras 19.
     expect(html).toContain(">+19</span>");
     expect(html).toContain(
-      "S-027-2026 Supervisión de proyectos de obra civil, publicadas ayer. Mismo título salvo el número.",
+      "S-027-2026 Supervisión de proyectos de obra civil, publicados ayer. Mismo título salvo el número.",
     );
     expect(html).toContain(
-      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954">Ver las 20</a>',
+      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954">Ver los 20</a>',
     );
     // La otra compra va como siempre; se pagina por filas, no por compras.
     expect(html).toContain('id="compra-32146396"');
@@ -272,7 +266,7 @@ describe("bandeja", () => {
     });
     expect(html).toContain("20 compras casi iguales: misma unidad");
     expect(html).toContain(
-      'href="/oportunidades?q=supervision&amp;vista=todas">Ver todas las compras</a>',
+      'href="/oportunidades?q=supervision&amp;vista=todas">Ver todos los concursos</a>',
     );
     expect(html).toContain(
       'href="/oportunidades?q=supervision&amp;vista=nuevas"',
@@ -280,50 +274,45 @@ describe("bandeja", () => {
     expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
   });
 
-  it("sin búsqueda invita a buscar o a crear la alerta", () => {
+  it("sin búsqueda: el formulario arriba, la alerta y la nota al final", () => {
     const html = pintar("", { compras: [COMPRA] });
-    expect(html).toContain("Busca las compras de tu rubro");
-    expect(html).toContain(
-      "Escribe qué vendes y dónde entregas para ver solo tus compras.",
-    );
-    expect(html).toContain(
-      "cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras",
-    );
-    expect(html).not.toMatch(/antes de que cierre/);
+    expect(html).toContain("Concursos abiertos");
+    expect(html).toContain("Datos al 24 nov, 3:30 a. m.");
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
-    expect(html).not.toContain("Cambiar");
+    expect(html).toContain("Producto o servicio");
+    expect(html).toContain("Dónde entregas");
     expect(html).toMatch(
-      /href="\/oportunidades\/alerta">Crear mi alerta gratis/,
+      /href="\/oportunidades\/alerta">.*Recibir concursos por correo/,
     );
-    expect(html).not.toContain("Tu búsqueda");
-    // v4.2: la nota va plegada en <details class="how">.
-    expect(html).toContain(
-      '<details class="how"><summary>Cómo calculamos el plazo y las compras parecidas</summary>',
-    );
+    expect(html).toContain("41 concursos abiertos en todo el país.");
+    // La explicación del monto va una sola vez, al final.
+    expect(html.match(/límite de compra directa/g)).toHaveLength(1);
     expect(html).toContain(
       "El cierre oficial está en la ficha de Guatecompras.",
     );
-    expect(html).toContain("misma unidad y el mismo rubro");
-    expect(html).toContain("adjudicadas en los últimos 5 meses cargados;");
+    expect(html).toContain("en los últimos 5 meses cargados;");
     expect(pintar("", { meses: 1 })).toContain("en el último mes cargado;");
   });
 
-  it("con búsqueda dice qué se busca y la lleva en cada enlace", () => {
+  it("con búsqueda: el formulario cargado y la búsqueda en cada enlace", () => {
     const html = pintar(
       "q=cloro&departamento=Guatemala&departamento=Sacatepéquez&excluir=piscina&vista=todas&pagina=2",
       { compras: [COMPRA] },
     );
-    expect(html).toContain("Tu búsqueda");
-    expect(html).toContain("Guatemala y Sacatepéquez");
-    expect(html).toContain("Sin: piscina");
-    expect(html).not.toContain("Busca las compras de tu rubro");
-    // «Cambiar» abre el formulario con la búsqueda cargada; excluir viaja oculto.
-    expect(html).toContain("<summary");
+    expect(html).toContain(
+      "41 concursos abiertos con «cloro» en Guatemala y Sacatepéquez.",
+    );
     expect(html).toContain('value="cloro"');
     expect(html).toMatch(/<option value="Guatemala" selected="">/);
+    // «Más filtros» se abre con lo que se excluye cargado.
+    expect(html).toMatch(/<details class="bsq-todo" open="">/);
+    expect(html).toContain('name="excluir" value="piscina"');
     expect(html).toContain(
-      '<input type="hidden" name="excluir" value="piscina"/>',
+      "Te escribimos cuando se publique uno nuevo con «cloro».",
+    );
+    expect(html).toContain(
+      'href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina"',
     );
     expect(html).toContain("De la 21 a la 40 de 41.");
     const base =
@@ -332,7 +321,32 @@ describe("bandeja", () => {
     expect(html).toContain(`href="${base}nuevas"`);
   });
 
-  it("«Cambiar» conserva los demás departamentos como casillas marcadas", () => {
+  it("más relevantes: los que solo coinciden en los productos van aparte", () => {
+    const otra = {
+      ...COMPRA,
+      nog: "32227582",
+      titulo: "QUÍMICOS Y DOSIFICADORES",
+      enTitulo: false,
+    };
+    const html = pintar("q=cloro", { compras: [COMPRA, otra] });
+    expect(html).toContain('aria-label="Concursos con «cloro» en el título"');
+    expect(html).toContain("«cloro» aparece en sus productos, no en el título");
+    expect(html.indexOf("compra-32146396")).toBeLessThan(
+      html.indexOf("aparece en sus productos"),
+    );
+    expect(html.indexOf("compra-32227582")).toBeGreaterThan(
+      html.indexOf("aparece en sus productos"),
+    );
+    // Con «Más recientes», una sola lista y el orden viaja en los enlaces.
+    const recientes = pintar("q=cloro&orden=recientes", {
+      compras: [COMPRA, otra],
+    });
+    expect(recientes).not.toContain("aparece en sus productos");
+    expect(recientes).toContain("vista=nuevas&amp;orden=recientes");
+    expect(recientes).toMatch(/<option value="recientes" selected="">/);
+  });
+
+  it("conserva los demás departamentos como casillas marcadas", () => {
     const html = pintar(
       "q=cloro&departamento=Guatemala&departamento=Sacatepéquez&departamento=Escuintla",
     );
@@ -347,10 +361,10 @@ describe("bandeja", () => {
   });
 
   it("hoy no hay compras nuevas", () => {
-    expect(pintar("q=cloro")).toContain(
-      "No hubo compras nuevas de cloro desde ayer a las 7:00 a. m. El día anterior llegaron 4.",
+    expect(pintar("q=cloro&vista=nuevas")).toContain(
+      "No hubo concursos nuevos de cloro desde ayer a las 7:00 a. m. El día anterior llegaron 4.",
     );
-    expect(pintar("q=cloro", { nuevasDiaAnterior: 0 })).toContain(
+    expect(pintar("q=cloro&vista=nuevas", { nuevasDiaAnterior: 0 })).toContain(
       "El día anterior tampoco llegaron.",
     );
   });
@@ -358,14 +372,14 @@ describe("bandeja", () => {
   it("guardadas: vacío y las que ya cerraron", () => {
     const vacia = { ...PAGINA, total: 0 };
     expect(pintar("vista=guardadas", {}, vacia)).toContain(
-      "Todavía no guardas compras.",
+      "Todavía no guardas concursos.",
     );
     expect(pintar("vista=guardadas", {}, vacia)).toContain(
       "Se guardan solo en este navegador.",
     );
     expect(pintar("vista=todas")).not.toContain("solo en este navegador");
     expect(pintar("vista=guardadas&nog=1,2", {}, vacia)).toContain(
-      "2 compras guardadas ya no están abiertas.",
+      "2 concursos guardados ya no están abiertos.",
     );
   });
 

@@ -3,7 +3,11 @@ import {
   leerActualizacion,
   mesesCargados,
 } from "@radar-guatecompras/core/consultas";
-import { contarAbiertas } from "@radar-guatecompras/core/oportunidades";
+import {
+  buscarAbiertas,
+  type CompraAbierta,
+} from "@radar-guatecompras/core/oportunidades";
+import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
 import { unstable_cache } from "next/cache";
 import { leerAhora } from "./ahora";
 import { obtenerPool } from "./db";
@@ -16,7 +20,15 @@ export interface CifrasInicio {
   actualizacion: string | null;
   abiertas: number;
   meses: string[];
+  /** v6.2: los nuevos desde ayer a las 7:00 a. m. (o, si no hay, los más recientes). */
+  recientes: CompraAbierta[];
+  /** Hay nuevos: `recientes` son los de ayer. */
+  hayNuevos: boolean;
+  /** Un concurso abierto con 5 o más compras parecidas, para el ejemplo. */
+  ejemplo: CompraAbierta | null;
 }
+
+const RECIENTES = 4;
 
 /**
  * Cifras de Inicio, en caché 10 minutos. Sin argumentos: `ahora` se lee
@@ -26,12 +38,40 @@ export interface CifrasInicio {
 const cifrasEnCache = unstable_cache(
   async (): Promise<CifrasInicio> => {
     const pool = obtenerPool();
-    const [actualizacion, abiertas, meses] = await Promise.all([
+    const ahora = leerAhora();
+    const [actualizacion, todas, nuevas, meses] = await Promise.all([
       leerActualizacion(pool),
-      contarAbiertas(pool, leerAhora()),
+      // Los más recientes traen también el ejemplo con parecidas.
+      buscarAbiertas(pool, {
+        pagina: 1,
+        limit: 40,
+        agrupar: true,
+        orden: "recientes",
+        ahora,
+      }),
+      buscarAbiertas(pool, {
+        pagina: 1,
+        limit: RECIENTES,
+        agrupar: true,
+        soloNuevas: true,
+        orden: "recientes",
+        ahora,
+      }),
       mesesCargados(pool),
     ]);
-    return { actualizacion, abiertas, meses };
+    const hayNuevos = nuevas.compras.length > 0;
+    return {
+      actualizacion,
+      abiertas: todas.total,
+      meses,
+      recientes: hayNuevos ? nuevas.compras : todas.compras.slice(0, RECIENTES),
+      hayNuevos,
+      ejemplo:
+        todas.compras.find(
+          (c) =>
+            c.casiIguales === 0 && (c.parecidas?.n ?? 0) >= MINIMO_PARA_MEDIANA,
+        ) ?? null,
+    };
   },
   ["inicio-cifras"],
   { revalidate: REVALIDAR_INICIO_S, tags: [ETIQUETA_INICIO] },

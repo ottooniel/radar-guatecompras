@@ -539,3 +539,245 @@ a.al-b:not([aria-current="page"])::before {
   grid-column: 1 / -1;
   min-width: 0;
 }
+
+/* ---------------------------------------------------------------------------
+   v6.2 (Bandeja62.dc.html). Va al final y con .rg delante: le gana a la
+   bandeja v4.2 de arriba (fila con plazo y parecidas, columna «Tu búsqueda»).
+   ------------------------------------------------------------------------ */
+.rg .ph6 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-top: 8px;
+}
+.rg .bsq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin: 20px 0 0;
+  max-width: 820px;
+}
+.rg .bsq-q {
+  grid-column: 1 / -1;
+}
+.rg .bsq .fl {
+  margin-bottom: 6px;
+}
+.rg .bsq .btn {
+  justify-self: stretch;
+}
+.rg .bsq-todo {
+  grid-column: 1 / -1;
+}
+.rg .bsq-todo summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.rg .bsq-mas {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  padding: 4px 0 8px;
+}
+.rg .recibir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.rg .recibir .btn {
+  width: 100%;
+}
+.rg .alertas {
+  margin: 20px 0 0;
+}
+.rg .esta {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  max-width: 72ch;
+}
+.rg .tb {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.rg .tb .tabs {
+  flex: 1;
+  background: none;
+  gap: 12px;
+}
+.rg .tb .tab {
+  font-size: 16px;
+}
+/* A 320 las tres pestañas con sus cuentas caben sin desplazarse. */
+@container (max-width: 399px) {
+  .rg .tb .tabs {
+    gap: 0;
+  }
+  .rg .tb .tab {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .rg .tb .tab .n {
+    margin-left: 4px;
+  }
+}
+.rg .tb .tab::after,
+.rg .tb .tab[aria-current="page"]::after {
+  border-radius: 0;
+}
+.rg .ord {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+.rg .ord .in {
+  width: auto;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.rg .cuenta {
+  margin-top: 14px;
+}
+.rg .colh {
+  display: none;
+}
+.rg .items > li {
+  padding: 18px 0;
+}
+.rg .items > li + li,
+.rg .items {
+  border-top: 0;
+}
+.rg .items > li {
+  border-bottom: 1px solid var(--line);
+}
+.rg .it {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 12px 8px;
+  align-items: start;
+}
+.rg .it-main {
+  position: relative;
+  grid-column: 1;
+  gap: 0;
+}
+.rg .it-t {
+  font-family: var(--f-text);
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+/* Toda la columna del concurso abre el detalle; el título sigue siendo el
+   único enlace (y mide 44 px de alto con el área de la columna). */
+.rg .it-t a {
+  display: inline;
+  min-height: 0;
+}
+.rg .it-t a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rg .it-main .sirve {
+  position: relative;
+  z-index: 1;
+}
+.rg .it-q {
+  font-size: 15px;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.rg .it-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 13.5px;
+  color: var(--ink-3);
+  margin-top: 6px;
+}
+.rg .it-dat {
+  grid-column: 1 / -1;
+}
+.rg .it-sv {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: -8px;
+}
+.rg .btn-ic {
+  width: 44px;
+  padding: 0;
+}
+.rg .aparte {
+  margin-top: 40px;
+}
+.rg .aparte > p {
+  margin-top: 4px;
+}
+.rg .aparte .items {
+  margin-top: 8px;
+}
+.rg .nota {
+  margin-top: 28px;
+  max-width: 80ch;
+}
+.rg .more {
+  border-top: 0;
+  padding-top: 12px;
+}
+@container (min-width: 720px) {
+  .rg .ph6 {
+    padding-top: 8px;
+  }
+  .rg .bsq {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  }
+  .rg .bsq-q {
+    grid-column: auto;
+  }
+  .rg .recibir .btn {
+    width: auto;
+  }
+  .rg .ord {
+    display: flex;
+  }
+  .rg .colh {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px 44px;
+    gap: 32px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-2);
+    padding: 20px 0 8px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .rg .items > li {
+    padding: 20px 0;
+  }
+  .rg .it {
+    grid-template-columns: minmax(0, 1fr) 300px 44px;
+    gap: 32px;
+  }
+  .rg .it-dat {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .rg .it-sv {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 0;
+    align-self: center;
+  }
+}

@@ -21,8 +21,7 @@ export function FiltrosRubroUnidad({
   // Un rubro del enlace que ya no está en la base se puede desmarcar igual.
   const lista = [...new Set([...rubros, ...elegidos])];
   return (
-    <details className="bsq-todo" open={elegidos.length + unidades.length > 0}>
-      <summary className="lnk">Rubro y unidad compradora</summary>
+    <>
       <fieldset className="tambien">
         <legend className="fl">
           Rubro <span className="opt">(opcional)</span>
@@ -60,6 +59,6 @@ export function FiltrosRubroUnidad({
         elegidas={elegidas}
         onCambio={setElegidas}
       />
-    </details>
+    </>
   );
 }
