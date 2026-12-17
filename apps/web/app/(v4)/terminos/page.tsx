@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { correoDeContacto } from "@/lib/env";
-import { PaginaLegal } from "../PaginaLegal";
+import { PaginaLegal, RESPONSABLE } from "../PaginaLegal";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
@@ -23,7 +23,7 @@ export default function PaginaTerminos() {
         Un sitio independiente que ordena los datos abiertos de Guatecompras
         para encontrar compras abiertas y analizar compras pasadas. No es un
         sitio del Estado ni de Guatecompras, y no habla en su nombre. Hoy es
-        gratis.
+        gratis. Lo hace y responde por él {RESPONSABLE}.
       </p>
 
       <h2 className="t-sec">Los datos pueden tener errores</h2>

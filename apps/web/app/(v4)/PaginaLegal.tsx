@@ -7,7 +7,10 @@ import "@/app/v4.css";
  * Fecha de la versión vigente de Privacidad y Términos. Se cambia a mano el
  * día que se publica un cambio en estas páginas.
  */
-export const VIGENTE_DESDE = "17 de diciembre de 2026";
+export const VIGENTE_DESDE = "16 de diciembre de 2026";
+
+/** Quien responde por Radar y por los datos de las alertas. */
+export const RESPONSABLE = "Ottoniel Menéndez";
 
 /**
  * Marco de Privacidad y Términos: texto corrido, una columna legible. Sin

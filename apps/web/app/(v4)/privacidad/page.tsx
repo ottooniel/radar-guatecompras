@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { correoDeContacto } from "@/lib/env";
-import { PaginaLegal } from "../PaginaLegal";
+import { PaginaLegal, RESPONSABLE } from "../PaginaLegal";
 
 export const metadata: Metadata = {
   title: "Privacidad",
@@ -18,6 +18,10 @@ export default function PaginaPrivacidad() {
         datos abiertos de Guatecompras. No necesitas cuenta para usarlo. Aquí
         contamos qué datos guardamos, para qué, por cuánto tiempo y cómo pedir
         que los borremos.
+      </p>
+      <p>
+        Responsable: {RESPONSABLE}. Contacto:{" "}
+        <a href={`mailto:${contacto}`}>{contacto}</a>.
       </p>
 
       <h2 className="t-sec">Si solo navegas</h2>
