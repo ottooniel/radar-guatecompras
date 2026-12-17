@@ -48,14 +48,23 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
 /**
- * Correo de contacto de Privacidad y Términos: CONTACTO_CORREO o, si falta,
- * la dirección de ALERTAS_REMITENTE, para que quien escribe y quien recibe
- * sean la misma.
+ * Correo de contacto de Privacidad y Términos: CONTACTO_CORREO, si es una
+ * dirección de correo, o si falta la de ALERTAS_REMITENTE, para que quien
+ * escribe y quien recibe sean la misma. Un valor que no es un correo se
+ * rechaza: no se publica en la página.
  */
+const correo = z.string().trim().pipe(z.email());
+
 export function correoDeContacto(fuente: Fuente = process.env): string {
   const propio = fuente.CONTACTO_CORREO?.trim();
   if (propio) {
-    return propio;
+    const leido = correo.safeParse(propio);
+    if (!leido.success) {
+      throw new Error(
+        "CONTACTO_CORREO tiene que ser una dirección de correo, como hola@radar.example",
+      );
+    }
+    return leido.data;
   }
   const remitente = fuente.ALERTAS_REMITENTE?.trim() || REMITENTE_POR_OMISION;
   return (/<([^<>\s]+@[^<>\s]+)>/.exec(remitente)?.[1] ?? remitente).trim();

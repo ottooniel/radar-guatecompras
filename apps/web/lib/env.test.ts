@@ -104,4 +104,21 @@ describe("correoDeContacto", () => {
   it("sin nada, la del remitente por omisión", () => {
     expect(correoDeContacto({})).toBe("alertas@radarguatecompras.com");
   });
+
+  it("rechaza CONTACTO_CORREO si no es un correo", () => {
+    expect(() =>
+      correoDeContacto({ CONTACTO_CORREO: "no es un correo" }),
+    ).toThrow(/CONTACTO_CORREO tiene que ser una dirección de correo/);
+    expect(() =>
+      correoDeContacto({ CONTACTO_CORREO: "Radar <hola@radar.example>" }),
+    ).toThrow(/CONTACTO_CORREO/);
+    const secreto = "clave-que-no-es-correo";
+    let mensaje = "";
+    try {
+      correoDeContacto({ CONTACTO_CORREO: secreto });
+    } catch (error) {
+      mensaje = (error as Error).message;
+    }
+    expect(mensaje).not.toContain(secreto);
+  });
 });

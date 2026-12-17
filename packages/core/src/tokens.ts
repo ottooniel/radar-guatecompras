@@ -9,7 +9,7 @@ export type Proposito =
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-/** `null`: no vence. La baja tiene que funcionar siempre. */
+/** `null`: no vence. Ver la bandeja, «¿Te sirve?» y la baja siguen sirviendo. */
 export const VIGENCIA_MS: Record<Proposito, number | null> = {
   confirmar: 2 * DIA_MS,
   editar: 30 * DIA_MS,

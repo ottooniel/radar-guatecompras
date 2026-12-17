@@ -15,7 +15,8 @@ export const RESPONSABLE = "Ottoniel Menéndez";
 /**
  * Marco de Privacidad y Términos: texto corrido, una columna legible. Sin
  * consulta a la base: el contenido es fijo. (El layout raíz es force-dynamic,
- * así que igual se arma en cada visita, pero sin tocar Postgres.)
+ * así que igual se arma en cada visita, pero sin tocar Postgres. La 404 del
+ * raíz viaja en estos datos y tampoco consulta la base.)
  */
 export function PaginaLegal({
   titulo,

@@ -87,7 +87,8 @@ export default function PaginaPrivacidad() {
         <li>
           Los enlaces de los correos son personales: no los compartas. El de
           confirmar vence a las 48 horas y los de editar y pausar, a los 30
-          días. El de dejar de recibir no vence.
+          días. Los de «ver la bandeja» y «¿Te sirve?» tampoco vencen, igual que
+          el de dejar de recibir.
         </li>
       </ul>
 
