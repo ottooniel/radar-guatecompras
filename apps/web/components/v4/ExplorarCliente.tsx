@@ -547,6 +547,7 @@ export function Acciones({
   const [copiado, setCopiado] = useState<boolean | null>(null);
   const [aviso, avisar] = useAvisoCsv();
   const [anuncio, setAnuncio] = useState("");
+  const [falloVisible, setFalloVisible] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const elegir = () => {
     cerrar(true);
@@ -618,25 +619,37 @@ export function Acciones({
         className="btn btn-sec"
         aria-pressed={guardada}
         onClick={() => {
+          const quitando = guardada;
           const guardo = alternarBusqueda({
             consulta,
             titulo,
             corte,
             guardada: new Date().toISOString(),
           });
-          setAnuncio(
-            guardada
-              ? ""
-              : guardo
-                ? "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más)."
+          if (!guardo) {
+            setFalloVisible(true);
+            setAnuncio(
+              quitando
+                ? "No se pudo quitar. Sigue en Búsquedas guardadas."
                 : "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
+            );
+            return;
+          }
+          setFalloVisible(false);
+          setAnuncio(
+            quitando
+              ? ""
+              : "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
           );
         }}
       >
         <Icono nombre="bookmark" />
         {guardada ? "Búsqueda guardada" : "Guardar búsqueda"}
       </button>
-      <span className="sr" aria-live="polite">
+      <span
+        className={falloVisible ? "t-sm aviso-busqueda" : "sr"}
+        aria-live="polite"
+      >
         {anuncio}
       </span>
       <button

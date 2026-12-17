@@ -330,11 +330,83 @@ test("si el navegador no deja guardar, lo dice", async ({ page }) => {
   await page.goto("/analisis?unidad=52-154");
   await esperarHidratacion(page, "button[aria-pressed]");
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  const fallo = page.getByText(
+    "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
+  );
+  await expect(fallo).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Guardar búsqueda" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription(
+    "Este navegador no deja guardar: se pierden al recargar la página.",
+  );
+});
+
+test("con la cuota llena, la nota dice el último intento real", async ({
+  page,
+}) => {
+  // La prueba chica cabe; escribir la lista, no.
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (clave: string, valor: string) {
+      if (clave === "radar:analisis:busquedas") {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+      return original.call(this, clave, valor);
+    };
+  });
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(
     page.getByText(
       "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
     ),
-  ).toBeAttached();
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Guardar búsqueda" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription(
+    "Este navegador no deja guardar: se pierden al recargar la página.",
+  );
+});
+
+test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
+  page,
+}) => {
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("bloqueado", "QuotaExceededError");
+    };
+  });
+  await page.getByRole("button", { name: "Búsqueda guardada" }).click();
+  await expect(
+    page.getByText("No se pudo quitar. Sigue en Búsquedas guardadas."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page
     .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
     .filter({ visible: true })

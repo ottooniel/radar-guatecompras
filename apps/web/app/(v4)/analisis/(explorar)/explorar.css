@@ -168,6 +168,9 @@
   align-items: flex-start;
   gap: 8px;
 }
+.exp .acts .bt .aviso-busqueda {
+  flex-basis: 100%;
+}
 
 /* Cifras */
 .exp .kpis {

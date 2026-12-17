@@ -53,41 +53,59 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
+/** Resultado de la prueba chica, calculado una sola vez por página. */
+let prueba: boolean | undefined;
+/**
+ * Resultado del último intento de escribir la lista. La prueba chica cabe
+ * aunque la cuota esté llena, así que si ya hubo un intento real, ese manda.
+ */
+let ultimoReal: boolean | undefined;
+
+function probarAlmacen(): boolean {
+  if (prueba !== undefined) {
+    return prueba;
+  }
+  try {
+    const clave = `${CLAVE}:prueba`;
+    localStorage.setItem(clave, "1");
+    localStorage.removeItem(clave);
+    prueba = true;
+  } catch {
+    prueba = false;
+  }
+  return prueba;
+}
+
 /**
  * ¿Este navegador deja guardar? En modo privado de algunos navegadores, o con
  * el almacenamiento bloqueado, falla y lo guardado se pierde al recargar.
+ * La prueba se hace una vez. Si después un guardado real falla (por ejemplo,
+ * la cuota), la nota usa ese resultado.
  */
 export function sePuedeGuardar(): boolean {
-  try {
-    const prueba = `${CLAVE}:prueba`;
-    localStorage.setItem(prueba, "1");
-    localStorage.removeItem(prueba);
-    return true;
-  } catch {
-    return false;
-  }
+  return ultimoReal ?? probarAlmacen();
 }
 
 /**
  * Guarda o quita `busqueda` (por su consulta). La más reciente primero.
- * Devuelve `false` si el navegador no dejó guardar (queda solo en memoria).
+ * Devuelve `false` si el navegador no dejó escribir: la lista no cambia.
  */
 export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
   const actuales = leerBusquedas();
-  busquedas = actuales.some((b) => b.consulta === busqueda.consulta)
+  const siguientes = actuales.some((b) => b.consulta === busqueda.consulta)
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
     : [busqueda, ...actuales].slice(0, MAXIMO);
-  let guardo = true;
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(busquedas));
+    localStorage.setItem(CLAVE, JSON.stringify(siguientes));
+    busquedas = siguientes;
+    ultimoReal = true;
   } catch {
-    // Sin almacenamiento, queda solo en memoria.
-    guardo = false;
+    ultimoReal = false;
   }
   for (const oyente of oyentes) {
     oyente();
   }
-  return guardo;
+  return ultimoReal;
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {
