@@ -17,11 +17,12 @@ export function MarcoV4({
 }: {
   children: ReactNode;
   modulo?: Modulo;
-  actualizacion: string | null;
+  /** `undefined`: páginas fijas (Privacidad, Términos) que no hablan de datos. */
+  actualizacion: string | null | undefined;
   /** La carga de hoy no llegó a tiempo (cargaAtrasada en lib/fechas). */
   atrasada: boolean;
 }) {
-  const fecha = actualizacion === null ? null : formatoDia(actualizacion);
+  const fecha = actualizacion ? formatoDia(actualizacion) : null;
   return (
     <div className="rg" data-mod={modulo}>
       <Encabezado />
@@ -43,9 +44,11 @@ export function MarcoV4({
             CC BY 4.0
           </a>
           . Sitio independiente, no oficial.{" "}
-          {fecha === null
-            ? "Sin fecha de actualización."
-            : `Datos al ${fecha}.`}
+          {actualizacion === undefined
+            ? ""
+            : fecha === null
+              ? "Sin fecha de actualización."
+              : `Datos al ${fecha}.`}
         </p>
         <p className="foot-legal">
           <Link href="/privacidad">Privacidad</Link>

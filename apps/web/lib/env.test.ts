@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { leerEntorno, leerSitioUrl, urlCanonica } from "./env";
+import {
+  correoDeContacto,
+  leerEntorno,
+  leerSitioUrl,
+  urlCanonica,
+} from "./env";
 
 it("acepta una cadena de Postgres y le quita espacios", () => {
   expect(
@@ -74,5 +79,29 @@ describe("SITIO_URL y urlCanonica", () => {
     expect(
       urlCanonica("/x", new Headers({ host: "malo.example/<script>" }), {}),
     ).toBeNull();
+  });
+});
+
+describe("correoDeContacto", () => {
+  it("usa CONTACTO_CORREO si está", () => {
+    expect(
+      correoDeContacto({
+        CONTACTO_CORREO: "hola@radar.example",
+        ALERTAS_REMITENTE: "Radar <alertas@radar.example>",
+      }),
+    ).toBe("hola@radar.example");
+  });
+
+  it("si falta, toma la dirección del remitente", () => {
+    expect(
+      correoDeContacto({ ALERTAS_REMITENTE: "Radar <avisos@radar.example>" }),
+    ).toBe("avisos@radar.example");
+    expect(correoDeContacto({ ALERTAS_REMITENTE: "solo@radar.example" })).toBe(
+      "solo@radar.example",
+    );
+  });
+
+  it("sin nada, la del remitente por omisión", () => {
+    expect(correoDeContacto({})).toBe("alertas@radarguatecompras.com");
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTACTO, PaginaLegal } from "../PaginaLegal";
+import { correoDeContacto } from "@/lib/env";
+import { PaginaLegal } from "../PaginaLegal";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
@@ -9,10 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function PaginaTerminos() {
+  const contacto = correoDeContacto();
   return (
     <PaginaLegal titulo="Términos de uso">
       <p>
-        Al usar Radar Guatecompras aceptas estos términos. Son cortos a
+        Estas son las reglas para usar Radar Guatecompras. Son cortas a
         propósito.
       </p>
 
@@ -60,9 +62,9 @@ export default function PaginaTerminos() {
       <h2 className="t-sec">Sin garantías</h2>
       <p>
         Radar se ofrece tal como está, sin garantía de que esté siempre
-        disponible o de que los datos estén completos. No respondemos por
-        decisiones tomadas solo con lo que muestra Radar. Nada de lo que muestra
-        es asesoría legal.
+        disponible o de que los datos estén completos. Antes de decidir,
+        confirma en Guatecompras lo que te importe. Nada de lo que muestra es
+        asesoría legal.
       </p>
 
       <h2 className="t-sec">Licencias</h2>
@@ -77,7 +79,7 @@ export default function PaginaTerminos() {
       <h2 className="t-sec">Cambios y contacto</h2>
       <p>
         Si cambiamos estos términos, actualizamos la fecha de arriba. Para
-        preguntas, escríbenos a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.
+        preguntas, escríbenos a <a href={`mailto:${contacto}`}>{contacto}</a>.
         Lo que hacemos con tus datos está en{" "}
         <Link href="/privacidad">Privacidad</Link>.
       </p>

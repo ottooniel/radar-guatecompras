@@ -47,6 +47,20 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
+/**
+ * Correo de contacto de Privacidad y Términos: CONTACTO_CORREO o, si falta,
+ * la dirección de ALERTAS_REMITENTE, para que quien escribe y quien recibe
+ * sean la misma.
+ */
+export function correoDeContacto(fuente: Fuente = process.env): string {
+  const propio = fuente.CONTACTO_CORREO?.trim();
+  if (propio) {
+    return propio;
+  }
+  const remitente = fuente.ALERTAS_REMITENTE?.trim() || REMITENTE_POR_OMISION;
+  return (/<([^<>\s]+@[^<>\s]+)>/.exec(remitente)?.[1] ?? remitente).trim();
+}
+
 /** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
 
