@@ -4,7 +4,7 @@ import type {
   Cifra as CifraParecidas,
   ResumenParecidas,
 } from "@radar-guatecompras/core/oportunidades";
-import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
+import { aProveedorNombre, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { Pendiente } from "./Pendiente";
 import { escalaRegla, LIMITE_COMPRA_DIRECTA, Regla } from "./Regla";
@@ -277,7 +277,7 @@ function Tabla({ lista }: { lista: ResumenParecidas["lista"] }) {
                   ? "No publicado"
                   : LISTA.format(
                       compra.proveedores.map(
-                        (nombre) => aProveedor(nombre) || nombre,
+                        (nombre) => aProveedorNombre(nombre) || nombre,
                       ),
                     )}
               </td>

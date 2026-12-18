@@ -129,7 +129,6 @@ export function MontoTipico({
     return (
       <p className="falta">
         <b>Sin datos para comparar</b>
-        La compra no publica su unidad o su rubro.
       </p>
     );
   }

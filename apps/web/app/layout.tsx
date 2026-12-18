@@ -16,6 +16,10 @@ const texto = Atkinson_Hyperlegible_Next({
   weight: ["400", "500", "600", "700"],
   variable: "--fuente-texto",
   display: "swap",
+  // next/font no trae métricas de respaldo para esta fuente: sin esto avisa
+  // en cada compilación y de todos modos no las genera.
+  adjustFontFallback: false,
+  fallback: ["Verdana", "Arial", "sans-serif"],
 });
 
 export const dynamic = "force-dynamic";

@@ -29,7 +29,7 @@ import {
   UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
 import {
-  aProveedor,
+  aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
 } from "@radar-guatecompras/core/titulo";
@@ -203,7 +203,7 @@ export function fichasDe(
   poner(
     "proveedor",
     "Proveedor",
-    (x) => aProveedor(nombre(opciones.proveedores, x)) || x,
+    (x) => aProveedorNombre(nombre(opciones.proveedores, x)) || x,
   );
   poner("codigo_igss", "Producto", (x) => `código IGSS ${x}`);
   if (filtros.desde !== null || filtros.hasta !== null) {
@@ -1048,7 +1048,7 @@ function TablaGrupos({
                 <tr key={x.clave}>
                   <td className="t">
                     <Link href={filtrar(x.clave)}>
-                      {aProveedor(x.nombre) || x.clave}
+                      {aProveedorNombre(x.nombre) || x.clave}
                     </Link>
                   </td>
                   <td className="r num" data-l="Adjudicados">
@@ -1193,7 +1193,8 @@ export function TablaCercanas({
                       />
                     </td>
                     <td data-l="Proveedor">
-                      {aProveedor(g.proveedor.nombre) || "Nombre no publicado"}
+                      {aProveedorNombre(g.proveedor.nombre) ||
+                        "Nombre no publicado"}
                       <span className="t-sm mut cc-e">
                         NIT {g.proveedor.nit}
                       </span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aNombre } from "./titulo";
+import { aNombre, aProveedorNombre, aTitulo } from "./titulo";
 
 describe("aNombre", () => {
   it.each([
@@ -40,4 +40,25 @@ describe("aNombre", () => {
   ])("%s", (entrada, salida) => {
     expect(aNombre(entrada)).toBe(salida);
   });
+});
+
+it("aProveedorNombre: proveedores como nombre propio, con o sin coma", () => {
+  expect(aProveedorNombre("SAGAR INVERSIONES, SOCIEDAD ANONIMA")).toBe(
+    "Sagar Inversiones, Sociedad Anónima",
+  );
+  expect(aProveedorNombre("CENTRO DISTRIBUIDOR SOCIEDAD ANONIMA")).toBe(
+    "Centro Distribuidor, Sociedad Anónima",
+  );
+  expect(aProveedorNombre("PERUCH,HERNÁNDEZ,,GERMAN,BRAYAN")).toBe(
+    "Peruch Hernández German Brayan",
+  );
+  expect(aProveedorNombre("A&C CONSULTING GROUP, SOCIEDAD ANÓNIMA")).toBe(
+    "A&C Consulting Group, Sociedad Anónima",
+  );
+});
+
+it("aTitulo conserva siglas de instituciones", () => {
+  expect(aTitulo("COMPRA DE GUANTES PARA EL MSPAS Y LA USAC")).toBe(
+    "Compra de guantes para el MSPAS y la USAC",
+  );
 });

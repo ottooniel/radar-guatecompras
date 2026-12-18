@@ -15,9 +15,16 @@ const MARCAS: { patron: RegExp; token: string; texto: string }[] = [
   { patron: /\binde\b/gu, token: "\uE006", texto: "INDE" },
   { patron: /\bpnc\b/gu, token: "\uE007", texto: "PNC" },
   { patron: /\bigss\b/gu, token: "\uE008", texto: "IGSS" },
+  { patron: /\bmspas\b/gu, token: "\uE009", texto: "MSPAS" },
+  { patron: /\bmaga\b/gu, token: "\uE00A", texto: "MAGA" },
+  { patron: /\bmicivi\b/gu, token: "\uE00B", texto: "MICIVI" },
+  { patron: /\bmineduc\b/gu, token: "\uE00C", texto: "MINEDUC" },
+  { patron: /\brenap\b/gu, token: "\uE00D", texto: "RENAP" },
+  { patron: /\busac\b/gu, token: "\uE00E", texto: "USAC" },
+  { patron: /\bconred\b/gu, token: "\uE00F", texto: "CONRED" },
 ];
 
-/** Separa un código del resto del título. Las marcas usan U+E000…U+E008. */
+/** Separa un código del resto del título. Las marcas usan U+E000…U+E00F. */
 const HUECO = "\uE010";
 
 const VOCAL: Record<string, string> = {
@@ -184,17 +191,36 @@ export function aProveedor(texto: string | null | undefined): string {
   return siglasConY(aPersonaOSociedad(texto));
 }
 
-function aPersonaOSociedad(texto: string): string {
-  const sociedad = /,\s*sociedad\s+an[oó]nima\.?\s*$/iu.exec(texto);
-  if (sociedad !== null) {
-    return `${aTitulo(texto.slice(0, sociedad.index))}, Sociedad Anónima`;
+/**
+ * v6.2, para la web: el proveedor como nombre propio («Sagar Inversiones,
+ * Sociedad Anónima»). La API y el CSV siguen con aProveedor.
+ */
+export function aProveedorNombre(texto: string | null | undefined): string {
+  if (texto === null || texto === undefined || texto.trim() === "") {
+    return "";
+  }
+  return siglasConY(aPersonaOSociedad(texto, aNombre, true));
+}
+
+function aPersonaOSociedad(
+  texto: string,
+  formato: (parte: string) => string = aTitulo,
+  sinComa = false,
+): string {
+  const sociedad = (
+    sinComa
+      ? /,?\s*sociedad\s+an[oó]nima\.?\s*$/iu
+      : /,\s*sociedad\s+an[oó]nima\.?\s*$/iu
+  ).exec(texto);
+  if (sociedad !== null && sociedad.index > 0) {
+    return `${formato(texto.slice(0, sociedad.index))}, Sociedad Anónima`;
   }
   if (!texto.includes(",")) {
-    return aTitulo(texto);
+    return formato(texto);
   }
   return texto
     .split(",")
-    .map((parte) => aTitulo(parte))
+    .map((parte) => formato(parte))
     .filter((parte) => parte !== "")
     .join(" ");
 }

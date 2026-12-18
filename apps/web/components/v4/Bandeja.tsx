@@ -263,7 +263,8 @@ export function Bandeja({
           la misma unidad en el mismo rubro {enUltimosMeses(pagina.meses)}; el
           rubro lo deducimos de los productos y no es la categoría oficial. Con{" "}
           {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
-          mitad; la línea punteada es el límite de compra directa, Q90,000. El
+          mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
+          datos para comparar»: el concurso no publica su unidad o su rubro. El
           cierre oficial está en la ficha de Guatecompras.{" "}
           <Link href="/analisis#calc" prefetch={false}>
             Cómo calculamos las cifras

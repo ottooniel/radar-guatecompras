@@ -114,9 +114,7 @@ describe("monto típico en la fila (v6.2)", () => {
   });
 
   it("sin unidad o rubro", () => {
-    expect(monto(null)).toContain(
-      "|Sin datos para comparar|La compra no publica su unidad o su rubro.|",
-    );
+    expect(monto(null)).toContain("|Sin datos para comparar|");
   });
 });
 

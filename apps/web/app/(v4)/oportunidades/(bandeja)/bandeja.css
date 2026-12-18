@@ -635,17 +635,24 @@ a.al-b:not([aria-current="page"])::before {
 .rg .tb .tab[aria-current="page"]::after {
   border-radius: 0;
 }
+/* En celular el orden va en su propia línea, bajo las pestañas. */
+.rg .tb {
+  flex-wrap: wrap;
+}
 .rg .ord {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 8px;
+  order: 2;
+  width: 100%;
+  padding: 8px 0 12px;
 }
 .rg .ord .in {
   width: auto;
-  min-height: 36px;
-  height: 36px;
-  padding: 0 8px;
-  font-size: 14px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 15px;
 }
 .rg .cuenta {
   margin-top: 14px;
@@ -750,8 +757,13 @@ a.al-b:not([aria-current="page"])::before {
   .rg .recibir .btn {
     width: auto;
   }
+  .rg .tb {
+    flex-wrap: nowrap;
+  }
   .rg .ord {
-    display: flex;
+    order: 0;
+    width: auto;
+    padding: 0;
   }
   .rg .colh {
     display: grid;
@@ -779,5 +791,17 @@ a.al-b:not([aria-current="page"])::before {
     grid-row: 1;
     margin-top: 0;
     align-self: center;
+  }
+}
+
+/* En celular un título largo llega a 7 líneas: se corta a 4 (el enlace
+   conserva el título completo para lectores y el detalle lo muestra). */
+@container (max-width: 719px) {
+  .rg .it-t {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }

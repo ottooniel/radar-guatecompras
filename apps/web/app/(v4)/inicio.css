@@ -29,6 +29,12 @@
 .rg .ej {
   margin-top: 12px;
 }
+/* Las sugerencias («cloro», «papelería») miden 44 px de alto. */
+.rg .ej a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .rg .cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -112,6 +118,12 @@
 }
 .rg .lado .panel .ttl {
   margin-top: 12px;
+  /* Un título largo no estira la tarjeta de ejemplo: 3 líneas. */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .rg .lado .regla {
   margin-top: 20px;
