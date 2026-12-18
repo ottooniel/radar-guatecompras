@@ -4,7 +4,7 @@ import type { Envio } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { esFallo, SIN_RESPUESTA, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
 import { useTardanza } from "@/lib/use-tardanza";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
@@ -72,7 +72,7 @@ export function Enviado({
       )}
       {tarda && (
         <p className="err" role="alert">
-          {SIN_RESPUESTA}
+          {SIN_RESPUESTA_ACCION}
         </p>
       )}
       <div className="acts2">

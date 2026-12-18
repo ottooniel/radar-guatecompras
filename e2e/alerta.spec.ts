@@ -278,7 +278,9 @@ test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
 });
 
 const AVISO_TARDANZA =
-  "Radar está tardando en responder. Recarga la página para ver si se guardó.";
+  "Radar está tardando en responder. Recarga la página para ver si se hizo.";
+const AVISO_TARDANZA_FORMULARIO =
+  "Radar está tardando en responder. Espera un poco más: si recargas la página, se pierde lo que escribiste.";
 
 /** Cuelga la server action: el aviso de 15 s tiene que salir igual. */
 async function colgarAccion(page: Page, ruta: string) {
@@ -313,7 +315,7 @@ test("si crear la alerta no responde, a los 15 s lo dice", async ({ page }) => {
   await page.getByRole("button", { name: "Guardar alerta" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "tardando" }),
-  ).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+  ).toHaveText(AVISO_TARDANZA_FORMULARIO, { timeout: 20_000 });
 });
 
 test("si reenviar el enlace no responde, a los 15 s lo dice", async ({

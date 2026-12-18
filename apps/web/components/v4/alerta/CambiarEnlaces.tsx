@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { renovarEnlaces } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { esFallo, SIN_RESPUESTA, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
 import { useTardanza } from "@/lib/use-tardanza";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
@@ -80,7 +80,7 @@ export function CambiarEnlaces({ token }: { token: string }) {
       )}
       {tarda && (
         <p className="err" role="alert">
-          {SIN_RESPUESTA}
+          {SIN_RESPUESTA_ACCION}
         </p>
       )}
     </div>

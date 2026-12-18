@@ -8,11 +8,23 @@ export const RADAR_ACTUALIZADO =
   "Radar se actualizó. Recarga la página e inténtalo de nuevo.";
 
 /**
- * La acción no responde: pudo guardarse o no. Se muestra mientras sigue
+ * La acción no responde: pudo hacerse o no. Se muestra mientras sigue
  * esperando, porque React no suelta el estado hasta que la acción termina.
+ * «¿Te sirve?» guarda una respuesta.
  */
 export const SIN_RESPUESTA =
   "Radar está tardando en responder. Recarga la página para ver si se guardó.";
+
+/** Reenviar el enlace y cambiar los enlaces no guardan nada a la vista. */
+export const SIN_RESPUESTA_ACCION =
+  "Radar está tardando en responder. Recarga la página para ver si se hizo.";
+
+/**
+ * Crear o editar una alerta: recargar borra lo escrito, así que no se pide
+ * recargar sin decirlo.
+ */
+export const SIN_RESPUESTA_FORMULARIO =
+  "Radar está tardando en responder. Espera un poco más: si recargas la página, se pierde lo que escribiste.";
 
 /** Lo que la acción intentaba, para el aviso: «No pudimos guardar…». */
 export type QueHacia = "guardar" | "mandar el enlace" | "cambiar los enlaces";

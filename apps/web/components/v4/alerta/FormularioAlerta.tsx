@@ -34,7 +34,11 @@ import {
 } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { Icono } from "../iconos";
 import { Enviado } from "./Enviado";
-import { esFallo, SIN_RESPUESTA, sinCaerse } from "@/lib/sin-conexion";
+import {
+  esFallo,
+  SIN_RESPUESTA_FORMULARIO,
+  sinCaerse,
+} from "@/lib/sin-conexion";
 import { useTardanza } from "@/lib/use-tardanza";
 import { guardarAlerta, idDeToken } from "./misAlertas";
 import { SelectorUnidades, type Unidad } from "./SelectorUnidades";
@@ -634,7 +638,7 @@ export function FormularioAlerta({
 
           {tarda && (
             <p className="err" role="alert">
-              {SIN_RESPUESTA}
+              {SIN_RESPUESTA_FORMULARIO}
             </p>
           )}
           {aviso && (
