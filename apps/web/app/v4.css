@@ -227,3 +227,32 @@ body {
   border-radius: 2px;
   background: var(--accent);
 }
+
+/* Privacidad y Términos: texto corrido en una columna. */
+.rg .legal {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
+}
+.rg .legal h2 {
+  margin-top: 16px;
+}
+.rg .legal ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+/* Enlaces de Privacidad y Términos al pie, con 44 px de objetivo. */
+.rg .foot-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.rg .foot-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

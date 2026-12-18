@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
+import { useTardanza } from "@/lib/use-tardanza";
 import { Pendiente } from "../Pendiente";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
@@ -73,9 +74,11 @@ export function TusAlertas({ actual }: { actual?: AlertaActual }) {
 
 export function SinConfirmar({ ver }: { ver: string }) {
   const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
   const [enviando, iniciar] = useTransition();
+  const tarda = useTardanza(enviando);
   return (
-    <div className="t-sm" role="status">
+    <div className="t-sm">
       <p>Falta confirmar el correo: abre el enlace que te mandamos.</p>
       <button
         type="button"
@@ -84,29 +87,45 @@ export function SinConfirmar({ ver }: { ver: string }) {
         aria-busy={enviando || undefined}
         onClick={() =>
           iniciar(async () => {
-            const r = await sinCaerse(() => reenviar(ver));
-            if (r === null) {
-              setMensaje(SIN_CONEXION);
+            const r = await sinCaerse(() => reenviar(ver), "mandar el enlace");
+            setMensaje("");
+            setError("");
+            if (esFallo(r)) {
+              setError(r.fallo);
             } else if (r.estado === "aviso") {
-              setMensaje(r.mensaje);
+              setError(r.mensaje);
             } else if (r.estado === "ok") {
               const resultados = r.envios.map((e) => e.resultado);
-              setMensaje(
-                resultados.includes("tope")
-                  ? "Llegamos al límite de correos de hoy. Inténtalo mañana."
-                  : resultados.includes("fallido")
-                    ? "No pudimos mandarlo. Inténtalo en un momento."
-                    : resultados.includes("espera")
-                      ? "Acaba de salir uno. Espera un minuto."
-                      : "Enlace reenviado.",
-              );
+              if (resultados.includes("tope")) {
+                setError(
+                  "Llegamos al límite de correos de hoy. Inténtalo mañana.",
+                );
+              } else if (resultados.includes("fallido")) {
+                setError("No pudimos mandarlo. Inténtalo en un momento.");
+              } else {
+                setMensaje(
+                  resultados.includes("espera")
+                    ? "Acaba de salir uno. Espera un minuto."
+                    : "Enlace reenviado.",
+                );
+              }
             }
           })
         }
       >
         {enviando ? "Reenviando…" : "Reenviar enlace"}
       </button>
-      {mensaje && <p>{mensaje}</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      {tarda && (
+        <p className="err" role="alert">
+          {SIN_RESPUESTA_ACCION}
+        </p>
+      )}
     </div>
   );
 }

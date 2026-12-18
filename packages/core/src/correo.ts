@@ -222,6 +222,7 @@ export function correoDeConfirmacion({
   const vence = "El enlace vence en 48 horas.";
   const ignora =
     "Si no pediste esta alerta, no hagas nada: sin confirmar no te escribimos.";
+  const privacidad = new URL("/privacidad", enlace).toString();
   return {
     asunto: "Confirma tu alerta de Radar Guatecompras",
     texto: [
@@ -230,6 +231,7 @@ export function correoDeConfirmacion({
       `Confirma tu correo aquí: ${enlace}`,
       promesa,
       `${vence} ${ignora}`,
+      `Qué hacemos con tu correo: ${privacidad}`,
     ].join("\n\n"),
     html: `<!doctype html>
 <html lang="es"><body style="margin:0;background:#F6F7F9;">
@@ -244,6 +246,7 @@ export function correoDeConfirmacion({
 </td></tr></table>
 <p style="margin:20px 0 0;">${promesa}</p>
 <p style="margin:12px 0 0;font-size:13px;color:#5B6882;">${vence} ${ignora}</p>
+<p style="margin:12px 0 0;font-size:13px;color:#5B6882;"><a href="${escapar(privacidad)}" style="color:#5B6882;">Qué hacemos con tu correo</a></p>
 </td></tr></table>
 </td></tr></table>
 </body></html>`,

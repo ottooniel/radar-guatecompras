@@ -50,8 +50,8 @@ describe("tokens firmados", () => {
     }
   });
 
-  it("ver y baja no vencen", () => {
-    for (const proposito of ["ver", "baja"] as const) {
+  it("ver la bandeja, la baja y ¿Te sirve? no vencen", () => {
+    for (const proposito of ["ver", "baja", "responder"] as const) {
       const t = firmar(SECRETO, proposito, "a", AHORA);
       expect(verificar(SECRETO, t, proposito, en(3650))).not.toBeNull();
     }
