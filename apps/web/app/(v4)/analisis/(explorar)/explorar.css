@@ -168,6 +168,33 @@
   align-items: flex-start;
   gap: 8px;
 }
+.exp .acts .bt .aviso-busqueda {
+  flex-basis: 100%;
+}
+/* Fallo al guardar: mismo estilo de error que la alerta (marca «!» en tinta) */
+.exp .acts .bt .aviso-busqueda.err {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.exp .acts .bt .aviso-busqueda.err::before {
+  content: "!";
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 2px;
+}
 
 /* Cifras */
 .exp .kpis {

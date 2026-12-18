@@ -301,7 +301,7 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await expect(anuncio).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(anuncio).toHaveText(
-    "Está en Búsquedas guardadas, arriba a la derecha (en celular, en Más).",
+    "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
   );
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
@@ -312,10 +312,108 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await menu.click();
   const dialogo = page.getByRole("dialog", { name: "Búsquedas guardadas" });
   await expect(dialogo).toContainText("Unidad");
-  await expect(dialogo).toContainText("Se guardan solo en este navegador.");
+  await expect(dialogo).toHaveAccessibleDescription(
+    "Se guardan solo en este navegador.",
+  );
   await dialogo.screenshot({
     path: `e2e/resultados/capturas/busquedas-guardadas-${test.info().project.name}.png`,
   });
+});
+
+test("si el navegador no deja guardar, lo dice", async ({ page }) => {
+  // Como el modo privado de algunos navegadores: setItem lanza.
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("bloqueado", "QuotaExceededError");
+    };
+  });
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  const fallo = page.getByText(
+    "No se pudo guardar esta búsqueda en este navegador.",
+  );
+  await expect(fallo).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Guardar búsqueda" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription("Este navegador no deja guardar búsquedas.");
+});
+
+test("con la cuota llena, la nota dice que no hubo espacio", async ({
+  page,
+}) => {
+  // La prueba chica cabe; escribir la lista, no.
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (clave: string, valor: string) {
+      if (clave === "radar:analisis:busquedas") {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+      return original.call(this, clave, valor);
+    };
+  });
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  await expect(
+    page.getByText("No se pudo guardar esta búsqueda en este navegador."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Guardar búsqueda" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription(
+    "No hubo espacio para guardar la última búsqueda. Las de esta lista siguen guardadas en este navegador.",
+  );
+});
+
+test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
+  page,
+}) => {
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (clave: string, valor: string) {
+      if (clave === "radar:analisis:busquedas") {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+      return original.call(this, clave, valor);
+    };
+  });
+  await page.getByRole("button", { name: "Búsqueda guardada" }).click();
+  await expect(
+    page.getByText("No se pudo quitar. Sigue en Búsquedas guardadas."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Búsqueda guardada" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
+    .filter({ visible: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Búsquedas guardadas" }),
+  ).toHaveAccessibleDescription("Se guardan solo en este navegador.");
 });
 
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({
