@@ -37,6 +37,12 @@ export interface OpcionesAbiertas {
   agrupar?: boolean;
   /** Solo las compras casi iguales a este NOG («Ver las N»). */
   grupo?: string | null;
+  /**
+   * v6.2, «relevancia»: primero las que tienen alguna palabra de la búsqueda
+   * en el título, luego por fecha. «recientes» (por defecto, como la API):
+   * solo por fecha.
+   */
+  orden?: "relevancia" | "recientes";
   pagina: number;
   limit: number;
   /** Se inyecta para que «nueva» se pueda probar. */
@@ -55,6 +61,11 @@ export interface CompraAbierta {
   nueva: boolean;
   /** Palabras de `q` que el proceso contiene, como las escribió la persona. */
   coincide: string[];
+  /**
+   * Alguna palabra de la búsqueda está en el título; si no, solo en los
+   * productos. Sin búsqueda, `true`.
+   */
+  enTitulo: boolean;
   plazo: Plazo | null;
   /** `null` si la compra no trae unidad o rubro: no hay con qué comparar. */
   parecidas: Parecidas | null;
@@ -220,15 +231,29 @@ LEFT JOIN plazos_habituales AS ph
   AND ph.metrica = 'abierta'
 `;
 
+/** La palabra está en el título, no solo en los productos (`a` = tenders). */
+const EN_TITULO = `(
+  cardinality($1::text[]) = 0
+  OR EXISTS (
+    SELECT 1 FROM palabras AS p
+    WHERE to_tsvector('spanish', unaccent(coalesce(a.title, ''))) @@ p.ts
+  )
+)`;
+
 /**
  * $1 a $8 de baseDeCompras; $9 solo nuevas, $10 límite, $11 desplazamiento,
- * $12 agrupar, $13 grupo. La ventana de casi iguales ordena columnas angostas
+ * $12 agrupar, $13 grupo, $14 por relevancia. La ventana de casi iguales ordena columnas angostas
  * (tenders trae el embedding); el resto se lee solo para la página.
  */
 export const SQL_ABIERTAS = `
 ${BASE},
 filtradas AS (
-  SELECT a.nog, a.date_published, a.nueva, ${CLAVE_CASI_IGUALES} AS clave
+  SELECT
+    a.nog,
+    a.date_published,
+    a.nueva,
+    ${EN_TITULO} AS en_titulo,
+    ${CLAVE_CASI_IGUALES} AS clave
   FROM abiertas AS a
   WHERE $9::boolean IS NOT TRUE OR a.nueva
 ),
@@ -242,7 +267,7 @@ agrupadas AS (
   FROM filtradas AS f
 ),
 visibles AS (
-  SELECT g.nog, g.date_published, g.nueva, g.grupo_n
+  SELECT g.nog, g.date_published, g.nueva, g.en_titulo, g.grupo_n
   FROM agrupadas AS g
   WHERE CASE
     WHEN $13::bigint IS NOT NULL
@@ -253,11 +278,14 @@ visibles AS (
   END
 ),
 pagina AS (
-  SELECT d.*, v.nueva, v.grupo_n
+  SELECT d.*, v.nueva, v.en_titulo, v.grupo_n
   FROM (
     SELECT *
     FROM visibles
-    ORDER BY date_published DESC NULLS LAST, nog DESC
+    ORDER BY
+      CASE WHEN $14::boolean THEN en_titulo END DESC NULLS LAST,
+      date_published DESC NULLS LAST,
+      nog DESC
     LIMIT $10::int
     OFFSET $11::int
   ) AS v
@@ -272,6 +300,7 @@ SELECT
   t.method_detail,
   t.date_published,
   t.nueva,
+  t.en_titulo,
   (SELECT count(*)::int FROM items AS i WHERE i.nog = t.nog) AS productos,
   ARRAY(
     SELECT p.palabra FROM palabras AS p
@@ -309,7 +338,10 @@ ${JOIN_PLAZO}CROSS JOIN LATERAL (
     max(m.monto)::text AS maximo
   FROM (${PARECIDAS}) AS m
 ) AS par
-ORDER BY t.date_published DESC NULLS LAST, t.nog DESC
+ORDER BY
+  CASE WHEN $14::boolean THEN t.en_titulo END DESC NULLS LAST,
+  t.date_published DESC NULLS LAST,
+  t.nog DESC
 `;
 
 /** Los parámetros $1 a $8 de baseDeCompras. */
@@ -343,6 +375,7 @@ export async function buscarAbiertas(
       (opciones.pagina - 1) * opciones.limit,
       opciones.agrupar === true,
       opciones.grupo ?? null,
+      opciones.orden === "relevancia",
     ]),
     db.query<{
       total: number;
@@ -396,6 +429,7 @@ function mapear(fila: FilaAbierta): CompraAbierta {
     fechaPublicacion: fila.date_published?.toISOString() ?? null,
     nueva: fila.nueva,
     coincide: fila.coincide,
+    enTitulo: fila.en_titulo,
     plazo:
       fila.plazo_n === null
         ? null
@@ -430,6 +464,7 @@ interface FilaAbierta extends QueryResultRow {
   method_detail: string | null;
   date_published: Date | null;
   nueva: boolean;
+  en_titulo: boolean;
   productos: number;
   coincide: string[];
   /** Las columnas de plazo son null a la vez (LEFT JOIN). */

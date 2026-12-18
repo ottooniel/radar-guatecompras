@@ -167,7 +167,7 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("pt win");
   });
 
-  it("oferentes con aProveedor, como en el resto de Análisis", () => {
+  it("oferentes con aProveedorNombre, como en el resto de la web", () => {
     const html = pintar({
       ofertas: [
         {
@@ -180,7 +180,7 @@ describe("ficha de proceso en análisis", () => {
       ],
     });
     expect(html).toContain(
-      "Lopez Perez Juan Carlos y Drogueria x, Sociedad Anónima",
+      "Lopez Perez Juan Carlos y Drogueria X, Sociedad Anónima",
     );
   });
 

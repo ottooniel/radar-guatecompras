@@ -1,6 +1,10 @@
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
-import type { PaginaAbiertas } from "@radar-guatecompras/core/oportunidades";
+import type {
+  CompraAbierta,
+  PaginaAbiertas,
+} from "@radar-guatecompras/core/oportunidades";
+import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
 import {
   VISTAS_BANDEJA,
   type BusquedaBandeja,
@@ -12,10 +16,12 @@ import {
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
-import { textoActualizado } from "@/lib/fechas";
+import { textoDatosAl } from "@/lib/fechas";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
+import { Icono } from "./iconos";
+import { Orden } from "./Orden";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
 import { Sirve } from "./Sirve";
@@ -39,7 +45,11 @@ export interface OpcionesDeFiltro {
 
 type Busqueda = BusquedaBandeja & { alerta?: string };
 
-/** Bandeja de oportunidades (O1-Bandeja.dc.html). */
+/**
+ * Bandeja de oportunidades (Bandeja62.dc.html): búsqueda arriba, pestañas y
+ * orden, la lista con el monto típico y, aparte, las que solo coinciden en
+ * los productos. La explicación del monto va una vez, al final.
+ */
 export function Bandeja({
   busqueda,
   pagina,
@@ -66,7 +76,6 @@ export function Bandeja({
 }) {
   const { vista } = busqueda;
   const propia: Busqueda = { ...busqueda, alerta: alerta?.ver };
-  const conBusqueda = alerta !== undefined || hayBusqueda(busqueda);
   const { compras } = guardadas ?? pagina;
   const total =
     guardadas !== null
@@ -79,182 +88,294 @@ export function Bandeja({
   // Filas a paginar: un grupo de casi iguales cuenta una.
   const filas = guardadas === null ? (pagina.filas ?? total) : total;
   const enGrupo = guardadas === null && busqueda.grupo !== null;
+  const zona =
+    busqueda.departamentos.length === 0
+      ? "todo el país"
+      : LISTA.format(busqueda.departamentos);
+  // v6.2: con «Más relevantes» y una búsqueda, las que solo coinciden en los
+  // productos van aparte, con la razón.
+  const separar =
+    guardadas === null &&
+    busqueda.orden === "relevancia" &&
+    busqueda.q !== null &&
+    compras.some((c) => c.enTitulo);
+  const titulo = separar ? compras.filter((c) => c.enTitulo) : compras;
+  const productos = separar ? compras.filter((c) => !c.enTitulo) : [];
+  const fila = (compra: CompraAbierta) =>
+    compra.casiIguales > 0 ? (
+      <FilaGrupo
+        key={compra.nog}
+        compra={compra}
+        ahora={ahora}
+        href={enlace({ ...propia, grupo: compra.nog }, vista)}
+      />
+    ) : (
+      <FilaCompra
+        key={compra.nog}
+        compra={compra}
+        meses={pagina.meses}
+        ahora={ahora}
+        volver={consulta(propia)}
+        pie={
+          alertas &&
+          alerta &&
+          guardadas === null && (
+            <Sirve
+              ver={alerta.ver}
+              nog={compra.nog}
+              inicial={alerta.respuestas[compra.nog] ?? null}
+            />
+          )
+        }
+      />
+    );
   return (
     <>
-      <Titulo actualizacion={actualizacion} ahora={ahora} />
-      {!conBusqueda && (
-        <div className="empty invitacion">
-          <h2 className="t-sec">Busca las compras de tu rubro</h2>
-          <p>
-            Escribe qué vendes y dónde entregas para ver solo tus compras.
-            {alertas &&
-              " Con una alerta, cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras."}
-          </p>
-          {alertas && (
-            <>
-              <p>
-                <Link className="btn btn-sec" href="/oportunidades/alerta">
-                  Crear mi alerta gratis
-                </Link>
-              </p>
-              <TusAlertas />
-            </>
-          )}
-          <FormBusqueda
-            busqueda={busqueda}
-            opciones={opciones}
-            alertas={alertas}
-            id="buscar"
-          />
-          <p className="t-sm mut">
-            Mientras tanto, estas son las compras abiertas más recientes de todo
-            el país.
-          </p>
-        </div>
+      <Titulo actualizacion={actualizacion} />
+      {alerta ? (
+        <EstaAlerta
+          alerta={alerta}
+          busqueda={busqueda}
+          opciones={opciones}
+          zona={zona}
+        />
+      ) : (
+        <>
+          <FormBusqueda busqueda={busqueda} opciones={opciones} id="buscar" />
+          {alertas && <Recibir busqueda={busqueda} />}
+          {alertas && <TusAlertas />}
+        </>
       )}
-      <div className={conBusqueda ? "bd" : "bd sola"}>
-        {conBusqueda && (
-          <Buscando
-            busqueda={busqueda}
-            pagina={pagina}
-            opciones={opciones}
-            alerta={alerta}
-            alertas={alertas}
-            zona={
-              busqueda.departamentos.length === 0
-                ? "Todo el país"
-                : LISTA.format(busqueda.departamentos)
-            }
+      <section className="list" aria-labelledby="titulo-lista">
+        <h2 className="sr" id="titulo-lista">
+          Concursos de la búsqueda
+        </h2>
+        <div className="tb">
+          <Pestanas
+            activa={vista}
+            nogs={busqueda.nogs}
+            pestanas={VISTAS_BANDEJA.map((otra) => ({
+              vista: otra,
+              href: enlace({ ...propia, grupo: null }, otra),
+              n:
+                otra === "nuevas"
+                  ? pagina.nuevas
+                  : otra === "todas"
+                    ? pagina.total
+                    : null,
+            }))}
           />
-        )}
-        <section className="list" aria-labelledby="titulo-lista">
-          <h2 className="sr" id="titulo-lista">
-            {conBusqueda ? "Compras de la búsqueda" : "Compras abiertas"}
-          </h2>
-          <div className="lh">
-            <Pestanas
-              activa={vista}
-              nogs={busqueda.nogs}
-              pestanas={VISTAS_BANDEJA.map((otra) => ({
-                vista: otra,
-                href: enlace({ ...propia, grupo: null }, otra),
-                n:
-                  otra === "nuevas"
-                    ? pagina.nuevas
-                    : otra === "todas"
-                      ? pagina.total
-                      : null,
-              }))}
+          {guardadas === null && (
+            <Orden
+              actual={busqueda.orden}
+              campos={[
+                ...new URLSearchParams(
+                  enlace({ ...propia, orden: "relevancia" }, vista).split(
+                    "?",
+                  )[1],
+                ),
+              ]}
             />
-            <p className="sort t-sm mut3">Más recientes primero</p>
-          </div>
-          <div id="panel-compras">
-            {guardadas !== null && (
-              <p className="t-sm mut guardadas-nota">
-                Se guardan solo en este navegador.
-              </p>
-            )}
-            {enGrupo && compras.length > 0 && (
-              <p className="t-sm grp-nota">
-                {numero(filas)} compras casi iguales: misma unidad, mismo día y
-                mismo título salvo el número.{" "}
-                <Link
-                  className="lnk"
-                  href={enlace({ ...propia, grupo: null }, vista)}
-                  prefetch={false}
-                >
-                  Ver todas las compras
-                  <Pendiente zona="panel-compras" />
+          )}
+        </div>
+        <div id="panel-compras">
+          {guardadas !== null ? (
+            <p className="cuenta t-sm mut">
+              Se guardan solo en este navegador.
+            </p>
+          ) : (
+            total > 0 && (
+              <p className="cuenta t-sm mut">{cuenta(busqueda, total, zona)}</p>
+            )
+          )}
+          {enGrupo && compras.length > 0 && (
+            <p className="t-sm grp-nota">
+              {numero(filas)} compras casi iguales: misma unidad, mismo día y
+              mismo título salvo el número.{" "}
+              <Link
+                className="lnk"
+                href={enlace({ ...propia, grupo: null }, vista)}
+                prefetch={false}
+              >
+                Ver todos los concursos
+                <Pendiente zona="panel-compras" />
+              </Link>
+            </p>
+          )}
+          {compras.length > 0 ? (
+            <>
+              <div className="colh" aria-hidden="true">
+                <span>Concurso</span>
+                <span>Monto típico en compras parecidas</span>
+                <span />
+              </div>
+              <ol
+                className="rows items"
+                aria-label={
+                  separar
+                    ? `Concursos con «${busqueda.q}» en el título`
+                    : "Concursos"
+                }
+              >
+                {titulo.map(fila)}
+              </ol>
+              {productos.length > 0 && (
+                <section className="aparte" aria-labelledby="titulo-aparte">
+                  <h2 className="t-sec" id="titulo-aparte">
+                    «{busqueda.q}» aparece en sus productos, no en el título
+                  </h2>
+                  <p className="t-sm mut">
+                    Pueden pedir {busqueda.q} junto con otras cosas. Revisa la
+                    lista de productos en Guatecompras.
+                  </p>
+                  <ol className="rows items" aria-labelledby="titulo-aparte">
+                    {productos.map(fila)}
+                  </ol>
+                </section>
+              )}
+            </>
+          ) : total > 0 ? (
+            <div className="empty">
+              <p className="strong">Esta página no existe.</p>
+              <p>
+                <Link className="lnk" href={enlace(propia, vista)}>
+                  Ir a la primera página
                 </Link>
               </p>
-            )}
-            {compras.length > 0 ? (
-              <ol className="rows items">
-                {compras.map((compra) =>
-                  compra.casiIguales > 0 ? (
-                    <FilaGrupo
-                      key={compra.nog}
-                      compra={compra}
-                      ahora={ahora}
-                      href={enlace({ ...propia, grupo: compra.nog }, vista)}
-                    />
-                  ) : (
-                    <FilaCompra
-                      key={compra.nog}
-                      compra={compra}
-                      meses={pagina.meses}
-                      ahora={ahora}
-                      volver={consulta(propia)}
-                      pie={
-                        alertas &&
-                        alerta &&
-                        guardadas === null && (
-                          <Sirve
-                            ver={alerta.ver}
-                            nog={compra.nog}
-                            inicial={alerta.respuestas[compra.nog] ?? null}
-                          />
-                        )
-                      }
-                    />
-                  ),
-                )}
-              </ol>
-            ) : total > 0 ? (
-              <div className="empty">
-                <p className="strong">Esta página no existe.</p>
-                <p>
-                  <Link className="lnk" href={enlace(propia, vista)}>
-                    Ir a la primera página
-                  </Link>
-                </p>
-              </div>
-            ) : cerradas > 0 ? null : (
-              <Vacio busqueda={propia} pagina={pagina} />
-            )}
-            {cerradas > 0 && (
-              <p className="more t-sm mut">
-                {cerradas === 1
-                  ? "1 compra guardada ya no está abierta."
-                  : `${numero(cerradas)} compras guardadas ya no están abiertas.`}
-              </p>
-            )}
-            {guardadas === null && compras.length > 0 && (
-              <Paginas busqueda={propia} total={filas} tamano={tamano} />
-            )}
-          </div>
-          <details className="how">
-            <summary>Cómo calculamos el plazo y las compras parecidas</summary>
-            <p>
-              Se muestran las compras publicadas en los últimos{" "}
-              {DIAS_PUBLICACION_ABIERTA} días. El plazo habitual es una
-              estimación, no la fecha oficial: días entre la publicación y el
-              paso a evaluación en compras anteriores de la misma unidad y
-              modalidad. «Compras parecidas aquí» son las de la misma unidad y
-              el mismo rubro adjudicadas {enUltimosMeses(pagina.meses)}; el
-              rubro lo deducimos de los códigos de los productos y no es la
-              categoría oficial. El cierre oficial está en la ficha de
-              Guatecompras.
+            </div>
+          ) : cerradas > 0 ? null : (
+            <Vacio busqueda={propia} pagina={pagina} />
+          )}
+          {cerradas > 0 && (
+            <p className="more t-sm mut">
+              {cerradas === 1
+                ? "1 concurso guardado ya no está abierto."
+                : `${numero(cerradas)} concursos guardados ya no están abiertos.`}
             </p>
-          </details>
-        </section>
-      </div>
+          )}
+          {guardadas === null && compras.length > 0 && (
+            <Paginas busqueda={propia} total={filas} tamano={tamano} />
+          )}
+        </div>
+        <p className="nota t-sm mut" id="como">
+          Solo concursos donde todavía puedes ofertar, publicados en los últimos{" "}
+          {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado por
+          la misma unidad en el mismo rubro {enUltimosMeses(pagina.meses)}; el
+          rubro lo deducimos de los productos y no es la categoría oficial. Con{" "}
+          {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
+          mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
+          datos para comparar»: el concurso no publica su unidad o su rubro. El
+          cierre oficial está en la ficha de Guatecompras.{" "}
+          <Link href="/analisis#calc" prefetch={false}>
+            Cómo calculamos las cifras
+          </Link>
+        </p>
+      </section>
     </>
+  );
+}
+
+function cuenta(busqueda: BusquedaBandeja, total: number, zona: string) {
+  const nuevos = busqueda.vista === "nuevas";
+  const sustantivo =
+    total === 1
+      ? nuevos
+        ? "concurso nuevo"
+        : "concurso abierto"
+      : nuevos
+        ? "concursos nuevos"
+        : "concursos abiertos";
+  const con = busqueda.q === null ? "" : ` con «${busqueda.q}»`;
+  return `${numero(total)} ${sustantivo}${con} en ${zona}.`;
+}
+
+/** «Recibir estos concursos por correo»: la alerta precargada con la búsqueda. */
+function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
+  const search = new URLSearchParams();
+  agregarFiltros(search, { ...busqueda });
+  const href = `/oportunidades/alerta${search.size > 0 ? `?${search.toString()}` : ""}`;
+  return (
+    <div className="recibir">
+      <Link className="btn btn-pri" href={href}>
+        <Icono nombre="mail" />
+        {busqueda.q === null
+          ? "Recibir concursos por correo"
+          : "Recibir estos concursos por correo"}
+      </Link>
+      <p className="t-sm mut">
+        {busqueda.q === null
+          ? "Escribe qué vendes y te escribimos cuando se publique un concurso nuevo."
+          : `Te escribimos cuando se publique uno nuevo con «${busqueda.q}».`}
+      </p>
+    </div>
+  );
+}
+
+/** En la bandeja de una alerta: qué filtra y si ya avisa por correo. */
+function EstaAlerta({
+  alerta,
+  busqueda,
+  opciones,
+  zona,
+}: {
+  alerta: AlertaDeBandeja;
+  busqueda: BusquedaBandeja;
+  opciones: OpcionesDeFiltro;
+  zona: string;
+}) {
+  const partes = [
+    busqueda.q ?? "Cualquier producto",
+    zona.charAt(0).toLocaleUpperCase("es") + zona.slice(1),
+    busqueda.excluir === null ? null : `Sin: ${busqueda.excluir}`,
+    busqueda.rubros.length > 0
+      ? `Rubro: ${LISTA.format(busqueda.rubros)}`
+      : null,
+    opciones.unidades.length > 0
+      ? `Unidad: ${LISTA.format(opciones.unidades.map((u) => u.nombre))}`
+      : null,
+  ].filter((parte) => parte !== null);
+  return (
+    <section className="esta" aria-labelledby="titulo-alerta">
+      <TusAlertas
+        actual={{
+          ver: alerta.ver,
+          nombre: alerta.nombre,
+          zona: partes[1] ?? "",
+        }}
+      />
+      <h2 className="t-sec" id="titulo-alerta">
+        Esta alerta: {alerta.nombre}
+      </h2>
+      <p className="t-sm mut">{partes.join(". ")}.</p>
+      {busqueda.rubros.length > 0 && (
+        <p className="t-sm mut3">
+          Rubro aproximado, deducido de los productos; no es la categoría
+          oficial.
+        </p>
+      )}
+      {alerta.activa ? (
+        <p className="t-sm mut">
+          Te avisamos por correo. {PROMESAS[alerta.frecuencia]}
+        </p>
+      ) : (
+        <SinConfirmar ver={alerta.ver} />
+      )}
+    </section>
   );
 }
 
 export function BandejaInvalida({
   error,
   actualizacion,
-  ahora,
 }: {
   error: string;
   actualizacion: string | null;
-  ahora: Date;
+  /** Se conserva por compatibilidad; la v6.2 no lo usa. */
+  ahora?: Date;
 }) {
   return (
     <>
-      <Titulo actualizacion={actualizacion} ahora={ahora} />
+      <Titulo actualizacion={actualizacion} />
       <div className="empty" role="alert">
         <p className="strong">Ese enlace no es válido.</p>
         <p className="t-sm mut">{error}.</p>
@@ -268,40 +389,29 @@ export function BandejaInvalida({
   );
 }
 
-function Titulo({
-  actualizacion,
-  ahora,
-}: {
-  actualizacion: string | null;
-  ahora: Date;
-}) {
+function Titulo({ actualizacion }: { actualizacion: string | null }) {
   return (
-    <div className="ph">
-      <h1 className="t-page">Compras abiertas para tu negocio</h1>
-      <p className="t-sm mut">
-        Solo concursos donde todavía puedes ofertar.{" "}
-        {textoActualizado(actualizacion, ahora)}
-      </p>
+    <div className="ph6">
+      <h1 className="t-page">Concursos abiertos</h1>
+      <span className="stamp">{textoDatosAl(actualizacion)}</span>
     </div>
   );
 }
 
 /**
- * Qué vende y dónde entrega: GET a /oportunidades, sin JS. Mantiene `excluir`
- * y la pestaña (salvo Guardadas, que no filtra). El primer departamento va en
- * la lista; los demás de la búsqueda, como casillas marcadas que se pueden
- * desmarcar.
+ * Qué vende y dónde entrega: GET a /oportunidades, sin JS. Mantiene la
+ * pestaña (salvo Guardadas, que no filtra) y el orden. El primer departamento
+ * va en la lista; los demás de la búsqueda, como casillas marcadas que se
+ * pueden desmarcar. Rubro, unidad y lo que se excluye, en «Más filtros».
  */
 function FormBusqueda({
   busqueda,
   opciones,
   id,
-  alertas,
 }: {
   busqueda: BusquedaBandeja;
   opciones: OpcionesDeFiltro;
   id: string;
-  alertas: boolean;
 }) {
   return (
     <form
@@ -309,11 +419,11 @@ function FormBusqueda({
       action="/oportunidades"
       method="get"
       role="search"
-      aria-label="Buscar compras abiertas"
+      aria-label="Tu búsqueda"
     >
-      <div className="bsq-c">
+      <div className="bsq-q">
         <label className="fl" htmlFor={`${id}-q`}>
-          ¿Qué vendes?
+          Producto o servicio
         </label>
         <input
           className="in"
@@ -322,16 +432,14 @@ function FormBusqueda({
           type="search"
           maxLength={200}
           autoComplete="off"
+          enterKeyHint="search"
+          placeholder="Por ejemplo: guantes, papelería"
           defaultValue={busqueda.q ?? ""}
-          aria-describedby={`${id}-q-h`}
         />
-        <p className="hint" id={`${id}-q-h`}>
-          Por ejemplo: escritorios, sillas
-        </p>
       </div>
-      <div className="bsq-c">
+      <div className="bsq-d">
         <label className="fl" htmlFor={`${id}-d`}>
-          ¿Dónde entregas?
+          Dónde entregas
         </label>
         <select
           className="in"
@@ -347,8 +455,12 @@ function FormBusqueda({
           ))}
         </select>
       </div>
+      <button className="btn btn-sec bsq-b" type="submit">
+        <Icono nombre="search" />
+        Buscar
+      </button>
       {busqueda.departamentos.length > 1 && (
-        <fieldset className="bsq-c tambien">
+        <fieldset className="bsq-todo tambien">
           <legend className="fl">También:</legend>
           {busqueda.departamentos.slice(1).map((departamento) => (
             <label key={departamento} className="chk">
@@ -363,111 +475,43 @@ function FormBusqueda({
           ))}
         </fieldset>
       )}
-      <FiltrosRubroUnidad
-        id={id}
-        rubros={opciones.rubros}
-        elegidos={busqueda.rubros}
-        unidades={opciones.unidades}
-      />
-      {busqueda.excluir !== null && (
-        <input type="hidden" name="excluir" value={busqueda.excluir} />
-      )}
+      <details
+        className="bsq-todo"
+        open={
+          busqueda.excluir !== null ||
+          busqueda.rubros.length + busqueda.unidades.length > 0
+        }
+      >
+        <summary className="lnk">Más filtros</summary>
+        <div className="bsq-mas">
+          <div>
+            <label className="fl" htmlFor={`${id}-x`}>
+              Sin estas palabras <span className="opt">(opcional)</span>
+            </label>
+            <input
+              className="in"
+              id={`${id}-x`}
+              name="excluir"
+              maxLength={200}
+              autoComplete="off"
+              defaultValue={busqueda.excluir ?? ""}
+            />
+          </div>
+          <FiltrosRubroUnidad
+            id={id}
+            rubros={opciones.rubros}
+            elegidos={busqueda.rubros}
+            unidades={opciones.unidades}
+          />
+        </div>
+      </details>
       {busqueda.vista !== "guardadas" && (
         <input type="hidden" name="vista" value={busqueda.vista} />
       )}
-      <button className="btn btn-pri" type="submit">
-        Buscar
-      </button>
-      {/* GET a la alerta con lo que está escrito, haya buscado o no. */}
-      {alertas && (
-        <button
-          className="lnk"
-          type="submit"
-          formAction="/oportunidades/alerta"
-        >
-          Crear alerta con esta búsqueda
-        </button>
+      {busqueda.orden !== "relevancia" && (
+        <input type="hidden" name="orden" value={busqueda.orden} />
       )}
     </form>
-  );
-}
-
-/** «Tus alertas» y lo que se está viendo. */
-function Buscando({
-  busqueda,
-  pagina,
-  opciones,
-  alerta,
-  alertas,
-  zona,
-}: {
-  alertas: boolean;
-  busqueda: BusquedaBandeja;
-  pagina: PaginaAbiertas;
-  opciones: OpcionesDeFiltro;
-  alerta?: AlertaDeBandeja;
-  zona: string;
-}) {
-  return (
-    <aside className="side" aria-labelledby="titulo-busqueda">
-      {alertas && (
-        <TusAlertas
-          actual={alerta && { ver: alerta.ver, nombre: alerta.nombre, zona }}
-        />
-      )}
-      <h2 className="t-sec" id="titulo-busqueda">
-        {alerta ? "Esta alerta" : "Tu búsqueda"}
-      </h2>
-      <div className="al">
-        <div className="al-b">
-          <span className="al-n">{busqueda.q ?? "Cualquier producto"}</span>
-          <span className="al-z">{zona}</span>
-          {busqueda.excluir !== null && (
-            <span className="al-z">Sin: {busqueda.excluir}</span>
-          )}
-          {busqueda.rubros.length > 0 && (
-            <span className="al-z">Rubro: {LISTA.format(busqueda.rubros)}</span>
-          )}
-          {opciones.unidades.length > 0 && (
-            <span className="al-z">
-              Unidad: {LISTA.format(opciones.unidades.map((u) => u.nombre))}
-            </span>
-          )}
-          <span className="al-c num">
-            {pagina.nuevas === 0
-              ? "Ninguna nueva"
-              : pagina.nuevas === 1
-                ? "1 nueva"
-                : `${numero(pagina.nuevas)} nuevas`}
-          </span>
-        </div>
-      </div>
-      {busqueda.rubros.length > 0 && (
-        <p className="t-sm mut3">
-          Rubro aproximado, deducido de los productos; no es la categoría
-          oficial.
-        </p>
-      )}
-      {alerta ? (
-        alerta.activa ? (
-          <p className="t-sm mut">
-            Te avisamos por correo. {PROMESAS[alerta.frecuencia]}
-          </p>
-        ) : (
-          <SinConfirmar ver={alerta.ver} />
-        )
-      ) : (
-        <details className="cambiar">
-          <summary className="lnk">Cambiar</summary>
-          <FormBusqueda
-            busqueda={busqueda}
-            opciones={opciones}
-            alertas={alertas}
-            id="cambiar"
-          />
-        </details>
-      )}
-    </aside>
   );
 }
 
@@ -481,9 +525,9 @@ function Vacio({
   if (busqueda.vista === "guardadas") {
     return (
       <div className="empty">
-        <p className="strong">Todavía no guardas compras.</p>
+        <p className="strong">Todavía no guardas concursos.</p>
         <p className="t-sm mut">
-          Usa «Guardar» en una compra para tenerla a mano aquí.
+          Usa «Guardar» en un concurso para tenerlo a mano aquí.
         </p>
       </div>
     );
@@ -505,8 +549,8 @@ function Vacio({
       <div className="empty">
         <p className="strong">
           {hayBusqueda(busqueda)
-            ? "No hay compras abiertas con esta búsqueda."
-            : "No hay compras abiertas en los datos cargados."}
+            ? "No hay concursos abiertos con esta búsqueda."
+            : "No hay concursos abiertos en los datos cargados."}
         </p>
       </div>
     );
@@ -515,7 +559,7 @@ function Vacio({
   return (
     <div className="empty">
       <p className="strong">
-        No hubo compras nuevas{de} desde ayer a las 7:00&nbsp;a.&nbsp;m.{" "}
+        No hubo concursos nuevos{de} desde ayer a las 7:00&nbsp;a.&nbsp;m.{" "}
         {pagina.nuevasDiaAnterior === 0
           ? "El día anterior tampoco llegaron."
           : pagina.nuevasDiaAnterior === 1
@@ -530,7 +574,7 @@ function Vacio({
             scroll={false}
             prefetch={false}
           >
-            Ver todas las abiertas
+            Ver todos los abiertos
             <Pendiente zona="panel-compras" />
           </Link>
         </p>
@@ -607,6 +651,9 @@ function enlace(busqueda: Busqueda, vista: VistaBandeja, pagina = 1): string {
     agregarFiltros(search, busqueda);
   }
   search.set("vista", vista);
+  if (busqueda.orden !== "relevancia") {
+    search.set("orden", busqueda.orden);
+  }
   if (busqueda.grupo !== null) {
     search.set("grupo", busqueda.grupo);
   }

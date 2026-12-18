@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
+import { Archivo, Atkinson_Hyperlegible_Next } from "next/font/google";
 import type { ReactNode } from "react";
 
-const titulo = Bricolage_Grotesque({
+// v6.2: Archivo (con ancho variable) para títulos y cifras; Atkinson
+// Hyperlegible Next para el texto.
+const titulo = Archivo({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  axes: ["wdth"],
   variable: "--fuente-titulo",
   display: "swap",
 });
 
-const texto = Public_Sans({
+const texto = Atkinson_Hyperlegible_Next({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--fuente-texto",
   display: "swap",
+  // next/font no trae métricas de respaldo para esta fuente: sin esto avisa
+  // en cada compilación y de todos modos no las genera.
+  adjustFontFallback: false,
+  fallback: ["Verdana", "Arial", "sans-serif"],
 });
 
 export const dynamic = "force-dynamic";

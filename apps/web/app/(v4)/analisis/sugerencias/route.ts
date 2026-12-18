@@ -1,5 +1,5 @@
 import { opcionesAnalisis, sugerir } from "@radar-guatecompras/core/analisis";
-import { aProveedor, aTitulo } from "@radar-guatecompras/core/titulo";
+import { aProveedorNombre, aTitulo } from "@radar-guatecompras/core/titulo";
 import { obtenerPool } from "@/lib/db";
 import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
 
@@ -26,7 +26,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const opciones = await opcionesAnalisis(obtenerPool());
     const lista = opciones[LISTAS[campo as keyof typeof LISTAS]];
-    const nombre = campo === "proveedor" ? aProveedor : aTitulo;
+    const nombre = campo === "proveedor" ? aProveedorNombre : aTitulo;
     return jsonCacheable(
       sugerir(lista, q).map((o) => ({
         valor: o.valor,

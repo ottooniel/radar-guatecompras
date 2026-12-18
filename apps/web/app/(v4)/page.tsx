@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EJEMPLO_BUSQUEDA } from "@/components/v4/Explorar";
+import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
+import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
+import { aTitulo, modalidadSinArticulo } from "@radar-guatecompras/core/titulo";
+import { MontoTipico, quienEnDos } from "@/components/v4/FilaCompra";
+import { Icono } from "@/components/v4/iconos";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerAhora } from "@/lib/ahora";
-import { alertasAbiertas } from "@/lib/env";
-import { cargaAtrasada, textoMeses } from "@/lib/fechas";
+import {
+  cargaAtrasada,
+  diaLargo,
+  fechaCorta,
+  formatoHora,
+  textoDatosAl,
+} from "@/lib/fechas";
 import { leerCifrasInicio } from "@/lib/inicio";
 import "../tokens.css";
 import "../v4.css";
@@ -25,166 +34,207 @@ export const metadata: Metadata = {
   },
 };
 
-/** Inicio (Inicio-v42.dc.html): elegir entre Oportunidades y Análisis. */
+/**
+ * Inicio (Inicio62.dc.html): una herramienta, no una portada. Abre con la
+ * búsqueda; la lista de los publicados desde ayer es el contenido principal;
+ * Análisis y el MCP son dos enlaces discretos.
+ */
 export default async function PaginaInicio() {
   const ahora = leerAhora();
   const cifras = await leerCifrasInicio();
   const actualizacion = cifras?.actualizacion ?? null;
-  const alertas = alertasAbiertas();
+  const ayer = new Date(ahora.getTime() - 24 * 60 * 60 * 1000);
   return (
     <MarcoV4
+      modulo="op"
       actualizacion={actualizacion}
       atrasada={cargaAtrasada(actualizacion, ahora)}
     >
-      <section className="hero">
-        <Circuito />
-        <h1>
-          Las compras públicas de Guatemala,{" "}
-          <span className="nw">a tiempo y en claro</span>
-        </h1>
-        <p>
-          Datos abiertos de Guatecompras, actualizados cada mañana.{" "}
-          <span className="nw">¿Qué vienes a hacer?</span>
+      <section className="bus" aria-labelledby="bus-t">
+        <h1 id="bus-t">¿Qué le vendes al Estado?</h1>
+        <p className="sub">
+          Radar revisa cada mañana los datos abiertos de Guatecompras y te
+          muestra los concursos donde todavía puedes ofertar, con lo que esa
+          unidad suele pagar.
         </p>
-      </section>
-
-      <div className="doors">
-        <section className="door" data-mod="op" aria-labelledby="h-op">
-          <p className="mk">
-            <i style={{ background: "var(--jade)" }} />
-            Vendo al Estado
-          </p>
-          <h2 id="h-op">
-            {alertas
-              ? "Entérate cada mañana de las compras abiertas de tu rubro"
-              : "Encuentra las compras abiertas de tu rubro"}
-          </h2>
-          <p className="d">
-            {alertas
-              ? "Escribe qué vendes y dónde entregas, y cada mañana te mandamos las compras abiertas nuevas que publicó Guatecompras."
-              : "Escribe qué vendes y dónde entregas, y ve solo los concursos en los que todavía puedes ofertar."}
-          </p>
-          <CifraAbiertas abiertas={cifras?.abiertas} />
-          <div className="row">
-            {alertas && (
-              <Link className="btn btn-pri" href="/oportunidades/alerta">
-                Crear mi alerta gratis
-              </Link>
-            )}
-            <Link
-              className={alertas ? "btn btn-sec" : "btn btn-pri"}
-              href="/oportunidades"
-            >
-              Ver compras abiertas
-            </Link>
-          </div>
-        </section>
-        <section className="door" data-mod="an" aria-labelledby="h-an">
-          <p className="mk">
-            <i style={{ background: "var(--anil)" }} />
-            Analizo compras
-          </p>
-          {/* V4: vuelve «Pregunta en español». */}
-          <h2 id="h-an">
-            Busca por palabras y obtén cifras con su número de Guatecompras
-          </h2>
-          <p className="d">
-            Tiempos de adjudicación, número de ofertas y rangos de montos, por
-            entidad, unidad, producto o proveedor.
-          </p>
-          <CifraMeses meses={cifras?.meses} />
-          <form className="ask" action="/analisis" method="get">
-            <label className="sr" htmlFor="q">
-              Qué buscas
+        <form
+          className="qf"
+          action="/oportunidades"
+          method="get"
+          role="search"
+          aria-label="Buscar concursos"
+        >
+          <div>
+            <label className="fl" htmlFor="q">
+              Producto o servicio
             </label>
             <input
               className="in"
               id="q"
               name="q"
               maxLength={200}
-              placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
+              autoComplete="off"
               enterKeyHint="search"
+              placeholder="Por ejemplo: guantes"
             />
-            <button className="btn btn-pri" type="submit">
-              Analizar
-            </button>
-          </form>
-        </section>
-      </div>
-
-      <section className="datos" id="datos" aria-labelledby="h-datos">
-        <h2 className="t-sec" id="h-datos">
-          Acerca de los datos
-        </h2>
-        <p>
-          {/* La fecha de los datos va una sola vez: al pie (MarcoV4). */}
-          Radar usa los datos abiertos OCDS de Guatecompras y los carga cada
-          mañana. Guarda los últimos 5 meses; para fechas anteriores, descarga
-          los archivos del OCDS de Guatecompras.
-        </p>
-        <p>
-          El rubro se deduce de la descripción de cada compra; no es la
-          categoría oficial. Radar no muestra nombres de funcionarios ni de la
-          junta. Los indicadores describen datos publicados y no son una
-          acusación.
+          </div>
+          <div>
+            <label className="fl" htmlFor="d">
+              Dónde entregas
+            </label>
+            <select className="in" id="d" name="departamento" defaultValue="">
+              <option value="">Todo el país</option>
+              {DEPARTAMENTOS.map((departamento) => (
+                <option key={departamento} value={departamento}>
+                  {departamento}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button className="btn btn-pri" type="submit">
+            <Icono nombre="search" />
+            Buscar concursos
+          </button>
+        </form>
+        <p className="ej t-sm mut">
+          Prueba con{" "}
+          {EJEMPLOS.map((ejemplo, i) => (
+            <span key={ejemplo}>
+              <Link href={`/oportunidades?q=${encodeURIComponent(ejemplo)}`}>
+                {ejemplo}
+              </Link>
+              {i === EJEMPLOS.length - 2
+                ? " o "
+                : i < EJEMPLOS.length - 1
+                  ? ", "
+                  : "."}
+            </span>
+          ))}
         </p>
       </section>
+
+      <div className="cols">
+        <section className="hoy" aria-labelledby="hoy-t">
+          <div className="cab2">
+            <h2 id="hoy-t">
+              {cifras === null || cifras.hayNuevos
+                ? `Publicados desde ayer, ${diaLargo(ayer)}`
+                : "Los más recientes"}
+            </h2>
+            <span className="stamp">{textoDatosAl(actualizacion)}</span>
+          </div>
+          {cifras === null ? (
+            <p className="vacio t-sm mut">
+              No pudimos leer los concursos en este momento.{" "}
+              <Link href="/oportunidades">Ver la bandeja</Link>
+            </p>
+          ) : cifras.recientes.length === 0 ? (
+            <p className="vacio t-sm mut">
+              No hay concursos abiertos en los datos cargados.
+            </p>
+          ) : (
+            <ul>
+              {cifras.recientes.map((compra) => (
+                <Reciente
+                  key={compra.nog}
+                  compra={compra}
+                  conHora={cifras.hayNuevos}
+                />
+              ))}
+            </ul>
+          )}
+          <p className="todos">
+            <Link href="/oportunidades">
+              {cifras === null
+                ? "Ver todos los concursos abiertos"
+                : `Ver los ${cifras.abiertas.toLocaleString("en-US")} concursos abiertos`}
+            </Link>
+          </p>
+        </section>
+
+        <aside className="lado" aria-label="Más de Radar">
+          {cifras?.ejemplo != null && <Ejemplo compra={cifras.ejemplo} />}
+          <div className="mas">
+            <p>
+              <b>¿Analizas compras públicas?</b>
+              Busca adjudicaciones por entidad, proveedor o mes y descárgalas en
+              CSV. <Link href="/analisis">Ir a Análisis</Link>
+            </p>
+            <p>
+              <b>¿Usas un asistente de IA?</b>
+              Radar también es un servidor MCP gratuito en npm.{" "}
+              <a href="https://www.npmjs.com/package/radar-guatecompras-mcp">
+                Cómo conectarlo
+              </a>
+            </p>
+          </div>
+        </aside>
+      </div>
     </MarcoV4>
   );
 }
 
-/** Cifra v4.2 («1,412» + texto); sin base, solo el texto. */
-function CifraAbiertas({ abiertas }: { abiertas: number | undefined }) {
-  if (abiertas === undefined) {
-    return (
-      <p className="t-sm mut3">
-        Compras abiertas de todo el país, cada mañana.
-      </p>
-    );
-  }
+const EJEMPLOS = ["cloro", "papelería", "aire acondicionado"];
+
+function Reciente({
+  compra,
+  conHora,
+}: {
+  compra: CompraAbierta;
+  conHora: boolean;
+}) {
+  const { arriba, abajo } = quienEnDos(compra);
+  const titulo = aTitulo(compra.titulo) || "Título no publicado";
   return (
-    <p className="fig">
-      <span className="t-fig num">{abiertas.toLocaleString("en-US")}</span>{" "}
-      <span>
-        {abiertas === 1 ? "compra abierta" : "compras abiertas"} hoy en todo el
-        país
+    <li>
+      <div>
+        <h3 className="ttl">
+          <Link className="clamp" href={`/oportunidades/${compra.nog}`}>
+            {compra.casiIguales > 0
+              ? `${titulo} y ${compra.casiIguales - 1} casi iguales`
+              : titulo}
+          </Link>
+        </h3>
+        <p className="ent mut">{abajo ?? arriba}</p>
+      </div>
+      <span className="mod">
+        {modalidadSinArticulo(compra.modalidad).replace(
+          / con oferta electrónica$/iu,
+          "",
+        )}
       </span>
-    </p>
+      <span className="hr num">
+        {compra.fechaPublicacion === null
+          ? ""
+          : conHora
+            ? formatoHora(compra.fechaPublicacion)
+            : fechaCorta(compra.fechaPublicacion)}
+      </span>
+    </li>
   );
 }
 
-/** Cifra v4.2 («5 meses» + rango de fechas) desde los meses cargados. */
-function CifraMeses({ meses }: { meses: readonly string[] | undefined }) {
-  const texto = meses === undefined ? null : textoMeses(meses);
-  if (texto === null) {
-    return <p className="t-sm mut3">Datos de los últimos 5 meses cargados.</p>;
-  }
+/** «Así se ve un concurso en Radar»: uno real con 5 o más parecidas. */
+function Ejemplo({ compra }: { compra: CompraAbierta }) {
+  const { arriba, abajo } = quienEnDos(compra);
   return (
-    <p className="fig">
-      <span className="t-fig num">{texto.cifra}</span>{" "}
-      <span>{texto.detalle}</span>
-    </p>
-  );
-}
-
-function Circuito() {
-  return (
-    <svg
-      className="circ"
-      viewBox="0 0 560 150"
-      aria-hidden="true"
-      fill="none"
-      stroke="#C3CEE2"
-      strokeWidth="1.5"
-    >
-      <path d="M560 30H380l-26 26H230l-22 22H120" />
-      <path d="M560 92H420l-20-20H300l-30 30H180" />
-      <path d="M470 0v18l14 14" />
-      <path d="M330 150v-24l20-20h90" />
-      <circle cx="120" cy="78" r="3" fill="#C3CEE2" />
-      <circle cx="354" cy="56" r="3" fill="#C3CEE2" />
-      <circle cx="180" cy="102" r="3" fill="#C3CEE2" />
-      <circle cx="440" cy="106" r="3" fill="#C3CEE2" />
-    </svg>
+    <section className="panel" aria-labelledby="ej-t">
+      <h2 id="ej-t">Así se ve un concurso en Radar</h2>
+      <h3 className="ttl">
+        <Link href={`/oportunidades/${compra.nog}`}>
+          {aTitulo(compra.titulo) || "Título no publicado"}
+        </Link>
+      </h3>
+      <p className="ent">
+        {arriba}
+        {abajo !== null && (
+          <>
+            <br />
+            <span className="mut">{abajo}</span>
+          </>
+        )}
+      </p>
+      <MontoTipico parecidas={compra.parecidas} meses={0} ejemplo />
+    </section>
   );
 }

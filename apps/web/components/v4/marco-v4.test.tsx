@@ -57,11 +57,7 @@ describe("Encabezado", () => {
     expect(actual(renderToStaticMarkup(<Encabezado />))).toEqual(["/analisis"]);
   });
 
-  it("solo en Inicio enlaza «Acerca de los datos»", () => {
-    expect(renderToStaticMarkup(<Encabezado />)).toContain(
-      '<a class="extra" href="#datos">Acerca de los datos</a>',
-    );
-    ruta.actual = "/oportunidades";
+  it("v6.2: Inicio ya no enlaza «Acerca de los datos»", () => {
     expect(renderToStaticMarkup(<Encabezado />)).not.toContain("#datos");
   });
 
@@ -85,11 +81,11 @@ describe("MarcoV4", () => {
     expect(html).toContain('<div class="rg" data-mod="an">');
     expect(html).toContain('<main class="page" id="contenido" tabindex="-1">');
     expect(html).toContain('href="#contenido"');
-    expect(html).toContain("Datos al 28 de noviembre.");
+    expect(html).toContain("datos al 28 de noviembre.");
     expect(html).toContain('<a href="/privacidad">Privacidad</a>');
     expect(html).toContain('<a href="/terminos">Términos de uso</a>');
     expect(html).not.toContain("se atrasó");
-    expect(html).toContain("Sitio independiente, no oficial.");
+    expect(html).toContain("no es un sitio del Gobierno de Guatemala.");
   });
 
   it("dice cuando no hay fecha de actualización", () => {
@@ -98,7 +94,7 @@ describe("MarcoV4", () => {
         <p>x</p>
       </MarcoV4>,
     );
-    expect(html).toContain("Sin fecha de actualización.");
+    expect(html).toContain("sin fecha de actualización.");
     expect(html).not.toContain("data-mod");
   });
 });
