@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { sePuedeGuardar, useBusquedas } from "./busquedas-analisis";
+import { estadoAlmacen, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 
 export const VISTAS = [
@@ -140,9 +140,7 @@ function MenuAnalisis() {
             <p className="strong">Búsquedas guardadas</p>
             {/* El menú solo se abre en el cliente: localStorage ya existe. */}
             <p className="mut3" id="nota-busquedas">
-              {sePuedeGuardar()
-                ? "Se guardan solo en este navegador."
-                : "Este navegador no deja guardar: se pierden al recargar la página."}
+              {NOTA_ALMACEN[estadoAlmacen()]}
             </p>
             {busquedas === null || busquedas.length === 0 ? (
               <p className="mut">
@@ -178,6 +176,13 @@ function MenuAnalisis() {
     </>
   );
 }
+
+const NOTA_ALMACEN = {
+  ok: "Se guardan solo en este navegador.",
+  lleno:
+    "No hubo espacio para guardar la última búsqueda. Las de esta lista siguen guardadas en este navegador.",
+  bloqueado: "Este navegador no deja guardar búsquedas.",
+} as const;
 
 function fechaGuardada(iso: string): string {
   const fecha = new Date(iso);

@@ -331,7 +331,7 @@ test("si el navegador no deja guardar, lo dice", async ({ page }) => {
   await esperarHidratacion(page, "button[aria-pressed]");
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   const fallo = page.getByText(
-    "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
+    "No se pudo guardar esta búsqueda en este navegador.",
   );
   await expect(fallo).toBeVisible();
   await expect(
@@ -346,12 +346,10 @@ test("si el navegador no deja guardar, lo dice", async ({ page }) => {
     .click();
   await expect(
     page.getByRole("dialog", { name: "Búsquedas guardadas" }),
-  ).toHaveAccessibleDescription(
-    "Este navegador no deja guardar: se pierden al recargar la página.",
-  );
+  ).toHaveAccessibleDescription("Este navegador no deja guardar búsquedas.");
 });
 
-test("con la cuota llena, la nota dice el último intento real", async ({
+test("con la cuota llena, la nota dice que no hubo espacio", async ({
   page,
 }) => {
   // La prueba chica cabe; escribir la lista, no.
@@ -368,9 +366,7 @@ test("con la cuota llena, la nota dice el último intento real", async ({
   await esperarHidratacion(page, "button[aria-pressed]");
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(
-    page.getByText(
-      "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
-    ),
+    page.getByText("No se pudo guardar esta búsqueda en este navegador."),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Guardar búsqueda" }),
@@ -382,7 +378,7 @@ test("con la cuota llena, la nota dice el último intento real", async ({
   await expect(
     page.getByRole("dialog", { name: "Búsquedas guardadas" }),
   ).toHaveAccessibleDescription(
-    "Este navegador no deja guardar: se pierden al recargar la página.",
+    "No hubo espacio para guardar la última búsqueda. Las de esta lista siguen guardadas en este navegador.",
   );
 });
 
@@ -396,8 +392,12 @@ test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
     page.getByRole("button", { name: "Búsqueda guardada" }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => {
-    Storage.prototype.setItem = () => {
-      throw new DOMException("bloqueado", "QuotaExceededError");
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (clave: string, valor: string) {
+      if (clave === "radar:analisis:busquedas") {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+      return original.call(this, clave, valor);
     };
   });
   await page.getByRole("button", { name: "Búsqueda guardada" }).click();
@@ -413,9 +413,7 @@ test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
     .click();
   await expect(
     page.getByRole("dialog", { name: "Búsquedas guardadas" }),
-  ).toHaveAccessibleDescription(
-    "Este navegador no deja guardar: se pierden al recargar la página.",
-  );
+  ).toHaveAccessibleDescription("Se guardan solo en este navegador.");
 });
 
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({

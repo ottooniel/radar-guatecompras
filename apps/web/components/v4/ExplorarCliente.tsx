@@ -631,7 +631,7 @@ export function Acciones({
             setAnuncio(
               quitando
                 ? "No se pudo quitar. Sigue en Búsquedas guardadas."
-                : "Este navegador no deja guardar: la búsqueda se pierde al recargar la página.",
+                : "No se pudo guardar esta búsqueda en este navegador.",
             );
             return;
           }
@@ -647,7 +647,7 @@ export function Acciones({
         {guardada ? "Búsqueda guardada" : "Guardar búsqueda"}
       </button>
       <span
-        className={falloVisible ? "t-sm aviso-busqueda" : "sr"}
+        className={falloVisible ? "t-sm err aviso-busqueda" : "sr"}
         aria-live="polite"
       >
         {anuncio}

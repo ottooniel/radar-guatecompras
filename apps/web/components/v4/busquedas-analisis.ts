@@ -77,13 +77,21 @@ function probarAlmacen(): boolean {
 }
 
 /**
- * ¿Este navegador deja guardar? En modo privado de algunos navegadores, o con
- * el almacenamiento bloqueado, falla y lo guardado se pierde al recargar.
- * La prueba se hace una vez. Si después un guardado real falla (por ejemplo,
- * la cuota), la nota usa ese resultado.
+ * Cómo está el almacenamiento para la nota del menú:
+ * - «bloqueado»: el navegador no deja escribir nada (modo privado de algunos
+ *   navegadores, almacenamiento apagado).
+ * - «lleno»: escribir sí se puede, pero el último guardado no cupo; las que ya
+ *   estaban siguen ahí.
+ * - «ok»: se guardan.
+ * Un fallo al quitar no cuenta: la nota habla de guardar.
  */
-export function sePuedeGuardar(): boolean {
-  return ultimoReal ?? probarAlmacen();
+export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
+
+export function estadoAlmacen(): EstadoAlmacen {
+  if (!probarAlmacen()) {
+    return "bloqueado";
+  }
+  return ultimoReal === false ? "lleno" : "ok";
 }
 
 /**
@@ -95,17 +103,22 @@ export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
   const siguientes = actuales.some((b) => b.consulta === busqueda.consulta)
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
     : [busqueda, ...actuales].slice(0, MAXIMO);
+  const agrega = siguientes.length > actuales.length;
+  let guardo: boolean;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
     busquedas = siguientes;
-    ultimoReal = true;
+    guardo = true;
   } catch {
-    ultimoReal = false;
+    guardo = false;
+  }
+  if (agrega || guardo) {
+    ultimoReal = guardo;
   }
   for (const oyente of oyentes) {
     oyente();
   }
-  return ultimoReal;
+  return guardo;
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {
