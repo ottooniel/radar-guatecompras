@@ -82,6 +82,8 @@ describe("MarcoV4", () => {
     expect(html).toContain('<main class="page" id="contenido" tabindex="-1">');
     expect(html).toContain('href="#contenido"');
     expect(html).toContain("datos al 28 de noviembre.");
+    expect(html).toContain('<a href="/privacidad">Privacidad</a>');
+    expect(html).toContain('<a href="/terminos">Términos de uso</a>');
     expect(html).not.toContain("se atrasó");
     expect(html).toContain("no es un sitio del Gobierno de Guatemala.");
   });

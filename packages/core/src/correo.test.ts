@@ -73,6 +73,14 @@ describe("correoDeConfirmacion", () => {
     }
   });
 
+  it("enlaza a Privacidad en el mismo sitio", () => {
+    const [html, texto] = de("diaria");
+    expect(html).toContain('href="https://radar.example/privacidad"');
+    expect(texto).toContain(
+      "Qué hacemos con tu correo: https://radar.example/privacidad",
+    );
+  });
+
   it("semanal: cada lunes, lo de la semana", () => {
     for (const parte of de("semanal")) {
       expect(parte).toContain(

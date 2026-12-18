@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatoDia } from "@radar-guatecompras/core/formato";
 import { Encabezado } from "./Encabezado";
@@ -16,11 +17,12 @@ export function MarcoV4({
 }: {
   children: ReactNode;
   modulo?: Modulo;
-  actualizacion: string | null;
+  /** `undefined`: páginas fijas (Privacidad, Términos) que no hablan de datos. */
+  actualizacion: string | null | undefined;
   /** La carga de hoy no llegó a tiempo (cargaAtrasada en lib/fechas). */
   atrasada: boolean;
 }) {
-  const fecha = actualizacion === null ? null : formatoDia(actualizacion);
+  const fecha = actualizacion ? formatoDia(actualizacion) : null;
   return (
     <div className="rg" data-mod={modulo}>
       <Encabezado />
@@ -42,13 +44,17 @@ export function MarcoV4({
             CC BY 4.0
           </a>
           ),{" "}
-          {fecha === null
-            ? "sin fecha de actualización."
-            : `datos al ${fecha}.`}{" "}
+          {actualizacion === undefined
+            ? ""
+            : fecha === null
+              ? "sin fecha de actualización. "
+              : `datos al ${fecha}. `}
           Radar es independiente: no es un sitio del Gobierno de Guatemala.
         </p>
         <p className="foot-lnk">
           <a href="/analisis#calc">Cómo calculamos las cifras</a>
+          <Link href="/privacidad">Privacidad</Link>
+          <Link href="/terminos">Términos de uso</Link>
         </p>
       </footer>
     </div>

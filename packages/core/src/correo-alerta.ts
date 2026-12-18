@@ -199,6 +199,8 @@ export function correoDeAlerta({
   const fuente =
     "Fuente: Datos abiertos de Guatecompras, cargados cada madrugada. Radar es independiente y no oficial.";
 
+  const privacidad = url("/privacidad");
+
   const todos = bloques(compras);
   const items = todos.slice(0, MAX_COMPRAS_EN_CORREO).map((grupo) => {
     const [compra] = grupo as [CompraDeCorreo];
@@ -270,7 +272,7 @@ export function correoDeAlerta({
     ...(verTodas ? [`${verTodas.texto}: ${verTodas.url}`] : []),
     nota,
     pie.map((e) => `${e.texto}: ${e.url}`).join("\n"),
-    fuente,
+    `${fuente}\nPrivacidad: ${privacidad}`,
   ].join("\n\n");
 
   const filas = items
@@ -309,7 +311,7 @@ ${filas}
 ${boton}
 ${parrafo(`font-size:13px;color:${TINTA_3};margin:16px 0 8px;`, nota)}
 ${parrafo("", pie.map((e) => enlace(e.url, e.texto, "margin-right:16px;")).join(" "))}
-${parrafo(`font-size:13px;color:${TINTA_3};margin-top:8px;`, fuente)}
+${parrafo(`font-size:13px;color:${TINTA_3};margin-top:8px;`, `${fuente} <a href="${escapar(privacidad)}" style="color:${TINTA_3};">Privacidad</a>`)}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useBusquedas } from "./busquedas-analisis";
+import { estadoAlmacen, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 
 export const VISTAS = [
@@ -120,6 +120,7 @@ function MenuAnalisis() {
           id="menu-busquedas"
           role="dialog"
           aria-label="Búsquedas guardadas"
+          aria-describedby="nota-busquedas"
           ref={menu}
         >
           <Link
@@ -131,7 +132,10 @@ function MenuAnalisis() {
           </Link>
           <div className="sv">
             <p className="strong">Búsquedas guardadas</p>
-            <p className="mut3">Se guardan solo en este navegador.</p>
+            {/* El menú solo se abre en el cliente: localStorage ya existe. */}
+            <p className="mut3" id="nota-busquedas">
+              {NOTA_ALMACEN[estadoAlmacen()]}
+            </p>
             {busquedas === null || busquedas.length === 0 ? (
               <p className="mut">
                 Todavía no guardas búsquedas. Usa «Guardar búsqueda» en una
@@ -166,6 +170,13 @@ function MenuAnalisis() {
     </>
   );
 }
+
+const NOTA_ALMACEN = {
+  ok: "Se guardan solo en este navegador.",
+  lleno:
+    "No hubo espacio para guardar la última búsqueda. Las de esta lista siguen guardadas en este navegador.",
+  bloqueado: "Este navegador no deja guardar búsquedas.",
+} as const;
 
 function fechaGuardada(iso: string): string {
   const fecha = new Date(iso);

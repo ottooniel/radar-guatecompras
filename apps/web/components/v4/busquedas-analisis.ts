@@ -53,20 +53,72 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
-/** Guarda o quita `busqueda` (por su consulta). La más reciente primero. */
-export function alternarBusqueda(busqueda: BusquedaAnalisis): void {
+/** Resultado de la prueba chica, calculado una sola vez por página. */
+let prueba: boolean | undefined;
+/**
+ * Resultado del último intento de escribir la lista. La prueba chica cabe
+ * aunque la cuota esté llena, así que si ya hubo un intento real, ese manda.
+ */
+let ultimoReal: boolean | undefined;
+
+function probarAlmacen(): boolean {
+  if (prueba !== undefined) {
+    return prueba;
+  }
+  try {
+    const clave = `${CLAVE}:prueba`;
+    localStorage.setItem(clave, "1");
+    localStorage.removeItem(clave);
+    prueba = true;
+  } catch {
+    prueba = false;
+  }
+  return prueba;
+}
+
+/**
+ * Cómo está el almacenamiento para la nota del menú:
+ * - «bloqueado»: el navegador no deja escribir nada (modo privado de algunos
+ *   navegadores, almacenamiento apagado).
+ * - «lleno»: escribir sí se puede, pero el último guardado no cupo; las que ya
+ *   estaban siguen ahí.
+ * - «ok»: se guardan.
+ * Un fallo al quitar no cuenta: la nota habla de guardar.
+ */
+export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
+
+export function estadoAlmacen(): EstadoAlmacen {
+  if (!probarAlmacen()) {
+    return "bloqueado";
+  }
+  return ultimoReal === false ? "lleno" : "ok";
+}
+
+/**
+ * Guarda o quita `busqueda` (por su consulta). La más reciente primero.
+ * Devuelve `false` si el navegador no dejó escribir: la lista no cambia.
+ */
+export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
   const actuales = leerBusquedas();
-  busquedas = actuales.some((b) => b.consulta === busqueda.consulta)
+  const siguientes = actuales.some((b) => b.consulta === busqueda.consulta)
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
     : [busqueda, ...actuales].slice(0, MAXIMO);
+  const agrega = siguientes.length > actuales.length;
+  let guardo: boolean;
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(busquedas));
+    localStorage.setItem(CLAVE, JSON.stringify(siguientes));
+    busquedas = siguientes;
+    guardo = true;
   } catch {
-    // Sin almacenamiento, queda solo en memoria.
+    guardo = false;
+  }
+  if (agrega || guardo) {
+    ultimoReal = guardo;
   }
   for (const oyente of oyentes) {
     oyente();
   }
+  return guardo;
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {

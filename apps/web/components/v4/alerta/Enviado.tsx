@@ -4,7 +4,8 @@ import type { Envio } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
+import { useTardanza } from "@/lib/use-tardanza";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
 
@@ -20,6 +21,7 @@ export function Enviado({
   const [aviso, setAviso] = useState("");
   const [espera, setEspera] = useState(60);
   const [enviando, iniciar] = useTransition();
+  const tarda = useTardanza(enviando);
 
   useEffect(() => {
     if (espera <= 0) {
@@ -36,32 +38,43 @@ export function Enviado({
   const sinCupo = de("tope");
 
   return (
-    <div className="ok" role="status">
-      <h2 className="t-sec">Revisa tu correo</h2>
-      {enviados.length > 0 && (
-        <p>
-          Te mandamos un enlace a{" "}
-          <b className="strong">{LISTA.format(enviados)}</b>. Las alertas
-          empiezan cuando lo abras y confirmes; vence en 48 horas.
+    <div className="ok">
+      <div role="status">
+        <h2 className="t-sec">Revisa tu correo</h2>
+        {enviados.length > 0 && (
+          <p>
+            Te mandamos un enlace a{" "}
+            <b className="strong">{LISTA.format(enviados)}</b>. Las alertas
+            empiezan cuando lo abras y confirmes; vence en 48 horas.
+          </p>
+        )}
+        {fallidos.length > 0 && (
+          <p>
+            No pudimos mandar el enlace a {LISTA.format(fallidos)}. Tu alerta
+            quedó guardada: toca «Reenviar enlace» en un momento.
+          </p>
+        )}
+        {sinCupo.length > 0 && (
+          <p>
+            El enlace para {LISTA.format(sinCupo)} todavía no salió: llegamos al
+            límite de correos de hoy. Tu alerta quedó guardada; vuelve mañana y
+            toca «Reenviar enlace».
+          </p>
+        )}
+        {de("espera").length > 0 && (
+          <p>El enlace salió hace poco. Revisa también el correo no deseado.</p>
+        )}
+      </div>
+      {aviso && (
+        <p className="err" role="alert">
+          {aviso}
         </p>
       )}
-      {fallidos.length > 0 && (
-        <p>
-          No pudimos mandar el enlace a {LISTA.format(fallidos)}. Tu alerta
-          quedó guardada: toca «Reenviar enlace» en un momento.
+      {tarda && (
+        <p className="err" role="alert">
+          {SIN_RESPUESTA_ACCION}
         </p>
       )}
-      {sinCupo.length > 0 && (
-        <p>
-          El enlace para {LISTA.format(sinCupo)} todavía no salió: llegamos al
-          límite de correos de hoy. Tu alerta quedó guardada; vuelve mañana y
-          toca «Reenviar enlace».
-        </p>
-      )}
-      {de("espera").length > 0 && (
-        <p>El enlace salió hace poco. Revisa también el correo no deseado.</p>
-      )}
-      {aviso && <p>{aviso}</p>}
       <div className="acts2">
         {ver !== null && (
           <button
@@ -70,9 +83,12 @@ export function Enviado({
             disabled={espera > 0 || enviando}
             onClick={() =>
               iniciar(async () => {
-                const r = await sinCaerse(() => reenviar(ver));
-                if (r === null) {
-                  setAviso(SIN_CONEXION);
+                const r = await sinCaerse(
+                  () => reenviar(ver),
+                  "mandar el enlace",
+                );
+                if (esFallo(r)) {
+                  setAviso(r.fallo);
                   return;
                 }
                 if (r.estado === "ok") {
