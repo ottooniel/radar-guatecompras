@@ -449,10 +449,69 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
     const f = fila(page);
     await accion(page, (r) => r.fulfill({ status: 500, body: "fallo" }));
     await boton(f, "Sí").click();
-    await expect(f.getByRole("alert")).toBeVisible();
+    // Con red, un error del servidor no habla de la conexión.
+    await expect(f.getByRole("alert")).toHaveText(
+      "No pudimos guardar. Inténtalo en un momento.",
+    );
     await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
     await capturar(page, "error");
     expect(await consultar("SELECT 1 FROM alerta_respuestas")).toHaveLength(0);
+  });
+
+  test("si la acción no responde, a los 15 s lo dice", async ({ page }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    // Nunca responde: la fila no se puede quedar ocupada sin decir nada.
+    await accion(page, () => new Promise<void>(() => {}));
+    await boton(f, "Sí").click();
+    await expect(f).toHaveAttribute("aria-busy", "true");
+    await expect(f.getByRole("alert")).toHaveText(
+      "Radar está tardando en responder. Recarga la página para ver si se guardó.",
+      { timeout: 20_000 },
+    );
+  });
+
+  test("tras un despliegue, pide recargar", async ({ page }) => {
+    await abrirAlerta(page);
+    const f = fila(page);
+    // Lo que responde Next cuando la acción ya no existe en el servidor.
+    await accion(page, (r) =>
+      r.fulfill({
+        status: 404,
+        headers: { "x-nextjs-action-not-found": "1" },
+        body: "",
+      }),
+    );
+    await boton(f, "Sí").click();
+    await expect(f.getByRole("alert")).toHaveText(
+      "Radar se actualizó. Recarga la página e inténtalo de nuevo.",
+    );
+    await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("«Gracias, anotado.» no se queda al cambiar de pestaña", async ({
+    page,
+  }) => {
+    await abrirAlerta(page);
+    await boton(fila(page), "Sí").click();
+    await expect(page.getByText("Gracias, anotado.")).toBeVisible();
+    await pestana(page, /^Nuevas/).click();
+    await expect(pestana(page, /^Nuevas/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByText("Gracias, anotado.")).toHaveCount(0);
+    await pestana(page, /^Todas/).click();
+    await expect(pestana(page, /^Todas/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByText("Gracias, anotado.")).toHaveCount(0);
+    // La respuesta sí sigue guardada.
+    await expect(boton(fila(page), "Sí")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   test("sin conexión, la página no se cae", async ({ page, context }) => {

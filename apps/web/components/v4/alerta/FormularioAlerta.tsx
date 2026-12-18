@@ -34,7 +34,12 @@ import {
 } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { Icono } from "../iconos";
 import { Enviado } from "./Enviado";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import {
+  esFallo,
+  SIN_RESPUESTA_FORMULARIO,
+  sinCaerse,
+} from "@/lib/sin-conexion";
+import { useTardanza } from "@/lib/use-tardanza";
 import { guardarAlerta, idDeToken } from "./misAlertas";
 import { SelectorUnidades, type Unidad } from "./SelectorUnidades";
 
@@ -117,6 +122,7 @@ export function FormularioAlerta({
     { estado: "ok" }
   > | null>(null);
   const [guardando, iniciar] = useTransition();
+  const tarda = useTardanza(guardando);
   const form = useRef<HTMLFormElement>(null);
 
   const palabras = sinRepetidas([
@@ -184,11 +190,13 @@ export function FormularioAlerta({
       return;
     }
     iniciar(async () => {
-      const r = await sinCaerse(() =>
-        editando ? editar(token, formulario) : crear(formulario, trampa),
+      const r = await sinCaerse(
+        () =>
+          editando ? editar(token, formulario) : crear(formulario, trampa),
+        "guardar",
       );
-      if (r === null) {
-        setAviso(SIN_CONEXION);
+      if (esFallo(r)) {
+        setAviso(r.fallo);
       } else if (r.estado === "errores") {
         mostrar(r.errores);
       } else if (r.estado === "aviso") {
@@ -628,6 +636,11 @@ export function FormularioAlerta({
             onChange={(e) => setTrampa(e.target.value)}
           />
 
+          {tarda && (
+            <p className="err" role="alert">
+              {SIN_RESPUESTA_FORMULARIO}
+            </p>
+          )}
           {aviso && (
             <p className="err" role="alert">
               {aviso}

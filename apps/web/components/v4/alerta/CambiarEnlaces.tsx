@@ -3,18 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { renovarEnlaces } from "@/app/(v4)/oportunidades/alerta/acciones";
-import { SIN_CONEXION, sinCaerse } from "@/lib/sin-conexion";
+import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
+import { useTardanza } from "@/lib/use-tardanza";
 import { guardarAlerta, idDeToken, useMisAlertas } from "./misAlertas";
 
 /** Para cuando un enlace de la alerta llegó a quien no debía. */
 export function CambiarEnlaces({ token }: { token: string }) {
   const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
   const [enviando, iniciar] = useTransition();
+  const tarda = useTardanza(enviando);
   const [porConfirmar, setPorConfirmar] = useState(false);
   const router = useRouter();
   const guardada = useMisAlertas().find((a) => a.id === idDeToken(token));
   return (
-    <div className="enlaces" role="status">
+    <div className="enlaces">
       <p className="t-sm mut">
         ¿Compartiste un enlace de esta alerta con quien no debías? Cámbialos:
         los de antes dejan de servir.
@@ -35,11 +38,16 @@ export function CambiarEnlaces({ token }: { token: string }) {
             return;
           }
           iniciar(async () => {
-            const r = await sinCaerse(() => renovarEnlaces(token));
-            if (r === null || !r.ok) {
-              setMensaje(r?.mensaje ?? SIN_CONEXION);
+            const r = await sinCaerse(
+              () => renovarEnlaces(token),
+              "cambiar los enlaces",
+            );
+            if (esFallo(r) || !r.ok) {
+              setMensaje("");
+              setError(esFallo(r) ? r.fallo : r.mensaje);
               return;
             }
+            setError("");
             guardarAlerta({
               id: idDeToken(r.ver),
               ver: r.ver,
@@ -64,7 +72,17 @@ export function CambiarEnlaces({ token }: { token: string }) {
           Cancelar
         </button>
       )}
-      {mensaje && <p>{mensaje}</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+      {tarda && (
+        <p className="err" role="alert">
+          {SIN_RESPUESTA_ACCION}
+        </p>
+      )}
     </div>
   );
 }
