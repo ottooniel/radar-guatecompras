@@ -47,6 +47,35 @@ export function alertasAbiertas(fuente: Fuente = process.env): boolean {
 
 export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 
+/**
+ * Correo de contacto de Privacidad y Términos: CONTACTO_CORREO, si es una
+ * dirección de correo, o si falta la de ALERTAS_REMITENTE, para que quien
+ * escribe y quien recibe sean la misma. Un valor que no es un correo se
+ * rechaza: no se publica en la página.
+ */
+const correo = z.string().trim().pipe(z.email());
+
+export function correoDeContacto(fuente: Fuente = process.env): string {
+  const remitente = fuente.ALERTAS_REMITENTE?.trim() || REMITENTE_POR_OMISION;
+  const delRemitente = (
+    /<([^<>\s]+@[^<>\s]+)>/.exec(remitente)?.[1] ?? remitente
+  ).trim();
+  const propio = fuente.CONTACTO_CORREO?.trim();
+  if (!propio) {
+    return delRemitente;
+  }
+  const leido = correo.safeParse(propio);
+  if (leido.success) {
+    return leido.data;
+  }
+  // Una variable mal puesta no tumba Privacidad ni Términos: se usa el
+  // remitente y se avisa en el registro, sin escribir el valor.
+  console.error(
+    "CONTACTO_CORREO no es una dirección de correo (como hola@radar.example); se usa la del remitente.",
+  );
+  return delRemitente;
+}
+
 /** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
 const SECRETO_LOCAL = "solo-para-desarrollo-local-no-es-un-secreto";
 

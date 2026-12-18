@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { leerEntorno, leerSitioUrl, urlCanonica } from "./env";
+import { vi, describe, expect, it } from "vitest";
+import {
+  correoDeContacto,
+  leerEntorno,
+  leerSitioUrl,
+  urlCanonica,
+} from "./env";
 
 it("acepta una cadena de Postgres y le quita espacios", () => {
   expect(
@@ -74,5 +79,51 @@ describe("SITIO_URL y urlCanonica", () => {
     expect(
       urlCanonica("/x", new Headers({ host: "malo.example/<script>" }), {}),
     ).toBeNull();
+  });
+});
+
+describe("correoDeContacto", () => {
+  it("usa CONTACTO_CORREO si está", () => {
+    expect(
+      correoDeContacto({
+        CONTACTO_CORREO: "hola@radar.example",
+        ALERTAS_REMITENTE: "Radar <alertas@radar.example>",
+      }),
+    ).toBe("hola@radar.example");
+  });
+
+  it("si falta, toma la dirección del remitente", () => {
+    expect(
+      correoDeContacto({ ALERTAS_REMITENTE: "Radar <avisos@radar.example>" }),
+    ).toBe("avisos@radar.example");
+    expect(correoDeContacto({ ALERTAS_REMITENTE: "solo@radar.example" })).toBe(
+      "solo@radar.example",
+    );
+  });
+
+  it("sin nada, la del remitente por omisión", () => {
+    expect(correoDeContacto({})).toBe("alertas@radarguatecompras.com");
+  });
+
+  it("si CONTACTO_CORREO no es un correo, usa el remitente y lo avisa sin el valor", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(
+        correoDeContacto({
+          CONTACTO_CORREO: "no es un correo",
+          ALERTAS_REMITENTE: "Radar <avisos@radar.example>",
+        }),
+      ).toBe("avisos@radar.example");
+      expect(
+        correoDeContacto({ CONTACTO_CORREO: "Radar <hola@radar.example>" }),
+      ).toBe("alertas@radarguatecompras.com");
+      const secreto = "clave-que-no-es-correo";
+      correoDeContacto({ CONTACTO_CORREO: secreto });
+      expect(error).toHaveBeenCalledTimes(3);
+      expect(String(error.mock.calls[2]?.[0])).toMatch(/CONTACTO_CORREO/);
+      expect(JSON.stringify(error.mock.calls)).not.toContain(secreto);
+    } finally {
+      error.mockRestore();
+    }
   });
 });

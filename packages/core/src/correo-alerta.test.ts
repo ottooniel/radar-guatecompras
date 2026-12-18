@@ -125,6 +125,12 @@ describe("correoDeAlerta", () => {
     clave: "misma",
   });
 
+  it("el pie enlaza a Privacidad", () => {
+    const { html, texto } = de();
+    expect(html).toContain('href="https://radar.example/privacidad"');
+    expect(texto).toContain("Privacidad: https://radar.example/privacidad");
+  });
+
   it("dos casi iguales van por separado", () => {
     const { html } = de({ compras: [igual(1), igual(2)] });
     expect(html).not.toContain("casi iguales");
