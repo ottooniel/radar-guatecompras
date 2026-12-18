@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => undefined }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 import { Bandeja } from "./Bandeja";
