@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import {
   correoDeContacto,
   leerEntorno,
@@ -105,20 +105,25 @@ describe("correoDeContacto", () => {
     expect(correoDeContacto({})).toBe("alertas@radarguatecompras.com");
   });
 
-  it("rechaza CONTACTO_CORREO si no es un correo", () => {
-    expect(() =>
-      correoDeContacto({ CONTACTO_CORREO: "no es un correo" }),
-    ).toThrow(/CONTACTO_CORREO tiene que ser una dirección de correo/);
-    expect(() =>
-      correoDeContacto({ CONTACTO_CORREO: "Radar <hola@radar.example>" }),
-    ).toThrow(/CONTACTO_CORREO/);
-    const secreto = "clave-que-no-es-correo";
-    let mensaje = "";
+  it("si CONTACTO_CORREO no es un correo, usa el remitente y lo avisa sin el valor", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
+      expect(
+        correoDeContacto({
+          CONTACTO_CORREO: "no es un correo",
+          ALERTAS_REMITENTE: "Radar <avisos@radar.example>",
+        }),
+      ).toBe("avisos@radar.example");
+      expect(
+        correoDeContacto({ CONTACTO_CORREO: "Radar <hola@radar.example>" }),
+      ).toBe("alertas@radarguatecompras.com");
+      const secreto = "clave-que-no-es-correo";
       correoDeContacto({ CONTACTO_CORREO: secreto });
-    } catch (error) {
-      mensaje = (error as Error).message;
+      expect(error).toHaveBeenCalledTimes(3);
+      expect(String(error.mock.calls[2]?.[0])).toMatch(/CONTACTO_CORREO/);
+      expect(JSON.stringify(error.mock.calls)).not.toContain(secreto);
+    } finally {
+      error.mockRestore();
     }
-    expect(mensaje).not.toContain(secreto);
   });
 });

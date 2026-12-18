@@ -90,6 +90,11 @@ export default function PaginaPrivacidad() {
           días. Los de «ver la bandeja» y «¿Te sirve?» tampoco vencen, igual que
           el de dejar de recibir.
         </li>
+        <li>
+          Si usas «Cambiar mis enlaces», los de ver la bandeja, editar y pausar
+          que ya te mandamos dejan de servir. Los de «¿Te sirve?» y dejar de
+          recibir siguen sirviendo.
+        </li>
       </ul>
 
       <h2 className="t-sec">Quién nos ayuda a operar</h2>

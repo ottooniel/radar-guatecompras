@@ -56,18 +56,24 @@ export const AVISO_APAGADAS = "Las alertas todavía no están disponibles";
 const correo = z.string().trim().pipe(z.email());
 
 export function correoDeContacto(fuente: Fuente = process.env): string {
+  const remitente = fuente.ALERTAS_REMITENTE?.trim() || REMITENTE_POR_OMISION;
+  const delRemitente = (
+    /<([^<>\s]+@[^<>\s]+)>/.exec(remitente)?.[1] ?? remitente
+  ).trim();
   const propio = fuente.CONTACTO_CORREO?.trim();
-  if (propio) {
-    const leido = correo.safeParse(propio);
-    if (!leido.success) {
-      throw new Error(
-        "CONTACTO_CORREO tiene que ser una dirección de correo, como hola@radar.example",
-      );
-    }
+  if (!propio) {
+    return delRemitente;
+  }
+  const leido = correo.safeParse(propio);
+  if (leido.success) {
     return leido.data;
   }
-  const remitente = fuente.ALERTAS_REMITENTE?.trim() || REMITENTE_POR_OMISION;
-  return (/<([^<>\s]+@[^<>\s]+)>/.exec(remitente)?.[1] ?? remitente).trim();
+  // Una variable mal puesta no tumba Privacidad ni Términos: se usa el
+  // remitente y se avisa en el registro, sin escribir el valor.
+  console.error(
+    "CONTACTO_CORREO no es una dirección de correo (como hola@radar.example); se usa la del remitente.",
+  );
+  return delRemitente;
 }
 
 /** Solo con correo a archivo y fuera de producción: desarrollo y e2e. */
