@@ -91,3 +91,21 @@ export function textoMeses(
     detalle: `de datos, de ${nombre(primero, !mismoAnio)} a ${nombre(ultimo, true)}`,
   };
 }
+
+/** v6.2, junto al título: «Datos al 15 dic, 7:00 a. m.» en Guatemala. */
+export function textoDatosAl(iso: string | null): string {
+  if (iso === null) {
+    return "Sin fecha de actualización";
+  }
+  const { dia } = enGuatemala(new Date(iso));
+  return `Datos al ${Number(dia.slice(8))} ${MESES[Number(dia.slice(5, 7)) - 1]}, ${formatoHora(iso)}`;
+}
+
+/** «14 de diciembre», día en Guatemala. */
+export function diaLargo(fecha: Date): string {
+  const { dia } = enGuatemala(fecha);
+  return `${Number(dia.slice(8))} de ${MESES_LARGOS[Number(dia.slice(5, 7)) - 1]}`;
+}
+
+/** «5:48 p. m.» en Guatemala. */
+export { formatoHora };

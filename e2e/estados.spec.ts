@@ -54,15 +54,15 @@ test("bandeja en red lenta: la pestaña marca la lista al instante", async ({
   await page.goto("/oportunidades");
   await expect(
     page
-      .getByRole("navigation", { name: "Qué compras ver" })
-      .getByRole("link", { name: /Guardadas\s*\d+/ }),
+      .getByRole("navigation", { name: "Qué concursos ver" })
+      .getByRole("link", { name: /Guardados\s*\d+/ }),
   ).toBeVisible();
   await redLenta(page);
   const ms = await msHastaOcupada(
     page,
     page
-      .getByRole("navigation", { name: "Qué compras ver" })
-      .getByRole("link", { name: /Nuevas/ }),
+      .getByRole("navigation", { name: "Qué concursos ver" })
+      .getByRole("link", { name: /Nuevos/ }),
     "panel-compras",
   );
   expect(ms).toBeLessThan(200);

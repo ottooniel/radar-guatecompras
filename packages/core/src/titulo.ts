@@ -15,9 +15,16 @@ const MARCAS: { patron: RegExp; token: string; texto: string }[] = [
   { patron: /\binde\b/gu, token: "\uE006", texto: "INDE" },
   { patron: /\bpnc\b/gu, token: "\uE007", texto: "PNC" },
   { patron: /\bigss\b/gu, token: "\uE008", texto: "IGSS" },
+  { patron: /\bmspas\b/gu, token: "\uE009", texto: "MSPAS" },
+  { patron: /\bmaga\b/gu, token: "\uE00A", texto: "MAGA" },
+  { patron: /\bmicivi\b/gu, token: "\uE00B", texto: "MICIVI" },
+  { patron: /\bmineduc\b/gu, token: "\uE00C", texto: "MINEDUC" },
+  { patron: /\brenap\b/gu, token: "\uE00D", texto: "RENAP" },
+  { patron: /\busac\b/gu, token: "\uE00E", texto: "USAC" },
+  { patron: /\bconred\b/gu, token: "\uE00F", texto: "CONRED" },
 ];
 
-/** Separa un código del resto del título. Las marcas usan U+E000…U+E008. */
+/** Separa un código del resto del título. Las marcas usan U+E000…U+E00F. */
 const HUECO = "\uE010";
 
 const VOCAL: Record<string, string> = {
@@ -74,6 +81,103 @@ export function aTitulo(texto: string | null | undefined): string {
   return restaurarCodigos(actual, protegido.codigos);
 }
 
+/** Palabras que van en minúscula dentro de un nombre propio. */
+const PARTICULAS = new Set([
+  "a",
+  "al",
+  "con",
+  "de",
+  "del",
+  "e",
+  "el",
+  "en",
+  "la",
+  "las",
+  "los",
+  "o",
+  "para",
+  "por",
+  "sin",
+  "u",
+  "y",
+]);
+
+const ROMANOS = /^(?:ii|iii|iv|vi|vii|viii|ix|xi|xii)$/u;
+
+/**
+ * v6.2: nombre de entidad o unidad como lo escribe la gente: «Hospital
+ * General San Juan de Dios», «Municipalidad de San José El Rodeo», «DMP
+ * Guanagazapa». Mayúscula en cada palabra salvo artículos y preposiciones;
+ * palabras sin vocales («DMP») y romanos en mayúsculas; la sigla final entre
+ * guiones («-IGSS-») se quita si el nombre ya dice qué es. Instituciones,
+ * departamentos y municipios conocidos llevan sus tildes (lugares.ts).
+ */
+export function aNombre(texto: string | null | undefined): string {
+  if (texto === null || texto === undefined) {
+    return "";
+  }
+  let limpio = limpiarTitulo(texto);
+  const sigla = /\s*-\s*\p{L}{2,8}\s*-\s*$/u.exec(limpio);
+  if (sigla !== null) {
+    const resto = limpio.slice(0, sigla.index).trim();
+    if (resto.split(/\s+/u).length >= 3) {
+      limpio = resto;
+    }
+  }
+  if (limpio === "") {
+    return "";
+  }
+  const protegido = protegerCodigos(limpio);
+  let actual = protegido.texto
+    .toLocaleLowerCase("es-GT")
+    .split(" ")
+    .map((palabra, i) => aPalabraDeNombre(palabra, i === 0))
+    .join(" ");
+  for (const marca of MARCAS) {
+    actual = actual.replace(
+      new RegExp(marca.patron.source, "giu"),
+      marca.token,
+    );
+  }
+  for (const marca of MARCAS) {
+    actual = actual.replaceAll(marca.token, marca.texto);
+  }
+  actual = aplicarFrases(actual);
+  return restaurarCodigos(actual, protegido.codigos);
+}
+
+function aPalabraDeNombre(palabra: string, primera: boolean): string {
+  if (palabra.includes(HUECO)) {
+    return palabra;
+  }
+  // «sacatepéquez-guatemala» y «-renap-»: cada parte por separado.
+  return palabra
+    .split("-")
+    .map((parte) => {
+      const match = /^(\P{L}*)(\p{L}+)(.*)$/u.exec(parte);
+      if (match === null) {
+        return parte;
+      }
+      const [, antes = "", crudo = "", despues = ""] = match;
+      // «direccion», «comision»: en singular, -ción y -sión llevan tilde.
+      const nucleo = crudo.replace(/([cs])ion$/u, "$1ión");
+      if (!primera && antes === "" && PARTICULAS.has(nucleo)) {
+        return parte;
+      }
+      if (
+        ROMANOS.test(nucleo) ||
+        (nucleo.length >= 2 &&
+          nucleo.length <= 5 &&
+          !despues.startsWith(".") &&
+          !/[aeiouáéíóúü]/u.test(nucleo))
+      ) {
+        return `${antes}${nucleo.toLocaleUpperCase("es-GT")}${despues}`;
+      }
+      return `${antes}${nucleo.charAt(0).toLocaleUpperCase("es-GT")}${nucleo.slice(1)}${despues}`;
+    })
+    .join("-");
+}
+
 /**
  * Proveedor de Guatecompras: «APELLIDO,APELLIDO,,NOMBRE,NOMBRE».
  * Se parten las comas, se botan los vacíos y cada parte pasa por aTitulo.
@@ -87,17 +191,36 @@ export function aProveedor(texto: string | null | undefined): string {
   return siglasConY(aPersonaOSociedad(texto));
 }
 
-function aPersonaOSociedad(texto: string): string {
-  const sociedad = /,\s*sociedad\s+an[oó]nima\.?\s*$/iu.exec(texto);
-  if (sociedad !== null) {
-    return `${aTitulo(texto.slice(0, sociedad.index))}, Sociedad Anónima`;
+/**
+ * v6.2, para la web: el proveedor como nombre propio («Sagar Inversiones,
+ * Sociedad Anónima»). La API y el CSV siguen con aProveedor.
+ */
+export function aProveedorNombre(texto: string | null | undefined): string {
+  if (texto === null || texto === undefined || texto.trim() === "") {
+    return "";
+  }
+  return siglasConY(aPersonaOSociedad(texto, aNombre, true));
+}
+
+function aPersonaOSociedad(
+  texto: string,
+  formato: (parte: string) => string = aTitulo,
+  sinComa = false,
+): string {
+  const sociedad = (
+    sinComa
+      ? /,?\s*sociedad\s+an[oó]nima\.?\s*$/iu
+      : /,\s*sociedad\s+an[oó]nima\.?\s*$/iu
+  ).exec(texto);
+  if (sociedad !== null && sociedad.index > 0) {
+    return `${formato(texto.slice(0, sociedad.index))}, Sociedad Anónima`;
   }
   if (!texto.includes(",")) {
-    return aTitulo(texto);
+    return formato(texto);
   }
   return texto
     .split(",")
-    .map((parte) => aTitulo(parte))
+    .map((parte) => formato(parte))
     .filter((parte) => parte !== "")
     .join(" ");
 }

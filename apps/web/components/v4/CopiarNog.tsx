@@ -7,9 +7,12 @@ import { Icono } from "./iconos";
 export function CopiarNog({
   nog,
   tipo = "NOG",
+  corto = false,
 }: {
   nog: string;
   tipo?: "NOG" | "NPG";
+  /** v6.2: el número ya está a la vista; el botón dice solo «Copiar». */
+  corto?: boolean;
 }) {
   const [copiado, setCopiado] = useState<boolean | null>(null);
   useEffect(() => {
@@ -23,6 +26,9 @@ export function CopiarNog({
     <button
       type="button"
       className="btn btn-gh"
+      aria-label={
+        corto && copiado === null ? `Copiar ${tipo} ${nog}` : undefined
+      }
       onClick={() => {
         void (
           navigator.clipboard?.writeText(nog) ??
@@ -39,7 +45,9 @@ export function CopiarNog({
           ? `${tipo} copiado`
           : copiado === false
             ? `Copia: ${nog}`
-            : `Copiar ${tipo} ${nog}`}
+            : corto
+              ? "Copiar"
+              : `Copiar ${tipo} ${nog}`}
       </span>
     </button>
   );

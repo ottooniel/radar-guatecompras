@@ -129,6 +129,11 @@ body {
    la marca queda solo con el logo y su texto pasa a ser solo para lectores
    (el enlace conserva su nombre). */
 @container (max-width: 359px) {
+  /* Solo el logo: el enlace sigue midiendo 44 × 44 px. */
+  .rg .brand {
+    min-width: 44px;
+    justify-content: center;
+  }
   .rg .brand > span {
     position: absolute;
     width: 1px;
@@ -226,6 +231,253 @@ body {
   height: 2px;
   border-radius: 2px;
   background: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   v6.2 (aprobada el 17 dic 2026): encabezado, página y pie del lienzo
+   «Radar Guatecompras v6.1 · propuesta», página v6.2. Va al final para
+   ganarle a tokens.css sin tocar su estructura.
+   ------------------------------------------------------------------------ */
+.rg .top {
+  min-height: 60px;
+  padding: 0 max(16px, calc((100% - 1120px) / 2));
+  gap: 8px;
+}
+.rg .brand {
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 750;
+  font-stretch: 112%;
+}
+/* Logo (dic 2026): ícono y palabra «Radar» en trazos, juntos como en el logo
+   horizontal; «Guatecompras» sigue como texto. El enlace mide 44 px de alto. */
+.rg .brand {
+  /* El logo trae 3.5 px entre ícono y palabra: con 4 px más queda en ~7.5. */
+  gap: 4px;
+}
+.rg .brand > span {
+  display: inline-flex;
+  align-items: center;
+}
+.rg .brand-ico,
+.rg .brand-pal {
+  display: block;
+  flex: none;
+  height: 30px;
+}
+
+.rg .brand-ico {
+  width: 30px;
+}
+.rg .brand-pal {
+  width: 57.8px; /* 30 × 721 / 374 */
+}
+.rg .brand .full {
+  white-space: pre;
+  font-family: var(--f-text);
+  font-weight: 500;
+  font-stretch: 100%;
+  font-size: 15px;
+  /* Tinta y no azul: el azul queda solo en el logo y no compite con «Radar». */
+  color: var(--ink);
+  margin-left: 2px;
+  /* Centrada, su línea base queda 1.6 px arriba de la de «Radar» (a 112 de
+     374 unidades del borde de abajo del SVG): se baja a la misma línea. */
+  position: relative;
+  top: 1.6px;
+}
+.rg .nav a,
+.rg .nav button {
+  min-height: 60px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 400;
+  border-radius: 0;
+}
+.rg .nav [aria-current="page"]::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+.rg .page {
+  max-width: 1200px;
+  padding: 24px 16px 56px;
+}
+.rg .foot {
+  margin-top: 24px;
+  padding: 22px 0 32px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+.rg .foot > p {
+  max-width: 1200px;
+}
+.rg .foot > p + p {
+  margin-top: 6px;
+}
+.rg .foot-lnk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.rg .foot-lnk a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@container (min-width: 720px) {
+  .rg .page {
+    padding: 32px 40px 72px;
+  }
+  .rg .foot {
+    margin-top: 32px;
+  }
+  .rg .foot > p {
+    padding: 0 40px;
+  }
+}
+@container (max-width: 719px) {
+  .rg .top {
+    min-height: 56px;
+    padding: 0 8px 0 16px;
+  }
+  .rg .nav a,
+  .rg .nav button {
+    min-height: 56px;
+    padding: 0 8px;
+    font-size: 14.5px;
+  }
+}
+/* A 360 el encabezado de Análisis (marca, 2 vistas y «Más») no cabe con el
+   relleno de escritorio: se aprieta como en la v4.2. */
+@container (max-width: 399px) {
+  .rg .top {
+    padding: 0 4px 0 12px;
+    gap: 4px;
+  }
+  .rg .brand {
+    font-size: 17px;
+    font-stretch: 106%;
+  }
+  .rg .brand-ico {
+    width: 27px;
+    height: 27px;
+  }
+  .rg .brand-pal {
+    width: 52px;
+    height: 27px;
+  }
+  .rg .nav a,
+  .rg .nav button {
+    padding: 0 6px;
+  }
+}
+
+/* Regla v6: banda de la mitad (p25 a p75), mediana y, en montos, la línea
+   punteada del límite de compra directa. Regla.tsx. */
+.rg .regla .cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.rg .regla .et {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.rg .regla .val {
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rg .regla .tr {
+  position: relative;
+  height: 18px;
+  margin: 10px 0 2px;
+}
+.rg .regla .ln {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  background: var(--line-2);
+}
+.rg .regla .tk {
+  position: absolute;
+  top: 5px;
+  width: 1px;
+  height: 8px;
+  background: var(--line-2);
+}
+.rg .regla .bd {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  min-width: 4px;
+  background: var(--accent-soft, var(--jade-soft));
+  border: 1px solid var(--accent, var(--jade));
+  border-radius: 3px;
+}
+.rg .regla .md {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 18px;
+  background: var(--ink);
+  margin-left: -1px;
+  border-radius: 1px;
+}
+.rg .regla .lim {
+  position: absolute;
+  top: -2px;
+  height: 22px;
+  /* Maíz oscuro: 3.7:1 sobre blanco y 3.4:1 sobre --surface (WCAG 1.4.11);
+     --maiz (#F2B53A) daba 1.8:1. */
+  border-left: 2px dashed #b07a12;
+  margin-left: -1px;
+}
+.rg .regla .esc {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.rg .regla .lee {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+.rg .regla.chico .val {
+  font-size: 19px;
+}
+.rg .regla.chico .tr {
+  margin: 6px 0 0;
+}
+.rg .panel {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 20px;
+}
+.rg .stamp {
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+/* Lo que falta para una regla, en palabras: «Pocas compras para estimar». */
+.rg .falta {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.rg .falta b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
 }
 
 /* Privacidad y Términos: texto corrido en una columna. */

@@ -38,13 +38,13 @@ export default async function PaginaOportunidades({
   if (alerta !== null) {
     // Los filtros son los de la alerta; de la URL solo pestaña, página y grupo.
     for (const clave of [...search.keys()]) {
-      if (!["vista", "pagina", "nog", "grupo"].includes(clave)) {
+      if (!["vista", "orden", "pagina", "nog", "grupo"].includes(clave)) {
         search.delete(clave);
       }
     }
     search.set("vista", search.get("vista") ?? "nuevas");
   }
-  const leido = leerBandeja(search);
+  const leido = leerBandeja(search, "todas");
   if ((token !== null && alerta === null) || !leido.ok) {
     return (
       <BandejaInvalida
@@ -73,6 +73,7 @@ export default async function PaginaOportunidades({
       // v4.2: las compras casi iguales van en una fila; «Ver las N» las abre.
       agrupar: !enGuardadas,
       grupo: enGuardadas ? null : busqueda.grupo,
+      orden: busqueda.orden,
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
       limit: enGuardadas ? 0 : TAMANO_PAGINA,

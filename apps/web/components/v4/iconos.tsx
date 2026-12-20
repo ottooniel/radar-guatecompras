@@ -27,6 +27,13 @@ const TRAZOS = {
     </>
   ),
   down: <path d="M6 9l6 6 6-6" />,
+  left: <path d="M15 6l-6 6 6 6" />,
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="M4 7l8 6 8-6" />
+    </>
+  ),
   bookmark: (
     <path
       className="i-mark"

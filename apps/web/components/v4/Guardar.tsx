@@ -7,10 +7,13 @@ export function Guardar({
   nog,
   titulo,
   clase = "btn btn-gh",
+  soloIcono = false,
 }: {
   nog: string;
   titulo: string;
   clase?: string;
+  /** v6.2: en la fila de la bandeja solo va el ícono (el nombre lo lleva aria-label). */
+  soloIcono?: boolean;
 }) {
   const guardada = useGuardadas()?.includes(nog) ?? false;
   const texto = guardada ? "Guardada" : "Guardar";
@@ -28,7 +31,7 @@ export function Guardar({
           setAnuncio(
             guardada
               ? ""
-              : "Guardada en la pestaña Guardadas, solo en este navegador.",
+              : "Guardada en la pestaña Guardados, solo en este navegador.",
           );
         }}
       >
@@ -38,7 +41,7 @@ export function Guardar({
             d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"
           />
         </svg>
-        {texto}
+        {soloIcono ? null : texto}
       </button>
       <span className="sr" aria-live="polite">
         {anuncio}
