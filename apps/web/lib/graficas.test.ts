@@ -26,6 +26,12 @@ describe("escala de los puntos", () => {
     expect(d.limite).toBeNull();
   });
 
+  it("millones desde Q0: el límite queda pegado al cero y no se dibuja", () => {
+    const d = dominioPuntos([1_102_800, 1_902_750, 5_999_500], LIMITE);
+    expect(d.desde).toBe(0);
+    expect(d.limite).toBeNull();
+  });
+
   it("todos iguales: un poco de margen a cada lado", () => {
     expect(dominioPuntos([2, 2, 2], null)).toEqual({
       desde: 0,
@@ -102,6 +108,18 @@ describe("escala común de la bandeja", () => {
     const { dominio, cabe } = escalaComun([fila(72_000), fila(8_100), grande]);
     expect(cabe(grande)).toBe(false);
     expect(dominio?.hasta).toBe(LIMITE * 1.05);
+  });
+
+  it("una mediana de menos de la décima parte de las demás también", () => {
+    const chica = fila(67_892);
+    const { dominio, cabe } = escalaComun([
+      fila(1_950_000),
+      fila(1_950_000),
+      chica,
+    ]);
+    expect(cabe(chica)).toBe(false);
+    expect(cabe(fila(1_950_000))).toBe(true);
+    expect(dominio?.limite).toBeNull();
   });
 
   it("sin filas con mediana no hay escala", () => {

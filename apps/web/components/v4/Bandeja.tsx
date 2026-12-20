@@ -5,6 +5,7 @@ import type {
   PaginaAbiertas,
 } from "@radar-guatecompras/core/oportunidades";
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
+import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
 import {
   VISTAS_BANDEJA,
   type BusquedaBandeja,
@@ -17,6 +18,7 @@ import {
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { textoDatosAl } from "@/lib/fechas";
+import { escalaComun, LIMITE } from "@/lib/graficas";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
@@ -101,6 +103,10 @@ export function Bandeja({
     compras.some((c) => c.enTitulo);
   const titulo = separar ? compras.filter((c) => c.enTitulo) : compras;
   const productos = separar ? compras.filter((c) => !c.enTitulo) : [];
+  // v6.2: una escala común para los montos de la página, escrita una vez.
+  const montos = escalaComun(
+    compras.filter((c) => c.casiIguales === 0).map((c) => c.parecidas),
+  );
   const fila = (compra: CompraAbierta) =>
     compra.casiIguales > 0 ? (
       <FilaGrupo
@@ -116,6 +122,13 @@ export function Bandeja({
         meses={pagina.meses}
         ahora={ahora}
         volver={consulta(propia)}
+        escala={
+          montos.dominio !== null &&
+          compra.parecidas !== null &&
+          montos.cabe(compra.parecidas)
+            ? montos.dominio
+            : undefined
+        }
         pie={
           alertas &&
           alerta &&
@@ -209,6 +222,18 @@ export function Bandeja({
                 <span>Monto típico en compras parecidas</span>
                 <span />
               </div>
+              {montos.dominio !== null && (
+                <p className="escala t-sm mut">
+                  Montos típicos en la misma escala, de Q0 a{" "}
+                  {formatoMontoRedondeado(
+                    String(Math.round(montos.dominio.hasta)),
+                  )}
+                  {montos.dominio.limite === null
+                    ? ""
+                    : `; la línea punteada es el límite de compra directa, ${formatoMontoRedondeado(String(LIMITE))}`}
+                  .
+                </p>
+              )}
               <ol
                 className="rows items"
                 aria-label={

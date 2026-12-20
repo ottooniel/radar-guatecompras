@@ -67,8 +67,9 @@ const ALTO_MAXIMO_PUNTOS = 120;
 /**
  * Escala de una gráfica de puntos. Empieza en 0 si el mínimo es menos de un
  * tercio del máximo; si no, cerca del mínimo con margen. El límite entra si
- * cae dentro o hasta un 25 % más allá del máximo (se estira la escala para
- * que se vea); si no, queda fuera y la lectura lo dice en palabras.
+ * cae dentro (pasado el primer 5 % de la escala) o hasta un 25 % más allá
+ * del máximo (se estira la escala para que se vea); si no, queda fuera y la
+ * lectura lo dice en palabras.
  */
 export function dominioPuntos(
   valores: number[],
@@ -91,7 +92,12 @@ function conLimite(
   maximo: number,
   limite: number | null,
 ): Dominio {
-  if (limite === null || limite < desde || limite > maximo * 1.25) {
+  // Pegado al borde izquierdo (menos del 5 % de la escala) no se lee: fuera.
+  if (
+    limite === null ||
+    limite < desde + (hasta - desde) * 0.05 ||
+    limite > maximo * 1.25
+  ) {
     return { desde, hasta, limite: null };
   }
   return {
@@ -231,7 +237,8 @@ function mediana(valores: number[]): number {
 
 /**
  * Escala común de las filas de una página. Una fila cuya mediana pasa de 10
- * veces la mediana de las demás no cabe: usa la suya (`cabe` da false).
+ * veces la mediana de las filas (o no llega a la décima parte, y quedaría
+ * aplastada contra el cero) no cabe: usa la suya (`cabe` da false).
  */
 export function escalaComun(lista: (Parecidas | null)[]): {
   dominio: Dominio | null;
@@ -241,13 +248,15 @@ export function escalaComun(lista: (Parecidas | null)[]): {
     const m = p === null ? null : mitadDe(p);
     return m === null ? [] : [m];
   });
-  const fuera = new Set<number>();
-  mitades.forEach((m, i) => {
-    const demas = mitades.filter((_, j) => j !== i).map((o) => o.mediana);
-    if (demas.length > 0 && m.mediana > 10 * mediana(demas)) {
-      fuera.add(m.mediana);
-    }
-  });
+  // Contra la mediana de todas (no de «las demás»): con filas muy
+  // distintas, comparar cada una contra las demás las sacaba a todas.
+  const base =
+    mitades.length === 0 ? 0 : mediana(mitades.map((m) => m.mediana));
+  const fuera = new Set(
+    mitades
+      .filter((m) => m.mediana > 10 * base || m.mediana * 10 < base)
+      .map((m) => m.mediana),
+  );
   const dentro = mitades.filter((m) => !fuera.has(m.mediana));
   return {
     dominio: dentro.length === 0 ? null : dominioRegla(dentro),

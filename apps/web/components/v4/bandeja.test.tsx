@@ -79,18 +79,31 @@ describe("monto típico en la fila (v6.2)", () => {
     expect(monto(parecidas(n))).toContain(esperado);
   });
 
-  it("5 o más: la regla con la mediana y la mitad", () => {
+  it("5 o más: la gráfica con la mediana y la mitad", () => {
     const html = renderToStaticMarkup(
       <MontoTipico parecidas={parecidas(5)} meses={5} />,
     );
     expect(texto(html)).toContain(
-      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700.|",
+      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q94,500.|",
     );
     expect(html).toContain('role="img"');
     expect(html).toContain(
       'aria-label="Monto típico de compras parecidas: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
     );
-    expect(html).toContain('class="lim"');
+    // Sin escala común: la propia, con los extremos en palabras.
+    expect(texto(html)).toContain("Escala propia: de Q0 a Q94,500.");
+    expect(html).toMatch(/class="plot" role="img"[^>]*style="height:22px"/);
+  });
+
+  it("con la escala común de la página no repite los extremos", () => {
+    const html = renderToStaticMarkup(
+      <MontoTipico
+        parecidas={parecidas(5)}
+        meses={5}
+        escala={{ desde: 0, hasta: 94_500, limite: 90_000 }}
+      />,
+    );
+    expect(html).not.toContain("Escala propia");
   });
 
   it("montos muy por encima del límite: sin la línea punteada", () => {
@@ -105,7 +118,6 @@ describe("monto típico en la fila (v6.2)", () => {
         meses={5}
       />,
     );
-    expect(html).not.toContain('class="lim"');
     expect(html).not.toContain("punteada");
   });
 

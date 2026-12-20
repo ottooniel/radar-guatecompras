@@ -17,10 +17,17 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { textoPublicada } from "@/lib/fechas";
+import {
+  altoRegla,
+  dominioRegla,
+  LIMITE,
+  mitadDe,
+  type Dominio,
+} from "@/lib/graficas";
+import { GraficaPlot } from "./GraficaPlot";
 import { Guardar } from "./Guardar";
 import { enPeriodo } from "./Parecidas";
 import { Pendiente } from "./Pendiente";
-import { escalaRegla, LIMITE_COMPRA_DIRECTA, Regla } from "./Regla";
 
 /**
  * Un concurso de la bandeja (Bandeja62.dc.html). Solo lo que distingue una
@@ -33,10 +40,13 @@ export function FilaCompra({
   ahora,
   volver = "",
   pie,
+  escala,
 }: {
   compra: CompraAbierta;
   meses: number;
   ahora: Date;
+  /** Escala común de los montos de la página; sin ella, la propia. */
+  escala?: Dominio;
   /** Búsqueda de la bandeja, para que el detalle vuelva a ella. */
   volver?: string;
   /** Bajo la compra: «¿Te sirve?» en la bandeja de una alerta. */
@@ -85,7 +95,11 @@ export function FilaCompra({
         {pie}
       </div>
       <div className="it-dat">
-        <MontoTipico parecidas={compra.parecidas} meses={meses} />
+        <MontoTipico
+          parecidas={compra.parecidas}
+          meses={meses}
+          escala={escala}
+        />
       </div>
       <div className="it-sv">
         <Guardar
@@ -112,18 +126,23 @@ function publicado(
 }
 
 /**
- * Monto típico de las compras parecidas en la fila: la regla chica con 5 o
- * más; con menos, en palabras.
+ * Monto típico de las compras parecidas en la fila: con 5 o más, la regla
+ * chica de Plot (banda de la mitad, mediana y límite, sin puntos); con menos,
+ * en palabras. La bandeja pasa la escala común de la página; sin ella (Inicio
+ * o una fila que no cabe) la fila usa la suya.
  */
 export function MontoTipico({
   parecidas,
   meses,
   ejemplo = false,
+  escala,
 }: {
   parecidas: Parecidas | null;
   meses: number;
-  /** Inicio: la regla grande, con el número de compras en la etiqueta. */
+  /** Inicio: la regla grande, con marcas de eje y el número de compras. */
   ejemplo?: boolean;
+  /** Escala común de la página (bandeja). */
+  escala?: Dominio;
 }) {
   if (parecidas === null) {
     return (
@@ -142,7 +161,7 @@ export function MontoTipico({
   }
   const q = (valor: string | null) =>
     formatoMontoRedondeado(valor) ?? "monto no publicado";
-  const datos = datosRegla(parecidas);
+  const datos = mitadDe(parecidas);
   if (parecidas.n < MINIMO_PARA_MEDIANA || datos === null) {
     return (
       <p className="falta">
@@ -157,39 +176,35 @@ export function MontoTipico({
     q(parecidas.p25) === q(parecidas.p75)
       ? q(parecidas.p25)
       : `${q(parecidas.p25)} a ${q(parecidas.p75)}`;
-  const escala = escalaRegla(datos, LIMITE_COMPRA_DIRECTA);
-  const limite = `la línea punteada es el límite de compra directa, ${q(String(LIMITE_COMPRA_DIRECTA))}`;
+  const dominio = escala ?? dominioRegla([datos]);
+  const limite = `la línea punteada es el límite de compra directa, ${q(String(LIMITE))}`;
+  // Sin la escala común (y sin eje, en la bandeja), los extremos en palabras.
+  const propia =
+    escala === undefined && !ejemplo
+      ? ` Escala propia: de Q0 a ${q(String(Math.round(dominio.hasta)))}.`
+      : "";
   return (
-    <Regla
-      chico={!ejemplo}
-      etiqueta={
-        ejemplo
-          ? `Monto típico, ${formatoEntero(parecidas.n)} compras parecidas`
-          : "Mediana"
-      }
-      valor={q(parecidas.mediana)}
-      datos={datos}
-      limite={LIMITE_COMPRA_DIRECTA}
-      formato={(v) => q(String(v))}
-      lectura={
-        ejemplo
-          ? `La mitad quedó ${mitad.includes(" a ") ? `entre ${mitad.replace(" a ", " y ")}` : `en ${mitad}`}.${escala.limite === null ? "" : ` ${limite.charAt(0).toLocaleUpperCase("es")}${limite.slice(1)}.`}`
-          : `La mitad de ${formatoEntero(parecidas.n)} compras: ${mitad}.`
-      }
-      descripcion={`Monto típico de compras parecidas: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${escala.limite === null ? "" : `; ${limite}`}.`}
-    />
+    <div className={ejemplo ? "cifra" : "cifra chico"}>
+      <div className="cab">
+        <span className="et">
+          {ejemplo
+            ? `Monto típico, ${formatoEntero(parecidas.n)} compras parecidas`
+            : "Mediana"}
+        </span>
+        <span className="val num">{q(parecidas.mediana)}</span>
+      </div>
+      <GraficaPlot
+        spec={{ tipo: "regla", dominio, mitad: datos, eje: ejemplo }}
+        etiqueta={`Monto típico de compras parecidas: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
+        alto={altoRegla(ejemplo)}
+      />
+      <p className="lee">
+        {ejemplo
+          ? `La mitad quedó ${mitad.includes(" a ") ? `entre ${mitad.replace(" a ", " y ")}` : `en ${mitad}`}.${dominio.limite === null ? "" : ` ${limite.charAt(0).toLocaleUpperCase("es")}${limite.slice(1)}.`}`
+          : `La mitad de ${formatoEntero(parecidas.n)} compras: ${mitad}.${propia}`}
+      </p>
+    </div>
   );
-}
-
-function datosRegla(parecidas: Parecidas) {
-  const n = (valor: string | null) => (valor === null ? null : Number(valor));
-  const mediana = n(parecidas.mediana);
-  const p25 = n(parecidas.p25);
-  const p75 = n(parecidas.p75);
-  if (mediana === null || p25 === null || p75 === null) {
-    return null;
-  }
-  return { mediana, p25, p75, maximo: n(parecidas.maximo) };
 }
 
 /**
