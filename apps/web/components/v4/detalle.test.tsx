@@ -134,7 +134,7 @@ describe("bloque de parecidas (v6.2)", () => {
       "Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
-    expect(html).not.toContain("regla");
+    expect(html).not.toContain('class="cifra');
   });
 
   it("sin unidad o rubro: lo dice con palabras", () => {
@@ -184,18 +184,41 @@ describe("bloque de parecidas (v6.2)", () => {
     expect(html.match(/<tr>/g)).toHaveLength(5);
   });
 
-  it("5 o más: regla con mediana, la mitad y el límite de compra directa", () => {
+  it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
     const html = pintar(muchas());
     const t = texto(html);
     expect(t).toContain("Qué esperar, según 31 compras parecidas");
     expect(t).not.toContain("Pocas compras para estimar");
-    expect(html.match(/class="regla/g)).toHaveLength(3);
+    expect(html.match(/class="cifra"/g)).toHaveLength(3);
+    expect(html.match(/role="img"/g)).toHaveLength(3);
     expect(t).toContain("Q12,750");
-    expect(t).toContain("La mitad: Q7,320 a Q18,401.");
-    expect(t).toContain("Punteada: límite de compra directa, Q90,000.");
-    expect(t).toContain("La mitad: 3 a 9 ofertas.");
-    expect(t).toContain("La mitad: 12 a 41 días.");
-    expect(html).toMatch(/role="img" aria-label="[^"]*Q12,750/);
+    expect(t).toContain(
+      "La mitad: Q7,320 a Q18,401. Todas, de Q5,900 a Q30,000.",
+    );
+    // Q90,000 queda lejos de Q30,000: no se dibuja y se dice.
+    expect(t).toContain(
+      "El límite de compra directa (Q90,000) queda fuera de la escala: no se dibuja.",
+    );
+    expect(t).not.toContain("Límite de compra directa, Q90,000");
+    expect(t).toContain(
+      "Lo más común: 6 ofertas, en 12 de 30. La mitad: 3 a 9 ofertas.",
+    );
+    expect(t).toContain("La mitad: 12 a 41 días. Todas, de 3 días a 60 días.");
+    expect(html).toContain(
+      'aria-label="Monto adjudicado, 31 compras: mediana Q12,750; la mitad: Q7,320 a Q18,401; todas de Q5,900 a Q30,000."',
+    );
+    expect(html).toContain(
+      'aria-label="Ofertas que suelen llegar, 30 compras: mediana 6 ofertas; 3 compras con 1 oferta, 5 compras con 3 ofertas, 12 compras con 6 ofertas, 7 compras con 9 ofertas y 3 compras con 12 ofertas."',
+    );
+    expect(html).toMatch(
+      /aria-label="Días hasta adjudicar[^"]*mediana 19 días/,
+    );
+    // Una sola leyenda para las tres.
+    expect(html.match(/class="ley"/g)).toHaveLength(1);
+    // Sin JS: la caja guarda el alto de la gráfica.
+    expect(html).toMatch(
+      /class="plot" role="img" aria-label="[^"]+" style="height:\d+px"/,
+    );
     // La tabla muestra solo las 5 más recientes.
     expect(html.match(/<tr>/g)).toHaveLength(6);
   });
@@ -221,9 +244,40 @@ describe("bloque de parecidas (v6.2)", () => {
         conteoOfertas: [{ ofertas: 1, compras: 6 }],
       }),
     );
-    expect(t).toContain("Todas: 1 oferta.");
+    expect(t).toContain("Todas: 1 oferta (6 de 6).");
     expect(t).toContain("Todas: 2 días.");
-    expect(t).toContain("Todas: Q88,973.");
+    expect(t).not.toContain("Todas, de 2 días");
+    expect(t).toContain(
+      "Todas: Q88,973. Punteada: límite de compra directa, Q90,000.",
+    );
+    expect(t).toContain("Límite de compra directa, Q90,000");
+  });
+
+  it("más de 150: los puntos son las más recientes y la lectura lo dice", () => {
+    const resumen = muchas();
+    resumen.n = 15_651;
+    resumen.valores = valores(
+      Array.from({ length: 150 }, (_, i) => compra(i % 10)),
+    );
+    expect(texto(pintar(resumen))).toContain(
+      "Puntos: las 150 más recientes de 15,651. La mediana y la mitad usan todas.",
+    );
+  });
+
+  it("0 días se escribe «Mismo día»", () => {
+    const resumen = muchas();
+    resumen.diasEvaluacion = {
+      ...resumen.diasEvaluacion,
+      mediana: 0,
+      p25: 0,
+      p75: 2,
+      minimo: 0,
+      maximo: 5,
+    };
+    const t = texto(pintar(resumen));
+    expect(t).toContain(
+      "Días hasta adjudicar, después del cierre Mismo día La mitad: del mismo día a 2 días. Todas, del mismo día a 5 días.",
+    );
   });
 
   it("0 ofertas (sin dato) en la tabla dice «Sin dato»", () => {

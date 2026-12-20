@@ -1,0 +1,110 @@
+import type { Parecidas } from "@radar-guatecompras/core/estimacion";
+import { describe, expect, it } from "vitest";
+import {
+  diasTexto,
+  dominioPuntos,
+  escalaComun,
+  LIMITE,
+  marcas,
+  medidasPuntos,
+  montoCorto,
+} from "./graficas";
+
+describe("escala de los puntos", () => {
+  it("empieza en Q0 si el mínimo es menos de un tercio del máximo", () => {
+    const d = dominioPuntos([19_250, 72_000, 89_957], LIMITE);
+    expect(d.desde).toBe(0);
+    // El límite cae justo después del máximo: se estira la escala.
+    expect(d.limite).toBe(LIMITE);
+    expect(d.hasta).toBeGreaterThan(LIMITE);
+  });
+
+  it("si no, cerca del mínimo; el límite lejos no se dibuja", () => {
+    const d = dominioPuntos([1_102_800, 1_902_750, 2_502_800], LIMITE);
+    expect(d.desde).toBeGreaterThan(900_000);
+    expect(d.desde).toBeLessThan(1_102_800);
+    expect(d.limite).toBeNull();
+  });
+
+  it("todos iguales: un poco de margen a cada lado", () => {
+    expect(dominioPuntos([2, 2, 2], null)).toEqual({
+      desde: 0,
+      hasta: 2.2,
+      limite: null,
+    });
+    expect(dominioPuntos([0, 0], null).hasta).toBe(1);
+  });
+});
+
+describe("medidas del enjambre", () => {
+  it("una pila alta achica los puntos y no pasa de 120 px", () => {
+    const valores = Array.from({ length: 150 }, () => 88_972.8);
+    const { radio, alto } = medidasPuntos(
+      valores,
+      dominioPuntos(valores, LIMITE),
+    );
+    expect(radio).toBe(2);
+    expect(alto).toBe(120);
+  });
+
+  it("pocos puntos separados: radio grande y alto mínimo", () => {
+    const valores = [10, 50, 90];
+    expect(medidasPuntos(valores, dominioPuntos(valores, null))).toEqual({
+      radio: 4.5,
+      alto: 28,
+    });
+  });
+});
+
+it("marcas cortas y redondas", () => {
+  expect([0, 900, 20_000, 1_500_000, 2_000_000].map(montoCorto)).toEqual([
+    "Q0",
+    "Q900",
+    "Q20k",
+    "Q1.5M",
+    "Q2M",
+  ]);
+  expect(marcas({ desde: 0, hasta: 94_500, limite: null }, 3, false)).toEqual([
+    0, 50_000,
+  ]);
+  expect(marcas({ desde: 0, hasta: 5.2, limite: null }, 8, true)).toEqual([
+    0, 1, 2, 3, 4, 5,
+  ]);
+  expect([0, 1, 29.5].map(diasTexto)).toEqual([
+    "Mismo día",
+    "1 día",
+    "29.5 días",
+  ]);
+});
+
+describe("escala común de la bandeja", () => {
+  const fila = (mediana: number, p75 = mediana * 1.2): Parecidas => ({
+    n: 8,
+    mediana: String(mediana),
+    p25: String(mediana * 0.8),
+    p75: String(p75),
+    minimo: "1",
+    maximo: String(p75 * 2),
+  });
+
+  it("de Q0 al mayor p75, con el límite si entra", () => {
+    const { dominio, cabe } = escalaComun([fila(72_000), fila(8_100), null]);
+    expect(dominio).toEqual({
+      desde: 0,
+      hasta: LIMITE * 1.05,
+      limite: LIMITE,
+    });
+    expect(cabe(fila(8_100))).toBe(true);
+  });
+
+  it("una mediana de más de 10 veces las demás usa su propia escala", () => {
+    const grande = fila(1_902_750);
+    const { dominio, cabe } = escalaComun([fila(72_000), fila(8_100), grande]);
+    expect(cabe(grande)).toBe(false);
+    expect(dominio?.hasta).toBe(LIMITE * 1.05);
+  });
+
+  it("sin filas con mediana no hay escala", () => {
+    expect(escalaComun([null]).dominio).toBeNull();
+  });
+});
