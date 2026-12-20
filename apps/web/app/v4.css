@@ -249,7 +249,29 @@ body {
   font-weight: 750;
   font-stretch: 112%;
 }
+/* Logo (dic 2026): ícono y palabra «Radar» en trazos, juntos como en el logo
+   horizontal; «Guatecompras» sigue como texto. El enlace mide 44 px de alto. */
+.rg .brand {
+  gap: 0;
+}
+.rg .brand > span {
+  display: inline-flex;
+  align-items: center;
+}
+.rg .brand-ico,
+.rg .brand-pal {
+  display: block;
+  flex: none;
+  height: 30px;
+}
+.rg .brand-ico {
+  width: 30px;
+}
+.rg .brand-pal {
+  width: 57.8px; /* 30 × 721 / 374 */
+}
 .rg .brand .full {
+  white-space: pre;
   font-family: var(--f-text);
   font-weight: 400;
   font-stretch: 100%;
@@ -330,6 +352,14 @@ body {
   .rg .brand {
     font-size: 17px;
     font-stretch: 106%;
+  }
+  .rg .brand-ico {
+    width: 27px;
+    height: 27px;
+  }
+  .rg .brand-pal {
+    width: 52px;
+    height: 27px;
   }
   .rg .nav a,
   .rg .nav button {
