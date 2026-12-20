@@ -32,6 +32,15 @@ function compra(i: number): CompraParecida {
   };
 }
 
+/** Los valores de las gráficas, en el orden de la lista. */
+function valores(lista: CompraParecida[]): ResumenParecidas["valores"] {
+  return {
+    monto: lista.map((c) => Number(c.montoGtq)),
+    ofertas: lista.map((c) => c.ofertas),
+    dias: lista.map((c) => c.diasEvaluacion),
+  };
+}
+
 /** Pocas: los valores observados de menor a mayor. */
 function pocas(n: number): ResumenParecidas {
   const lista = Array.from({ length: n }, (_, i) => compra(i));
@@ -50,6 +59,8 @@ function pocas(n: number): ResumenParecidas {
     ofertas: cifra(lista.map((c) => c.ofertas ?? 0)),
     diasEvaluacion: cifra(lista.map((c) => c.diasEvaluacion ?? 0)),
     lista,
+    valores: valores(lista),
+    conteoOfertas: lista.map((c) => ({ ofertas: c.ofertas ?? 0, compras: 1 })),
   };
 }
 
@@ -97,6 +108,14 @@ function muchas(): ResumenParecidas {
       observados: [],
     },
     lista: Array.from({ length: 10 }, (_, i) => compra(i)),
+    valores: valores(Array.from({ length: 31 }, (_, i) => compra(i % 10))),
+    conteoOfertas: [
+      { ofertas: 1, compras: 3 },
+      { ofertas: 3, compras: 5 },
+      { ofertas: 6, compras: 12 },
+      { ofertas: 9, compras: 7 },
+      { ofertas: 12, compras: 3 },
+    ],
   };
 }
 
@@ -108,6 +127,8 @@ describe("bloque de parecidas (v6.2)", () => {
       ofertas: VACIA,
       diasEvaluacion: VACIA,
       lista: [],
+      valores: { monto: [], ofertas: [], dias: [] },
+      conteoOfertas: [],
     });
     expect(texto(html)).toContain(
       "Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
@@ -196,6 +217,8 @@ describe("bloque de parecidas (v6.2)", () => {
         ofertas: igual(1),
         diasEvaluacion: igual(2),
         lista: [compra(0)],
+        valores: { monto: [88972.8], ofertas: [1], dias: [2] },
+        conteoOfertas: [{ ofertas: 1, compras: 6 }],
       }),
     );
     expect(t).toContain("Todas: 1 oferta.");
