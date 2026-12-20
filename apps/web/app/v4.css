@@ -264,6 +264,7 @@ body {
   flex: none;
   height: 30px;
 }
+
 .rg .brand-ico {
   width: 30px;
 }
@@ -276,8 +277,12 @@ body {
   font-weight: 400;
   font-stretch: 100%;
   font-size: 15px;
-  color: var(--ink-2);
+  color: #1a56c4; /* azul de la marca, como «Radar» */
   margin-left: 2px;
+  /* Centrada, su línea base queda 1.6 px arriba de la de «Radar» (a 112 de
+     374 unidades del borde de abajo del SVG): se baja a la misma línea. */
+  position: relative;
+  top: 1.6px;
 }
 .rg .nav a,
 .rg .nav button {
