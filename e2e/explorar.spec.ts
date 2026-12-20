@@ -163,7 +163,8 @@ test("quitar una ficha cambia la URL y los resultados", async ({ page }) => {
 test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Unidad" }).click();
   const valor = page.getByLabel("Valor");
   await valor.fill("zzzz no existe");
   await page.getByRole("button", { name: "Agregar" }).click();
@@ -178,7 +179,8 @@ test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
 test("una sugerencia de la base agrega el filtro", async ({ page }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Entidad" }).click();
   const valor = page.getByLabel("Valor");
   await valor.fill("seguridad social");
   const opcion = page.locator("datalist option").first();
@@ -194,7 +196,8 @@ test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async
 }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Entidad" }).click();
   await page.getByLabel("Valor").fill("IGSS");
   await page.getByLabel("Valor").press("Enter");
   await expect(page).toHaveURL(/entidad=2342855/);
@@ -207,7 +210,8 @@ test("«hospital» con varias unidades: el error dice cuántas", async ({
 }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Unidad" }).click();
   await page.getByLabel("Valor").fill("hospital");
   await page.getByRole("button", { name: "Agregar" }).click();
   await expect(page.locator(".addf .err")).toHaveText(
@@ -301,7 +305,7 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await expect(anuncio).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(anuncio).toHaveText(
-    "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
+    "Está en Búsquedas guardadas, solo en este navegador, en la barra de Análisis.",
   );
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
@@ -488,19 +492,21 @@ test("al tocar una opción del CSV avisa que se prepara", async ({ page }) => {
   await expect(aviso).toHaveCount(0, { timeout: 10_000 });
 });
 
-test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
+test("varios términos con «cualquiera» arman la unión en la URL", async ({
   page,
 }) => {
   await page.goto("/analisis?entidad=2342855");
+  await page.getByLabel("Qué buscas").fill("guantes, mascarillas, jeringas");
   await page
-    .getByRole("link", { name: "guantes OR mascarillas OR jeringas" })
+    .getByRole("button", { name: "Cualquiera de estas palabras" })
     .click();
+  await page.getByRole("button", { name: "Analizar" }).click();
   await expect(page).toHaveURL(
     /[?&]q=guantes\+OR\+mascarillas\+OR\+jeringas(&|$)/,
   );
   await expect(page).toHaveURL(/entidad=2342855/);
   await expect(page.getByLabel("Qué buscas")).toHaveValue(
-    "guantes OR mascarillas OR jeringas",
+    "guantes, mascarillas, jeringas",
   );
 });
 

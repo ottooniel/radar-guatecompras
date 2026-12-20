@@ -5,9 +5,14 @@ import {
   formatoEntero,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
+import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { DetalleOportunidad } from "@radar-guatecompras/core/oportunidades";
-import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  aDepartamento,
+  aNombre,
+  aTitulo,
+} from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
@@ -203,7 +208,14 @@ export function Detalle({
               </div>
               <div>
                 <dt>Departamento</dt>
-                <dd>{aDepartamento(comprador.departamento)}</dd>
+                <dd>
+                  {aDepartamento(comprador.departamento)}
+                  {notaDepartamento(
+                    comprador.nombre,
+                    comprador.unidadNombre,
+                    comprador.departamento,
+                  )}
+                </dd>
               </div>
             </dl>
             <p className="xs mut">
@@ -252,6 +264,44 @@ export function Detalle({
       </div>
     </>
   );
+}
+
+function departamentoEn(texto: string): string | null {
+  const plano = texto
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("es");
+  return (
+    DEPARTAMENTOS.find((d) =>
+      plano.includes(
+        d.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es"),
+      ),
+    ) ?? null
+  );
+}
+
+/** Si el nombre de la entidad o de la unidad nombra otro departamento. */
+function notaDepartamento(
+  entidad: string | null,
+  unidad: string | null,
+  departamento: string | null,
+): string | null {
+  const publicado = aDepartamento(departamento);
+  if (publicado === "No publicado") {
+    return null;
+  }
+  const enEntidad = departamentoEn(aNombre(entidad));
+  const enUnidad = departamentoEn(aNombre(unidad));
+  const otro =
+    enEntidad !== null && enEntidad !== publicado
+      ? enEntidad
+      : enUnidad !== null && enUnidad !== publicado
+        ? enUnidad
+        : null;
+  if (otro === null) {
+    return null;
+  }
+  return ` El departamento publicado es ${publicado}; el nombre menciona ${otro}.`;
 }
 
 /** «Cotización (Art. 38 LCE)», como en el diseño: con el artículo de la ley. */

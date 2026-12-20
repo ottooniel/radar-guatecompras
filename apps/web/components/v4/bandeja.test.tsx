@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: () => undefined }),
+  useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -165,6 +165,7 @@ describe("bandeja", () => {
         pagina={{ ...PAGINA, ...pagina }}
         guardadas={guardadas}
         tamano={20}
+        por={20}
         actualizacion="2026-11-24T09:30:00Z"
         ahora={AHORA}
         alertas={alertas}
@@ -194,6 +195,7 @@ describe("bandeja", () => {
           pagina={{ ...PAGINA, compras: [COMPRA] }}
           guardadas={null}
           tamano={20}
+          por={20}
           actualizacion="2026-11-24T09:30:00Z"
           ahora={AHORA}
           alertas={alertas}
@@ -251,11 +253,11 @@ describe("bandeja", () => {
       "S-027-2026 Supervisión de proyectos de obra civil, publicados ayer. Mismo título salvo el número.",
     );
     expect(html).toContain(
-      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954">Ver los 20</a>',
+      'href="/oportunidades?q=supervision&amp;vista=todas&amp;grupo=30576954&amp;por=20">Ver los 20</a>',
     );
     // La otra compra va como siempre; se pagina por filas, no por compras.
     expect(html).toContain('id="compra-32146396"');
-    expect(html).toContain("De la 1 a la 20 de 22.");
+    expect(html).toContain("Página 1 de 2");
   });
 
   it("v4.2: con grupo, la nota y la salida a todas; las pestañas lo quitan", () => {
@@ -265,10 +267,10 @@ describe("bandeja", () => {
     });
     expect(html).toContain("20 compras casi iguales: misma unidad");
     expect(html).toContain(
-      'href="/oportunidades?q=supervision&amp;vista=todas">Ver todos los concursos</a>',
+      'href="/oportunidades?q=supervision&amp;vista=todas&amp;por=20">Ver todos los concursos</a>',
     );
     expect(html).toContain(
-      'href="/oportunidades?q=supervision&amp;vista=nuevas"',
+      'href="/oportunidades?q=supervision&amp;vista=nuevas&amp;por=20"',
     );
     expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
   });
@@ -313,11 +315,11 @@ describe("bandeja", () => {
     expect(html).toContain(
       'href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina"',
     );
-    expect(html).toContain("De la 21 a la 40 de 41.");
+    expect(html).toContain("Página 2 de 3");
     const base =
       "/oportunidades?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina&amp;vista=";
-    expect(html).toContain(`href="${base}todas&amp;pagina=3"`);
-    expect(html).toContain(`href="${base}nuevas"`);
+    expect(html).toContain(`href="${base}todas&amp;pagina=3&amp;por=20"`);
+    expect(html).toContain(`href="${base}nuevas&amp;por=20"`);
   });
 
   it("más relevantes: los que solo coinciden en los productos van aparte", () => {

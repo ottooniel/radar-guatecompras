@@ -17,6 +17,7 @@
   display: flex;
   align-items: center;
   min-height: 52px;
+  overflow: hidden;
 }
 .exp .tw h1 {
   position: relative;
@@ -26,9 +27,10 @@
   display: none;
   position: absolute;
   right: 0;
-  top: -12px;
+  top: -6px;
   width: 520px;
-  height: 84px;
+  height: 64px;
+  z-index: 0;
   pointer-events: none;
 }
 .exp .ask {
@@ -36,6 +38,12 @@
   flex-direction: column;
   gap: 8px;
   max-width: 880px;
+  position: relative;
+  z-index: 2;
+}
+.exp .ask .modo-q .btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  font-weight: 600;
 }
 .exp .ask .in {
   font-size: 16px;
@@ -267,6 +275,7 @@
   top: 0;
   bottom: 0;
   width: calc(var(--v) * 100%);
+  min-width: 4px;
   background: var(--anil-bar);
   border-radius: 3px;
 }
@@ -430,7 +439,33 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-weight: 500;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-radius: 6px;
+  list-style: none;
+}
+.exp .calc summary::-webkit-details-marker {
+  display: none;
+}
+.exp .calc summary:hover {
+  background: var(--hover);
+}
+.exp .calc summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.exp .calc .calc-chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+.exp .calc details[open] > summary .calc-chev {
+  transform: rotate(180deg);
 }
 .exp .calc details p {
   padding: 0 0 12px;
@@ -483,10 +518,15 @@
 @container (min-width: 620px) {
   .exp .ask {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
   }
   .exp .ask .in {
     flex: 1;
+  }
+  .exp .ask .modo-q,
+  .exp .ask #q-n {
+    flex-basis: 100%;
   }
   .exp .kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -521,13 +561,18 @@
     text-align: center;
     border-radius: 6px 6px 0 0;
   }
+  .exp .hb {
+    min-height: 44px;
+  }
   .exp .hb .bar {
     height: calc(var(--v) * 170px);
+    min-height: 4px;
     width: 100%;
     order: 0;
   }
   .exp .hb .bar i {
     width: 100%;
+    min-height: 4px;
     border-radius: 4px 4px 0 0;
   }
   .exp .hb .hv {

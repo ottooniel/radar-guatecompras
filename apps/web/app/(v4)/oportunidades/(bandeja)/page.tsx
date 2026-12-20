@@ -7,9 +7,9 @@ import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import {
   leerBandeja,
   MAX_GUARDADAS,
-  TAMANO_PAGINA,
   type BusquedaBandeja,
 } from "@radar-guatecompras/core/parametros";
+import { leerTamanoUi } from "@/lib/pagina-ui";
 import type { Metadata } from "next";
 import { Bandeja, BandejaInvalida } from "@/components/v4/Bandeja";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
@@ -56,6 +56,7 @@ export default async function PaginaOportunidades({
   }
   const busqueda =
     alerta === null ? leido.busqueda : conAlerta(leido.busqueda, alerta);
+  const por = leerTamanoUi(search.get("por"));
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";
   const [pagina, guardadas, actualizacion, opciones] = await Promise.all([
@@ -76,7 +77,7 @@ export default async function PaginaOportunidades({
       orden: busqueda.orden,
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
-      limit: enGuardadas ? 0 : TAMANO_PAGINA,
+      limit: enGuardadas ? 0 : por,
       ahora,
     }),
     enGuardadas
@@ -95,7 +96,8 @@ export default async function PaginaOportunidades({
       busqueda={busqueda}
       pagina={pagina}
       guardadas={guardadas}
-      tamano={TAMANO_PAGINA}
+      tamano={por}
+      por={por}
       actualizacion={actualizacion}
       ahora={ahora}
       alertas={alertasAbiertas()}

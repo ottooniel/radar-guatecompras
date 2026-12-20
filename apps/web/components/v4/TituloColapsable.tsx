@@ -8,7 +8,13 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
  * pantalla lee el título entero siempre (line-clamp no lo esconde). Sin JS
  * no se corta (detalle.css, `scripting: enabled`).
  */
+/** Quita signos que quedarían colgando si el título se corta. */
+export function sinSignosColgantes(titulo: string): string {
+  return titulo.replace(/[\s;:,.\-–—]+$/u, "").trim();
+}
+
 export function TituloColapsable({ titulo }: { titulo: string }) {
+  const limpio = sinSignosColgantes(titulo);
   const id = useId();
   const ref = useRef<HTMLHeadingElement>(null);
   const [cortado, setCortado] = useState(false);
@@ -31,7 +37,7 @@ export function TituloColapsable({ titulo }: { titulo: string }) {
   return (
     <>
       <h1 ref={ref} id={id} className="t-page ttl" data-full={completo}>
-        {titulo}
+        {limpio}
       </h1>
       {(cortado || completo) && (
         <button

@@ -6,6 +6,7 @@ import { aTitulo, modalidadSinArticulo } from "@radar-guatecompras/core/titulo";
 import { MontoTipico, quienEnDos } from "@/components/v4/FilaCompra";
 import { Icono } from "@/components/v4/iconos";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
+import { SelectCustom } from "@/components/v4/SelectCustom";
 import { leerAhora } from "@/lib/ahora";
 import {
   cargaAtrasada,
@@ -79,17 +80,22 @@ export default async function PaginaInicio() {
             />
           </div>
           <div>
-            <label className="fl" htmlFor="d">
+            <label className="fl" id="d-l" htmlFor="d">
               Dónde entregas
             </label>
-            <select className="in" id="d" name="departamento" defaultValue="">
-              <option value="">Todo el país</option>
-              {DEPARTAMENTOS.map((departamento) => (
-                <option key={departamento} value={departamento}>
-                  {departamento}
-                </option>
-              ))}
-            </select>
+            <SelectCustom
+              id="d"
+              name="departamento"
+              labelledBy="d-l"
+              defaultValue=""
+              options={[
+                { valor: "", nombre: "Todo el país" },
+                ...DEPARTAMENTOS.map((departamento) => ({
+                  valor: departamento,
+                  nombre: departamento,
+                })),
+              ]}
+            />
           </div>
           <button className="btn btn-pri" type="submit">
             <Icono nombre="search" />
@@ -158,12 +164,18 @@ export default async function PaginaInicio() {
             <p>
               <b>¿Analizas compras públicas?</b>
               Busca adjudicaciones por entidad, proveedor o mes y descárgalas en
-              CSV. <Link href="/analisis">Ir a Análisis</Link>
+              CSV.{" "}
+              <Link className="hit" href="/analisis">
+                Ir a Análisis
+              </Link>
             </p>
             <p>
               <b>¿Usas un asistente de IA?</b>
               Radar también es un servidor MCP gratuito en npm.{" "}
-              <a href="https://www.npmjs.com/package/radar-guatecompras-mcp">
+              <a
+                className="hit"
+                href="https://www.npmjs.com/package/radar-guatecompras-mcp"
+              >
                 Cómo conectarlo
               </a>
             </p>

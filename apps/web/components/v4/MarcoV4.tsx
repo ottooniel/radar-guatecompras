@@ -38,9 +38,14 @@ export function MarcoV4({
       <footer className="foot">
         <p>
           Datos abiertos de{" "}
-          <a href="https://ocds.guatecompras.gt/descarga-datos">Guatecompras</a>{" "}
+          <a className="hit" href="https://ocds.guatecompras.gt/descarga-datos">
+            Guatecompras
+          </a>{" "}
           (estándar OCDS, licencia{" "}
-          <a href="https://creativecommons.org/licenses/by/4.0/deed.es">
+          <a
+            className="hit"
+            href="https://creativecommons.org/licenses/by/4.0/deed.es"
+          >
             CC BY 4.0
           </a>
           ),{" "}

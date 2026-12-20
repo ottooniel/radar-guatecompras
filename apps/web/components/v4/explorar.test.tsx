@@ -3,7 +3,9 @@ import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const { notasCsv, TablaCercanas, TablaProcesos, textoRango } =
   await import("./Explorar");

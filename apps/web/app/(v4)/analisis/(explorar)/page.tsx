@@ -3,12 +3,10 @@ import {
   entidadEnPalabras,
   palabrasConResultados,
   palabrasDe,
-  GRUPOS_POR_PAGINA,
   histogramaDias,
   leerAnalisis,
   opcionesAnalisis,
   procesosAnalisis,
-  PROCESOS_POR_PAGINA,
   resumenAnalisis,
   totalCsv,
   type FiltrosAnalisis,
@@ -31,6 +29,7 @@ import {
 } from "@/components/v4/Explorar";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { obtenerPool } from "@/lib/db";
+import { leerTamanoUi } from "@/lib/pagina-ui";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./explorar.css";
 
@@ -45,36 +44,46 @@ export default async function PaginaAnalisis({
 }: {
   searchParams: ParametrosPagina;
 }) {
-  const leido = leerAnalisis(await aSearchParams(searchParams));
+  const search = await aSearchParams(searchParams);
+  const leido = leerAnalisis(search);
   if (!leido.ok) {
     return <ExplorarInvalido error={leido.error} />;
   }
   const { filtros } = leido;
+  const por = leerTamanoUi(search.get("por"));
   const pool = obtenerPool();
   const { pestana, pagina, ventana } = filtros;
-  const limite = GRUPOS_POR_PAGINA * pagina;
+  const limite = por * pagina;
+  const desde = (pagina - 1) * por;
   const [opciones, resumen, histograma, tabla, cercanas, actualizacion, csv] =
     await Promise.all([
       opcionesAnalisis(pool),
       resumenAnalisis(pool, filtros),
       histogramaDias(pool, filtros),
       pestana === "procesos"
-        ? procesosAnalisis(pool, filtros, PROCESOS_POR_PAGINA * pagina).then(
-            (r): TablaAnalisis => ({
-              tipo: "procesos",
-              ...r,
-              limite: PROCESOS_POR_PAGINA * pagina,
-            }),
-          )
+        ? procesosAnalisis(pool, filtros, limite).then((r): TablaAnalisis => ({
+            tipo: "procesos",
+            total: r.total,
+            filas: r.filas.slice(desde, desde + por),
+            limite: por,
+          }))
         : pestana === "cercanas"
           ? gruposCercanos(pool, filtros, ventana, limite).then(
-              (r): TablaAnalisis => ({ tipo: "cercanas", ...r, limite }),
+              (r): TablaAnalisis => ({
+                tipo: "cercanas",
+                total: r.total,
+                grupos: r.grupos.slice(desde, desde + por),
+                limite: por,
+              }),
             )
           : agruparPor(pool, filtros, pestana, limite).then(
               (agrupados): TablaAnalisis => ({
                 tipo: "grupos",
-                agrupados,
-                limite,
+                agrupados: {
+                  ...agrupados,
+                  grupos: agrupados.grupos.slice(desde, desde + por),
+                },
+                limite: por,
               }),
             ),
       // El conteo de la pestaña; en «Compras cercanas» ya viene en la tabla.
@@ -95,6 +104,7 @@ export default async function PaginaAnalisis({
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
       csv={csv}
       ayuda={await ayudaSinResultados(pool, filtros, opciones, resumen)}
+      por={por}
     />
   );
 }

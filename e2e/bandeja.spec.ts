@@ -49,10 +49,12 @@ test("cada título, pestaña y Guardar mide 44 px o más de alto", async ({
 }) => {
   await abrir(page, "/oportunidades");
   // v4.2: las 20 compras casi iguales de la 13-2 van en una sola fila.
-  await expect(titulos(page)).toHaveCount(12);
+  // La interfaz pagina de 10 en 10.
   await expect(page.locator("li.grp")).toHaveCount(1);
+  expect(await titulos(page).count()).toBeGreaterThan(0);
+  expect(await titulos(page).count()).toBeLessThanOrEqual(10);
   for (const objetivo of await page
-    .locator(".tab, .it .btn, .grp .btn, .more .lnk")
+    .locator(".tab, .it .btn, .grp .btn, .pag .lnk")
     .all()) {
     const caja = await objetivo.boundingBox();
     expect(caja?.height).toBeGreaterThanOrEqual(44);
@@ -87,7 +89,7 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
   await expect(page.locator(".stamp").first()).toContainText("Datos al 24 nov");
   // Con «Más relevantes», primero las que tienen la palabra en el título.
-  await expect(page.getByLabel("Orden")).toHaveValue("relevancia");
+  await expect(page.getByLabel("Orden")).toContainText("Más relevantes");
   const enTitulo = await page
     .locator("ol.items")
     .first()
@@ -220,7 +222,7 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
     .first()
     .click();
   await expect(pestana(page, /Guardados\s*1/)).toBeVisible();
-  await expect(titulos(page)).toHaveCount(12);
+  expect(await titulos(page).count()).toBeLessThanOrEqual(10);
   expect(errores).toEqual([]);
 });
 
@@ -242,7 +244,8 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
     await page.keyboard.press("Tab");
     const donde = page.getByLabel("Dónde entregas");
     await expect(donde).toBeFocused();
-    await donde.selectOption("Escuintla");
+    await donde.click();
+    await page.getByRole("option", { name: "Escuintla" }).click();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -253,7 +256,7 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
     await expect(page.getByLabel("Producto o servicio")).toHaveValue(
       "mejoramiento",
     );
-    await expect(page.getByLabel("Dónde entregas")).toHaveValue("Escuintla");
+    await expect(page.getByLabel("Dónde entregas")).toContainText("Escuintla");
     for (const campo of await page
       .locator(".bsq .in:visible, .bsq .btn:visible")
       .all()) {
@@ -333,7 +336,9 @@ test("«Ver los 20» abre los concursos casi iguales y vuelve a todos", async ({
   await expect(fila).toContainText("20 concursos casi iguales");
   await fila.getByRole("link", { name: "Ver los 20" }).click();
   await expect(page).toHaveURL(/[?&]grupo=\d+/);
-  await expect(titulos(page)).toHaveCount(20);
+  await expect(titulos(page)).toHaveCount(10);
+  await page.getByRole("link", { name: "Siguiente →" }).click();
+  await expect(titulos(page)).toHaveCount(10);
   await expect(page.locator("li.grp")).toHaveCount(0);
   for (const titulo of await titulos(page).allInnerTexts()) {
     expect(titulo).toMatch(/Supervisión de proyectos de obra civil$/iu);

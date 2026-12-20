@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BarraAnalisis } from "@/components/v4/BarraAnalisis";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
@@ -18,6 +19,7 @@ export default async function LayoutAnalisis({
       actualizacion={actualizacion}
       atrasada={cargaAtrasada(actualizacion, leerAhora())}
     >
+      <BarraAnalisis />
       {children}
     </MarcoV4>
   );

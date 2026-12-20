@@ -11,9 +11,15 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import {
+  consultaDeTerminos,
+  textoVisible,
+  usaCualquiera,
+} from "@/lib/consulta-or";
 import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 import { Pendiente, useZonaOcupada } from "./Pendiente";
+import { SelectCustom } from "./SelectCustom";
 
 /**
  * «Qué buscas»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
@@ -30,8 +36,25 @@ export function Pregunta({
   ocultos: [string, string][];
 }) {
   const formulario = useRef<HTMLFormElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const [cualquiera, setCualquiera] = useState(usaCualquiera(q));
+  const [ayuda, setAyuda] = useState(false);
+  const aplicarConsulta = () => {
+    if (campo.current !== null) {
+      campo.current.value = consultaDeTerminos(campo.current.value, cualquiera);
+    }
+  };
+  const enviar = () => {
+    aplicarConsulta();
+    formulario.current?.requestSubmit();
+  };
   return (
-    <form className="ask" action="/analisis" ref={formulario}>
+    <form
+      className="ask"
+      action="/analisis"
+      ref={formulario}
+      onSubmit={aplicarConsulta}
+    >
       <label className="sr" htmlFor="q">
         Qué buscas
       </label>
@@ -39,27 +62,69 @@ export function Pregunta({
         className="in qa"
         id="q"
         name="q"
+        ref={campo}
         rows={1}
         maxLength={200}
-        defaultValue={q}
+        defaultValue={textoVisible(q)}
         placeholder={placeholder}
         aria-describedby="q-h q-n"
         enterKeyHint="search"
         onKeyDown={(evento) => {
           if (evento.key === "Enter" && !evento.shiftKey) {
             evento.preventDefault();
-            // Con IME (japonés, chino, coreano) Enter confirma la composición:
-            // no se envía. keyCode 229 cubre el orden de eventos de Safari.
             if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
               return;
             }
-            formulario.current?.requestSubmit();
+            enviar();
           }
         }}
       />
       <span className="sr" id="q-h">
         Enter analiza. Mayúsculas más Enter agrega un salto de línea.
       </span>
+      <div
+        className="modo-q"
+        role="group"
+        aria-label="Cómo combinar las palabras"
+      >
+        <button
+          type="button"
+          className="btn btn-sec"
+          aria-pressed={!cualquiera}
+          onClick={() => setCualquiera(false)}
+        >
+          Todas las palabras
+        </button>
+        <button
+          type="button"
+          className="btn btn-sec"
+          aria-pressed={cualquiera}
+          onClick={() => setCualquiera(true)}
+        >
+          Cualquiera de estas palabras
+        </button>
+      </div>
+      <p className="t-sm mut" id="q-n">
+        Separa varios términos con coma.{" "}
+        <span className="ayuda-q">
+          <button
+            type="button"
+            className="lnk"
+            aria-expanded={ayuda}
+            onClick={() => setAyuda(!ayuda)}
+          >
+            ¿Cómo buscar?
+          </button>
+          {ayuda && (
+            <span className="pop-q t-sm" role="note">
+              «Todas las palabras» pide que aparezcan juntas. «Cualquiera»
+              encuentra procesos con uno u otro término. Una frase exacta va
+              entre comillas, como «guante descartable». Entidad, unidad y
+              periodo se agregan con «Filtro».
+            </span>
+          )}
+        </span>
+      </p>
       {ocultos.map(([nombre, valor]) => (
         <input key={nombre} type="hidden" name={nombre} value={valor} />
       ))}
@@ -186,8 +251,7 @@ export function AgregarFiltro({
     lista: OpcionLista[];
   }>({ para: "", lista: [] });
   const sugerencias = sugeridas.lista;
-  const campoValor = useRef<HTMLInputElement & HTMLSelectElement>(null);
-  const selector = useRef<HTMLSelectElement>(null);
+  const campoValor = useRef<HTMLInputElement>(null);
 
   const conSugerencias = CON_SUGERENCIAS.has(campo);
   const lista =
@@ -250,7 +314,7 @@ export function AgregarFiltro({
       elegido = texto;
     }
     if (elegido === null) {
-      campoValor.current?.focus();
+      (campoValor.current ?? document.getElementById(`${id}-valor`))?.focus();
       return;
     }
     const search = new URLSearchParams(consulta);
@@ -260,7 +324,7 @@ export function AgregarFiltro({
     setValor("");
     setError(null);
     setSugeridas({ para: "", lista: [] });
-    selector.current?.focus();
+    document.getElementById(`${id}-campo`)?.focus();
     empezar(() =>
       router.push(`/analisis?${search.toString()}`, { scroll: false }),
     );
@@ -287,46 +351,45 @@ export function AgregarFiltro({
           noValidate
         >
           <label>
-            <span className="t-sm mut">Filtrar por</span>
-            <select
-              className="in"
-              ref={selector}
+            <span className="t-sm mut" id={`${id}-campo-l`}>
+              Filtrar por
+            </span>
+            <SelectCustom
+              id={`${id}-campo`}
+              labelledBy={`${id}-campo-l`}
               value={campo}
-              onChange={(e) => {
-                setCampo(e.target.value as CampoFiltro);
+              options={CAMPOS.map((c) => ({
+                valor: c.campo,
+                nombre: c.texto,
+              }))}
+              onChange={(valor) => {
+                setCampo(valor as CampoFiltro);
                 setValor("");
                 setError(null);
                 setSugeridas({ para: "", lista: [] });
               }}
-            >
-              {CAMPOS.map((c) => (
-                <option key={c.campo} value={c.campo}>
-                  {c.texto}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label>
-            <span className="t-sm mut">Valor</span>
+            <span className="t-sm mut" id={`${id}-valor-l`}>
+              Valor
+            </span>
             {lista !== null ? (
-              <select
-                className="in"
-                ref={campoValor}
+              <SelectCustom
+                id={`${id}-valor`}
+                labelledBy={`${id}-valor-l`}
                 value={valor}
-                aria-invalid={error !== null}
-                aria-describedby={error === null ? undefined : `${id}-e`}
-                onChange={(e) => {
-                  setValor(e.target.value);
+                invalid={error !== null}
+                describedBy={error === null ? undefined : `${id}-e`}
+                options={[
+                  { valor: "", nombre: "Elige una opción" },
+                  ...lista.map((o) => ({ valor: o.valor, nombre: o.nombre })),
+                ]}
+                onChange={(v) => {
+                  setValor(v);
                   setError(null);
                 }}
-              >
-                <option value="">Elige una opción</option>
-                {lista.map((o) => (
-                  <option key={o.valor} value={o.valor}>
-                    {o.nombre}
-                  </option>
-                ))}
-              </select>
+              />
             ) : (
               <input
                 className="in"
@@ -442,6 +505,27 @@ export interface PestanaAnalisis {
   activa: boolean;
 }
 
+function EtiquetaPestana({ corta, larga }: { corta: string; larga: string }) {
+  const [ancha, setAncha] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 620px)");
+    const sync = () => setAncha(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return (
+    <>
+      <span className="tl-s" aria-hidden={ancha ? true : undefined}>
+        {corta}
+      </span>
+      <span className="tl-w" aria-hidden={ancha ? undefined : true}>
+        {larga}
+      </span>
+    </>
+  );
+}
+
 /** Pestañas como enlaces: navegación con aria-current, no tablist. */
 export function PestanasAnalisis({
   pestanas,
@@ -460,8 +544,7 @@ export function PestanasAnalisis({
           aria-current={p.activa ? "page" : undefined}
         >
           <Pendiente zona="resultados" />
-          <span className="tl-s">{p.corta}</span>
-          <span className="tl-w">{p.larga}</span>
+          <EtiquetaPestana corta={p.corta} larga={p.larga} />
           <span className="n">{p.n.toLocaleString("en-US")}</span>
         </Link>
       ))}
@@ -639,7 +722,7 @@ export function Acciones({
           setAnuncio(
             quitando
               ? ""
-              : "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
+              : "Está en Búsquedas guardadas, solo en este navegador, en la barra de Análisis.",
           );
         }}
       >

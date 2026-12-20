@@ -5,7 +5,6 @@ import {
   CLAVES_FILTRO,
   consultaAnalisis,
   MAX_FILAS_CSV,
-  MAX_PAGINA,
   tramoDe,
   valorFiltro,
   type Agrupados,
@@ -36,6 +35,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { fechaCorta } from "@/lib/fechas";
+import { paginasDe, tamanosDe, type TamanoUi } from "@/lib/pagina-ui";
 import {
   Acciones,
   AgregarFiltro,
@@ -44,7 +44,9 @@ import {
   Pregunta,
   PestanasAnalisis,
 } from "./ExplorarCliente";
+import { FiltroLocal } from "./FiltroLocal";
 import { Icono } from "./iconos";
+import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
 import {
@@ -55,9 +57,6 @@ import {
   textoFechasGrupo,
   textoMontoTipico,
 } from "./textos-cercanas";
-
-/** Ejemplo de la ayuda de búsqueda (analisis.test.ts: es la unión). */
-const EJEMPLO_OR = "guantes OR mascarillas OR jeringas";
 
 /**
  * Ejemplo del Inicio y de /analisis vacío (v4.2). El fixture no trae guantes;
@@ -240,6 +239,7 @@ export function Explorar({
   corte,
   csv,
   ayuda = null,
+  por = 10,
 }: {
   filtros: FiltrosAnalisis;
   opciones: OpcionesAnalisis;
@@ -253,12 +253,19 @@ export function Explorar({
   /** Procesos que traería el CSV sin el tope (totalCsv). */
   csv: number;
   ayuda?: AyudaSinResultados | null;
+  /** Tamaño de página de la interfaz. */
+  por?: number;
 }) {
   const fichas = fichasDe(filtros, opciones);
   const base = consultaAnalisis(filtros, { pagina: null, dias: null });
   const enlace = (cambios: Parameters<typeof consultaAnalisis>[1]) => {
     const c = consultaAnalisis(filtros, cambios);
-    return c === "" ? "/analisis" : `/analisis?${c}`;
+    const search = new URLSearchParams(c);
+    if (por !== 10) {
+      search.set("por", String(por));
+    }
+    const q = search.toString();
+    return q === "" ? "/analisis" : `/analisis?${q}`;
   };
   const meses = mesesEn(filtros, opciones.meses);
   const primerMes = opciones.meses[0];
@@ -293,21 +300,6 @@ export function Explorar({
             return v === null ? [] : [[c, v] as [string, string]];
           })}
         />
-        <p className="t-sm mut" id="q-n">
-          Por ahora no interpretamos la pregunta: buscamos procesos cuyo título
-          o productos tengan todas tus palabras. Para entidad, unidad, periodo y
-          lo demás, usa «Filtro».
-        </p>
-        <p className="t-sm mut">
-          Varias palabras a la vez: OR entre ellas, como{" "}
-          <Link
-            className="lnk"
-            href={enlace({ q: EJEMPLO_OR, pagina: null, dias: null })}
-          >
-            {EJEMPLO_OR}
-          </Link>
-          . Frase exacta: entre comillas, como {'"guante descartable"'}.
-        </p>
         <div className="und">
           <span className="t-lbl">Así lo entendimos:</span>
           {fichas.length === 0 && (
@@ -522,21 +514,30 @@ export function Explorar({
               }))}
             />
             <div id="panel-analisis">
-              {tabla.tipo === "procesos" ? (
-                <TablaProcesos
-                  filtros={filtros}
-                  tabla={tabla}
-                  enlace={enlace}
-                />
-              ) : tabla.tipo === "cercanas" ? (
-                <TablaCercanas
-                  filtros={filtros}
-                  tabla={tabla}
-                  enlace={enlace}
-                />
-              ) : (
-                <TablaGrupos filtros={filtros} tabla={tabla} enlace={enlace} />
-              )}
+              <FiltroLocal etiqueta="Buscar en esta tabla">
+                {tabla.tipo === "procesos" ? (
+                  <TablaProcesos
+                    filtros={filtros}
+                    tabla={tabla}
+                    enlace={enlace}
+                    por={por}
+                  />
+                ) : tabla.tipo === "cercanas" ? (
+                  <TablaCercanas
+                    filtros={filtros}
+                    tabla={tabla}
+                    enlace={enlace}
+                    por={por}
+                  />
+                ) : (
+                  <TablaGrupos
+                    filtros={filtros}
+                    tabla={tabla}
+                    enlace={enlace}
+                    por={por}
+                  />
+                )}
+              </FiltroLocal>
             </div>
           </section>
         </div>
@@ -549,7 +550,10 @@ export function Explorar({
         {/* v4.2: los tres primeros son los del diseño; los demás guardan lo
             que la página ya explicaba, también plegado. */}
         <details>
-          <summary>Días en evaluación</summary>
+          <summary>
+            Días en evaluación
+            <ChevronCalc />
+          </summary>
           <p>
             Van del paso a evaluación hasta la primera adjudicación. El cierre
             se toma de la versión del proceso que lo pasa a evaluación, porque
@@ -557,14 +561,20 @@ export function Explorar({
           </p>
         </details>
         <details>
-          <summary>Rango de ofertas</summary>
+          <summary>
+            Rango de ofertas
+            <ChevronCalc />
+          </summary>
           <p>
             Usa todas las ofertas publicadas en quetzales, también las que no
             cumplieron requisitos.
           </p>
         </details>
         <details>
-          <summary>Datos personales</summary>
+          <summary>
+            Datos personales
+            <ChevronCalc />
+          </summary>
           <p>
             Si un título trae el nombre o el número de afiliación de un
             paciente, Radar lo oculta en la página, en el CSV y en el servidor
@@ -573,7 +583,10 @@ export function Explorar({
           </p>
         </details>
         <details>
-          <summary>Qué procesos entran</summary>
+          <summary>
+            Qué procesos entran
+            <ChevronCalc />
+          </summary>
           <p>
             Las cifras, el histograma y las tablas usan solo procesos
             adjudicados con cierre de ofertas deducido, publicados en los meses
@@ -593,7 +606,10 @@ export function Explorar({
           </p>
         </details>
         <details>
-          <summary>Medianas y rubro</summary>
+          <summary>
+            Medianas y rubro
+            <ChevronCalc />
+          </summary>
           <p>
             Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75)
             solo con 5 procesos o más que publican el dato. El rubro se deduce
@@ -601,7 +617,10 @@ export function Explorar({
           </p>
         </details>
         <details>
-          <summary>Archivos CSV</summary>
+          <summary>
+            Archivos CSV
+            <ChevronCalc />
+          </summary>
           <p>
             Los dos CSV (una fila por proceso o una por proveedor adjudicado)
             incluyen todos los procesos adjudicados que cumplen los filtros,
@@ -612,7 +631,10 @@ export function Explorar({
           </p>
         </details>
         <details>
-          <summary>Compras cercanas</summary>
+          <summary>
+            Compras cercanas
+            <ChevronCalc />
+          </summary>
           <p>
             «Compras cercanas» agrupa compras directas con oferta electrónica
             (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de
@@ -635,8 +657,8 @@ export function Explorar({
           </p>
         </details>
         <p className="t-sm mut">
-          Los indicadores describen datos publicados. No prueban irregularidades
-          ni califican a nadie.
+          Los indicadores describen datos publicados en Guatecompras. No
+          califican a ninguna entidad ni proveedor.
         </p>
       </section>
     </div>
@@ -660,6 +682,57 @@ export function ExplorarInvalido({ error }: { error: string }) {
         </div>
       </section>
     </div>
+  );
+}
+
+function hrefConPor(href: string, n: number): string {
+  const url = new URL(href, "http://radar.local");
+  if (n !== 10) {
+    url.searchParams.set("por", String(n));
+  } else {
+    url.searchParams.delete("por");
+  }
+  return `${url.pathname}${url.search}`;
+}
+
+function PaginacionAnalisis({
+  pagina,
+  total,
+  tamano,
+  enlace,
+}: {
+  pagina: number;
+  total: number;
+  tamano: number;
+  enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+}) {
+  const paginas = paginasDe(total, tamano);
+  return (
+    <Paginacion
+      pagina={pagina}
+      total={total}
+      tamano={tamano}
+      zona="resultados"
+      anterior={
+        pagina > 1
+          ? enlace({ pagina: pagina - 1 === 1 ? null : String(pagina - 1) })
+          : null
+      }
+      siguiente={
+        pagina < paginas ? enlace({ pagina: String(pagina + 1) }) : null
+      }
+      tamanos={tamanosDe((n: TamanoUi) =>
+        hrefConPor(enlace({ pagina: null }), n),
+      )}
+    />
+  );
+}
+
+function ChevronCalc() {
+  return (
+    <svg className="i calc-chev" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" />
+    </svg>
   );
 }
 
@@ -813,14 +886,15 @@ export function TablaProcesos({
   filtros,
   tabla,
   enlace,
+  por = 10,
 }: {
   filtros: FiltrosAnalisis;
   tabla: Extract<TablaAnalisis, { tipo: "procesos" }>;
   enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+  por?: number;
 }) {
   const volver = consultaAnalisis(filtros);
   const tramo = tramoDe(filtros.dias);
-  const mas = tabla.total > tabla.filas.length && filtros.pagina < MAX_PAGINA;
   return (
     <>
       <TablaDesplazable etiqueta="Procesos">
@@ -900,18 +974,13 @@ export function TablaProcesos({
             ? ", ordenados por fecha de cierre, del más reciente al más antiguo."
             : ` procesos con ${textoTramo(tramo)} días, ordenados por fecha de cierre.`}
         </span>
-        {mas && (
-          <Link
-            className="lnk"
-            href={enlace({ pagina: String(filtros.pagina + 1) })}
-            scroll={false}
-            prefetch={false}
-          >
-            Ver más
-            <Pendiente zona="resultados" />
-          </Link>
-        )}
       </div>
+      <PaginacionAnalisis
+        pagina={filtros.pagina}
+        total={tabla.total}
+        tamano={por}
+        enlace={enlace}
+      />
     </>
   );
 }
@@ -945,16 +1014,16 @@ function TablaGrupos({
   filtros,
   tabla,
   enlace,
+  por: tamano = 10,
 }: {
   filtros: FiltrosAnalisis;
   tabla: Extract<TablaAnalisis, { tipo: "grupos" }>;
   enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+  por?: number;
 }) {
   const por = filtros.pestana as keyof typeof GRUPO;
   const g = GRUPO[por];
   const { agrupados } = tabla;
-  const mas =
-    agrupados.total > agrupados.grupos.length && filtros.pagina < MAX_PAGINA;
   const filtrar = (clave: string) =>
     enlace({
       [g.clave]: clave,
@@ -1096,18 +1165,13 @@ function TablaGrupos({
           {por === "producto" &&
             " El nombre es el título de su proceso más reciente."}
         </span>
-        {mas && (
-          <Link
-            className="lnk"
-            href={enlace({ pagina: String(filtros.pagina + 1) })}
-            scroll={false}
-            prefetch={false}
-          >
-            Ver más
-            <Pendiente zona="resultados" />
-          </Link>
-        )}
       </div>
+      <PaginacionAnalisis
+        pagina={filtros.pagina}
+        total={agrupados.total}
+        tamano={tamano}
+        enlace={enlace}
+      />
     </>
   );
 }
@@ -1116,16 +1180,17 @@ export function TablaCercanas({
   filtros,
   tabla,
   enlace,
+  por = 10,
 }: {
   filtros: FiltrosAnalisis;
   tabla: Extract<TablaAnalisis, { tipo: "cercanas" }>;
   enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
+  por?: number;
 }) {
   const volver = consultaAnalisis(filtros);
   const csv = consultaAnalisis(filtros, { pagina: null, pestana: null });
   const csvDe = (grupo: string | null) =>
     `/analisis/csv?${csv === "" ? "" : `${csv}&`}por=grupo${grupo === null ? "" : `&grupo=${encodeURIComponent(grupo)}`}`;
-  const mas = tabla.total > tabla.grupos.length && filtros.pagina < MAX_PAGINA;
   const limite = `Q${LIMITE.toLocaleString("en-US")}`;
   return (
     <div className="cc">
@@ -1269,18 +1334,13 @@ export function TablaCercanas({
                 Descargar todos en CSV (una fila por compra)
               </EnlaceCsv>
             </span>
-            {mas && (
-              <Link
-                className="lnk"
-                href={enlace({ pagina: String(filtros.pagina + 1) })}
-                scroll={false}
-                prefetch={false}
-              >
-                Ver más
-                <Pendiente zona="resultados" />
-              </Link>
-            )}
           </div>
+          <PaginacionAnalisis
+            pagina={filtros.pagina}
+            total={tabla.total}
+            tamano={por}
+            enlace={enlace}
+          />
         </>
       )}
     </div>
