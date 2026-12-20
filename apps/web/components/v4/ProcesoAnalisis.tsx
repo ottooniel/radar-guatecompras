@@ -12,7 +12,7 @@ import type {
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
 import {
-  aProveedor,
+  aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
 } from "@radar-guatecompras/core/titulo";
@@ -277,7 +277,7 @@ export function ProcesoAnalisis({
                           {o.oferentes.length === 0
                             ? "Oferente no publicado"
                             : o.oferentes
-                                .map((x) => aProveedor(x) || x)
+                                .map((x) => aProveedorNombre(x) || x)
                                 .join(" y ")}
                         </td>
                         <td className="num">
@@ -466,8 +466,8 @@ function GrupoDeFicha({
     <div className="cc-g">
       {conProveedor && (
         <h3 className="t-sm strong">
-          {aProveedor(grupo.proveedor.nombre) || "Nombre no publicado"} (NIT{" "}
-          {grupo.proveedor.nit})
+          {aProveedorNombre(grupo.proveedor.nombre) || "Nombre no publicado"}{" "}
+          (NIT {grupo.proveedor.nit})
         </h3>
       )}
       <p>

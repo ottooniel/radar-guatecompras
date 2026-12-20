@@ -1,41 +1,34 @@
-/* Detalle v4.2: estilos de O2-Detalle.dc.html, sin «Por qué te llegó». */
-/* Detalle: móvil primero */
-.back {
+/* Detalle v6.2 (Detalle62.dc.html), móvil primero. */
+.rg a.back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 44px;
-  color: var(--ink-2);
-  text-decoration: none;
-  font-size: 14.5px;
-  font-weight: 500;
-  margin: -8px 0 4px;
+  margin: -8px 0 0;
 }
-.rg a.back {
-  color: var(--ink-2);
+.dg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  margin-top: 4px;
 }
-.rg a.back:hover {
-  color: var(--ink);
+.dg-main {
+  min-width: 0;
 }
 .hd {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 20px;
-}
-.hd-st {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
 }
 .hd h1 {
-  max-width: 44ch;
+  font-size: 24px;
+  line-height: 1.12;
+  max-width: 28ch;
   /* Una palabra larga sin espacios no desborda a 360 px. */
   overflow-wrap: anywhere;
 }
-/* v4.2: título en 3 líneas; «Ver título completo» lo abre. */
-/* Sin JS no hay «Ver título completo»: el título va entero. */
+/* v4.2: título en 3 líneas; «Ver título completo» lo abre.
+   Sin JS no hay «Ver título completo»: el título va entero. */
 @media (scripting: enabled) {
   .hd h1.ttl {
     display: -webkit-box;
@@ -53,264 +46,209 @@
 .ttl-b {
   align-self: flex-start;
 }
-.hd-acts {
+.hd .st {
+  font-size: 14px;
+  font-weight: 600;
+}
+.hd .who {
+  margin-top: 4px;
+  font-size: 17px;
+}
+.hd .nog {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.hd .nog .num {
+  font-size: 17px;
+}
+.hd-acts {
+  display: none;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
-}
-.facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.facts > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 0;
-}
-.facts > div + div {
-  border-top: 1px solid var(--line);
-}
-.facts dt {
-  font-size: 13px;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.facts dd {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.facts dd a {
-  font-weight: 500;
+  margin-top: 16px;
 }
 .sub {
   display: block;
   font-weight: 400;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 13.5px;
+  margin-top: 2px;
 }
-.grid {
+.esp {
+  margin-top: 36px;
+}
+.esp .aviso {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin-top: 6px;
+  max-width: 64ch;
+}
+.trio {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  margin-top: 28px;
+  gap: 28px;
+  margin-top: 24px;
 }
-.sec-col {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-  min-width: 0;
-}
-.sec {
-  display: flex;
-  flex-direction: column;
+.dg-main > .par,
+.dg-main > .sec {
+  margin-top: 40px;
+  display: grid;
   gap: 12px;
 }
-.sec > p.mut {
-  max-width: 64ch;
+.dg-main .par .tbl {
+  margin-top: 4px;
+}
+.tbl .fig {
+  font-family: var(--f-title);
+  font-weight: 600;
+}
+.tbl .w a {
+  color: var(--blue);
+}
+.tbl .w .xs {
+  display: block;
+  margin-top: 4px;
+}
+.tbl td.prov {
+  min-width: 170px;
 }
 .prod td:nth-child(2) {
   text-align: right;
 }
-.figs {
+.side dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  padding: 4px 0;
+  margin-top: 14px;
 }
-.figs > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.side h2 {
+  font-size: 19px;
 }
-.figs .t-fig {
-  font-size: 24px;
+.side dt {
+  font-size: 14px;
+  color: var(--ink-2);
 }
-.rec td[data-l]::before {
-  content: attr(data-l);
-  display: block;
-  font-size: 13px;
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.aside {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-.aside .kv {
-  font-size: 14.5px;
-}
-.aside .kv dd {
-  text-align: left;
-}
-.bar {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  gap: 8px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: #ffffff;
-  border-top: 1px solid var(--line-2);
-}
-.bar .btn-pri {
-  flex: 1;
-  min-width: 0;
-  padding: 0 12px;
-}
-.bar .btn-sec {
-  padding: 0 12px;
-}
-.only-l {
-  display: none;
-}
-/* Tabla de compras parecidas como registros en móvil */
-.rec thead {
-  display: none;
-}
-.rec tr {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-.rec td {
-  padding: 0;
-  border: 0;
-}
-.rec td.what {
-  grid-column: 1 / -1;
-  order: 0;
+.side dd {
+  margin-top: 2px;
   font-weight: 600;
-  /* v4.2: dos líneas en tarjeta. */
+}
+.side dd .sub {
+  font-weight: 400;
+}
+.side .xs {
+  font-size: 13px;
+  margin-top: 16px;
+}
+.side .como {
+  margin-top: 12px;
+}
+.side .como a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.clamp {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.rec td.d {
-  order: 1;
-}
-.rec td.m {
-  order: 2;
-}
-.rec td.p {
-  order: 3;
-}
-.rec td.o {
-  order: 4;
-}
-.rec td.e {
-  order: 5;
-}
-.rec td.e {
-  grid-column: 1;
-  text-align: left;
-}
-.rec tbody tr:hover td {
-  background: none;
-}
-/* Refinamiento v4.1: en celular no se repiten los valores (rango arriba y tabla) */
-.obs {
-  display: none;
-}
-@container (min-width:620px) {
-  .obs {
-    display: block;
-  }
-  .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-  }
-  .facts > div + div {
-    border-top: 0;
-  }
-  .facts > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-  .figs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rec thead {
-    display: table-header-group;
-  }
-  .rec tr {
-    display: table-row;
-    padding: 0;
-  }
-  .rec td {
-    display: table-cell;
-    padding: 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .rec td.what {
-    display: table-cell;
-    font-weight: 400;
-  }
-  .rec td.e {
-    text-align: right;
-  }
-  .rec th.w2 {
-    white-space: normal;
-    width: 84px;
-  }
-  .rec td.d {
-    white-space: nowrap;
-  }
-  .rec td:first-child {
-    padding-left: 0;
-  }
-  .rec td:last-child {
-    padding-right: 0;
-  }
-  .rec td[data-l]::before {
+/* Tabla de parecidas como registros en celular. */
+@container (max-width: 719px) {
+  .tbl.rec6 thead {
     display: none;
   }
-  .rec tbody tr:hover td {
-    background: var(--hover);
+  .tbl.rec6,
+  .tbl.rec6 tbody {
+    display: block;
+  }
+  .tbl.rec6 tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tbl.rec6 td {
+    border: 0;
+    padding: 0;
+    text-align: left;
+  }
+  .tbl.rec6 td.w {
+    grid-column: 1 / -1;
+  }
+  .tbl.rec6 td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    font-family: var(--f-text);
+    font-weight: 400;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .tbl.rec6 tbody tr:hover td {
+    background: none;
   }
 }
-@container (min-width:1000px) {
+/* Barra fija del celular: guardar, compartir y ofertar. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin: 24px -16px 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: #ffffff;
+  border-top: 1px solid var(--line);
+}
+.bar .btn-pri {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+/* Por debajo de 380 «Ofertar en Guatecompras» no cabe junto a los dos íconos: se ve
+   «Ofertar» y el resto queda para lectores (el nombre no cambia). */
+@container (max-width: 379px) {
+  .bar .btn-pri .angosto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container (min-width: 720px) {
+  .hd h1 {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  .hd-acts {
+    display: flex;
+  }
   .only-s {
     display: none;
   }
-  .only-l {
-    display: inline-flex;
+  .esp {
+    margin-top: 48px;
   }
-  .facts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .facts > div:nth-child(n + 3) {
-    border-top: 0;
-  }
-  .grid {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 56px;
-    align-items: start;
-  }
-  .aside {
-    padding-top: 4px;
+  .dg-main > .par,
+  .dg-main > .sec {
+    margin-top: 56px;
   }
 }
-/* Bajo 400 px, WhatsApp solo con ícono (44 × 44) y «Ofertar» entero. */
-@container (max-width:399px) {
-  .bar .bar-wa {
-    flex: none;
-    width: 44px;
-    padding: 0;
+@container (min-width: 1000px) {
+  .dg {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 64px;
   }
-  .bar-wa-tx {
-    display: none;
+  .side {
+    padding-top: 40px;
   }
 }
-/* Enlaces en línea: objetivo de 44 px sin mover el texto (el padding de un
-   elemento en línea no cambia el alto de la línea). */
-.facts a.hit,
-.sec a.hit {
+/* Enlaces en línea: objetivo de 44 px sin mover el texto. */
+.side a.hit,
+.par a.hit,
+.esp a.hit {
   padding-block: 14px;
 }

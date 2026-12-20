@@ -1,12 +1,15 @@
 import {
-  estimarPlazo,
-  textoParecidas,
-  textoPlazo,
+  MINIMO_PARA_MEDIANA,
+  type Parecidas,
 } from "@radar-guatecompras/core/estimacion";
-import { formatoEntero } from "@radar-guatecompras/core/formato";
+import {
+  formatoEntero,
+  formatoMontoRedondeado,
+} from "@radar-guatecompras/core/formato";
 import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
 import {
   aDepartamento,
+  aNombre,
   aTitulo,
   conDepartamento,
   modalidadSinArticulo,
@@ -15,9 +18,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { textoPublicada } from "@/lib/fechas";
 import { Guardar } from "./Guardar";
+import { enPeriodo } from "./Parecidas";
 import { Pendiente } from "./Pendiente";
+import { escalaRegla, LIMITE_COMPRA_DIRECTA, Regla } from "./Regla";
 
-/** Una compra de la bandeja (O1). `w-only` y `n-only`: ancha y celular. */
+/**
+ * Un concurso de la bandeja (Bandeja62.dc.html). Solo lo que distingue una
+ * fila de otra: título, unidad y entidad, modalidad, NOG, fecha y monto
+ * típico. La explicación del monto va una vez, al final de la lista.
+ */
 export function FilaCompra({
   compra,
   meses,
@@ -34,30 +43,18 @@ export function FilaCompra({
   pie?: ReactNode;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
-  const modalidad = modalidadSinArticulo(compra.modalidad);
-  const productos =
-    compra.productos === 0
-      ? "Productos no publicados"
-      : compra.productos === 1
-        ? "1 producto"
-        : `${formatoEntero(compra.productos)} productos`;
-  // Espacios duros como en el diseño: el separador no queda al inicio de línea.
-  const meta = (texto: string) =>
-    [texto, productos, `NOG\u00a0${compra.nog}`].join("\u00a0· ");
+  const modalidad = modalidadSinArticulo(compra.modalidad).replace(
+    / con oferta electrónica$/iu,
+    "",
+  );
   // El detalle consulta si el NOG existe antes del esqueleto: sin esto, en
   // arranque en frío el clic no mostraba nada.
   const zona = `compra-${compra.nog}`;
+  const { arriba, abajo } = quienEnDos(compra);
   return (
     <li className="it" id={zona}>
       <div className="it-main">
-        <div className="it-top">
-          <p className="it-when num">
-            {compra.nueva && <span className="new">Nueva · </span>}
-            {textoPublicada(compra.fechaPublicacion, ahora)}
-          </p>
-          <Guardar nog={compra.nog} titulo={titulo} />
-        </div>
-        <h3 className="t-row it-t">
+        <h3 className="it-t">
           <Link
             href={`/oportunidades/${compra.nog}${volver === "" ? "" : `?${volver}`}`}
             prefetch={false}
@@ -66,23 +63,133 @@ export function FilaCompra({
             <Pendiente zona={zona} />
           </Link>
         </h3>
-        <p className="it-q">{quien(compra)}</p>
-        <p className="it-meta num">
-          <span className="w-only">{meta(modalidad)}</span>
-          <span className="n-only">
-            {meta(modalidad.replace(/ con oferta electrónica$/i, ""))}
+        <p className="it-q">
+          {arriba}
+          {abajo !== null && (
+            <>
+              <br />
+              <span className="mut">{abajo}</span>
+            </>
+          )}
+        </p>
+        <p className="it-meta">
+          <span>{modalidad}</span>
+          <span>
+            NOG <span className="num">{compra.nog}</span>
+          </span>
+          <span>
+            {compra.nueva ? "Nuevo, " : ""}
+            {publicado(compra.fechaPublicacion, ahora, compra.nueva)}
           </span>
         </p>
-        {compra.coincide.length > 0 && (
-          <p className="it-match">
-            Coincide con <b>{compra.coincide.join(", ")}</b>
-          </p>
-        )}
         {pie}
       </div>
-      <Datos compra={compra} meses={meses} />
+      <div className="it-dat">
+        <MontoTipico parecidas={compra.parecidas} meses={meses} />
+      </div>
+      <div className="it-sv">
+        <Guardar
+          nog={compra.nog}
+          titulo={titulo}
+          clase="btn btn-gh btn-ic"
+          soloIcono
+        />
+      </div>
     </li>
   );
+}
+
+/** «Publicado el 27 nov», «publicado hoy, 8:12 a. m.» tras «Nuevo, ». */
+function publicado(
+  iso: string | null,
+  ahora: Date,
+  minuscula: boolean,
+): string {
+  const texto = textoPublicada(iso, ahora).replace(/^Publicada/u, "Publicado");
+  return minuscula
+    ? texto.charAt(0).toLocaleLowerCase("es") + texto.slice(1)
+    : texto;
+}
+
+/**
+ * Monto típico de las compras parecidas en la fila: la regla chica con 5 o
+ * más; con menos, en palabras.
+ */
+export function MontoTipico({
+  parecidas,
+  meses,
+  ejemplo = false,
+}: {
+  parecidas: Parecidas | null;
+  meses: number;
+  /** Inicio: la regla grande, con el número de compras en la etiqueta. */
+  ejemplo?: boolean;
+}) {
+  if (parecidas === null) {
+    return (
+      <p className="falta">
+        <b>Sin datos para comparar</b>
+      </p>
+    );
+  }
+  if (parecidas.n === 0) {
+    return (
+      <p className="falta">
+        <b>Sin compras parecidas</b>
+        Ninguna {enPeriodo(meses)}.
+      </p>
+    );
+  }
+  const q = (valor: string | null) =>
+    formatoMontoRedondeado(valor) ?? "monto no publicado";
+  const datos = datosRegla(parecidas);
+  if (parecidas.n < MINIMO_PARA_MEDIANA || datos === null) {
+    return (
+      <p className="falta">
+        <b>Pocas compras para estimar</b>
+        {parecidas.n === 1
+          ? `1 compra parecida, por ${q(parecidas.minimo)}.`
+          : `${formatoEntero(parecidas.n)} compras parecidas, de ${q(parecidas.minimo)} a ${q(parecidas.maximo)}.`}
+      </p>
+    );
+  }
+  const mitad =
+    q(parecidas.p25) === q(parecidas.p75)
+      ? q(parecidas.p25)
+      : `${q(parecidas.p25)} a ${q(parecidas.p75)}`;
+  const escala = escalaRegla(datos, LIMITE_COMPRA_DIRECTA);
+  const limite = `la línea punteada es el límite de compra directa, ${q(String(LIMITE_COMPRA_DIRECTA))}`;
+  return (
+    <Regla
+      chico={!ejemplo}
+      etiqueta={
+        ejemplo
+          ? `Monto típico, ${formatoEntero(parecidas.n)} compras parecidas`
+          : "Mediana"
+      }
+      valor={q(parecidas.mediana)}
+      datos={datos}
+      limite={LIMITE_COMPRA_DIRECTA}
+      formato={(v) => q(String(v))}
+      lectura={
+        ejemplo
+          ? `La mitad quedó ${mitad.includes(" a ") ? `entre ${mitad.replace(" a ", " y ")}` : `en ${mitad}`}.${escala.limite === null ? "" : ` ${limite.charAt(0).toLocaleUpperCase("es")}${limite.slice(1)}.`}`
+          : `La mitad de ${formatoEntero(parecidas.n)} compras: ${mitad}.`
+      }
+      descripcion={`Monto típico de compras parecidas: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${escala.limite === null ? "" : `; ${limite}`}.`}
+    />
+  );
+}
+
+function datosRegla(parecidas: Parecidas) {
+  const n = (valor: string | null) => (valor === null ? null : Number(valor));
+  const mediana = n(parecidas.mediana);
+  const p25 = n(parecidas.p25);
+  const p75 = n(parecidas.p75);
+  if (mediana === null || p25 === null || p75 === null) {
+    return null;
+  }
+  return { mediana, p25, p75, maximo: n(parecidas.maximo) };
 }
 
 /**
@@ -100,80 +207,73 @@ export function FilaGrupo({
 }) {
   const n = formatoEntero(compra.casiIguales);
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
-  // «Publicada hoy, 8:12 a. m.» → «publicadas hoy»: la hora es de una sola.
+  const { arriba, abajo } = quienEnDos(compra);
+  // «Publicado el 16 nov» → «publicados el 16 nov»: la hora es de uno solo.
   const cuando = textoPublicada(compra.fechaPublicacion, ahora)
     .replace(/,.*$/u, "")
-    .replace(/^Publicada/u, "publicadas");
+    .replace(/^Publicada/u, "publicados");
   return (
     <li className="grp" id={`compra-${compra.nog}`}>
       <div className="grp-h">
         <span className="grp-n num" aria-hidden="true">
-          {/* La fila muestra una; la insignia cuenta las demás. */}+
+          {/* La fila muestra uno; la insignia cuenta los demás. */}+
           {formatoEntero(compra.casiIguales - 1)}
         </span>
         <div>
-          <h3 className="t-row strong">
-            {n} compras casi iguales · {quien(compra)}
-          </h3>
+          <h3 className="t-row strong">{n} concursos casi iguales</h3>
+          <p className="t-sm">
+            {arriba}
+            {abajo === null ? "" : `, ${abajo}`}
+          </p>
           <p className="t-sm mut">
             {titulo}, {cuando}. Mismo título salvo el número.
           </p>
         </div>
       </div>
       <Link className="btn btn-sec" href={href} prefetch={false}>
-        Ver las {n}
+        Ver los {n}
         <Pendiente zona="panel-compras" />
       </Link>
     </li>
   );
 }
 
-export function Datos({
-  compra,
-  meses,
-}: {
-  compra: Pick<CompraAbierta, "plazo" | "parecidas">;
-  meses: number;
-}) {
-  const estimacion = estimarPlazo(compra.plazo);
-  const plazo = textoPlazo(estimacion);
-  const parecidas = textoParecidas(compra.parecidas, { meses });
-  const parecidasCorto = textoParecidas(compra.parecidas, {
-    meses,
-    corto: true,
-  });
-  return (
-    <dl className="it-facts">
-      <div>
-        <dt>Plazo habitual</dt>
-        <dd>
-          {estimacion.tipo === "sin_datos" ? (
-            <span className="mut3">{plazo.valor}</span>
-          ) : (
-            plazo.valor
-          )}
-          <span className="sub">{plazo.detalle}</span>
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <span className="w-only">Compras parecidas aquí</span>
-          <span className="n-only">Parecidas aquí</span>
-        </dt>
-        <dd>
-          <span className="w-only">{parecidas.valor}</span>
-          <span className="n-only">{parecidasCorto.valor}</span>
-          <span className="sub">{parecidas.detalle}</span>
-        </dd>
-      </div>
-    </dl>
-  );
+/**
+ * v6.2: la unidad arriba y la entidad abajo, con el departamento si el
+ * nombre no lo trae. Sin unidad (o igual a la entidad), una sola línea.
+ */
+export function quienEnDos(
+  compra: Pick<CompraAbierta, "entidad" | "unidad" | "departamento">,
+): { arriba: string; abajo: string | null } {
+  const entidad = aNombre(compra.entidad);
+  const unidad = aNombre(compra.unidad);
+  const departamento = aDepartamento(compra.departamento);
+  const conLugar = (texto: string) =>
+    departamento === "No publicado"
+      ? texto
+      : conDepartamento(texto, departamento);
+  if (unidad === "" || unidad === entidad) {
+    return { arriba: conLugar(entidad || "Entidad no publicada"), abajo: null };
+  }
+  if (entidad === "") {
+    return { arriba: unidad, abajo: conLugar("Entidad no publicada") };
+  }
+  // «Municipalidad de Mixco» bajo «DMP Mixco»: el lugar va una vez.
+  const abajo = conLugar(entidad);
+  return {
+    arriba: unidad,
+    abajo:
+      conDepartamento(unidad, departamento) === unidad &&
+      departamento !== "No publicado"
+        ? entidad
+        : abajo,
+  };
 }
 
 export function quien(
   compra: Pick<CompraAbierta, "entidad" | "unidad" | "departamento">,
 ): string {
-  const partes = [aTitulo(compra.entidad), aTitulo(compra.unidad)].filter(
+  const partes = [aNombre(compra.entidad), aNombre(compra.unidad)].filter(
     (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
   );
   const texto = partes.join(" · ");

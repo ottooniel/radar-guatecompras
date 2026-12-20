@@ -37,20 +37,22 @@ export function MarcoV4({
       </main>
       <footer className="foot">
         <p>
-          Fuente: datos abiertos OCDS de{" "}
-          <a href="https://ocds.guatecompras.gt/descarga-datos">Guatecompras</a>
-          , licencia{" "}
+          Datos abiertos de{" "}
+          <a href="https://ocds.guatecompras.gt/descarga-datos">Guatecompras</a>{" "}
+          (estándar OCDS, licencia{" "}
           <a href="https://creativecommons.org/licenses/by/4.0/deed.es">
             CC BY 4.0
           </a>
-          . Sitio independiente, no oficial.{" "}
+          ),{" "}
           {actualizacion === undefined
             ? ""
             : fecha === null
-              ? "Sin fecha de actualización."
-              : `Datos al ${fecha}.`}
+              ? "sin fecha de actualización. "
+              : `datos al ${fecha}. `}
+          Radar es independiente: no es un sitio del Gobierno de Guatemala.
         </p>
-        <p className="foot-legal">
+        <p className="foot-lnk">
+          <a href="/analisis#calc">Cómo calculamos las cifras</a>
           <Link href="/privacidad">Privacidad</Link>
           <Link href="/terminos">Términos de uso</Link>
         </p>

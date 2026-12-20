@@ -34,26 +34,25 @@ for (const [nombre, nog] of [
   });
 }
 
-test("valores observados solo en anchos mayores; rango y tabla siempre", async ({
+test("qué esperar: aviso como línea de texto, cifras y tabla", async ({
   page,
 }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
-  const ancho = page.viewportSize()?.width ?? 0;
-  await expect(page.locator(".figs .t-fig").first()).toBeVisible();
-  await expect(page.locator(".figs .t-fig").first()).toHaveText(
-    "Q80,700 a Q84,000",
+  const esp = page.locator("section.esp");
+  await expect(esp.locator("h2")).toHaveText(
+    "Qué esperar, según 2 compras parecidas",
   );
-  await expect(page.locator("table.rec")).toBeVisible();
-  await expect(page.locator("table.rec tbody tr")).toHaveCount(2);
-  const observados = page.locator(".obs");
-  await expect(observados).toHaveCount(3);
-  for (const lista of await observados.all()) {
-    if (ancho < 620) {
-      await expect(lista).toBeHidden();
-    } else {
-      await expect(lista).toBeVisible();
-    }
-  }
+  // v6.2: el aviso previo a las cifras es texto, sin caja ni ícono.
+  await expect(esp.locator("p.aviso")).toContainText(
+    "Describen lo que pasó, no califican a nadie.",
+  );
+  await expect(esp.locator("p.aviso svg")).toHaveCount(0);
+  await expect(esp.locator(".trio .regla")).toHaveCount(3);
+  await expect(esp.locator(".trio .falta").first()).toContainText(
+    "2 compras con el dato: Q80,700 y Q84,000.",
+  );
+  await expect(page.locator("table.rec6")).toBeVisible();
+  await expect(page.locator("table.rec6 tbody tr")).toHaveCount(2);
 });
 
 test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
@@ -64,7 +63,7 @@ test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
     ruta.fulfill({ body: "Guatecompras" }),
   );
   await page.goto(`/oportunidades/${ABIERTA}`);
-  await expect(page.getByText("Vigente, puedes ofertar")).toBeVisible();
+  await expect(page.getByText("Abierto, recibe ofertas")).toBeVisible();
   const ofertar = visible(page, /^Ofertar en Guatecompras/);
   await expect(ofertar).toHaveCount(1);
   const [ventana] = await Promise.all([
@@ -94,9 +93,12 @@ test("una compra que no es oportunidad: su estado, sin ofertar", async ({
   await expect(page.locator(".hd .st")).toHaveText(
     "En evaluación · ya no recibe ofertas",
   );
-  await expect(page.getByText("puedes ofertar")).toHaveCount(0);
+  await expect(page.getByText("recibe ofertas", { exact: false })).toHaveCount(
+    1,
+  );
   await expect(page.getByRole("link", { name: /^Ofertar/ })).toHaveCount(0);
-  await expect(page.locator("table.rec tbody tr")).toHaveCount(6);
+  // v6.2: la tabla muestra las 5 más recientes y enlaza a Análisis.
+  await expect(page.locator("table.rec6 tbody tr")).toHaveCount(5);
 });
 
 test("/oportunidades/abc: 404 de v4", async ({ page }) => {
@@ -117,7 +119,9 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
     await page.goto(desde);
     await page.locator(".it-t a").first().click();
     await expect(page).toHaveURL(/\/oportunidades\/\d+\?/);
-    await expect(volver).toHaveText("Volver a tu búsqueda");
+    await expect(volver).toHaveText(
+      "Volver a «mejoramiento vitamina supervision»",
+    );
     await volver.click();
     await expect(page).toHaveURL(desde);
   }
@@ -128,12 +132,12 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
     .first()
     .click();
   await page
-    .getByRole("navigation", { name: "Qué compras ver" })
-    .getByRole("link", { name: /^Guardadas/ })
+    .getByRole("navigation", { name: "Qué concursos ver" })
+    .getByRole("link", { name: /^Guardados/ })
     .click();
   await expect(page.locator(".it-t a")).toHaveCount(1);
   await page.locator(".it-t a").first().click();
-  await expect(volver).toHaveText("Volver a Guardadas");
+  await expect(volver).toHaveText("Volver a Guardados");
   await volver.click();
   await expect(page).toHaveURL(/vista=guardadas/);
   await expect(page.locator(".it-t a")).toHaveCount(1);
@@ -141,7 +145,9 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
 
 test("sin búsqueda, volver lleva a la bandeja", async ({ page }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
-  await expect(page.locator("a.back")).toHaveText("Volver a compras abiertas");
+  await expect(page.locator("a.back")).toHaveText(
+    "Volver a concursos abiertos",
+  );
   await expect(page.locator("a.back")).toHaveAttribute(
     "href",
     "/oportunidades",
@@ -154,7 +160,8 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
   await page.goto(`/oportunidades/${ABIERTA}`);
   const barra = page.locator(".bar");
   const ancho = page.viewportSize()?.width ?? 0;
-  if (ancho >= 1000) {
+  // v6.2: desde 720 las acciones van en el encabezado y no hay barra.
+  if (ancho >= 720) {
     await expect(barra).toBeHidden();
     return;
   }
@@ -162,7 +169,7 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  const ultimo = page.locator(".aside .mut3");
+  const ultimo = page.locator(".side .panel > p").last();
   await expect(ultimo).toBeInViewport({ ratio: 1 });
   const [caja, tapa] = await Promise.all([
     ultimo.boundingBox(),
@@ -191,8 +198,9 @@ test("barra fija: ningún texto cortado a 320, 360 y 390", async ({
     await page.setViewportSize({ width: ancho, height: 800 });
     await page.goto(`/oportunidades/${ABIERTA}`);
     await page.evaluate(() => document.fonts.ready);
+    // Guardar y WhatsApp (íconos) y Ofertar.
     const botones = page.locator(".bar .btn");
-    await expect(botones).toHaveCount(2);
+    await expect(botones).toHaveCount(3);
     for (const boton of await botones.all()) {
       const { scroll, cliente } = await boton.evaluate((el) => ({
         scroll: el.scrollWidth,
@@ -200,7 +208,14 @@ test("barra fija: ningún texto cortado a 320, 360 y 390", async ({
       }));
       expect(scroll, `${ancho} px`).toBeLessThanOrEqual(cliente);
     }
-    await expect(botones.first()).toHaveText(/^Ofertar en Guatecompras/);
+    await expect(page.locator(".bar .btn-pri")).toHaveAccessibleName(
+      /^Ofertar en Guatecompras/,
+    );
+    for (const boton of await botones.all()) {
+      const caja = await boton.boundingBox();
+      expect(caja!.width).toBeGreaterThanOrEqual(44);
+      expect(caja!.x + caja!.width).toBeLessThanOrEqual(ancho);
+    }
     const wa = page.getByRole("link", { name: "Compartir por WhatsApp" });
     const caja = await wa.filter({ visible: true }).boundingBox();
     expect(caja?.width).toBeGreaterThanOrEqual(44);

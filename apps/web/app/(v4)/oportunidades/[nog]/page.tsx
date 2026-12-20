@@ -8,7 +8,7 @@ import { cache } from "react";
 import { Detalle } from "@/components/v4/Detalle";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
-import { urlCanonica } from "@/lib/env";
+import { alertasAbiertas, urlCanonica } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./detalle.css";
 
@@ -46,28 +46,30 @@ export default async function PaginaDetalle({ params, searchParams }: Props) {
       detalle={detalle}
       volver={volverA(await aSearchParams(searchParams))}
       urlPagina={await urlAbsoluta(`/oportunidades/${leido.nog}`)}
+      alertas={alertasAbiertas()}
     />
   );
 }
 
 /** Si llega desde la bandeja, vuelve a la misma búsqueda y pestaña. */
 function volverA(search: URLSearchParams): { href: string; texto: string } {
-  const leido = leerBandeja(search);
+  const leido = leerBandeja(search, "todas");
   if (!leido.ok || search.size === 0) {
-    return { href: "/oportunidades", texto: "Volver a compras abiertas" };
+    return { href: "/oportunidades", texto: "Volver a concursos abiertos" };
   }
   const { busqueda } = leido;
   const href = `/oportunidades?${search.toString()}`;
   if (busqueda.vista === "guardadas") {
-    return { href, texto: "Volver a Guardadas" };
+    return { href, texto: "Volver a Guardados" };
+  }
+  if (busqueda.q !== null) {
+    return { href, texto: `Volver a «${busqueda.q}»` };
   }
   const conBusqueda =
-    busqueda.q !== null ||
-    busqueda.excluir !== null ||
-    busqueda.departamentos.length > 0;
+    busqueda.excluir !== null || busqueda.departamentos.length > 0;
   return {
     href,
-    texto: conBusqueda ? "Volver a tu búsqueda" : "Volver a compras abiertas",
+    texto: conBusqueda ? "Volver a tu búsqueda" : "Volver a concursos abiertos",
   };
 }
 

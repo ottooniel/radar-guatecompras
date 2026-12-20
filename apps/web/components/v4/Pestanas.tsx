@@ -15,9 +15,9 @@ export interface Pestana {
 }
 
 const TEXTOS: Record<VistaBandeja, { texto: string; extra: string }> = {
-  nuevas: { texto: "Nuevas", extra: "" },
-  todas: { texto: "Todas", extra: " las abiertas" },
-  guardadas: { texto: "Guardadas", extra: "" },
+  nuevas: { texto: "Nuevos", extra: "" },
+  todas: { texto: "Abiertos", extra: "" },
+  guardadas: { texto: "Guardados", extra: "" },
 };
 
 export function Pestanas({
@@ -49,7 +49,7 @@ export function Pestanas({
 
   return (
     // Cada pestaña es otra URL: navegación con aria-current, no tablist.
-    <nav className="tabs" aria-label="Qué compras ver">
+    <nav className="tabs" aria-label="Qué concursos ver">
       {pestanas.map(({ vista, href, n }) => {
         const { texto, extra } = TEXTOS[vista];
         const cuenta = n ?? guardadas?.length;

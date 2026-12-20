@@ -2,38 +2,38 @@ import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
 import { estimarPlazo, textoPlazo } from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
+  formatoEntero,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { DetalleOportunidad } from "@radar-guatecompras/core/oportunidades";
-import {
-  aDepartamento,
-  aTitulo,
-  modalidadSinArticulo,
-} from "@radar-guatecompras/core/titulo";
+import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { quien } from "./FilaCompra";
+import { quienEnDos } from "./FilaCompra";
 import { Guardar } from "./Guardar";
 import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";
 import { TituloColapsable } from "./TituloColapsable";
 
 /**
- * Detalle de una compra (O2-Detalle-v42.dc.html). `only-l` y `only-s`: desde
- * 1000 px y antes. «Por qué te llegó» y «¿Te sirve este aviso?» llegan con las
- * alertas guardadas (prompts 7 y 8), en el aside antes de «Quién compra».
+ * Detalle de un concurso (Detalle62.dc.html). A la izquierda, qué es, qué
+ * esperar según las compras parecidas y qué se compra; a la derecha, los
+ * datos del concurso. En celular, las acciones van en una barra fija abajo.
  */
 export function Detalle({
   detalle,
   volver,
   urlPagina,
+  alertas = false,
 }: {
   detalle: DetalleOportunidad;
   volver: { href: string; texto: string };
   /** URL absoluta de esta página, para compartir. */
   urlPagina: string;
+  /** Alertas encendidas: ofrece recibir concursos como este. */
+  alertas?: boolean;
 }) {
   const { ficha, abierta } = detalle;
   const { comprador } = ficha;
@@ -43,118 +43,105 @@ export function Detalle({
   // aparece, va en urlGuatecompras.
   const ofertar = numero === "NOG" ? urlGuatecompras(ficha.nog) : null;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(
-    `${abierta ? "Compra abierta" : "Compra"} en Guatecompras, ${numero} ${ficha.nog}: ${titulo}. ${urlPagina}`,
+    `${abierta ? "Concurso abierto" : "Concurso"} en Guatecompras, ${numero} ${ficha.nog}: ${titulo}. ${urlPagina}`,
   )}`;
-  const unidad = aTitulo(comprador.unidadNombre);
+  const { arriba, abajo } = quienEnDos({
+    entidad: comprador.nombre,
+    unidad: comprador.unidadNombre,
+    departamento: comprador.departamento,
+  });
+  const analisis =
+    detalle.parecidas === null ||
+    comprador.unidadGcuc === null ||
+    ficha.categoriaAprox === null
+      ? null
+      : `/analisis?${new URLSearchParams({
+          unidad: comprador.unidadGcuc,
+          rubro: ficha.categoriaAprox,
+        }).toString()}`;
+  const comoEste =
+    alertas && comprador.unidadGcuc !== null
+      ? `/oportunidades/alerta?${new URLSearchParams([
+          ["unidad", comprador.unidadGcuc],
+          ...(ficha.categoriaAprox === null
+            ? []
+            : [["rubro", ficha.categoriaAprox]]),
+        ]).toString()}`
+      : null;
   return (
     <>
       <Link className="back" href={volver.href}>
-        <Icono nombre="back" />
+        <Icono nombre="left" />
         {volver.texto}
       </Link>
 
-      <div className="hd">
-        <div className="hd-st">
-          <span className={abierta ? "st st-open" : "st"}>
-            {abierta ? "Vigente, puedes ofertar" : textoEstado(ficha.estado)}
-          </span>
-          <span className="t-sm mut">
-            {modalidadSinArticulo(ficha.modalidad)}
-          </span>
-        </div>
-        {detalle.vigenteVieja && (
-          <p className="t-sm strong">
-            Publicada hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma en
-            Guatecompras si todavía recibe ofertas.
-          </p>
-        )}
-        <TituloColapsable titulo={titulo} />
-        <p className="mut">
-          {quien({
-            entidad: comprador.nombre,
-            unidad: comprador.unidadNombre,
-            departamento: comprador.departamento,
-          })}{" "}
-          ·{" "}
-          <span className="num">
-            {numero}&nbsp;{ficha.nog}
-          </span>
-        </p>
-        <div className="hd-acts">
-          {abierta && ofertar !== null && (
-            <a
-              className="btn btn-pri only-l"
-              href={ofertar}
-              target="_blank"
-              rel="noopener"
-            >
-              Ofertar en Guatecompras
-              <Icono nombre="external" />
-            </a>
-          )}
-          <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
-          <CopiarNog nog={ficha.nog} tipo={numero} />
-          <a
-            className="btn btn-gh only-l"
-            href={whatsapp}
-            target="_blank"
-            rel="noopener"
-          >
-            <Icono nombre="chat" />
-            Compartir por WhatsApp
-          </a>
-        </div>
-      </div>
-
-      <dl className="facts">
-        <div>
-          <dt>Publicada</dt>
-          <dd>
-            {ficha.fechaPublicacion === null
-              ? "Fecha no publicada"
-              : fechaHoraCorta(ficha.fechaPublicacion)}
-          </dd>
-        </div>
-        <div>
-          <dt>Cierre de ofertas</dt>
-          <dd>
-            <Cierre cierre={ficha.cierre} href={ofertar} />
-          </dd>
-        </div>
-        <div>
-          <dt>Plazo habitual de esta unidad</dt>
-          <dd>
-            <Plazo detalle={detalle} />
-          </dd>
-        </div>
-        <div>
-          <dt>Productos</dt>
-          <dd>
-            {ficha.items.length === 0 ? (
-              "No publicados"
-            ) : (
-              <>
-                {ficha.items.length}
-                <span className="sub">Detalle abajo.</span>
-              </>
+      <div className="dg">
+        <div className="dg-main">
+          <div className="hd">
+            <p className={abierta ? "st st-open" : "st"}>
+              {abierta ? "Abierto, recibe ofertas" : textoEstado(ficha.estado)}
+            </p>
+            {detalle.vigenteVieja && (
+              <p className="t-sm strong">
+                Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma
+                en Guatecompras si todavía recibe ofertas.
+              </p>
             )}
-          </dd>
-        </div>
-      </dl>
+            <TituloColapsable titulo={titulo} />
+            <p className="who">
+              <span className="strong">{arriba}</span>
+              {abajo !== null && (
+                <>
+                  <br />
+                  <span className="mut">{abajo}</span>
+                </>
+              )}
+            </p>
+            <div className="nog">
+              <span className="t-sm mut">{numero}</span>{" "}
+              <span className="num strong">{ficha.nog}</span>
+              <CopiarNog nog={ficha.nog} tipo={numero} corto />
+            </div>
+            <div className="hd-acts">
+              {abierta && ofertar !== null && (
+                <a
+                  className="btn btn-pri"
+                  href={ofertar}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <Icono nombre="external" />
+                  Ofertar en Guatecompras
+                </a>
+              )}
+              <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
+              <a
+                className="btn btn-gh"
+                href={whatsapp}
+                target="_blank"
+                rel="noopener"
+              >
+                <Icono nombre="chat" />
+                Compartir por WhatsApp
+              </a>
+            </div>
+          </div>
 
-      <div className="grid">
-        <div className="sec-col">
+          <Parecidas
+            parecidas={detalle.parecidas}
+            meses={detalle.meses}
+            analisis={analisis}
+          />
+
           <section className="sec" aria-labelledby="h-que">
-            <h2 className="t-sec" id="h-que">
-              Qué se compra
-            </h2>
+            <h2 id="h-que">Qué se compra</h2>
             {ficha.items.length === 0 ? (
               <p className="mut">
                 La entidad no publicó los productos en los datos abiertos.
               </p>
             ) : (
               <table className="tbl prod">
-                <caption className="sr">Productos de esta compra</caption>
+                <caption className="sr">Productos de este concurso</caption>
                 <thead>
                   <tr>
                     <th scope="col">Producto</th>
@@ -171,57 +158,85 @@ export function Detalle({
                         {aTitulo(item.descripcion) ||
                           "Descripción no publicada"}
                       </td>
-                      <td className="num">{formatoCantidad(item.cantidad)}</td>
+                      <td className="r num">
+                        {formatoCantidad(item.cantidad)}
+                      </td>
                       <td>{item.unidad ?? "No publicada"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-            <p className="note">Especificaciones y bases: en Guatecompras.</p>
+            <p className="t-sm mut">
+              Especificaciones y bases: en Guatecompras.
+            </p>
           </section>
-
-          <Parecidas
-            parecidas={detalle.parecidas}
-            meses={detalle.meses}
-            analisis={
-              detalle.parecidas === null ||
-              comprador.unidadGcuc === null ||
-              ficha.categoriaAprox === null
-                ? null
-                : {
-                    href: `/analisis?${new URLSearchParams({
-                      unidad: comprador.unidadGcuc,
-                      rubro: ficha.categoriaAprox,
-                    }).toString()}`,
-                    texto: `Ver todas las compras de ${ficha.categoriaAprox.toLocaleLowerCase("es")} de ${unidad || "esta unidad"} en Análisis`,
-                  }
-            }
-          />
         </div>
 
-        <aside className="aside" aria-label="Contexto de la compra">
-          <section className="sec" aria-labelledby="h-quien">
-            <h2 className="t-sec" id="h-quien">
-              Quién compra
-            </h2>
-            <dl className="kv">
-              <dt>Entidad</dt>
-              <dd>{aTitulo(comprador.nombre) || "No publicada"}</dd>
-              <dt>Unidad</dt>
-              <dd>{unidad || "No publicada"}</dd>
-              <dt>Departamento</dt>
-              <dd>{aDepartamento(comprador.departamento)}</dd>
+        <aside className="side" aria-labelledby="h-datos">
+          <section className="panel">
+            <h2 id="h-datos">Datos del concurso</h2>
+            <dl>
+              <div>
+                <dt>Cierre de ofertas</dt>
+                <dd>
+                  <Cierre cierre={ficha.cierre} href={ofertar} />
+                </dd>
+              </div>
+              <div>
+                <dt>Publicado</dt>
+                <dd className="num">
+                  {ficha.fechaPublicacion === null
+                    ? "Fecha no publicada"
+                    : fechaHoraCorta(ficha.fechaPublicacion)}
+                </dd>
+              </div>
+              <div>
+                <dt>Modalidad</dt>
+                <dd>{modalidadConArticulo(ficha.modalidad)}</dd>
+              </div>
+              <div>
+                <dt>Tiempo para ofertar en esta unidad</dt>
+                <dd>
+                  <Plazo detalle={detalle} />
+                </dd>
+              </div>
+              <div>
+                <dt>Departamento</dt>
+                <dd>{aDepartamento(comprador.departamento)}</dd>
+              </div>
             </dl>
-            <p className="t-sm mut3">
+            <p className="xs mut">
               Datos publicados por la entidad. Radar no muestra nombres de
               funcionarios.
             </p>
           </section>
+          {comoEste !== null && (
+            <p className="como">
+              <Link href={comoEste}>
+                Recibir concursos como este por correo
+              </Link>
+            </p>
+          )}
         </aside>
       </div>
 
       <div className="bar only-s">
+        <Guardar
+          nog={ficha.nog}
+          titulo={titulo}
+          clase="btn btn-sec btn-ic"
+          soloIcono
+        />
+        <a
+          className="btn btn-sec btn-ic"
+          href={whatsapp}
+          target="_blank"
+          rel="noopener"
+          aria-label="Compartir por WhatsApp"
+        >
+          <Icono nombre="chat" />
+        </a>
         {abierta && ofertar !== null && (
           <a
             className="btn btn-pri"
@@ -229,24 +244,22 @@ export function Detalle({
             target="_blank"
             rel="noopener"
           >
-            Ofertar en Guatecompras
+            <Icono nombre="external" />
+            Ofertar<span className="angosto"> en Guatecompras</span>
             <span className="sr"> (abre Guatecompras)</span>
           </a>
         )}
-        {/* Bajo 400 px solo queda el ícono: «Ofertar» no se corta. */}
-        <a
-          className="btn btn-sec bar-wa"
-          href={whatsapp}
-          target="_blank"
-          rel="noopener"
-          aria-label="Compartir por WhatsApp"
-        >
-          <Icono nombre="chat" />
-          <span className="bar-wa-tx">WhatsApp</span>
-        </a>
       </div>
     </>
   );
+}
+
+/** «Cotización (Art. 38 LCE)», como en el diseño: con el artículo de la ley. */
+function modalidadConArticulo(modalidad: string | null): string {
+  if (modalidad === null || modalidad.trim() === "") {
+    return "Modalidad no publicada";
+  }
+  return aTitulo(modalidad).replace(/\(art\. ?/iu, "(Art. ");
 }
 
 /** Estados del OCDS de Guatecompras que ya no reciben ofertas, en femenino. */
@@ -292,11 +305,11 @@ function Cierre({
             "Consúltalo en Guatecompras"
           ) : (
             <a className="hit" href={href} target="_blank" rel="noopener">
-              Consúltalo en Guatecompras
+              Ver en Guatecompras
             </a>
           )}
           <span className="sub">
-            Los datos abiertos no lo traen mientras está vigente.
+            Los datos abiertos no lo traen mientras el concurso está abierto.
           </span>
         </>
       );
@@ -314,22 +327,41 @@ function Cierre({
 }
 
 function Plazo({ detalle }: { detalle: DetalleOportunidad }) {
-  const estimacion = estimarPlazo(detalle.plazo);
-  const { valor, detalle: sub } = textoPlazo(estimacion);
-  const texto =
-    estimacion.tipo === "mediana"
-      ? `${reparto(detalle.plazo, estimacion)}.`
-      : estimacion.tipo === "insuficiente"
-        ? `${sub.charAt(0).toLocaleUpperCase("es")}${sub.slice(1)}.`
-        : "Esta unidad no tiene compras anteriores de esta modalidad en los datos cargados.";
+  const { plazo } = detalle;
+  const estimacion = estimarPlazo(plazo);
+  const dias = (n: number) => (n === 1 ? "1 día" : `${formatoEntero(n)} días`);
+  if (estimacion.tipo === "mediana") {
+    const { valor } = textoPlazo(estimacion);
+    return (
+      <>
+        {valor}
+        <span className="sub">{`${reparto(plazo, estimacion)}.`}</span>
+      </>
+    );
+  }
+  if (estimacion.tipo === "insuficiente" && plazo !== null) {
+    const rango =
+      plazo.minimo === plazo.maximo
+        ? dias(plazo.minimo)
+        : `de ${formatoEntero(plazo.minimo)} a ${dias(plazo.maximo)}`;
+    return (
+      <>
+        Pocas compras para estimar
+        <span className="sub">
+          {plazo.n === 1
+            ? `1 compra anterior: ${rango}.`
+            : `${formatoEntero(plazo.n)} compras anteriores: ${rango}.`}
+        </span>
+      </>
+    );
+  }
   return (
     <>
-      {estimacion.tipo === "sin_datos" ? (
-        <span className="mut3">{valor}</span>
-      ) : (
-        valor
-      )}
-      <span className="sub">{texto}</span>
+      Sin compras anteriores
+      <span className="sub">
+        Esta unidad no tiene compras anteriores de esta modalidad en los datos
+        cargados.
+      </span>
     </>
   );
 }
