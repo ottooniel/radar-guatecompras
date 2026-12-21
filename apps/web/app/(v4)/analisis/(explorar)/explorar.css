@@ -65,7 +65,7 @@
   white-space: nowrap;
   border-radius: 0;
 }
-@container (max-width: 359px) {
+@container (max-width: 430px) {
   .exp .ask .modo-q .btn {
     white-space: normal;
     line-height: 1.15;

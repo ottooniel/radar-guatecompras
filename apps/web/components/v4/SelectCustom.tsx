@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
+
+const suscribirNada = () => () => {};
 
 export interface OpcionSelect {
   valor: string;
@@ -45,6 +54,12 @@ export function SelectCustom({
   const oculto = useRef<HTMLInputElement>(null);
   const [abierto, setAbierto] = useState(false);
   const [interno, setInterno] = useState(defaultValue);
+  /** Sin JS el valor viaja en el `<select>` del noscript; el oculto no se nombra. */
+  const conJs = useSyncExternalStore(
+    suscribirNada,
+    () => true,
+    () => false,
+  );
   const actual = value ?? interno;
   const indice = Math.max(
     0,
@@ -155,7 +170,7 @@ export function SelectCustom({
           ref={oculto}
           className="sel-h"
           type="hidden"
-          name={name}
+          name={conJs ? name : undefined}
           value={actual}
         />
       )}
@@ -215,7 +230,13 @@ export function SelectCustom({
         </svg>
       </button>
       {abierto && (
-        <ul className="sel-l" id={listaId} role="listbox">
+        <ul
+          className="sel-l"
+          id={listaId}
+          role="listbox"
+          aria-labelledby={labelledBy}
+          aria-label={labelledBy === undefined ? "Opciones" : undefined}
+        >
           {options.map((o, i) => (
             <li
               key={o.valor === "" ? `${o.nombre}-vacio` : o.valor}

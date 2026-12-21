@@ -7,7 +7,7 @@ import type {
 } from "@radar-guatecompras/core/oportunidades";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Detalle } from "./Detalle";
+import { Detalle, notaDepartamento } from "./Detalle";
 import { Parecidas } from "./Parecidas";
 
 const VACIA = {
@@ -406,5 +406,66 @@ describe("detalle", () => {
     expect(t).not.toContain("Ofertar en Guatecompras");
     expect(t).not.toContain("Abierto, recibe ofertas");
     expect(t).not.toContain("ya no recibe ofertas");
+  });
+});
+
+describe("nota de departamento", () => {
+  it("no toma un municipio o una subcadena como otro departamento", () => {
+    const falsos: [string, string, string][] = [
+      [
+        "MUNICIPALIDAD DE SAN MARTÍN SACATEPÉQUEZ",
+        "MUNICIPALIDAD DE SAN MARTIN SACATEPEQUEZ",
+        "QUETZALTENANGO",
+      ],
+      ["MUNICIPALIDAD DE SAN PEDRO SACATEPÉQUEZ", "COMPRAS", "SAN MARCOS"],
+      ["MUNICIPALIDAD DE SAN JUAN SACATEPÉQUEZ", "COMPRAS", "GUATEMALA"],
+      ["MUNICIPALIDAD DE SAN ANTONIO SACATEPÉQUEZ", "COMPRAS", "SAN MARCOS"],
+      ["MUNICIPALIDAD DE SAN LUCAS SACATEPÉQUEZ", "COMPRAS", "SACATEPÉQUEZ"],
+      ["MUNICIPALIDAD DE SANTIAGO SACATEPÉQUEZ", "COMPRAS", "SACATEPÉQUEZ"],
+      ["MUNICIPALIDAD DE SANTIAGO CHIMALTENANGO", "COMPRAS", "HUEHUETENANGO"],
+      ["MUNICIPALIDAD DE SANTA MARÍA CHIQUIMULA", "COMPRAS", "TOTONICAPÁN"],
+      ["MUNICIPALIDAD DE TECPÁN GUATEMALA", "COMPRAS", "CHIMALTENANGO"],
+      ["MUNICIPALIDAD DE ANTIGUA GUATEMALA", "COMPRAS", "SACATEPÉQUEZ"],
+      ["MUNICIPALIDAD DE GUAZACAPÁN", "COMPRAS", "SANTA ROSA"],
+      ["MUNICIPALIDAD DE MATAQUESCUINTLA", "COMPRAS", "JALAPA"],
+    ];
+    for (const [entidad, unidad, departamento] of falsos) {
+      expect(notaDepartamento(entidad, unidad, departamento), entidad).toBe(
+        null,
+      );
+    }
+  });
+
+  it("Antigua Guatemala no tapa Sacatepéquez", () => {
+    expect(
+      notaDepartamento(
+        "MINISTERIO DE SALUD PÚBLICA Y ASISTENCIA SOCIAL",
+        "HOSPITAL DE ANTIGUA GUATEMALA, SACATEPÉQUEZ",
+        "GUATEMALA",
+      ),
+    ).toBe(
+      "El departamento publicado es Guatemala; el nombre menciona Sacatepéquez.",
+    );
+  });
+
+  it("sí avisa cuando el nombre nombra otro departamento", () => {
+    expect(
+      notaDepartamento(
+        "HOSPITAL NACIONAL DE ESCUINTLA",
+        "DIRECCIÓN DE ÁREA",
+        "GUATEMALA",
+      ),
+    ).toBe(
+      "El departamento publicado es Guatemala; el nombre menciona Escuintla.",
+    );
+    expect(
+      notaDepartamento(
+        "MINISTERIO DE SALUD",
+        "DIRECCIÓN DE ÁREA DE SALUD DE ZACAPA",
+        "CHIQUIMULA",
+      ),
+    ).toBe(
+      "El departamento publicado es Chiquimula; el nombre menciona Zacapa.",
+    );
   });
 });

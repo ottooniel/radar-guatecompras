@@ -7,8 +7,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-const { fichasDe, notasCsv, TablaCercanas, TablaProcesos, textoRango } =
-  await import("./Explorar");
+const {
+  fichasDe,
+  notasCsv,
+  TablaCercanas,
+  TablaProcesos,
+  textoRango,
+  tituloDeBusqueda,
+} = await import("./Explorar");
 const { Histograma, Pregunta } = await import("./ExplorarCliente");
 
 const FILTROS = {
@@ -195,5 +201,11 @@ describe("Así lo entendimos", () => {
       k: "Palabras",
       v: "guantes, mascarillas (cualquiera)",
     });
+  });
+
+  it("el título para guardar tampoco muestra OR", () => {
+    expect(
+      tituloDeBusqueda({ ...FILTROS, q: "adquisicion OR mantenimiento" }, []),
+    ).toBe("adquisicion, mantenimiento (cualquiera)");
   });
 });

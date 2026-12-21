@@ -364,6 +364,16 @@ for (const [ancho, nombre] of [
 }
 
 // Título real de 5 líneas a 390: se corta en 3 y el botón lo abre.
+test("el título completo conserva el punto final", async ({ page }) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await esperarHidratacion(page, "h1.ttl");
+  const boton = page.getByRole("button", { name: "Ver título completo" });
+  if ((await boton.count()) > 0) {
+    await boton.click();
+  }
+  await expect(page.locator("h1.ttl")).toHaveText(/\.$/);
+});
+
 test("«Ver título completo» abre y cierra un título largo", async ({
   page,
 }, info) => {

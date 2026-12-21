@@ -18,9 +18,25 @@ describe("SelectCustom", () => {
     );
     expect(html).toContain('role="combobox"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('name="departamento"');
     expect(html).toContain('value="Escuintla"');
     expect(html).toContain("<noscript>");
     expect(html).toContain('role="combobox"');
+    expect(html.match(/name="departamento"/g)).toHaveLength(1);
+    expect(html).toContain('id="d-nativo"');
+  });
+
+  it("el combobox apunta a la lista y comparte su etiqueta", () => {
+    const html = renderToStaticMarkup(
+      <SelectCustom
+        id="d"
+        name="departamento"
+        labelledBy="d-l"
+        defaultValue=""
+        options={[{ valor: "", nombre: "Todo el país" }]}
+      />,
+    );
+    expect(html).toContain('aria-labelledby="d-l"');
+    expect(html).toContain("aria-controls=");
+    expect(html).toContain('aria-haspopup="listbox"');
   });
 });

@@ -14,30 +14,34 @@ export function sinSignosColgantes(titulo: string): string {
 }
 
 export function TituloColapsable({ titulo }: { titulo: string }) {
-  const limpio = sinSignosColgantes(titulo);
   const id = useId();
   const ref = useRef<HTMLHeadingElement>(null);
   const [cortado, setCortado] = useState(false);
   const [completo, setCompleto] = useState(false);
+  const mostrado = cortado && !completo ? sinSignosColgantes(titulo) : titulo;
   useLayoutEffect(() => {
     const h1 = ref.current;
     if (h1 === null) {
       return;
     }
     const medir = () => {
-      if (h1.dataset.full !== "true") {
-        setCortado(h1.scrollHeight > h1.clientHeight + 1);
+      if (h1.dataset.full === "true") {
+        return;
       }
+      const visible = h1.textContent;
+      h1.textContent = titulo;
+      setCortado(h1.scrollHeight > h1.clientHeight + 1);
+      h1.textContent = visible;
     };
     medir();
     const observador = new ResizeObserver(medir);
     observador.observe(h1);
     return () => observador.disconnect();
-  }, []);
+  }, [titulo]);
   return (
     <>
       <h1 ref={ref} id={id} className="t-page ttl" data-full={completo}>
-        {limpio}
+        {mostrado}
       </h1>
       {(cortado || completo) && (
         <button

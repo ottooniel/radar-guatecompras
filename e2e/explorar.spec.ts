@@ -492,6 +492,29 @@ test("al tocar una opción del CSV avisa que se prepara", async ({ page }) => {
   await expect(aviso).toHaveCount(0, { timeout: 10_000 });
 });
 
+for (const ancho of [360, 390, 412] as const) {
+  test(`el modo de palabras no desborda a ${ancho}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "390", "mide anchos de celular");
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto("/analisis");
+    await page.evaluate(() => document.fonts.ready);
+    const botones = page.locator(".modo-q .btn");
+    await expect(botones).toHaveCount(2);
+    for (const boton of await botones.all()) {
+      const caja = await boton.evaluate((el) => ({
+        scroll: el.scrollWidth,
+        cliente: el.clientWidth,
+      }));
+      expect(caja.scroll).toBeLessThanOrEqual(caja.cliente);
+    }
+    await sinDesplazamiento(page);
+    if (ancho === 390) {
+      const y = (await page.locator(".kpi").first().boundingBox())!.y;
+      expect(y).toBeLessThan(800);
+    }
+  });
+}
+
 test("varios términos con «cualquiera» arman la unión en la URL", async ({
   page,
 }) => {

@@ -245,6 +245,10 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
     const donde = page.getByLabel("Dónde entregas");
     await expect(donde).toBeFocused();
     await donde.click();
+    await expect(page.getByRole("listbox")).toHaveAttribute(
+      "aria-labelledby",
+      "buscar-d-l",
+    );
     await page.getByRole("option", { name: "Escuintla" }).click();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();

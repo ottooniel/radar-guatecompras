@@ -5,7 +5,7 @@ import {
   formatoEntero,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
-import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
+import { DEPARTAMENTOS, MUNICIPIOS } from "@radar-guatecompras/core/lugares";
 import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
 import type { DetalleOportunidad } from "@radar-guatecompras/core/oportunidades";
 import {
@@ -269,22 +269,53 @@ export function Detalle({
   );
 }
 
-function departamentoEn(texto: string): string | null {
-  const plano = texto
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLocaleLowerCase("es");
-  return (
-    DEPARTAMENTOS.find((d) =>
-      plano.includes(
-        d.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es"),
-      ),
-    ) ?? null
+function planoLugar(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
+}
+
+function escaparRe(texto: string): string {
+  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function tienePalabra(texto: string, frase: string): boolean {
+  return new RegExp(`(?<!\\p{L})${escaparRe(frase)}(?!\\p{L})`, "u").test(
+    texto,
   );
 }
 
+/** Municipios cuyo nombre contiene un departamento y no son la cabecera. */
+const MUNICIPIOS_CON_DEPARTAMENTO = [...MUNICIPIOS]
+  .filter((municipio) => {
+    const plano = planoLugar(municipio);
+    return DEPARTAMENTOS.some((departamento) => {
+      const depto = planoLugar(departamento);
+      return plano !== depto && tienePalabra(plano, depto);
+    });
+  })
+  .sort((a, b) => b.length - a.length);
+
+function departamentosEn(texto: string): string[] {
+  let plano = planoLugar(texto);
+  for (const municipio of MUNICIPIOS_CON_DEPARTAMENTO) {
+    plano = plano.replace(
+      new RegExp(
+        `(?<!\\p{L})${escaparRe(planoLugar(municipio))}(?!\\p{L})`,
+        "gu",
+      ),
+      " ",
+    );
+  }
+  return DEPARTAMENTOS.filter((departamento) =>
+    tienePalabra(plano, planoLugar(departamento)),
+  );
+}
+
+function otrosDepartamentos(texto: string, publicado: string): string[] {
+  return departamentosEn(texto).filter((d) => d !== publicado);
+}
+
 /** Si el nombre de la entidad o de la unidad nombra otro departamento. */
-function notaDepartamento(
+export function notaDepartamento(
   entidad: string | null,
   unidad: string | null,
   departamento: string | null,
@@ -293,18 +324,16 @@ function notaDepartamento(
   if (publicado === "No publicado") {
     return null;
   }
-  const enEntidad = departamentoEn(aNombre(entidad));
-  const enUnidad = departamentoEn(aNombre(unidad));
-  const otro =
-    enEntidad !== null && enEntidad !== publicado
-      ? enEntidad
-      : enUnidad !== null && enUnidad !== publicado
-        ? enUnidad
-        : null;
-  if (otro === null) {
+  const enEntidad = otrosDepartamentos(aNombre(entidad), publicado);
+  const enUnidad = otrosDepartamentos(aNombre(unidad), publicado);
+  const otros = enEntidad.length > 0 ? enEntidad : enUnidad;
+  if (otros.length === 0) {
     return null;
   }
-  return `El departamento publicado es ${publicado}; el nombre menciona ${otro}.`;
+  const nombres = new Intl.ListFormat("es-GT", { type: "conjunction" }).format(
+    otros,
+  );
+  return `El departamento publicado es ${publicado}; el nombre menciona ${nombres}.`;
 }
 
 /** «Cotización (Art. 38 LCE)», como en el diseño: con el artículo de la ley. */

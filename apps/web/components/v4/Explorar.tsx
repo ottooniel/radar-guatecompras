@@ -172,6 +172,21 @@ export interface FichaFiltro {
   v: string;
 }
 
+/** Título de «Guardar búsqueda»: sin el operador OR. */
+export function tituloDeBusqueda(
+  filtros: FiltrosAnalisis,
+  fichas: { k: string; v: string }[],
+): string {
+  if (filtros.q !== null) {
+    return usaCualquiera(filtros.q)
+      ? `${textoVisible(filtros.q)} (cualquiera)`
+      : filtros.q;
+  }
+  return fichas.length === 0
+    ? "Todos los procesos adjudicados"
+    : fichas.map((f) => `${f.k}: ${f.v}`).join(" · ");
+}
+
 /** Fichas de «Así lo entendimos», con nombres en vez de claves. */
 export function fichasDe(
   filtros: FiltrosAnalisis,
@@ -277,11 +292,7 @@ export function Explorar({
     primerMes !== undefined &&
     filtros.desde < primerMes;
   const conPeriodo = filtros.desde !== null || filtros.hasta !== null;
-  const titulo =
-    filtros.q ??
-    (fichas.length === 0
-      ? "Todos los procesos adjudicados"
-      : fichas.map((f) => `${f.k}: ${f.v}`).join(" · "));
+  const titulo = tituloDeBusqueda(filtros, fichas);
   const consultaCsv = consultaAnalisis(filtros, {
     pagina: null,
     pestana: null,

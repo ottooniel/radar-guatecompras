@@ -34,6 +34,20 @@ test("la búsqueda de Inicio lleva a la bandeja con lo que vendes", async ({
   await expect(page.locator("h1")).toHaveText("Concursos abiertos");
 });
 
+test.describe("sin JS", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("Inicio manda un solo departamento", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Producto o servicio").fill("mejoramiento");
+    await page.locator("select[name=departamento]").selectOption("Escuintla");
+    await page.getByRole("button", { name: "Buscar concursos" }).click();
+    await expect(page).toHaveURL(
+      /\/oportunidades\?q=mejoramiento&departamento=Escuintla$/,
+    );
+  });
+});
+
 test("«Ver los N concursos abiertos» lleva a la bandeja", async ({ page }) => {
   await page.goto("/");
   await page
