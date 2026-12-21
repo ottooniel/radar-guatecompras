@@ -1,7 +1,9 @@
 "use client";
 
 import type { OrdenBandeja } from "@radar-guatecompras/core/parametros";
-import { useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useTransition } from "react";
+import { useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
 /**
@@ -17,6 +19,9 @@ export function Orden({
   campos: [string, string][];
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  const [pendiente, startTransition] = useTransition();
+  useZonaOcupada("panel-compras", pendiente);
   return (
     <form className="ord" action="/oportunidades" method="get" ref={form}>
       {campos.map(([clave, valor], i) => (
@@ -29,13 +34,19 @@ export function Orden({
         id="orden"
         name="orden"
         labelledBy="orden-l"
-        defaultValue={actual}
+        value={actual}
         options={[
           { valor: "relevancia", nombre: "Más relevantes" },
           { valor: "recientes", nombre: "Más recientes" },
         ]}
-        onChange={() => {
-          queueMicrotask(() => form.current?.requestSubmit());
+        onChange={(valor) => {
+          const search = new URLSearchParams(campos);
+          search.set("orden", valor);
+          startTransition(() => {
+            router.push(`/oportunidades?${search.toString()}`, {
+              scroll: false,
+            });
+          });
         }}
       />
       <noscript>

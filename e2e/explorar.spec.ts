@@ -676,3 +676,119 @@ test("el menú de descarga flota: no mueve ni estira los otros botones", async (
   await page.locator("h1").click();
   await expect(porProceso).toBeHidden();
 });
+
+test("el filtro local oculta filas y avisa si no hay coincidencias", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const filtro = page.getByLabel("Buscar en esta tabla");
+  await filtro.fill("zzzz-sin-fila");
+  await expect(page.locator(".exp .recs tbody tr").first()).toBeHidden();
+  await expect(page.locator(".exp .recs tbody tr").first()).toHaveCSS(
+    "display",
+    "none",
+  );
+  await expect(
+    page.getByText("Sin coincidencias en esta página."),
+  ).toBeVisible();
+});
+
+test("el filtro local de compras cercanas oculta el grupo entero", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=cercanas");
+  const grupos = page.locator(".cc table > tbody");
+  await expect(grupos.first()).toBeVisible();
+  const texto = (await grupos.first().innerText()).slice(0, 12);
+  await page.getByLabel("Buscar en esta tabla").fill(texto);
+  await expect(grupos.first()).toBeVisible();
+  await page.getByLabel("Buscar en esta tabla").fill("zzzz-sin-grupo");
+  await expect(grupos.first()).toBeHidden();
+  await expect(page.locator(".cc-n").first()).toBeHidden();
+});
+
+test("el filtro local se reinicia al cambiar de pestaña", async ({ page }) => {
+  await page.goto("/analisis");
+  const filtro = page.getByLabel("Buscar en esta tabla");
+  await filtro.fill("zzzz-sin-fila");
+  await expect(filtro).toHaveValue("zzzz-sin-fila");
+  await page
+    .getByRole("navigation", { name: "Agrupar resultados" })
+    .getByRole("link", { name: /Por unidad|Unidad/ })
+    .click();
+  await expect(page.getByLabel("Buscar en esta tabla")).toHaveValue("");
+  await expect(page.locator(".exp .recs tbody tr").first()).toBeVisible();
+});
+
+test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide el tooltip a 390");
+  await page.goto("/analisis");
+  const boton = page.getByRole("button", { name: "¿Cómo buscar?" });
+  await boton.click();
+  const pop = page.locator(".pop-q");
+  await expect(pop).toBeVisible();
+  const caja = await pop.boundingBox();
+  expect(caja!.width).toBeGreaterThan(200);
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await expect(boton).toBeFocused();
+  await boton.click();
+  await expect(pop).toBeVisible();
+  await page.locator("h1").click();
+  await expect(pop).toBeHidden();
+});
+
+test("Analizar no escribe OR en el textarea y marca resultados ocupados", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByLabel("Qué buscas").fill("guantes, mascarillas");
+  await page
+    .getByRole("button", { name: "Cualquiera de estas palabras" })
+    .click();
+  await page.route("**/analisis?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  const envio = page.getByRole("button", { name: "Analizar" }).click();
+  await expect(page.locator("#resultados")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page.getByLabel("Qué buscas")).toHaveValue(
+    "guantes, mascarillas",
+  );
+  await envio;
+  await expect(page).toHaveURL(/q=guantes\+OR\+mascarillas/);
+});
+
+test("Por página marca la zona ocupada", async ({ page }) => {
+  await page.goto("/analisis");
+  await page.route("**/analisis?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  await page.getByRole("combobox", { name: "Por página" }).click();
+  const cambio = page.getByRole("option", { name: "50" }).click();
+  await expect(page.locator("#resultados")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await cambio;
+  await expect(page).toHaveURL(/por=50/);
+});
+
+test("la paginación alinea Anterior y Siguiente", async ({ page }, info) => {
+  test.skip(info.project.name !== "1440", "mide la paginación a 1440");
+  await page.goto("/analisis?pagina=2");
+  const anterior = page.locator(".pag-b").getByText("← Anterior");
+  const siguiente = page.locator(".pag-b").getByText("Siguiente →");
+  const a = await anterior.boundingBox();
+  const s = await siguiente.boundingBox();
+  expect(Math.abs(a!.y + a!.height / 2 - (s!.y + s!.height / 2))).toBeLessThan(
+    2,
+  );
+});

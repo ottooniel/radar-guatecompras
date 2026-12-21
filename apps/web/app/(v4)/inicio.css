@@ -36,7 +36,10 @@
   justify-content: center;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 8px;
+  padding: 0 4px;
+}
+.rg .ej-p {
+  white-space: nowrap;
 }
 .rg .cols {
   display: grid;

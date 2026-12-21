@@ -562,7 +562,13 @@ body {
 }
 .rg .pag-b {
   display: flex;
+  align-items: center;
   gap: 16px;
+}
+.rg .pag-b > span.mut {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .rg .floc {
   display: grid;
@@ -577,6 +583,9 @@ body {
 .rg .floc-c {
   min-width: 0;
   max-width: 100%;
+}
+.rg .floc-c [hidden] {
+  display: none !important;
 }
 .rg .barra-an {
   display: flex;
@@ -599,7 +608,12 @@ body {
   left: 0;
   top: calc(100% + 4px);
 }
-.rg .ayuda-q {
+.rg .pop-an .sv {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+.rg #q-n {
   position: relative;
 }
 .rg .ayuda-q .pop-q {
@@ -607,7 +621,7 @@ body {
   z-index: 5;
   left: 0;
   top: calc(100% + 4px);
-  max-width: min(420px, 100%);
+  width: min(420px, 100%);
   padding: 12px;
   background: #ffffff;
   border: 1px solid var(--line-2);

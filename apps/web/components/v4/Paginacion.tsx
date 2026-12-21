@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import { TAMANOS_UI, paginasDe } from "@/lib/pagina-ui";
-import { Pendiente } from "./Pendiente";
+import { Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
 export function Paginacion({
@@ -25,6 +26,8 @@ export function Paginacion({
   zona: string;
 }) {
   const router = useRouter();
+  const [pendiente, startTransition] = useTransition();
+  useZonaOcupada(zona, pendiente);
   const paginas = paginasDe(total, tamano);
   if (total <= TAMANOS_UI[0] && tamano === TAMANOS_UI[0]) {
     return null;
@@ -46,7 +49,9 @@ export function Paginacion({
           onChange={(valor) => {
             const destino = tamanos.find((t) => t.valor === valor)?.href;
             if (destino !== undefined) {
-              router.push(destino, { scroll: false });
+              startTransition(() => {
+                router.push(destino, { scroll: false });
+              });
             }
           }}
         />

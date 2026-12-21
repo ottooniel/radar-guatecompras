@@ -528,7 +528,10 @@ export function Explorar({
               }))}
             />
             <div id="panel-analisis">
-              <FiltroLocal etiqueta="Buscar en esta tabla">
+              <FiltroLocal
+                key={`${filtros.pestana}-${filtros.pagina}`}
+                etiqueta="Buscar en esta tabla"
+              >
                 {tabla.tipo === "procesos" ? (
                   <TablaProcesos
                     filtros={filtros}

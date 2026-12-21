@@ -105,15 +105,16 @@ export default async function PaginaInicio() {
         <p className="ej t-sm mut">
           Prueba con{" "}
           {EJEMPLOS.map((ejemplo, i) => (
-            <span key={ejemplo}>
+            <span className="ej-p" key={ejemplo}>
               <Link href={`/oportunidades?q=${encodeURIComponent(ejemplo)}`}>
                 {ejemplo}
               </Link>
               {i === EJEMPLOS.length - 2
-                ? " o "
+                ? " o"
                 : i < EJEMPLOS.length - 1
-                  ? ", "
+                  ? ","
                   : "."}
+              {i < EJEMPLOS.length - 1 ? " " : ""}
             </span>
           ))}
         </p>

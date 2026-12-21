@@ -89,7 +89,9 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
   await expect(page.locator(".stamp").first()).toContainText("Datos al 24 nov");
   // Con «Más relevantes», primero las que tienen la palabra en el título.
-  await expect(page.getByLabel("Orden")).toContainText("Más relevantes");
+  await expect(page.getByRole("combobox", { name: "Orden" })).toContainText(
+    "Más relevantes",
+  );
   const enTitulo = await page
     .locator("ol.items")
     .first()
@@ -202,8 +204,35 @@ test("guardar una compra la deja en Guardadas, también al recargar", async ({
   await expect(titulos(page)).toHaveText([titulo]);
   await abrir(page, "/oportunidades?vista=guardadas");
   await expect(titulos(page)).toHaveText([titulo]);
+  await page.getByLabel("Buscar en guardados").fill("zzzz-sin-guardado");
+  await expect(page.locator("ol.items > li").first()).toBeHidden();
+  await expect(page.locator("ol.items > li").first()).toHaveCSS(
+    "display",
+    "none",
+  );
+  await expect(
+    page.getByText("Sin coincidencias en esta página."),
+  ).toBeVisible();
+  await page.getByLabel("Buscar en guardados").fill("");
+  await expect(titulos(page)).toHaveText([titulo]);
   await page.getByRole("button", { name: /^Guardada:/ }).click();
   await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
+});
+
+test("Orden marca el panel ocupado", async ({ page }) => {
+  await abrir(page, "/oportunidades?q=mejoramiento");
+  await page.route("**/oportunidades?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  await page.getByRole("combobox", { name: "Orden" }).click();
+  const cambio = page.getByRole("option", { name: "Más recientes" }).click();
+  await expect(page.locator("#panel-compras")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await cambio;
+  await expect(page).toHaveURL(/orden=recientes/);
 });
 
 test("la página sirve aunque falle el almacenamiento", async ({ page }) => {

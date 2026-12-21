@@ -37,24 +37,55 @@ export function Pregunta({
 }) {
   const formulario = useRef<HTMLFormElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const ayudaCaja = useRef<HTMLSpanElement>(null);
+  const ayudaBoton = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  const [pendiente, startTransition] = useTransition();
+  useZonaOcupada("resultados", pendiente);
   const [cualquiera, setCualquiera] = useState(usaCualquiera(q));
   const [ayuda, setAyuda] = useState(false);
-  const aplicarConsulta = () => {
-    if (campo.current !== null) {
-      campo.current.value = consultaDeTerminos(campo.current.value, cualquiera);
+  useEffect(() => {
+    if (!ayuda) {
+      return;
     }
+    const cerrar = (evento: KeyboardEvent | MouseEvent) => {
+      if (evento instanceof KeyboardEvent && evento.key === "Escape") {
+        setAyuda(false);
+        ayudaBoton.current?.focus();
+      } else if (
+        evento instanceof MouseEvent &&
+        !ayudaCaja.current?.contains(evento.target as Node)
+      ) {
+        setAyuda(false);
+      }
+    };
+    document.addEventListener("keydown", cerrar);
+    document.addEventListener("mousedown", cerrar);
+    return () => {
+      document.removeEventListener("keydown", cerrar);
+      document.removeEventListener("mousedown", cerrar);
+    };
+  }, [ayuda]);
+  const urlDeConsulta = () => {
+    const search = new URLSearchParams();
+    const consulta = consultaDeTerminos(campo.current?.value ?? "", cualquiera);
+    if (consulta !== "") {
+      search.set("q", consulta);
+    }
+    for (const [nombre, valor] of ocultos) {
+      search.append(nombre, valor);
+    }
+    const qs = search.toString();
+    return qs === "" ? "/analisis" : `/analisis?${qs}`;
   };
-  const enviar = () => {
-    aplicarConsulta();
-    formulario.current?.requestSubmit();
+  const enviar = (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    startTransition(() => {
+      router.push(urlDeConsulta());
+    });
   };
   return (
-    <form
-      className="ask"
-      action="/analisis"
-      ref={formulario}
-      onSubmit={aplicarConsulta}
-    >
+    <form className="ask" action="/analisis" ref={formulario} onSubmit={enviar}>
       <label className="sr" htmlFor="q">
         Qué buscas
       </label>
@@ -75,7 +106,7 @@ export function Pregunta({
             if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
               return;
             }
-            enviar();
+            formulario.current?.requestSubmit();
           }
         }}
       />
@@ -106,8 +137,9 @@ export function Pregunta({
       </div>
       <p className="t-sm mut" id="q-n">
         Separa varios términos con coma.{" "}
-        <span className="ayuda-q">
+        <span className="ayuda-q" ref={ayudaCaja}>
           <button
+            ref={ayudaBoton}
             type="button"
             className="lnk"
             aria-expanded={ayuda}
