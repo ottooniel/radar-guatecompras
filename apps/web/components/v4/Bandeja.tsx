@@ -150,7 +150,7 @@ export function Bandeja({
       ) : (
         <>
           <FormBusqueda busqueda={propia} opciones={opciones} id="buscar" />
-          {alertas && total > 0 && <Recibir busqueda={busqueda} />}
+          {alertas && <Recibir busqueda={busqueda} />}
           {alertas && <TusAlertas />}
         </>
       )}
