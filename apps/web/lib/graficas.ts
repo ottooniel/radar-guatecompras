@@ -281,6 +281,24 @@ export function marcas(
   return lista;
 }
 
+/**
+ * Marcas redondas para el detalle: una cada ~90 px y al menos 3 si el
+ * dominio lo permite (Q0, Q20k, Q40k… en vez de extremos como «Q93k»).
+ */
+export function marcasRedondas(
+  dominio: Dominio,
+  dentro: number,
+  enteras: boolean,
+): number[] {
+  let cuantas = Math.max(2, Math.floor(dentro / 90));
+  let lista = marcas(dominio, cuantas, enteras);
+  for (let i = 0; i < 6 && lista.length < 3; i++) {
+    cuantas += 1;
+    lista = marcas(dominio, cuantas, enteras);
+  }
+  return lista;
+}
+
 const numero = (valor: string | null) =>
   valor === null ? null : Number(valor);
 

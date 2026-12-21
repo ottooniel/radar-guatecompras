@@ -7,6 +7,7 @@ import {
   escalaComun,
   LIMITE,
   marcas,
+  marcasRedondas,
   medidasPuntos,
   montoCorto,
   porcentaje,
@@ -183,5 +184,22 @@ describe("escala común de la bandeja", () => {
 
   it("sin filas con mediana no hay escala", () => {
     expect(escalaComun([null]).dominio).toBeNull();
+  });
+});
+
+describe("marcasRedondas", () => {
+  it("da al menos 3 marcas redondas aun en el ancho de 320 px", () => {
+    // Guantes del Hospital San Juan de Dios (24 parecidas reales).
+    expect(
+      marcasRedondas({ desde: 0, hasta: 93_000, limite: 90_000 }, 216, false),
+    ).toEqual([0, 20_000, 40_000, 60_000, 80_000]);
+    // Construcción, de Q1.1 a Q6 millones.
+    expect(
+      marcasRedondas({ desde: 0, hasta: 6_200_000, limite: null }, 216, false),
+    ).toEqual([0, 2_000_000, 4_000_000, 6_000_000]);
+    // Días, enteros.
+    expect(
+      marcasRedondas({ desde: 0, hasta: 41.4, limite: null }, 216, true),
+    ).toEqual([0, 20, 40]);
   });
 });

@@ -8,6 +8,7 @@ import {
   diasTexto,
   MARGEN,
   marcas,
+  marcasRedondas,
   margenLado,
   montoCorto,
   porcentaje,
@@ -303,15 +304,11 @@ function graficar(
     ? []
     : sinChoques(
         spec.tipo === "puntos"
-          ? // Detalle: inicio, final y centro (si cabe sin chocar).
-            [
-              { v: redondo(dominio.desde, "arriba", dias), fija: true },
-              { v: redondo(dominio.hasta, "abajo", dias), fija: true },
-              {
-                v: redondo((dominio.desde + dominio.hasta) / 2, "cerca", dias),
-                fija: false,
-              },
-            ]
+          ? // Detalle: marcas redondas (Q20k, Q40k…), al menos 3.
+            marcasRedondas(dominio, dentro, dias).map((v) => ({
+              v,
+              fija: false,
+            }))
           : // Inicio: el límite primero, luego las marcas redondas que quepan.
             [
               ...(dominio.limite === null
@@ -350,30 +347,12 @@ function graficar(
         anchor: "bottom",
         stroke: "#C9D0DC",
         // Bandeja: la fila con escala propia lleva la línea base punteada.
-        strokeDasharray: spec.tipo === "regla" && spec.propia ? "3,3" : undefined,
+        strokeDasharray:
+          spec.tipo === "regla" && spec.propia ? "3,3" : undefined,
       }),
       ...marcas_,
     ],
   });
-}
-
-/** Redondea una marca a 2 cifras (días: enteros) sin salirse del dominio. */
-function redondo(
-  v: number,
-  hacia: "arriba" | "abajo" | "cerca",
-  dias: boolean,
-): number {
-  if (v === 0) {
-    return 0;
-  }
-  const paso = dias ? 1 : 10 ** (Math.floor(Math.log10(Math.abs(v))) - 1);
-  const f =
-    hacia === "arriba"
-      ? Math.ceil
-      : hacia === "abajo"
-        ? Math.floor
-        : Math.round;
-  return Number((f(v / paso) * paso).toPrecision(12));
 }
 
 /**
