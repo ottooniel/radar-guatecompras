@@ -260,7 +260,7 @@ describe("bloque de parecidas (v6.2)", () => {
       Array.from({ length: 150 }, (_, i) => compra(i % 10)),
     );
     expect(texto(pintar(resumen))).toContain(
-      "Puntos: las 150 más recientes de 15,651. La mediana y la mitad usan todas.",
+      "Columnas: las 150 más recientes de 15,651. La mediana y la mitad usan todas.",
     );
   });
 

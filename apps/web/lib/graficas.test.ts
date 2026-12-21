@@ -46,13 +46,25 @@ describe("escala de los puntos", () => {
 });
 
 describe("medidas del enjambre", () => {
-  it("una pila alta achica los puntos y no pasa de 120 px", () => {
-    const valores = Array.from({ length: 25 }, () => 88_972.8);
+  it("una pila alta achica los puntos y no pasa de 80 px", () => {
+    const valores = Array.from({ length: 16 }, () => 88_972.8);
     expect(medidasPuntos(valores, dominioPuntos(valores, LIMITE))).toEqual({
       radio: 2,
-      alto: 112,
+      alto: 80,
       histograma: false,
     });
+    // Una más ya no cabe ni con 2 px: histograma.
+    valores.push(88_972.8);
+    expect(
+      medidasPuntos(valores, dominioPuntos(valores, LIMITE)).histograma,
+    ).toBe(true);
+  });
+
+  it("más de 80 puntos van en histograma aunque no se apilen", () => {
+    const valores = Array.from({ length: 81 }, (_, i) => i * 1_000);
+    const dominio = dominioPuntos(valores, null);
+    expect(medidasPuntos(valores, dominio).histograma).toBe(true);
+    expect(medidasPuntos(valores.slice(1), dominio).histograma).toBe(false);
   });
 
   it("150 compras con 90 iguales: histograma con todas, ninguna oculta", () => {
@@ -63,7 +75,7 @@ describe("medidas del enjambre", () => {
     const dominio = dominioPuntos(valores, LIMITE);
     expect(medidasPuntos(valores, dominio)).toEqual({
       radio: 2,
-      alto: 120,
+      alto: 80,
       histograma: true,
     });
     for (const ancho of [216, 400, 1000]) {
@@ -93,7 +105,7 @@ describe("medidas del enjambre", () => {
     const valores = [10, 50, 90];
     expect(medidasPuntos(valores, dominioPuntos(valores, null))).toEqual({
       radio: 4.5,
-      alto: 28,
+      alto: 30,
       histograma: false,
     });
   });

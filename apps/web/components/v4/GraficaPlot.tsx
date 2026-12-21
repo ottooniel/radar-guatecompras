@@ -8,6 +8,7 @@ import {
   diasTexto,
   MARGEN,
   marcas,
+  margenLado,
   montoCorto,
   porcentaje,
   type Spec,
@@ -19,6 +20,8 @@ type Plot = typeof import("@observablehq/plot");
 const CONTORNO = "#76819A";
 /** Maíz oscuro del límite: 3.7:1 sobre blanco (el mismo de la v6.2). */
 const LIMITE = "#b07a12";
+/** Texto del límite: 5.75:1 sobre blanco, 5.04:1 sobre --jade-soft. */
+const LIMITE_TEXTO = "#8A5D07";
 
 /**
  * Gráfica de Observable Plot. El servidor pinta la caja con el alto
@@ -50,8 +53,8 @@ export function GraficaPlot({
         return;
       }
       const svg = graficar(plot, spec, ancho, alto, colores(contenedor));
-      svg.setAttribute("aria-hidden", "true");
-      contenedor.replaceChildren(svg);
+      svg?.setAttribute("aria-hidden", "true");
+      contenedor.replaceChildren(...(svg === null ? [] : [svg]));
     };
     const observador = new ResizeObserver(([entrada]) => {
       const nuevo = Math.floor(entrada?.contentRect.width ?? 0);
@@ -138,7 +141,7 @@ function graficar(
   ancho: number,
   alto: number,
   c: Colores,
-): SVGSVGElement | HTMLElement {
+): SVGSVGElement | HTMLElement | null {
   const estilo = {
     fontFamily: c.texto,
     fontSize: "13px",
@@ -148,24 +151,37 @@ function graficar(
     return barras(Plot, spec.conteo, ancho, alto, c, estilo);
   }
   const { dominio } = spec;
+  const lado = margenLado(spec);
+  // Sin lugar para dibujar: queda la caja reservada (y la lectura debajo).
+  if (ancho <= 2 * lado + 1) {
+    return null;
+  }
   const dias = spec.tipo === "puntos" && spec.formato === "dias";
   const valor = (v: number) => (dias ? diasTexto(v) : quetzales(v));
-  const dentro = ancho - 2 * MARGEN.lado;
+  const corto = dias ? diasTexto : montoCorto;
+  const dentro = ancho - 2 * lado;
   const xDe = (v: number) =>
-    MARGEN.lado +
+    lado +
     ((v - dominio.desde) / (dominio.hasta - dominio.desde || 1)) * dentro;
   const eje = spec.tipo === "puntos" || spec.eje;
   const etiquetas = spec.tipo === "puntos";
   const filasArriba = etiquetas ? (dominio.limite === null ? 1 : 2) : 0;
-  const fuenteFuerte = `600 13px ${c.texto}`;
-  const etiqueta = (x: number, texto: string, fila: number, color: string) =>
+  const fuente = `13px ${c.texto}`;
+  const fuenteFuerte = `600 ${fuente}`;
+  const etiqueta = (
+    x: number,
+    texto: string,
+    fila: number,
+    color: string,
+    lugar: { textAnchor: "middle" | "start" | "end"; dx: number },
+  ) =>
     Plot.text([x], {
       x: (d: number) => d,
       text: () => texto,
       frameAnchor: "top",
       lineAnchor: "bottom",
       dy: -4 - fila * MARGEN.etiqueta,
-      textAnchor: ancla(xDe(x), anchoTexto(texto, fuenteFuerte), ancho),
+      ...lugar,
       fill: color,
       fontWeight: 600,
       pointerEvents: "none",
@@ -219,6 +235,9 @@ function graficar(
         Plot.dodgeY("middle", {
           x: "v",
           r: spec.radio,
+          // El enjambre va centrado (dodge no usa insets): 2 px arriba
+          // deja al menos 4 px sobre el eje (medidasPuntos suma ese margen).
+          dy: -2,
           fill: (d: (typeof datos)[number]) => (d.reciente ? c.jade : "#fff"),
           stroke: (d: (typeof datos)[number]) =>
             d.reciente ? c.jade : CONTORNO,
@@ -252,38 +271,136 @@ function graficar(
   }
   if (spec.tipo === "puntos") {
     if (mitad !== null) {
+      const texto = `Mediana ${valor(mitad.mediana)}`;
+      const x = xDe(mitad.mediana);
       marcas_.push(
-        etiqueta(mitad.mediana, `Mediana ${valor(mitad.mediana)}`, 0, c.tinta),
+        etiqueta(mitad.mediana, texto, 0, c.tinta, {
+          textAnchor: ancla(x, anchoTexto(texto, fuenteFuerte), ancho),
+          dx: 0,
+        }),
       );
     }
     if (dominio.limite !== null) {
-      marcas_.push(
-        etiqueta(dominio.limite, "Límite de compra directa", 1, LIMITE),
-      );
+      const x = xDe(dominio.limite);
+      // Angosto: «Límite Q90k» junto a la línea, a la izquierda si cabe.
+      const texto =
+        dentro < 480
+          ? `Límite ${montoCorto(dominio.limite)}`
+          : "Límite de compra directa";
+      const medida = anchoTexto(texto, fuenteFuerte);
+      const lugar =
+        dentro >= 480
+          ? { textAnchor: ancla(x, medida, ancho), dx: 0 }
+          : x - 4 - medida >= 0
+            ? { textAnchor: "end" as const, dx: -4 }
+            : x + 4 + medida <= ancho
+              ? { textAnchor: "start" as const, dx: 4 }
+              : { textAnchor: ancla(x, medida, ancho), dx: 0 };
+      marcas_.push(etiqueta(dominio.limite, texto, 1, LIMITE_TEXTO, lugar));
     }
   }
-  const lista = eje
-    ? marcas(dominio, Math.max(2, Math.floor(dentro / 90)), dias)
-    : [];
+  const lista = !eje
+    ? []
+    : sinChoques(
+        spec.tipo === "puntos"
+          ? // Detalle: inicio, final y centro (si cabe sin chocar).
+            [
+              { v: redondo(dominio.desde, "arriba", dias), fija: true },
+              { v: redondo(dominio.hasta, "abajo", dias), fija: true },
+              {
+                v: redondo((dominio.desde + dominio.hasta) / 2, "cerca", dias),
+                fija: false,
+              },
+            ]
+          : // Inicio: el límite primero, luego las marcas redondas que quepan.
+            [
+              ...(dominio.limite === null
+                ? []
+                : [{ v: dominio.limite, fija: true }]),
+              ...marcas(
+                dominio,
+                Math.max(2, Math.floor(dentro / 90)),
+                false,
+              ).map((v) => ({ v, fija: false })),
+            ],
+        corto,
+        xDe,
+        (t) => anchoTexto(t, fuente),
+        ancho,
+      );
   return Plot.plot({
     width: ancho,
     height: alto,
-    marginLeft: MARGEN.lado,
-    marginRight: MARGEN.lado,
+    marginLeft: lado,
+    marginRight: lado,
     marginTop: 2 + filasArriba * MARGEN.etiqueta,
     marginBottom: eje ? MARGEN.ejeAbajo : 2,
     style: estilo,
     x: {
       domain: [dominio.desde, dominio.hasta],
       ticks: lista,
-      tickFormat: dias ? diasTexto : montoCorto,
+      tickFormat: corto,
       tickSize: 4,
       label: null,
       axis: eje ? "bottom" : null,
     },
-    y: { axis: null, insetTop: 4 },
-    marks: [Plot.frame({ anchor: "bottom", stroke: "#C9D0DC" }), ...marcas_],
+    y: { axis: null, insetTop: 4, insetBottom: 4 },
+    marks: [
+      Plot.frame({
+        anchor: "bottom",
+        stroke: "#C9D0DC",
+        // Bandeja: la fila con escala propia lleva la línea base punteada.
+        strokeDasharray: spec.tipo === "regla" && spec.propia ? "3,3" : undefined,
+      }),
+      ...marcas_,
+    ],
   });
+}
+
+/** Redondea una marca a 2 cifras (días: enteros) sin salirse del dominio. */
+function redondo(
+  v: number,
+  hacia: "arriba" | "abajo" | "cerca",
+  dias: boolean,
+): number {
+  if (v === 0) {
+    return 0;
+  }
+  const paso = dias ? 1 : 10 ** (Math.floor(Math.log10(Math.abs(v))) - 1);
+  const f =
+    hacia === "arriba"
+      ? Math.ceil
+      : hacia === "abajo"
+        ? Math.floor
+        : Math.round;
+  return Number((f(v / paso) * paso).toPrecision(12));
+}
+
+/**
+ * Marcas que caben: dentro de la caja y sin chocar (4 px entre textos). Las
+ * fijas van siempre; las demás, en orden, solo si caben.
+ */
+function sinChoques(
+  candidatas: { v: number; fija: boolean }[],
+  texto: (v: number) => string,
+  xDe: (v: number) => number,
+  medir: (t: string) => number,
+  ancho: number,
+): number[] {
+  const puestas: { v: number; a: number; b: number }[] = [];
+  for (const { v, fija } of candidatas) {
+    const x = xDe(v);
+    const w = medir(texto(v)) / 2 + 2;
+    const [a, b] = [x - w, x + w];
+    const choca =
+      a < 0 ||
+      b > ancho ||
+      puestas.some((p) => p.v === v || (a < p.b && b > p.a));
+    if (fija || !choca) {
+      puestas.push({ v, a, b });
+    }
+  }
+  return puestas.map((p) => p.v).sort((a, b) => a - b);
 }
 
 function barras(
@@ -311,6 +428,9 @@ function barras(
   const derecha = Math.ceil(
     Math.max(...datos.map((d) => anchoTexto(d.texto, `600 ${fuente}`))) + 10,
   );
+  if (ancho <= izquierda + 2 + 1) {
+    return null;
+  }
   const dentro = Math.max(1, ancho - izquierda - derecha - 2);
   // La barra más larga deja lugar a su etiqueta dentro del área.
   const tope = mas * ((dentro + derecha) / dentro);

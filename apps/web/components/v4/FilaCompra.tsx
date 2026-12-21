@@ -190,12 +190,20 @@ export function MontoTipico({
         <span className="et">
           {ejemplo
             ? `Monto típico, ${formatoEntero(parecidas.n)} compras parecidas`
-            : "Mediana"}
+            : escala === undefined
+              ? "Mediana · escala propia"
+              : "Mediana"}
         </span>
         <span className="val num">{q(parecidas.mediana)}</span>
       </div>
       <GraficaPlot
-        spec={{ tipo: "regla", dominio, mitad: datos, eje: ejemplo }}
+        spec={{
+          tipo: "regla",
+          dominio,
+          mitad: datos,
+          eje: ejemplo,
+          propia: escala === undefined && !ejemplo,
+        }}
         etiqueta={`Monto típico de compras parecidas: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
         alto={altoRegla(ejemplo)}
       />

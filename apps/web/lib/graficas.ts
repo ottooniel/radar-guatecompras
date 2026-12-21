@@ -52,6 +52,8 @@ export type Spec =
       mitad: Mitad;
       /** Con marcas de eje (Inicio); en la bandeja la escala va arriba. */
       eje: boolean;
+      /** Bandeja: la fila no usa la escala común (línea base punteada). */
+      propia: boolean;
     };
 
 /** Márgenes del área de dibujo (px), compartidos con el alto reservado. */
@@ -62,9 +64,19 @@ export const MARGEN = {
   fila: 30,
 };
 
+/**
+ * Margen lateral: 36 px en el detalle (lugar para las etiquetas de arriba);
+ * en las reglas chicas, 4 px en la bandeja y 12 en Inicio (las marcas).
+ */
+export function margenLado(spec: Spec): number {
+  return spec.tipo !== "regla" ? MARGEN.lado : spec.eje ? 12 : 4;
+}
+
 /** Ancho de dibujo de referencia: el de 320 px menos márgenes y padding. */
 const ANCHO_MINIMO = 320 - 32 - 2 * MARGEN.lado;
-const ALTO_MAXIMO_PUNTOS = 120;
+const ALTO_MAXIMO_PUNTOS = 80;
+/** Más puntos que esto no se leen uno por uno: histograma. */
+const MAXIMO_PUNTOS_ENJAMBRE = 80;
 
 /**
  * Escala de una gráfica de puntos. Empieza en 0 si el mínimo es menos de un
@@ -112,8 +124,9 @@ function conLimite(
 /**
  * Radio y alto del enjambre, sin depender del ancho: se cuenta cuántos puntos
  * caen a menos de 2 radios entre sí al ancho de 320 px (el peor caso). Si la
- * pila más alta no cabe en 120 px, los puntos se achican hasta 2 px; si ni
- * así cabe, va un histograma (ningún punto queda oculto).
+ * pila más alta no cabe en 80 px, los puntos se achican hasta 2 px; si ni
+ * así cabe, o hay más de 80 puntos, va un histograma (ningún punto queda
+ * oculto). El alto deja 4 px libres arriba y abajo de la pila.
  */
 export function medidasPuntos(
   valores: number[],
@@ -129,8 +142,11 @@ export function medidasPuntos(
       while (x[j]! - x[i]! >= 2 * radio) i++;
       pila = Math.max(pila, j - i + 1);
     }
-    return pila * 2 * radio + 2 * radio + 8;
+    return pila * 2 * radio + 2 * radio + 12;
   };
+  if (valores.length > MAXIMO_PUNTOS_ENJAMBRE) {
+    return { radio: 2, alto: ALTO_MAXIMO_PUNTOS, histograma: true };
+  }
   for (let radio = 4.5; radio >= 2; radio -= 0.5) {
     const alto = area(radio);
     if (alto <= ALTO_MAXIMO_PUNTOS) {

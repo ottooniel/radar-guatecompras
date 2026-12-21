@@ -84,7 +84,7 @@ describe("monto típico en la fila (v6.2)", () => {
       <MontoTipico parecidas={parecidas(5)} meses={5} />,
     );
     expect(texto(html)).toContain(
-      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
+      "|Mediana · escala propia|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
     );
     expect(html).toContain('role="img"');
     expect(html).toContain(
