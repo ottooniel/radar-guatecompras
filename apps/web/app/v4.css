@@ -488,6 +488,186 @@ body {
   font-size: 15px;
 }
 
+/* SelectCustom, paginación, filtro local y barra de Análisis. */
+.rg .sel {
+  position: relative;
+  min-width: 0;
+}
+.rg .sel-b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  cursor: pointer;
+  background: #ffffff;
+  border-color: var(--field);
+}
+.rg .sel-b:hover {
+  background: var(--hover);
+}
+.rg .sel-v {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rg .sel-f {
+  flex: none;
+  transition: transform 0.15s;
+}
+.rg .sel-f.abierta {
+  transform: rotate(180deg);
+}
+.rg .sel-l {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
+}
+.rg .sel-l [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.rg .sel-l [role="option"].activa,
+.rg .sel-l [role="option"]:hover {
+  background: var(--hover);
+}
+.rg .sel-l [aria-selected="true"] {
+  background: var(--surface);
+  font-weight: 600;
+}
+.rg .pag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.rg .pag-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rg .pag-t .sel {
+  width: 88px;
+}
+.rg .pag-b {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rg .pag-b > span.mut {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.rg .floc {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.rg .floc .in {
+  max-width: 420px;
+}
+.rg .floc-c {
+  min-width: 0;
+  max-width: 100%;
+}
+.rg .floc-c [hidden] {
+  display: none !important;
+}
+.rg .barra-an {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  position: relative;
+  margin: -8px 0 16px;
+}
+@container (max-width: 719px) {
+  .rg .barra-an {
+    margin: -12px 0 8px;
+  }
+  .rg .page {
+    padding-top: 12px;
+  }
+}
+.rg .pop-an {
+  right: auto;
+  left: 0;
+  top: calc(100% + 4px);
+}
+.rg .pop-an .sv {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+.rg #q-n {
+  position: relative;
+}
+.rg .ayuda-q .pop-q {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: calc(100% + 4px);
+  width: min(420px, 100%);
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(11, 27, 59, 0.08);
+}
+.rg .modo-q {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.rg .vacio-acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rg .vacio-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rg .vacio-chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.rg .vacio-chips a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
 /* Privacidad y Términos: texto corrido en una columna. */
 .rg .legal {
   display: grid;

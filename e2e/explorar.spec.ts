@@ -163,7 +163,8 @@ test("quitar una ficha cambia la URL y los resultados", async ({ page }) => {
 test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Unidad" }).click();
   const valor = page.getByLabel("Valor");
   await valor.fill("zzzz no existe");
   await page.getByRole("button", { name: "Agregar" }).click();
@@ -178,7 +179,8 @@ test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
 test("una sugerencia de la base agrega el filtro", async ({ page }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Entidad" }).click();
   const valor = page.getByLabel("Valor");
   await valor.fill("seguridad social");
   const opcion = page.locator("datalist option").first();
@@ -194,7 +196,8 @@ test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async
 }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("entidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Entidad" }).click();
   await page.getByLabel("Valor").fill("IGSS");
   await page.getByLabel("Valor").press("Enter");
   await expect(page).toHaveURL(/entidad=2342855/);
@@ -207,7 +210,8 @@ test("«hospital» con varias unidades: el error dice cuántas", async ({
 }) => {
   await page.goto("/analisis");
   await page.getByRole("button", { name: "Filtro" }).click();
-  await page.getByLabel("Filtrar por").selectOption("unidad");
+  await page.getByLabel("Filtrar por").click();
+  await page.getByRole("option", { name: "Unidad" }).click();
   await page.getByLabel("Valor").fill("hospital");
   await page.getByRole("button", { name: "Agregar" }).click();
   await expect(page.locator(".addf .err")).toHaveText(
@@ -301,7 +305,7 @@ test("guardar búsqueda la lista en el menú del encabezado", async ({
   await expect(anuncio).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar búsqueda" }).click();
   await expect(anuncio).toHaveText(
-    "Está en Búsquedas guardadas, solo en este navegador, arriba a la derecha (en celular, en Más).",
+    "Está en Búsquedas guardadas, solo en este navegador, en la barra de Análisis.",
   );
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
@@ -488,19 +492,44 @@ test("al tocar una opción del CSV avisa que se prepara", async ({ page }) => {
   await expect(aviso).toHaveCount(0, { timeout: 10_000 });
 });
 
-test("el ejemplo de búsqueda llena la caja y cambia la URL", async ({
+for (const ancho of [360, 390, 412] as const) {
+  test(`el modo de palabras no desborda a ${ancho}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "390", "mide anchos de celular");
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await page.goto("/analisis");
+    await page.evaluate(() => document.fonts.ready);
+    const botones = page.locator(".modo-q .btn");
+    await expect(botones).toHaveCount(2);
+    for (const boton of await botones.all()) {
+      const caja = await boton.evaluate((el) => ({
+        scroll: el.scrollWidth,
+        cliente: el.clientWidth,
+      }));
+      expect(caja.scroll).toBeLessThanOrEqual(caja.cliente);
+    }
+    await sinDesplazamiento(page);
+    if (ancho === 390) {
+      const y = (await page.locator(".kpi").first().boundingBox())!.y;
+      expect(y).toBeLessThan(800);
+    }
+  });
+}
+
+test("varios términos con «cualquiera» arman la unión en la URL", async ({
   page,
 }) => {
   await page.goto("/analisis?entidad=2342855");
+  await page.getByLabel("Qué buscas").fill("guantes, mascarillas, jeringas");
   await page
-    .getByRole("link", { name: "guantes OR mascarillas OR jeringas" })
+    .getByRole("button", { name: "Cualquiera de estas palabras" })
     .click();
+  await page.getByRole("button", { name: "Analizar" }).click();
   await expect(page).toHaveURL(
     /[?&]q=guantes\+OR\+mascarillas\+OR\+jeringas(&|$)/,
   );
   await expect(page).toHaveURL(/entidad=2342855/);
   await expect(page.getByLabel("Qué buscas")).toHaveValue(
-    "guantes OR mascarillas OR jeringas",
+    "guantes, mascarillas, jeringas",
   );
 });
 
@@ -646,4 +675,85 @@ test("el menú de descarga flota: no mueve ni estira los otros botones", async (
   await expect(porProceso).toBeVisible();
   await page.locator("h1").click();
   await expect(porProceso).toBeHidden();
+});
+
+test("Análisis no ofrece un buscador que solo filtra la página", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await expect(page.locator(".exp .recs tbody tr").first()).toBeVisible();
+  await expect(page.getByLabel("Buscar en esta tabla")).toHaveCount(0);
+});
+
+test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide el tooltip a 390");
+  await page.goto("/analisis");
+  const boton = page.getByRole("button", { name: "¿Cómo buscar?" });
+  await boton.click();
+  const pop = page.locator(".pop-q");
+  await expect(pop).toBeVisible();
+  const caja = await pop.boundingBox();
+  expect(caja!.width).toBeGreaterThan(200);
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await expect(boton).toBeFocused();
+  await boton.click();
+  await expect(pop).toBeVisible();
+  await page.locator("h1").click();
+  await expect(pop).toBeHidden();
+});
+
+test("Analizar no escribe OR en el textarea y marca resultados ocupados", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  await page.getByLabel("Qué buscas").fill("guantes, mascarillas");
+  await page
+    .getByRole("button", { name: "Cualquiera de estas palabras" })
+    .click();
+  await page.route("**/analisis?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  const envio = page.getByRole("button", { name: "Analizar" }).click();
+  await expect(page.locator("#resultados")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page.getByLabel("Qué buscas")).toHaveValue(
+    "guantes, mascarillas",
+  );
+  await envio;
+  await expect(page).toHaveURL(/q=guantes\+OR\+mascarillas/);
+});
+
+test("Por página marca la zona ocupada", async ({ page }) => {
+  await page.goto("/analisis");
+  await page.route("**/analisis?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  await page.getByRole("combobox", { name: "Por página" }).click();
+  const cambio = page.getByRole("option", { name: "50" }).click();
+  await expect(page.locator("#resultados")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await cambio;
+  await expect(page).toHaveURL(/por=50/);
+});
+
+test("la paginación alinea Anterior y Siguiente", async ({ page }, info) => {
+  test.skip(info.project.name !== "1440", "mide la paginación a 1440");
+  await page.goto("/analisis?pagina=2");
+  const anterior = page.locator(".pag-b").getByText("← Anterior");
+  const siguiente = page.locator(".pag-b").getByText("Siguiente →");
+  const a = await anterior.boundingBox();
+  const s = await siguiente.boundingBox();
+  expect(Math.abs(a!.y + a!.height / 2 - (s!.y + s!.height / 2))).toBeLessThan(
+    2,
+  );
 });

@@ -1,6 +1,10 @@
 "use client";
 
 import type { OrdenBandeja } from "@radar-guatecompras/core/parametros";
+import { useRouter } from "next/navigation";
+import { useRef, useTransition } from "react";
+import { useZonaOcupada } from "./Pendiente";
+import { SelectCustom } from "./SelectCustom";
 
 /**
  * «Orden: Más relevantes / Más recientes» (v6.2). Es un GET con la búsqueda
@@ -14,24 +18,37 @@ export function Orden({
   /** La búsqueda de la página, sin orden ni página. */
   campos: [string, string][];
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  const [pendiente, startTransition] = useTransition();
+  useZonaOcupada("panel-compras", pendiente);
   return (
-    <form className="ord" action="/oportunidades" method="get">
+    <form className="ord" action="/oportunidades" method="get" ref={form}>
       {campos.map(([clave, valor], i) => (
         <input key={`${clave}-${i}`} type="hidden" name={clave} value={valor} />
       ))}
-      <label className="t-sm mut" htmlFor="orden">
+      <label className="t-sm mut" id="orden-l" htmlFor="orden">
         Orden
       </label>
-      <select
-        className="in"
+      <SelectCustom
         id="orden"
         name="orden"
-        defaultValue={actual}
-        onChange={(evento) => evento.currentTarget.form?.requestSubmit()}
-      >
-        <option value="relevancia">Más relevantes</option>
-        <option value="recientes">Más recientes</option>
-      </select>
+        labelledBy="orden-l"
+        value={actual}
+        options={[
+          { valor: "relevancia", nombre: "Más relevantes" },
+          { valor: "recientes", nombre: "Más recientes" },
+        ]}
+        onChange={(valor) => {
+          const search = new URLSearchParams(campos);
+          search.set("orden", valor);
+          startTransition(() => {
+            router.push(`/oportunidades?${search.toString()}`, {
+              scroll: false,
+            });
+          });
+        }}
+      />
       <noscript>
         <button className="btn btn-sec" type="submit">
           Ordenar

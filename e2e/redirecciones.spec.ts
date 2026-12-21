@@ -22,3 +22,9 @@ for (const [viejo, nuevo] of [
     await expect(page.locator("h1")).toBeVisible();
   });
 }
+
+test("/alertas conserva la búsqueda al redirigir", async ({ page }) => {
+  await page.goto("/alertas?q=cloro");
+  await expect(page).toHaveURL(/\/oportunidades\/alerta\?q=cloro/);
+  await expect(page.locator("h1")).toHaveText("Crea tu alerta");
+});

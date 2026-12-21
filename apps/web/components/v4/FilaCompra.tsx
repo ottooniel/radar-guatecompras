@@ -249,7 +249,7 @@ export function FilaGrupo({
             {arriba}
             {abajo === null ? "" : `, ${abajo}`}
           </p>
-          <p className="t-sm mut">
+          <p className="t-sm mut grp-desc">
             {titulo}, {cuando}. Mismo título salvo el número.
           </p>
         </div>

@@ -29,11 +29,17 @@
 .rg .ej {
   margin-top: 12px;
 }
-/* Las sugerencias («cloro», «papelería») miden 44 px de alto. */
+/* Las sugerencias («cloro», «papelería») miden 44 × 44 px. */
 .rg .ej a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+}
+.rg .ej-p {
+  white-space: nowrap;
 }
 .rg .cols {
   display: grid;

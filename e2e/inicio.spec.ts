@@ -34,12 +34,39 @@ test("la búsqueda de Inicio lleva a la bandeja con lo que vendes", async ({
   await expect(page.locator("h1")).toHaveText("Concursos abiertos");
 });
 
+test.describe("sin JS", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("Inicio manda un solo departamento", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Producto o servicio").fill("mejoramiento");
+    await page.locator("select[name=departamento]").selectOption("Escuintla");
+    await page.getByRole("button", { name: "Buscar concursos" }).click();
+    await expect(page).toHaveURL(
+      /\/oportunidades\?q=mejoramiento&departamento=Escuintla$/,
+    );
+  });
+});
+
 test("«Ver los N concursos abiertos» lleva a la bandeja", async ({ page }) => {
   await page.goto("/");
   await page
     .getByRole("link", { name: /^Ver los \d+ concursos abiertos$/ })
     .click();
   await expect(page).toHaveURL(/\/oportunidades$/);
+});
+
+test("las sugerencias de Inicio pegan la coma y el punto", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "el salto se ve a 390");
+  await page.goto("/");
+  const texto = await page.locator(".ej").innerText();
+  expect(texto).not.toMatch(/ ,/);
+  expect(texto).not.toMatch(/ \./);
+  expect(texto.replace(/\s+/g, " ")).toMatch(
+    /cloro, papelería o aire acondicionado\./,
+  );
 });
 
 test("Inicio enlaza a Análisis para quien analiza compras", async ({

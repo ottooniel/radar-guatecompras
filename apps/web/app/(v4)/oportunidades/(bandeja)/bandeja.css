@@ -209,8 +209,24 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-weight: 500;
   color: var(--ink);
+  list-style: none;
+}
+.how summary::-webkit-details-marker {
+  display: none;
+}
+.how .calc-chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+.how[open] > summary .calc-chev {
+  transform: rotate(180deg);
 }
 .how p {
   margin-top: 4px;
@@ -568,6 +584,9 @@ a.al-b:not([aria-current="page"])::before {
 .rg .bsq .btn {
   justify-self: stretch;
 }
+.rg .bsq .btn-pri {
+  justify-self: stretch;
+}
 .rg .bsq-todo {
   grid-column: 1 / -1;
 }
@@ -667,6 +686,20 @@ a.al-b:not([aria-current="page"])::before {
 .rg .items > li {
   padding: 18px 0;
 }
+.rg .items > li.grp {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  gap: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.rg .grp-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .rg .items > li + li,
 .rg .items {
   border-top: 0;
@@ -761,6 +794,9 @@ a.al-b:not([aria-current="page"])::before {
   .rg .recibir .btn {
     width: auto;
   }
+  .rg .bsq .btn-pri {
+    justify-self: start;
+  }
   .rg .tb {
     flex-wrap: nowrap;
   }
@@ -781,6 +817,9 @@ a.al-b:not([aria-current="page"])::before {
   }
   .rg .items > li {
     padding: 20px 0;
+  }
+  .rg .items > li.grp {
+    padding: 18px 20px;
   }
   .rg .it {
     grid-template-columns: minmax(0, 1fr) 300px 44px;
@@ -807,5 +846,10 @@ a.al-b:not([aria-current="page"])::before {
     line-clamp: 4;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+}
+@container (max-width: 540px) {
+  .rg .items > li.grp .btn-sec {
+    width: 100%;
   }
 }

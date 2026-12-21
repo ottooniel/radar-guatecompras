@@ -17,15 +17,20 @@ import {
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { textoDatosAl } from "@/lib/fechas";
 import { escalaComun, LIMITE, topeTexto } from "@/lib/graficas";
+import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
+import { FiltroLocal } from "./FiltroLocal";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
 import { Icono } from "./iconos";
 import { Orden } from "./Orden";
+import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
+import { SelectCustom } from "./SelectCustom";
 import { Sirve } from "./Sirve";
 
 /** La alerta cuya bandeja se está viendo. */
@@ -45,7 +50,7 @@ export interface OpcionesDeFiltro {
   unidades: { valor: string; nombre: string }[];
 }
 
-type Busqueda = BusquedaBandeja & { alerta?: string };
+type Busqueda = BusquedaBandeja & { alerta?: string; por?: number };
 
 /**
  * Bandeja de oportunidades (Bandeja62.dc.html): búsqueda arriba, pestañas y
@@ -57,6 +62,7 @@ export function Bandeja({
   pagina,
   guardadas,
   tamano,
+  por,
   actualizacion,
   ahora,
   opciones = { rubros: [], unidades: [] },
@@ -73,11 +79,13 @@ export function Bandeja({
   /** Compras guardadas que siguen abiertas, sin filtros; solo en esa pestaña. */
   guardadas: PaginaAbiertas | null;
   tamano: number;
+  /** Tamaño de página de la interfaz (10, 20 o 50). */
+  por: number;
   actualizacion: string | null;
   ahora: Date;
 }) {
   const { vista } = busqueda;
-  const propia: Busqueda = { ...busqueda, alerta: alerta?.ver };
+  const propia: Busqueda = { ...busqueda, alerta: alerta?.ver, por };
   const { compras } = guardadas ?? pagina;
   const total =
     guardadas !== null
@@ -154,7 +162,7 @@ export function Bandeja({
         />
       ) : (
         <>
-          <FormBusqueda busqueda={busqueda} opciones={opciones} id="buscar" />
+          <FormBusqueda busqueda={propia} opciones={opciones} id="buscar" />
           {alertas && <Recibir busqueda={busqueda} />}
           {alertas && <TusAlertas />}
         </>
@@ -217,11 +225,13 @@ export function Bandeja({
           )}
           {compras.length > 0 ? (
             <>
-              <div className="colh" aria-hidden="true">
-                <span>Concurso</span>
-                <span>Monto típico en compras parecidas</span>
-                <span />
-              </div>
+              {guardadas === null && (
+                <div className="colh" aria-hidden="true">
+                  <span>Concurso</span>
+                  <span>Monto típico en compras parecidas</span>
+                  <span />
+                </div>
+              )}
               {montos.dominio !== null && (
                 <p className="escala t-sm mut">
                   Montos típicos en la misma escala, de Q0 a{" "}
@@ -232,29 +242,24 @@ export function Bandeja({
                   .
                 </p>
               )}
-              <ol
-                className="rows items"
-                aria-label={
-                  separar
-                    ? `Concursos con «${busqueda.q}» en el título`
-                    : "Concursos"
-                }
-              >
-                {titulo.map(fila)}
-              </ol>
-              {productos.length > 0 && (
-                <section className="aparte" aria-labelledby="titulo-aparte">
-                  <h2 className="t-sec" id="titulo-aparte">
-                    «{busqueda.q}» aparece en sus productos, no en el título
-                  </h2>
-                  <p className="t-sm mut">
-                    Pueden pedir {busqueda.q} junto con otras cosas. Revisa la
-                    lista de productos en Guatecompras.
-                  </p>
-                  <ol className="rows items" aria-labelledby="titulo-aparte">
-                    {productos.map(fila)}
-                  </ol>
-                </section>
+              {guardadas !== null ? (
+                <FiltroLocal etiqueta="Buscar en guardados">
+                  <ListaCompras
+                    titulo={titulo}
+                    productos={productos}
+                    separar={separar}
+                    busqueda={busqueda}
+                    fila={fila}
+                  />
+                </FiltroLocal>
+              ) : (
+                <ListaCompras
+                  titulo={titulo}
+                  productos={productos}
+                  separar={separar}
+                  busqueda={busqueda}
+                  fila={fila}
+                />
               )}
             </>
           ) : total > 0 ? (
@@ -280,19 +285,25 @@ export function Bandeja({
             <Paginas busqueda={propia} total={filas} tamano={tamano} />
           )}
         </div>
-        <p className="nota t-sm mut" id="como">
-          Solo concursos donde todavía puedes ofertar, publicados en los últimos{" "}
-          {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado por
-          la misma unidad en el mismo rubro {enUltimosMeses(pagina.meses)}; el
-          rubro lo deducimos de los productos y no es la categoría oficial. Con{" "}
-          {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
-          mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
-          datos para comparar»: el concurso no publica su unidad o su rubro. El
-          cierre oficial está en la ficha de Guatecompras.{" "}
-          <Link href="/analisis#calc" prefetch={false}>
-            Cómo calculamos las cifras
-          </Link>
-        </p>
+        {compras.length === 0 && total === 0 ? (
+          <details className="nota how" id="como">
+            <summary>
+              Cómo se arma esta lista
+              <svg
+                className="i calc-chev"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </summary>
+            <NotaLista meses={pagina.meses} />
+          </details>
+        ) : (
+          <p className="nota t-sm mut" id="como">
+            <NotaLista meses={pagina.meses} />
+          </p>
+        )}
       </section>
     </>
   );
@@ -319,7 +330,7 @@ function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const href = `/oportunidades/alerta${search.size > 0 ? `?${search.toString()}` : ""}`;
   return (
     <div className="recibir">
-      <Link className="btn btn-pri" href={href}>
+      <Link className="btn btn-sec" href={href}>
         <Icono nombre="mail" />
         {busqueda.q === null
           ? "Recibir concursos por correo"
@@ -432,7 +443,7 @@ function FormBusqueda({
   opciones,
   id,
 }: {
-  busqueda: BusquedaBandeja;
+  busqueda: Busqueda;
   opciones: OpcionesDeFiltro;
   id: string;
 }) {
@@ -461,24 +472,24 @@ function FormBusqueda({
         />
       </div>
       <div className="bsq-d">
-        <label className="fl" htmlFor={`${id}-d`}>
+        <label className="fl" id={`${id}-d-l`} htmlFor={`${id}-d`}>
           Dónde entregas
         </label>
-        <select
-          className="in"
+        <SelectCustom
           id={`${id}-d`}
           name="departamento"
+          labelledBy={`${id}-d-l`}
           defaultValue={busqueda.departamentos[0] ?? ""}
-        >
-          <option value="">Todo el país</option>
-          {DEPARTAMENTOS.map((departamento) => (
-            <option key={departamento} value={departamento}>
-              {departamento}
-            </option>
-          ))}
-        </select>
+          options={[
+            { valor: "", nombre: "Todo el país" },
+            ...DEPARTAMENTOS.map((departamento) => ({
+              valor: departamento,
+              nombre: departamento,
+            })),
+          ]}
+        />
       </div>
-      <button className="btn btn-sec bsq-b" type="submit">
+      <button className="btn btn-pri bsq-b" type="submit">
         <Icono nombre="search" />
         Buscar
       </button>
@@ -534,6 +545,9 @@ function FormBusqueda({
       {busqueda.orden !== "relevancia" && (
         <input type="hidden" name="orden" value={busqueda.orden} />
       )}
+      {"por" in busqueda && busqueda.por !== 10 && (
+        <input type="hidden" name="por" value={String(busqueda.por)} />
+      )}
     </form>
   );
 }
@@ -542,7 +556,7 @@ function Vacio({
   busqueda,
   pagina,
 }: {
-  busqueda: BusquedaBandeja;
+  busqueda: Busqueda;
   pagina: PaginaAbiertas;
 }) {
   if (busqueda.vista === "guardadas") {
@@ -564,6 +578,7 @@ function Vacio({
         <p className="t-sm mut">
           Usa el nombre de un producto o servicio, por ejemplo «escritorios».
         </p>
+        <AccionesVacio />
       </div>
     );
   }
@@ -575,6 +590,7 @@ function Vacio({
             ? "No hay concursos abiertos con esta búsqueda."
             : "No hay concursos abiertos en los datos cargados."}
         </p>
+        {hayBusqueda(busqueda) && <AccionesVacio />}
       </div>
     );
   }
@@ -602,7 +618,92 @@ function Vacio({
           </Link>
         </p>
       )}
+      {hayBusqueda(busqueda) && pagina.total === 0 && <AccionesVacio />}
     </div>
+  );
+}
+
+const CHIPS_VACIO = ["guantes", "papelería", "cloro"] as const;
+
+function AccionesVacio() {
+  return (
+    <>
+      <div className="vacio-acc">
+        <Link className="btn btn-pri" href="/oportunidades">
+          Ver todos los concursos abiertos
+        </Link>
+      </div>
+      <p className="t-sm mut">Prueba con otra palabra:</p>
+      <div className="vacio-chips">
+        {CHIPS_VACIO.map((chip) => (
+          <Link
+            key={chip}
+            href={`/oportunidades?q=${encodeURIComponent(chip)}`}
+          >
+            {chip}
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function NotaLista({ meses }: { meses: number }) {
+  return (
+    <>
+      Solo concursos donde todavía puedes ofertar, publicados en los últimos{" "}
+      {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado por la
+      misma unidad en el mismo rubro {enUltimosMeses(meses)}; el rubro lo
+      deducimos de los productos y no es la categoría oficial. Con{" "}
+      {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
+      mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
+      datos para comparar»: el concurso no publica su unidad o su rubro. El
+      cierre oficial está en la ficha de Guatecompras.{" "}
+      <Link href="/analisis#calc" prefetch={false}>
+        Cómo calculamos las cifras
+      </Link>
+    </>
+  );
+}
+
+function ListaCompras({
+  titulo,
+  productos,
+  separar,
+  busqueda,
+  fila,
+}: {
+  titulo: CompraAbierta[];
+  productos: CompraAbierta[];
+  separar: boolean;
+  busqueda: BusquedaBandeja;
+  fila: (compra: CompraAbierta) => ReactNode;
+}) {
+  return (
+    <>
+      <ol
+        className="rows items"
+        aria-label={
+          separar ? `Concursos con «${busqueda.q}» en el título` : "Concursos"
+        }
+      >
+        {titulo.map(fila)}
+      </ol>
+      {productos.length > 0 && (
+        <section className="aparte" aria-labelledby="titulo-aparte">
+          <h2 className="t-sec" id="titulo-aparte">
+            «{busqueda.q}» aparece en sus productos, no en el título
+          </h2>
+          <p className="t-sm mut">
+            Pueden pedir {busqueda.q} junto con otras cosas. Revisa la lista de
+            productos en Guatecompras.
+          </p>
+          <ol className="rows items" aria-labelledby="titulo-aparte">
+            {productos.map(fila)}
+          </ol>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -611,42 +712,31 @@ function Paginas({
   total,
   tamano,
 }: {
-  busqueda: BusquedaBandeja;
+  busqueda: Busqueda;
   total: number;
   tamano: number;
 }) {
-  if (total <= tamano) {
-    return null;
-  }
-  const { vista, pagina } = busqueda;
-  const desde = (pagina - 1) * tamano + 1;
-  const hasta = Math.min(pagina * tamano, total);
+  const paginas = paginasDe(total, tamano);
   return (
-    <nav className="more t-sm" aria-label="Páginas">
-      <span className="mut num">
-        De la {numero(desde)} a la {numero(hasta)} de {numero(total)}.
-      </span>
-      {pagina > 1 && (
-        <Link
-          className="lnk"
-          href={enlace(busqueda, vista, pagina - 1)}
-          prefetch={false}
-        >
-          Ver las anteriores
-          <Pendiente zona="panel-compras" />
-        </Link>
+    <Paginacion
+      pagina={busqueda.pagina}
+      total={total}
+      tamano={tamano}
+      zona="panel-compras"
+      anterior={
+        busqueda.pagina > 1
+          ? enlace(busqueda, busqueda.vista, busqueda.pagina - 1)
+          : null
+      }
+      siguiente={
+        busqueda.pagina < paginas
+          ? enlace(busqueda, busqueda.vista, busqueda.pagina + 1)
+          : null
+      }
+      tamanos={tamanosDe((por) =>
+        enlace({ ...busqueda, por }, busqueda.vista, 1),
       )}
-      {hasta < total && (
-        <Link
-          className="lnk"
-          href={enlace(busqueda, vista, pagina + 1)}
-          prefetch={false}
-        >
-          Ver las siguientes
-          <Pendiente zona="panel-compras" />
-        </Link>
-      )}
-    </nav>
+    />
   );
 }
 
@@ -682,6 +772,9 @@ function enlace(busqueda: Busqueda, vista: VistaBandeja, pagina = 1): string {
   }
   if (pagina > 1) {
     search.set("pagina", String(pagina));
+  }
+  if ((busqueda.por ?? 10) !== 10) {
+    search.set("por", String(busqueda.por));
   }
   return `/oportunidades?${search.toString()}`;
 }

@@ -12,11 +12,21 @@
   padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
 }
+@container (max-width: 719px) {
+  .exp .qh {
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+  .exp .tw {
+    min-height: 40px;
+  }
+}
 .exp .tw {
   position: relative;
   display: flex;
   align-items: center;
   min-height: 52px;
+  overflow: hidden;
 }
 .exp .tw h1 {
   position: relative;
@@ -26,9 +36,10 @@
   display: none;
   position: absolute;
   right: 0;
-  top: -12px;
+  top: -6px;
   width: 520px;
-  height: 84px;
+  height: 64px;
+  z-index: 0;
   pointer-events: none;
 }
 .exp .ask {
@@ -36,6 +47,43 @@
   flex-direction: column;
   gap: 8px;
   max-width: 880px;
+  position: relative;
+  z-index: 2;
+}
+.exp .ask .modo-q {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  width: 100%;
+}
+.exp .ask .modo-q .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  border-radius: 0;
+}
+@container (max-width: 430px) {
+  .exp .ask .modo-q .btn {
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+    padding: 4px 6px;
+  }
+}
+.exp .ask .modo-q .btn:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.exp .ask .modo-q .btn:last-child {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
+.exp .ask .modo-q .btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  font-weight: 600;
+  z-index: 1;
 }
 .exp .ask .in {
   font-size: 16px;
@@ -267,11 +315,18 @@
   top: 0;
   bottom: 0;
   width: calc(var(--v) * 100%);
+  min-width: 4px;
   background: var(--anil-bar);
   border-radius: 3px;
 }
 .exp .hb.med .bar i {
   background: var(--anil);
+}
+/* Una semana sin procesos no lleva barra; el mínimo de 4 px es para 1 o más. */
+.exp .hb.cero .bar,
+.exp .hb.cero .bar i {
+  min-width: 0;
+  min-height: 0;
 }
 .exp .hb .hv {
   text-align: right;
@@ -430,7 +485,33 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-weight: 500;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-radius: 6px;
+  list-style: none;
+}
+.exp .calc summary::-webkit-details-marker {
+  display: none;
+}
+.exp .calc summary:hover {
+  background: var(--hover);
+}
+.exp .calc summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.exp .calc .calc-chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+.exp .calc details[open] > summary .calc-chev {
+  transform: rotate(180deg);
 }
 .exp .calc details p {
   padding: 0 0 12px;
@@ -483,10 +564,15 @@
 @container (min-width: 620px) {
   .exp .ask {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
   }
   .exp .ask .in {
     flex: 1;
+  }
+  .exp .ask .modo-q,
+  .exp .ask #q-n {
+    flex-basis: 100%;
   }
   .exp .kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -521,13 +607,18 @@
     text-align: center;
     border-radius: 6px 6px 0 0;
   }
+  .exp .hb {
+    min-height: 44px;
+  }
   .exp .hb .bar {
     height: calc(var(--v) * 170px);
+    min-height: 4px;
     width: 100%;
     order: 0;
   }
   .exp .hb .bar i {
     width: 100%;
+    min-height: 4px;
     border-radius: 4px 4px 0 0;
   }
   .exp .hb .hv {
