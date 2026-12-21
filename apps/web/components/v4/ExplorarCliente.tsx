@@ -488,7 +488,7 @@ export function Histograma({ barras }: { barras: Barra[] }) {
         <button
           key={b.etiqueta}
           type="button"
-          className={b.mediana ? "hb med" : "hb"}
+          className={`hb${b.mediana ? " med" : ""}${b.n === 0 ? " cero" : ""}`}
           style={{ "--v": b.v.toFixed(3) } as React.CSSProperties}
           aria-pressed={b.seleccionada}
           onClick={() => empezar(() => router.push(b.href, { scroll: false }))}

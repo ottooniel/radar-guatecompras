@@ -322,6 +322,12 @@
 .exp .hb.med .bar i {
   background: var(--anil);
 }
+/* Una semana sin procesos no lleva barra; el mínimo de 4 px es para 1 o más. */
+.exp .hb.cero .bar,
+.exp .hb.cero .bar i {
+  min-width: 0;
+  min-height: 0;
+}
 .exp .hb .hv {
   text-align: right;
   color: var(--ink-2);
