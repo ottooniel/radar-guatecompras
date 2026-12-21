@@ -124,6 +124,51 @@ describe("histograma", () => {
     const html = renderToStaticMarkup(<Histograma barras={[]} />);
     expect(html).toMatch(/aria-label="Días en evaluación: /);
   });
+
+  it("una semana con 0 procesos lleva la clase cero; la de 1, no", () => {
+    const barra = (n: number) => ({
+      etiqueta: `s${n}`,
+      n,
+      v: n / 2,
+      mediana: false,
+      seleccionada: false,
+      href: "/analisis",
+    });
+    const html = renderToStaticMarkup(
+      <Histograma barras={[barra(0), barra(1)]} />,
+    );
+    expect(html.match(/class="hb cero"/g)).toHaveLength(1);
+    expect(html.match(/class="hb"/g)).toHaveLength(1);
+  });
+});
+
+describe("paginación de Análisis", () => {
+  const pagina50 = (total: number) =>
+    renderToStaticMarkup(
+      <TablaCercanas
+        filtros={{ ...FILTROS, pagina: 50 }}
+        tabla={{
+          tipo: "cercanas",
+          total,
+          grupos: [grupo("G1", "HOSPITAL GENERAL")],
+          limite: 10,
+        }}
+        enlace={() => "/analisis"}
+      />,
+    );
+
+  it("con más de 500 filas se corta en la página 50 y manda al CSV", () => {
+    const html = pagina50(1234);
+    expect(html).toContain("Página 50 de 50");
+    expect(html).not.toMatch(/<a[^>]*>Siguiente →/);
+    expect(html).toContain(
+      "Se muestran las primeras 500 filas. Para ver todas, descarga el CSV.",
+    );
+  });
+
+  it("si todo cabe, no hay nota", () => {
+    expect(pagina50(500)).not.toContain("Se muestran las primeras");
+  });
 });
 
 /** La etiqueta de apertura del elemento con ese id, sin depender del orden. */

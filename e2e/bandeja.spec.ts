@@ -666,3 +666,12 @@ test("«Dónde entregas» salta por letra: «es» y Enter deja Escuintla", async
   await expect(page.getByRole("listbox")).toBeHidden();
   await expect(donde).toContainText("Escuintla");
 });
+
+test("sin resultados sigue ofreciendo recibirlos por correo", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades?q=zzzxq");
+  await expect(
+    page.getByText("Recibir estos concursos por correo"),
+  ).toBeVisible();
+});
