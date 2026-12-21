@@ -650,3 +650,19 @@ test("con la navegación lenta, «Ver los N» y «Ver todos los concursos» aten
   await expect(page).not.toHaveURL(/grupo=/);
   await expect(panel).not.toHaveAttribute("aria-busy", "true");
 });
+
+test("«Dónde entregas» salta por letra: «es» y Enter deja Escuintla", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades");
+  const donde = page.getByLabel("Dónde entregas");
+  await expect(donde).toBeVisible();
+  await donde.focus();
+  await page.keyboard.type("es");
+  await expect(page.getByRole("option", { name: "Escuintla" })).toHaveClass(
+    /activa/,
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(donde).toContainText("Escuintla");
+});

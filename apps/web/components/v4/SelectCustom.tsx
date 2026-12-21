@@ -11,6 +11,30 @@ import {
 
 const suscribirNada = () => () => {};
 
+const plano = (texto: string) =>
+  texto.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
+
+/**
+ * Salto por letra, como el select nativo: la siguiente opción que empieza
+ * con `letras`, sin tildes ni mayúsculas. Una sola letra busca después de
+ * `desde` (repetirla recorre las opciones); varias, desde `desde` mismo.
+ */
+export function opcionPorLetras(
+  options: OpcionSelect[],
+  letras: string,
+  desde: number,
+): number {
+  const buscado = plano(letras);
+  const inicio = buscado.length === 1 ? desde + 1 : desde;
+  for (let k = 0; k < options.length; k += 1) {
+    const i = (inicio + k) % options.length;
+    if (plano(options[i]!.nombre).startsWith(buscado)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 export interface OpcionSelect {
   valor: string;
   nombre: string;
@@ -66,6 +90,7 @@ export function SelectCustom({
     options.findIndex((o) => o.valor === actual),
   );
   const [activo, setActivo] = useState(indice);
+  const tecleo = useRef({ letras: "", hora: 0 });
   const elegida = options.find((o) => o.valor === actual) ?? options[0];
 
   useEffect(() => {
@@ -156,6 +181,28 @@ export function SelectCustom({
         setAbierto(false);
         break;
       default:
+        if (
+          evento.key.length === 1 &&
+          !evento.ctrlKey &&
+          !evento.metaKey &&
+          !evento.altKey
+        ) {
+          // Letras a menos de 500 ms se juntan («es» lleva a Escuintla).
+          const ahora = evento.timeStamp;
+          const t = tecleo.current;
+          t.letras = ahora - t.hora < 500 ? t.letras + evento.key : evento.key;
+          t.hora = ahora;
+          const i = opcionPorLetras(
+            options,
+            t.letras,
+            abierto ? activo : indice,
+          );
+          if (i !== -1) {
+            evento.preventDefault();
+            setAbierto(true);
+            setActivo(i);
+          }
+        }
         break;
     }
   };
