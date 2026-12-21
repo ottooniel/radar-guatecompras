@@ -317,7 +317,7 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
     },
     alto: altoPuntos(alto, dominio),
     lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoLimite}${tope}`,
-    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}; todas ${extremos}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}.`,
+    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}.`,
   };
 }
 
