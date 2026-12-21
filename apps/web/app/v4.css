@@ -374,19 +374,18 @@ body {
   }
 }
 
-/* Regla v6: banda de la mitad (p25 a p75), mediana y, en montos, la línea
-   punteada del límite de compra directa. Regla.tsx. */
-.rg .regla .cab {
+/* Cifra con gráfica de Plot: etiqueta, valor, gráfica y lectura. */
+.rg .cifra .cab {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
 }
-.rg .regla .et {
+.rg .cifra .et {
   font-size: 14px;
   color: var(--ink-2);
 }
-.rg .regla .val {
+.rg .cifra .val {
   font-family: var(--f-title);
   font-weight: 700;
   font-size: 24px;
@@ -394,70 +393,79 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.rg .regla .tr {
-  position: relative;
-  height: 18px;
-  margin: 10px 0 2px;
-}
-.rg .regla .ln {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 8px;
-  height: 2px;
-  background: var(--line-2);
-}
-.rg .regla .tk {
-  position: absolute;
-  top: 5px;
-  width: 1px;
-  height: 8px;
-  background: var(--line-2);
-}
-.rg .regla .bd {
-  position: absolute;
-  top: 4px;
-  height: 10px;
-  min-width: 4px;
-  background: var(--accent-soft, var(--jade-soft));
-  border: 1px solid var(--accent, var(--jade));
-  border-radius: 3px;
-}
-.rg .regla .md {
-  position: absolute;
-  top: 0;
-  width: 3px;
-  height: 18px;
-  background: var(--ink);
-  margin-left: -1px;
-  border-radius: 1px;
-}
-.rg .regla .lim {
-  position: absolute;
-  top: -2px;
-  height: 22px;
-  /* Maíz oscuro: 3.7:1 sobre blanco y 3.4:1 sobre --surface (WCAG 1.4.11);
-     --maiz (#F2B53A) daba 1.8:1. */
-  border-left: 2px dashed #b07a12;
-  margin-left: -1px;
-}
-.rg .regla .esc {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.rg .regla .lee {
+.rg .cifra .lee {
   font-size: 14px;
   color: var(--ink-2);
   margin-top: 6px;
 }
-.rg .regla.chico .val {
+/* Gráficas de Plot (GraficaPlot.tsx): la caja guarda el alto antes de
+   dibujar, para que la página no salte al cargar. */
+.rg .plot {
+  margin-top: 8px;
+  min-width: 0;
+}
+.rg .plot svg {
+  display: block;
+}
+.rg figure.cifra {
+  margin: 0;
+}
+/* Una sola leyenda para «Qué esperar». */
+.rg .ley {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  margin-top: 16px;
+}
+.rg .ley li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rg .ley i {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+}
+.rg .k-rec,
+.rg .k-pt {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--jade);
+}
+.rg .k-pt {
+  background: #fff;
+  border: 1.5px solid var(--field);
+}
+.rg .k-col {
+  width: 8px;
+  height: 14px;
+  background: #fff;
+  border: 1.5px solid #76819a;
+}
+.rg .k-bd {
+  width: 14px;
+  height: 10px;
+  background: var(--jade-soft);
+  border: 1px solid var(--jade);
+}
+.rg .k-md {
+  width: 3px;
+  height: 14px;
+  background: var(--ink);
+}
+.rg .k-lim {
+  height: 14px;
+  border-left: 2px dashed #b07a12;
+}
+.rg .cifra.chico .val {
   font-size: 19px;
 }
-.rg .regla.chico .tr {
-  margin: 6px 0 0;
+.rg .cifra.chico .plot {
+  margin-top: 6px;
 }
 .rg .panel {
   background: var(--surface);
@@ -468,7 +476,7 @@ body {
   font-size: 13.5px;
   color: var(--ink-3);
 }
-/* Lo que falta para una regla, en palabras: «Pocas compras para estimar». */
+/* Lo que falta para una gráfica, en palabras: «Pocas compras para estimar». */
 .rg .falta {
   font-size: 14px;
   color: var(--ink-2);

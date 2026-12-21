@@ -6,10 +6,21 @@ import type {
 } from "@radar-guatecompras/core/oportunidades";
 import { aProveedorNombre, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
+import { GraficaPlot } from "./GraficaPlot";
 import { Pendiente } from "./Pendiente";
-import { escalaRegla, LIMITE_COMPRA_DIRECTA, Regla } from "./Regla";
 import { TablaDesplazable } from "./TablaDesplazable";
 import { fechaCorta } from "@/lib/fechas";
+import {
+  altoBarras,
+  altoPuntos,
+  corteExtremos,
+  diasTexto,
+  dominioPuntos,
+  LIMITE,
+  medidasPuntos,
+  RECIENTES,
+  type Spec,
+} from "@/lib/graficas";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
 
@@ -79,31 +90,7 @@ export function Parecidas({
           Compras de esta unidad y del mismo rubro, adjudicadas {periodo}.
           Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.
         </p>
-        <div className="trio">
-          <Cifra
-            etiqueta="Monto adjudicado"
-            cifra={aNumeros(parecidas.montos)}
-            valor={(v) => quetzales(String(v))}
-            escala={(v) => quetzales(String(v))}
-            limite={LIMITE_COMPRA_DIRECTA}
-          />
-          <Cifra
-            etiqueta="Ofertas que suelen llegar"
-            cifra={parecidas.ofertas}
-            valor={(v) =>
-              redondo(v) === "1" ? "1 oferta" : `${redondo(v)} ofertas`
-            }
-            escala={(v) => entero(v)}
-            unidad="ofertas"
-          />
-          <Cifra
-            etiqueta="Días hasta adjudicar, después del cierre"
-            cifra={parecidas.diasEvaluacion}
-            valor={(v) => (redondo(v) === "1" ? "1 día" : `${redondo(v)} días`)}
-            escala={(v) => entero(v)}
-            unidad="días"
-          />
-        </div>
+        <Trio parecidas={parecidas} />
       </section>
       <section className="par" aria-labelledby="h-par">
         <h2 id="h-par">
@@ -147,71 +134,276 @@ function aNumeros(cifra: CifraParecidas<string>): CifraParecidas<number> {
   };
 }
 
-/**
- * Una de las tres cifras: con 5 o más compras con el dato, la regla; con
- * menos, «Pocas compras con este dato» y lo observado.
- */
-function Cifra({
-  etiqueta,
-  cifra,
-  valor,
-  escala,
-  limite = null,
-  unidad,
-}: {
+/** Lo que pinta el servidor de una cifra con gráfica. */
+interface ConGrafica {
+  spec: Spec;
+  alto: number;
+  lectura: string;
+  descripcion: string;
+}
+
+interface Medida {
   etiqueta: string;
   cifra: CifraParecidas<number>;
-  /** La mediana con su unidad: «1 oferta», «Q72,000». */
+  /** El valor con su unidad: «1 oferta», «Q72,000», «Mismo día». */
   valor: (v: number) => string;
   /** Un número suelto: «6», «Q94,500». */
-  escala: (v: number) => string;
-  limite?: number | null;
-  /** «ofertas», «días»; sin unidad (montos), el valor ya la trae. */
+  numero: (v: number) => string;
+  /** «ofertas», «días»; sin unidad (montos), el número ya la trae. */
   unidad?: string;
-}) {
-  const con = (v: number) =>
-    unidad === undefined ? escala(v) : `${escala(v)} ${unidad}`;
-  if (
-    cifra.n >= MINIMO_PARA_MEDIANA &&
+  /** De las parecidas más recientes (hasta 150); null sin el dato. */
+  valores: (number | null)[];
+  /** Todas las parecidas, con o sin el dato. */
+  total: number;
+}
+
+/**
+ * Las tres cifras (monto, ofertas y días) y una sola leyenda para todas. Con
+ * 5 o más compras con el dato, la gráfica de Plot; con menos, en palabras.
+ */
+function Trio({ parecidas }: { parecidas: ResumenParecidas }) {
+  const total = parecidas.n;
+  const monto: Medida = {
+    etiqueta: "Monto adjudicado",
+    cifra: aNumeros(parecidas.montos),
+    valor: (v) => quetzales(String(v)),
+    numero: (v) => quetzales(String(v)),
+    valores: parecidas.valores.monto,
+    total,
+  };
+  const ofertas: Medida = {
+    etiqueta: "Ofertas que suelen llegar",
+    cifra: parecidas.ofertas,
+    valor: (v) => (redondo(v) === "1" ? "1 oferta" : `${redondo(v)} ofertas`),
+    numero: entero,
+    unidad: "ofertas",
+    valores: parecidas.valores.ofertas,
+    total,
+  };
+  const dias: Medida = {
+    etiqueta: "Días hasta adjudicar, después del cierre",
+    cifra: parecidas.diasEvaluacion,
+    valor: diasTexto,
+    numero: entero,
+    unidad: "días",
+    valores: parecidas.valores.dias,
+    total,
+  };
+  const graficaMonto = puntos(monto, "monto");
+  const graficaDias = puntos(dias, "dias");
+  const conLimite =
+    graficaMonto?.spec.tipo === "puntos" &&
+    graficaMonto.spec.dominio.limite !== null;
+  const formas = [graficaMonto, graficaDias].flatMap((g) =>
+    g?.spec.tipo === "puntos" ? [g.spec.histograma] : [],
+  );
+  return (
+    <>
+      {(graficaMonto !== null || graficaDias !== null) && (
+        <ul className="ley" aria-label="Cómo leer las gráficas">
+          {formas.includes(false) && (
+            <>
+              <li>
+                <i className="k-rec" aria-hidden="true" />
+                Las {RECIENTES} más recientes
+              </li>
+              <li>
+                <i className="k-pt" aria-hidden="true" />
+                Las demás
+              </li>
+            </>
+          )}
+          {formas.includes(true) && (
+            <li>
+              <i className="k-col" aria-hidden="true" />
+              Columna: compras en ese tramo
+            </li>
+          )}
+          <li>
+            <i className="k-bd" aria-hidden="true" />
+            La mitad de las compras
+          </li>
+          <li>
+            <i className="k-md" aria-hidden="true" />
+            Mediana
+          </li>
+          {conLimite && (
+            <li>
+              <i className="k-lim" aria-hidden="true" />
+              Límite de compra directa, {quetzales(String(LIMITE))}
+            </li>
+          )}
+        </ul>
+      )}
+      <div className="trio">
+        <Cifra medida={monto} grafica={graficaMonto} />
+        <Cifra
+          medida={ofertas}
+          grafica={barras(ofertas, parecidas.conteoOfertas)}
+        />
+        <Cifra medida={dias} grafica={graficaDias} />
+      </div>
+    </>
+  );
+}
+
+function mitadDe(cifra: CifraParecidas<number>) {
+  return cifra.n >= MINIMO_PARA_MEDIANA &&
     cifra.mediana !== null &&
     cifra.p25 !== null &&
     cifra.p75 !== null
+    ? { mediana: cifra.mediana, p25: cifra.p25, p75: cifra.p75 }
+    : null;
+}
+
+/** «La mitad: Q72,000 a Q86,843», «Todas: 1 oferta». */
+function textoMitad(medida: Medida): string {
+  const { cifra, numero, valor, unidad } = medida;
+  const con = (v: number) =>
+    unidad === undefined ? numero(v) : `${numero(v)} ${unidad}`;
+  if (
+    cifra.minimo !== null &&
+    cifra.maximo !== null &&
+    numero(cifra.minimo) === numero(cifra.maximo)
   ) {
-    const datos = {
-      mediana: cifra.mediana,
-      p25: cifra.p25,
-      p75: cifra.p75,
-      maximo: cifra.maximo,
-    };
-    const conLimite = escalaRegla(datos, limite).limite !== null;
-    const desde = escala(cifra.p25);
-    const hasta = escala(cifra.p75);
-    const mitad =
-      cifra.minimo !== null &&
-      cifra.maximo !== null &&
-      escala(cifra.minimo) === escala(cifra.maximo)
-        ? `Todas: ${valor(cifra.minimo)}`
-        : desde === hasta
-          ? `La mitad: ${valor(cifra.p25)}`
-          : `La mitad: ${desde} a ${con(cifra.p75)}`;
-    const punteada =
-      limite !== null && conLimite
-        ? ` Punteada: límite de compra directa, ${escala(limite)}.`
-        : "";
+    return `Todas: ${valor(cifra.minimo)}`;
+  }
+  const p25 = cifra.p25 ?? 0;
+  const p75 = cifra.p75 ?? 0;
+  if (numero(p25) === numero(p75)) {
+    return `La mitad: ${valor(p25)}`;
+  }
+  const desde = unidad === "días" && p25 === 0 ? "del mismo día" : numero(p25);
+  return `La mitad: ${desde} a ${con(p75)}`;
+}
+
+/** «de Q19,250 a Q89,957», «del mismo día a 40 días». */
+function textoExtremos(medida: Medida): string {
+  const { cifra, valor } = medida;
+  const minimo = valor(cifra.minimo ?? 0);
+  const desde = minimo === "Mismo día" ? "del mismo día" : `de ${minimo}`;
+  return `${desde} a ${valor(cifra.maximo ?? 0)}`;
+}
+
+const minuscula = (texto: string) =>
+  texto.charAt(0).toLocaleLowerCase("es") + texto.slice(1);
+
+/** Monto y días: un punto por compra, la banda de la mitad y la mediana. */
+function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
+  const mitad = mitadDe(medida.cifra);
+  if (mitad === null) {
+    return null;
+  }
+  // Los extremos (más allá del corte) no se dibujan: la lectura los cuenta.
+  const crudo = corteExtremos(mitad, formato === "dias" ? 10 : 0);
+  const corte = formato === "dias" ? Math.ceil(crudo) : Math.round(crudo);
+  const conDato = medida.valores.filter((v): v is number => v !== null);
+  const valores = conDato.filter((v) => v <= corte);
+  const fuera = conDato.length - valores.length;
+  const recientes = medida.valores
+    .slice(0, RECIENTES)
+    .filter((v) => v !== null && v <= corte).length;
+  const limite = formato === "monto" ? LIMITE : null;
+  const dominio = dominioPuntos(
+    [...valores, mitad.p25, mitad.p75, mitad.mediana],
+    limite,
+  );
+  const { radio, alto, histograma } = medidasPuntos(valores, dominio);
+  const { cifra, valor, etiqueta } = medida;
+  const q = quetzales(String(LIMITE));
+  const textoLimite =
+    limite === null
+      ? ""
+      : dominio.limite !== null
+        ? ` Punteada: límite de compra directa, ${q}.`
+        : limite > dominio.desde && limite < dominio.hasta
+          ? ` El límite de compra directa (${q}) queda pegado al inicio de la escala: no se dibuja.`
+          : ` El límite de compra directa (${q}) queda fuera de la escala: no se dibuja.`;
+  const comprasFuera = `${fuera === 1 ? "1 compra" : `${entero(fuera)} compras`} de más de ${valor(corte)}`;
+  const textoFuera = fuera === 0 ? "" : ` Fuera de la escala: ${comprasFuera}.`;
+  // valores trae hasta 150 de las más recientes; se cuentan las que tienen
+  // el dato, contra todas las que lo tienen (cifra.n).
+  const tope =
+    conDato.length < cifra.n
+      ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(conDato.length)} más recientes de ${entero(cifra.n)}. La mediana y la mitad usan todas.`
+      : "";
+  const mitadTexto = textoMitad(medida);
+  const extremos = textoExtremos(medida);
+  return {
+    spec: {
+      tipo: "puntos",
+      formato,
+      valores,
+      recientes,
+      dominio,
+      mitad,
+      radio,
+      histograma,
+    },
+    alto: altoPuntos(alto, dominio),
+    lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoFuera}${textoLimite}${tope}`,
+    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}${fuera === 0 ? "" : `; fuera de la escala: ${comprasFuera}`}.`,
+  };
+}
+
+/** Ofertas: una barra por número de ofertas, sobre todas las parecidas. */
+function barras(
+  medida: Medida,
+  conteo: ResumenParecidas["conteoOfertas"],
+): ConGrafica | null {
+  const mitad = mitadDe(medida.cifra);
+  if (mitad === null || conteo.length === 0) {
+    return null;
+  }
+  const total = conteo.reduce((suma, f) => suma + f.compras, 0);
+  const comun = conteo.reduce((a, b) => (b.compras > a.compras ? b : a));
+  const oferta = (k: number) => (k === 1 ? "1 oferta" : `${entero(k)} ofertas`);
+  const compras = (k: number) =>
+    k === 1 ? "1 compra" : `${entero(k)} compras`;
+  return {
+    spec: { tipo: "barras", conteo },
+    alto: altoBarras(conteo.length),
+    lectura:
+      conteo.length === 1
+        ? `Todas: ${oferta(comun.ofertas)} (${entero(total)} de ${entero(total)}).`
+        : `Lo más común: ${oferta(comun.ofertas)}, en ${entero(comun.compras)} de ${entero(total)}. ${textoMitad(medida)}.`,
+    descripcion: `${medida.etiqueta}, ${compras(total)}: mediana ${medida.valor(mitad.mediana)}; ${LISTA.format(conteo.map((f) => `${compras(f.compras)} con ${oferta(f.ofertas)}`))}.`,
+  };
+}
+
+/**
+ * Una de las tres cifras: con 5 o más compras con el dato, el valor, la
+ * gráfica y la lectura en palabras; con menos, «Pocas compras para estimar»
+ * y lo observado.
+ */
+function Cifra({
+  medida,
+  grafica,
+}: {
+  medida: Medida;
+  grafica: ConGrafica | null;
+}) {
+  const { cifra, etiqueta, numero, unidad } = medida;
+  if (grafica !== null && cifra.mediana !== null) {
     return (
-      <Regla
-        etiqueta={etiqueta}
-        valor={valor(cifra.mediana)}
-        datos={datos}
-        limite={limite}
-        formato={escala}
-        lectura={`${mitad}.${punteada}`}
-        descripcion={`${etiqueta}: mediana ${valor(cifra.mediana)}; la mitad entre ${con(cifra.p25)} y ${con(cifra.p75)}${punteada === "" ? "" : `; la línea punteada es el límite de compra directa, ${escala(limite ?? 0)}`}; ${entero(cifra.n)} compras.`}
-      />
+      <figure className="cifra">
+        <div className="cab">
+          <span className="et">{etiqueta}</span>
+          <span className="val num">{medida.valor(cifra.mediana)}</span>
+        </div>
+        <GraficaPlot
+          spec={grafica.spec}
+          etiqueta={grafica.descripcion}
+          alto={grafica.alto}
+        />
+        <figcaption className="lee">{grafica.lectura}</figcaption>
+      </figure>
     );
   }
+  const con = (v: number) =>
+    unidad === undefined ? numero(v) : `${numero(v)} ${unidad}`;
   return (
-    <div className="regla">
+    <div className="cifra">
       <div className="cab">
         <span className="et">{etiqueta}</span>
       </div>
@@ -226,7 +418,7 @@ function Cifra({
             <b>Pocas compras para estimar</b>
             {cifra.observados.length === 1
               ? `1 compra con el dato: ${con(cifra.observados[0] ?? 0)}.`
-              : `${entero(cifra.n)} compras con el dato: ${LISTA.format(cifra.observados.map(escala))}${unidad === undefined ? "" : ` ${unidad}`}.`}
+              : `${entero(cifra.n)} compras con el dato: ${LISTA.format(cifra.observados.map(numero))}${unidad === undefined ? "" : ` ${unidad}`}.`}
           </>
         )}
       </p>

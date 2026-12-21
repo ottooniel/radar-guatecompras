@@ -32,6 +32,15 @@ function compra(i: number): CompraParecida {
   };
 }
 
+/** Los valores de las gráficas, en el orden de la lista. */
+function valores(lista: CompraParecida[]): ResumenParecidas["valores"] {
+  return {
+    monto: lista.map((c) => Number(c.montoGtq)),
+    ofertas: lista.map((c) => c.ofertas),
+    dias: lista.map((c) => c.diasEvaluacion),
+  };
+}
+
 /** Pocas: los valores observados de menor a mayor. */
 function pocas(n: number): ResumenParecidas {
   const lista = Array.from({ length: n }, (_, i) => compra(i));
@@ -50,6 +59,8 @@ function pocas(n: number): ResumenParecidas {
     ofertas: cifra(lista.map((c) => c.ofertas ?? 0)),
     diasEvaluacion: cifra(lista.map((c) => c.diasEvaluacion ?? 0)),
     lista,
+    valores: valores(lista),
+    conteoOfertas: lista.map((c) => ({ ofertas: c.ofertas ?? 0, compras: 1 })),
   };
 }
 
@@ -97,6 +108,14 @@ function muchas(): ResumenParecidas {
       observados: [],
     },
     lista: Array.from({ length: 10 }, (_, i) => compra(i)),
+    valores: valores(Array.from({ length: 31 }, (_, i) => compra(i % 10))),
+    conteoOfertas: [
+      { ofertas: 1, compras: 3 },
+      { ofertas: 3, compras: 5 },
+      { ofertas: 6, compras: 12 },
+      { ofertas: 9, compras: 7 },
+      { ofertas: 12, compras: 3 },
+    ],
   };
 }
 
@@ -108,12 +127,14 @@ describe("bloque de parecidas (v6.2)", () => {
       ofertas: VACIA,
       diasEvaluacion: VACIA,
       lista: [],
+      valores: { monto: [], ofertas: [], dias: [] },
+      conteoOfertas: [],
     });
     expect(texto(html)).toContain(
       "Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
-    expect(html).not.toContain("regla");
+    expect(html).not.toContain('class="cifra');
   });
 
   it("sin unidad o rubro: lo dice con palabras", () => {
@@ -163,18 +184,41 @@ describe("bloque de parecidas (v6.2)", () => {
     expect(html.match(/<tr>/g)).toHaveLength(5);
   });
 
-  it("5 o más: regla con mediana, la mitad y el límite de compra directa", () => {
+  it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
     const html = pintar(muchas());
     const t = texto(html);
     expect(t).toContain("Qué esperar, según 31 compras parecidas");
     expect(t).not.toContain("Pocas compras para estimar");
-    expect(html.match(/class="regla/g)).toHaveLength(3);
+    expect(html.match(/class="cifra"/g)).toHaveLength(3);
+    expect(html.match(/role="img"/g)).toHaveLength(3);
     expect(t).toContain("Q12,750");
-    expect(t).toContain("La mitad: Q7,320 a Q18,401.");
-    expect(t).toContain("Punteada: límite de compra directa, Q90,000.");
-    expect(t).toContain("La mitad: 3 a 9 ofertas.");
-    expect(t).toContain("La mitad: 12 a 41 días.");
-    expect(html).toMatch(/role="img" aria-label="[^"]*Q12,750/);
+    expect(t).toContain(
+      "La mitad: Q7,320 a Q18,401. Todas, de Q5,900 a Q30,000.",
+    );
+    // Q90,000 queda lejos de Q30,000: no se dibuja y se dice.
+    expect(t).toContain(
+      "El límite de compra directa (Q90,000) queda fuera de la escala: no se dibuja.",
+    );
+    expect(t).not.toContain("Límite de compra directa, Q90,000");
+    expect(t).toContain(
+      "Lo más común: 6 ofertas, en 12 de 30. La mitad: 3 a 9 ofertas.",
+    );
+    expect(t).toContain("La mitad: 12 a 41 días. Todas, de 3 días a 60 días.");
+    expect(html).toContain(
+      'aria-label="Monto adjudicado, 31 compras: mediana Q12,750; la mitad: Q7,320 a Q18,401; todas de Q5,900 a Q30,000."',
+    );
+    expect(html).toContain(
+      'aria-label="Ofertas que suelen llegar, 30 compras: mediana 6 ofertas; 3 compras con 1 oferta, 5 compras con 3 ofertas, 12 compras con 6 ofertas, 7 compras con 9 ofertas y 3 compras con 12 ofertas."',
+    );
+    expect(html).toMatch(
+      /aria-label="Días hasta adjudicar[^"]*mediana 19 días/,
+    );
+    // Una sola leyenda para las tres.
+    expect(html.match(/class="ley"/g)).toHaveLength(1);
+    // Sin JS: la caja guarda el alto de la gráfica.
+    expect(html).toMatch(
+      /class="plot" role="img" aria-label="[^"]+" style="height:\d+px"/,
+    );
     // La tabla muestra solo las 5 más recientes.
     expect(html.match(/<tr>/g)).toHaveLength(6);
   });
@@ -196,11 +240,72 @@ describe("bloque de parecidas (v6.2)", () => {
         ofertas: igual(1),
         diasEvaluacion: igual(2),
         lista: [compra(0)],
+        valores: { monto: [88972.8], ofertas: [1], dias: [2] },
+        conteoOfertas: [{ ofertas: 1, compras: 6 }],
       }),
     );
-    expect(t).toContain("Todas: 1 oferta.");
+    expect(t).toContain("Todas: 1 oferta (6 de 6).");
     expect(t).toContain("Todas: 2 días.");
-    expect(t).toContain("Todas: Q88,973.");
+    expect(t).not.toContain("Todas, de 2 días");
+    expect(t).toContain(
+      "Todas: Q88,973. Punteada: límite de compra directa, Q90,000.",
+    );
+    expect(t).toContain("Límite de compra directa, Q90,000");
+  });
+
+  it("más de 150: los puntos son las más recientes y la lectura lo dice", () => {
+    const resumen = muchas();
+    resumen.n = 15_651;
+    resumen.montos = { ...resumen.montos, n: 15_651 };
+    resumen.valores = valores(
+      Array.from({ length: 150 }, (_, i) => compra(i % 10)),
+    );
+    expect(texto(pintar(resumen))).toContain(
+      "Columnas: las 150 más recientes de 15,651. La mediana y la mitad usan todas.",
+    );
+  });
+
+  it("un monto extremo no aplasta la escala: queda fuera y se cuenta", () => {
+    // Real (dic 2026): una compra de Q40 millones dejaba la mediana en Q0.
+    const resumen = muchas();
+    resumen.valores = {
+      ...resumen.valores,
+      monto: [40_000_000, ...resumen.valores.monto.slice(1)],
+    };
+    resumen.montos = { ...resumen.montos, maximo: "40000000" };
+    const html = pintar(resumen);
+    const t = texto(html);
+    // Corte: p75 + 3 × (p75 − p25) = 18,400.60 + 3 × 11,080.60.
+    expect(t).toContain("Fuera de la escala: 1 compra de más de Q51,642.");
+    expect(t).toContain("Todas, de Q5,900 a Q40,000,000.");
+    expect(html).toContain("; fuera de la escala: 1 compra de más de Q51,642.");
+  });
+
+  it("sin el dato en algunas: cuenta las que lo tienen", () => {
+    const resumen = muchas();
+    resumen.n = 4_745;
+    resumen.diasEvaluacion = { ...resumen.diasEvaluacion, n: 4_744 };
+    resumen.valores = valores(
+      Array.from({ length: 150 }, (_, i) => compra(i % 10)),
+    );
+    resumen.valores.dias[0] = null;
+    expect(texto(pintar(resumen))).toContain("las 149 más recientes de 4,744.");
+  });
+
+  it("0 días se escribe «Mismo día»", () => {
+    const resumen = muchas();
+    resumen.diasEvaluacion = {
+      ...resumen.diasEvaluacion,
+      mediana: 0,
+      p25: 0,
+      p75: 2,
+      minimo: 0,
+      maximo: 5,
+    };
+    const t = texto(pintar(resumen));
+    expect(t).toContain(
+      "Días hasta adjudicar, después del cierre Mismo día La mitad: del mismo día a 2 días. Todas, del mismo día a 5 días.",
+    );
   });
 
   it("0 ofertas (sin dato) en la tabla dice «Sin dato»", () => {

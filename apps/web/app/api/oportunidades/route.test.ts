@@ -266,6 +266,30 @@ describe.skipIf(databaseUrl === undefined)(
       }
     });
 
+    it("el JSON del detalle con parecidas no cambia (sin los valores de las gráficas)", async () => {
+      // 31947042 (real, en Evaluación, 6 parecidas) se reabre y se deja como
+      // estaba. La instantánea se tomó con el código de main (3eee1fe).
+      const { Pool } = await import("pg");
+      const db = new Pool({ connectionString: process.env.DATABASE_URL });
+      const estado = (valor: string) =>
+        db.query("UPDATE tenders SET status_detail = $1 WHERE nog = 31947042", [
+          valor,
+        ]);
+      const antes = await db.query<{ status_detail: string }>(
+        "SELECT status_detail FROM tenders WHERE nog = 31947042",
+      );
+      try {
+        await estado("Vigente");
+        const { status, json } = await pedirDetalle("31947042");
+        expect(status).toBe(200);
+        expect(json.parecidas.n).toBe(6);
+        expect(json).toMatchSnapshot();
+      } finally {
+        await estado(antes.rows[0]!.status_detail);
+        await db.end();
+      }
+    });
+
     it("un NOG que no está cargado da 404 y uno inválido da 400", async () => {
       const ausente = await pedirDetalle("1");
       expect(ausente.status).toBe(404);

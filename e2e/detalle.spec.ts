@@ -47,7 +47,7 @@ test("qué esperar: aviso como línea de texto, cifras y tabla", async ({
     "Describen lo que pasó, no califican a nadie.",
   );
   await expect(esp.locator("p.aviso svg")).toHaveCount(0);
-  await expect(esp.locator(".trio .regla")).toHaveCount(3);
+  await expect(esp.locator(".trio .cifra")).toHaveCount(3);
   await expect(esp.locator(".trio .falta").first()).toContainText(
     "2 compras con el dato: Q80,700 y Q84,000.",
   );

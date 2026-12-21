@@ -497,11 +497,21 @@ describe.skipIf(databaseUrl === undefined)(
             });
             expect(lista[0]?.titulo).toMatch(/^CÓDIGO IGSS 10,578 LIRAGLUTIDE/);
             expect(lista[0]?.proveedores.length).toBeGreaterThan(0);
+            // Valores de las gráficas: uno por parecida, en el orden de la
+            // lista, y el conteo de ofertas sobre todas.
+            expect(d?.parecidas?.valores).toEqual({
+              monto: lista.map((c) => Number(c.montoGtq)),
+              ofertas: lista.map((c) => c.ofertas),
+              dias: lista.map((c) => c.diasEvaluacion),
+            });
+            expect(d?.parecidas?.conteoOfertas).toEqual([
+              { ofertas: 1, compras: 6 },
+            ]);
           },
         );
       });
 
-      it("hasta 10 parecidas en la lista; el resumen cuenta todas", async () => {
+      it("hasta 10 parecidas en la lista y 150 valores; el resumen cuenta todas", async () => {
         // Copias de una parecida real (mismas columnas y valores; cambian el
         // NOG y la fecha) para pasar de 10: el fixture tiene a lo sumo 6.
         await cambiando(
@@ -515,7 +525,7 @@ describe.skipIf(databaseUrl === undefined)(
                unit_gcuc, unit_name, buyer_nit, buyer_name, department,
                source_month, tipo_numero, categoria_aprox, dias_evaluacion,
                n_ofertas
-             FROM tenders, generate_series(1, 6) AS g
+             FROM tenders, generate_series(1, 160) AS g
              WHERE nog = 32132468
              RETURNING nog
            )
@@ -529,9 +539,42 @@ describe.skipIf(databaseUrl === undefined)(
           [],
           async (db) => {
             const d = await detalle("31947042", db);
-            expect(d?.parecidas?.n).toBe(12);
+            expect(d?.parecidas?.n).toBe(166);
             expect(d?.parecidas?.lista).toHaveLength(10);
-            expect(d?.parecidas?.montos.n).toBe(12);
+            expect(d?.parecidas?.montos.n).toBe(166);
+            const { valores, conteoOfertas, lista } = d!.parecidas!;
+            expect(valores.monto).toHaveLength(150);
+            expect(valores.ofertas).toHaveLength(150);
+            expect(valores.dias).toHaveLength(150);
+            // Las más recientes primero: las 10 de la lista abren el arreglo.
+            expect(valores.monto.slice(0, 10)).toEqual(
+              lista.map((c) => Number(c.montoGtq)),
+            );
+            // Las 150 más recientes según la base.
+            // Las 150 más recientes según la base, con sus valores.
+            const { rows } = await db.query<{
+              monto: number;
+              ofertas: number | null;
+              dias: number | null;
+            }>(
+              `SELECT sum(a.amount_gtq)::float8 AS monto,
+                 nullif(t.n_ofertas, 0) AS ofertas, t.dias_evaluacion AS dias
+               FROM awards AS a JOIN tenders AS t USING (nog)
+               WHERE (t.unit_gcuc, t.categoria_aprox) =
+                   (SELECT unit_gcuc, categoria_aprox FROM tenders WHERE nog = 31947042)
+                 AND t.nog <> 31947042
+                 AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
+               GROUP BY t.nog
+               ORDER BY min(a.award_date) DESC, t.nog DESC
+               LIMIT 150`,
+            );
+            expect(valores).toEqual({
+              monto: rows.map((r) => r.monto),
+              ofertas: rows.map((r) => r.ofertas),
+              dias: rows.map((r) => r.dias),
+            });
+            // El conteo de ofertas cuenta las 166, no solo las 150.
+            expect(conteoOfertas).toEqual([{ ofertas: 1, compras: 166 }]);
           },
         );
       });
@@ -555,6 +598,8 @@ describe.skipIf(databaseUrl === undefined)(
           ofertas: VACIA,
           diasEvaluacion: VACIA,
           lista: [],
+          valores: { monto: [], ofertas: [], dias: [] },
+          conteoOfertas: [],
         });
       });
 
