@@ -15,11 +15,7 @@ function planoDe(texto: string): string {
 
 /** Filas o grupos que el buscador local puede ocultar. */
 export function filasDeFiltro(nodo: ParentNode): HTMLElement[] {
-  const grupos = [...nodo.querySelectorAll<HTMLElement>(".cc table > tbody")];
-  const sueltas = [
-    ...nodo.querySelectorAll<HTMLElement>("tbody tr, ol.items > li"),
-  ].filter((fila) => fila.closest(".cc") === null);
-  return [...grupos, ...sueltas];
+  return [...nodo.querySelectorAll<HTMLElement>("tbody tr, ol.items > li")];
 }
 
 /**

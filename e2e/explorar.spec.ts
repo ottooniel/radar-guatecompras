@@ -677,47 +677,12 @@ test("el menú de descarga flota: no mueve ni estira los otros botones", async (
   await expect(porProceso).toBeHidden();
 });
 
-test("el filtro local oculta filas y avisa si no hay coincidencias", async ({
+test("Análisis no ofrece un buscador que solo filtra la página", async ({
   page,
 }) => {
   await page.goto("/analisis");
-  const filtro = page.getByLabel("Buscar en esta tabla");
-  await filtro.fill("zzzz-sin-fila");
-  await expect(page.locator(".exp .recs tbody tr").first()).toBeHidden();
-  await expect(page.locator(".exp .recs tbody tr").first()).toHaveCSS(
-    "display",
-    "none",
-  );
-  await expect(
-    page.getByText("Sin coincidencias en esta página."),
-  ).toBeVisible();
-});
-
-test("el filtro local de compras cercanas oculta el grupo entero", async ({
-  page,
-}) => {
-  await page.goto("/analisis?pestana=cercanas");
-  const grupos = page.locator(".cc table > tbody");
-  await expect(grupos.first()).toBeVisible();
-  const texto = (await grupos.first().innerText()).slice(0, 12);
-  await page.getByLabel("Buscar en esta tabla").fill(texto);
-  await expect(grupos.first()).toBeVisible();
-  await page.getByLabel("Buscar en esta tabla").fill("zzzz-sin-grupo");
-  await expect(grupos.first()).toBeHidden();
-  await expect(page.locator(".cc-n").first()).toBeHidden();
-});
-
-test("el filtro local se reinicia al cambiar de pestaña", async ({ page }) => {
-  await page.goto("/analisis");
-  const filtro = page.getByLabel("Buscar en esta tabla");
-  await filtro.fill("zzzz-sin-fila");
-  await expect(filtro).toHaveValue("zzzz-sin-fila");
-  await page
-    .getByRole("navigation", { name: "Agrupar resultados" })
-    .getByRole("link", { name: /Por unidad|Unidad/ })
-    .click();
-  await expect(page.getByLabel("Buscar en esta tabla")).toHaveValue("");
   await expect(page.locator(".exp .recs tbody tr").first()).toBeVisible();
+  await expect(page.getByLabel("Buscar en esta tabla")).toHaveCount(0);
 });
 
 test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", async ({

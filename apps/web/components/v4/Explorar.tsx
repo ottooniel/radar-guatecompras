@@ -5,6 +5,7 @@ import {
   CLAVES_FILTRO,
   consultaAnalisis,
   MAX_FILAS_CSV,
+  MAX_PAGINA,
   tramoDe,
   valorFiltro,
   type Agrupados,
@@ -23,6 +24,7 @@ import {
   type GrupoCercano,
 } from "@radar-guatecompras/core/compras-cercanas";
 import {
+  formatoEntero,
   formatoMonto,
   formatoMontoRedondeado,
   UMBRAL_MIN_GTQ,
@@ -45,7 +47,6 @@ import {
   Pregunta,
   PestanasAnalisis,
 } from "./ExplorarCliente";
-import { FiltroLocal } from "./FiltroLocal";
 import { Icono } from "./iconos";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
@@ -528,33 +529,28 @@ export function Explorar({
               }))}
             />
             <div id="panel-analisis">
-              <FiltroLocal
-                key={`${filtros.pestana}-${filtros.pagina}`}
-                etiqueta="Buscar en esta tabla"
-              >
-                {tabla.tipo === "procesos" ? (
-                  <TablaProcesos
-                    filtros={filtros}
-                    tabla={tabla}
-                    enlace={enlace}
-                    por={por}
-                  />
-                ) : tabla.tipo === "cercanas" ? (
-                  <TablaCercanas
-                    filtros={filtros}
-                    tabla={tabla}
-                    enlace={enlace}
-                    por={por}
-                  />
-                ) : (
-                  <TablaGrupos
-                    filtros={filtros}
-                    tabla={tabla}
-                    enlace={enlace}
-                    por={por}
-                  />
-                )}
-              </FiltroLocal>
+              {tabla.tipo === "procesos" ? (
+                <TablaProcesos
+                  filtros={filtros}
+                  tabla={tabla}
+                  enlace={enlace}
+                  por={por}
+                />
+              ) : tabla.tipo === "cercanas" ? (
+                <TablaCercanas
+                  filtros={filtros}
+                  tabla={tabla}
+                  enlace={enlace}
+                  por={por}
+                />
+              ) : (
+                <TablaGrupos
+                  filtros={filtros}
+                  tabla={tabla}
+                  enlace={enlace}
+                  por={por}
+                />
+              )}
             </div>
           </section>
         </div>
@@ -723,25 +719,35 @@ function PaginacionAnalisis({
   tamano: number;
   enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
 }) {
-  const paginas = paginasDe(total, tamano);
+  // La API pagina solo hasta MAX_PAGINA: más allá, el CSV.
+  const paginas = Math.min(paginasDe(total, tamano), MAX_PAGINA);
+  const visibles = Math.min(total, paginas * tamano);
   return (
-    <Paginacion
-      pagina={pagina}
-      total={total}
-      tamano={tamano}
-      zona="resultados"
-      anterior={
-        pagina > 1
-          ? enlace({ pagina: pagina - 1 === 1 ? null : String(pagina - 1) })
-          : null
-      }
-      siguiente={
-        pagina < paginas ? enlace({ pagina: String(pagina + 1) }) : null
-      }
-      tamanos={tamanosDe((n: TamanoUi) =>
-        hrefConPor(enlace({ pagina: null }), n),
+    <>
+      <Paginacion
+        pagina={pagina}
+        total={visibles}
+        tamano={tamano}
+        zona="resultados"
+        anterior={
+          pagina > 1
+            ? enlace({ pagina: pagina - 1 === 1 ? null : String(pagina - 1) })
+            : null
+        }
+        siguiente={
+          pagina < paginas ? enlace({ pagina: String(pagina + 1) }) : null
+        }
+        tamanos={tamanosDe((n: TamanoUi) =>
+          hrefConPor(enlace({ pagina: null }), n),
+        )}
+      />
+      {visibles < total && (
+        <p className="t-sm mut">
+          Se muestran las primeras {formatoEntero(visibles)} filas. Para ver
+          todas, descarga el CSV.
+        </p>
       )}
-    />
+    </>
   );
 }
 
