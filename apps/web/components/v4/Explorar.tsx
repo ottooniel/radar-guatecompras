@@ -34,6 +34,7 @@ import {
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { textoVisible, usaCualquiera } from "@/lib/consulta-or";
 import { fechaCorta } from "@/lib/fechas";
 import { paginasDe, tamanosDe, type TamanoUi } from "@/lib/pagina-ui";
 import {
@@ -185,7 +186,9 @@ export function fichasDe(
       fichas.push({ claves: [clave], k, v: v(valor) });
     }
   };
-  poner("q", "Palabras", (x) => `«${x}»`);
+  poner("q", "Palabras", (x) =>
+    usaCualquiera(x) ? `${textoVisible(x)} (cualquiera)` : `«${x}»`,
+  );
   poner(
     "entidad",
     "Entidad",

@@ -135,6 +135,13 @@
 .side dd .sub {
   font-weight: 400;
 }
+.side dd .dep-nota {
+  display: block;
+  margin-top: 6px;
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
 .side .xs {
   font-size: 13px;
   margin-top: 16px;

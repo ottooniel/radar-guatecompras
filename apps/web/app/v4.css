@@ -586,6 +586,14 @@ body {
   position: relative;
   margin: -8px 0 16px;
 }
+@container (max-width: 719px) {
+  .rg .barra-an {
+    margin: -12px 0 8px;
+  }
+  .rg .page {
+    padding-top: 12px;
+  }
+}
 .rg .pop-an {
   right: auto;
   left: 0;
@@ -608,8 +616,8 @@ body {
 }
 .rg .modo-q {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 0;
 }
 .rg .vacio-acc {
   display: flex;

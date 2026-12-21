@@ -73,6 +73,11 @@ export function Detalle({
             : [["rubro", ficha.categoriaAprox]]),
         ]).toString()}`
       : null;
+  const notaDep = notaDepartamento(
+    comprador.nombre,
+    comprador.unidadNombre,
+    comprador.departamento,
+  );
   return (
     <>
       <Link className="back" href={volver.href}>
@@ -210,10 +215,8 @@ export function Detalle({
                 <dt>Departamento</dt>
                 <dd>
                   {aDepartamento(comprador.departamento)}
-                  {notaDepartamento(
-                    comprador.nombre,
-                    comprador.unidadNombre,
-                    comprador.departamento,
+                  {notaDep !== null && (
+                    <span className="dep-nota">{notaDep}</span>
                   )}
                 </dd>
               </div>
@@ -301,7 +304,7 @@ function notaDepartamento(
   if (otro === null) {
     return null;
   }
-  return ` El departamento publicado es ${publicado}; el nombre menciona ${otro}.`;
+  return `El departamento publicado es ${publicado}; el nombre menciona ${otro}.`;
 }
 
 /** «Cotización (Art. 38 LCE)», como en el diseño: con el artículo de la ley. */

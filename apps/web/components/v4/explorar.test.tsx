@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-const { notasCsv, TablaCercanas, TablaProcesos, textoRango } =
+const { fichasDe, notasCsv, TablaCercanas, TablaProcesos, textoRango } =
   await import("./Explorar");
 const { Histograma, Pregunta } = await import("./ExplorarCliente");
 
@@ -174,5 +174,26 @@ describe("Procesos (v4.2)", () => {
 
   it("una sola oferta dice «Una oferta»", () => {
     expect(textoRango(fila)).toBe("Una oferta");
+  });
+});
+
+describe("Así lo entendimos", () => {
+  it("muestra la unión sin el operador OR", () => {
+    const fichas = fichasDe(
+      { ...FILTROS, q: "guantes OR mascarillas", pestana: "procesos" },
+      {
+        entidades: [],
+        unidades: [],
+        modalidades: [],
+        rubros: [],
+        departamentos: [],
+        proveedores: [],
+        meses: [],
+      },
+    );
+    expect(fichas[0]).toMatchObject({
+      k: "Palabras",
+      v: "guantes, mascarillas (cualquiera)",
+    });
   });
 });

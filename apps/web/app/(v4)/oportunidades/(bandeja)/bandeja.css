@@ -209,8 +209,24 @@
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-weight: 500;
   color: var(--ink);
+  list-style: none;
+}
+.how summary::-webkit-details-marker {
+  display: none;
+}
+.how .calc-chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+.how[open] > summary .calc-chev {
+  transform: rotate(180deg);
 }
 .how p {
   margin-top: 4px;

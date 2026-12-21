@@ -264,7 +264,16 @@ export function Bandeja({
         </div>
         {compras.length === 0 && total === 0 ? (
           <details className="nota how" id="como">
-            <summary>Cómo se arma esta lista</summary>
+            <summary>
+              Cómo se arma esta lista
+              <svg
+                className="i calc-chev"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </summary>
             <NotaLista meses={pagina.meses} />
           </details>
         ) : (
@@ -599,9 +608,6 @@ function AccionesVacio() {
       <div className="vacio-acc">
         <Link className="btn btn-pri" href="/oportunidades">
           Ver todos los concursos abiertos
-        </Link>
-        <Link className="btn btn-sec" href="/oportunidades">
-          Limpiar búsqueda
         </Link>
       </div>
       <p className="t-sm mut">Prueba con otra palabra:</p>
