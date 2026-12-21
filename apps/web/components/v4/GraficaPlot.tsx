@@ -4,10 +4,12 @@ import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
 import type { Markish } from "@observablehq/plot";
 import { useEffect, useRef } from "react";
 import {
+  columnas,
   diasTexto,
   MARGEN,
   marcas,
   montoCorto,
+  porcentaje,
   type Spec,
 } from "@/lib/graficas";
 
@@ -166,6 +168,7 @@ function graficar(
       textAnchor: ancla(xDe(x), anchoTexto(texto, fuenteFuerte), ancho),
       fill: color,
       fontWeight: 600,
+      pointerEvents: "none",
     });
   const mitad = spec.mitad;
   const marcas_: Markish[] = [];
@@ -178,19 +181,34 @@ function graficar(
         stroke: c.jade,
         strokeWidth: 1,
       }),
-      Plot.ruleX([mitad.mediana], { stroke: c.tinta, strokeWidth: 3 }),
     );
   }
-  if (dominio.limite !== null) {
+  const tip = { fontSize: 13, fontFamily: c.texto };
+  if (spec.tipo === "puntos" && spec.histograma) {
+    const cuantas = (n: number) =>
+      n === 1 ? "1 compra" : `${n.toLocaleString("en-US")} compras`;
+    const lista = columnas(spec.valores, dominio, dentro);
+    // ponytail: una columna de 1 junto a una de 110 mide 1 px y se pierde en
+    // el eje; al menos el 5 % del alto (el tooltip da la cuenta exacta).
+    const piso = Math.max(...lista.map((d) => d.compras)) * 0.05;
     marcas_.push(
-      Plot.ruleX([dominio.limite], {
-        stroke: LIMITE,
-        strokeWidth: 2,
-        strokeDasharray: "4,3",
+      Plot.rectY(lista, {
+        x1: "x1",
+        x2: "x2",
+        y: (d: (typeof lista)[number]) => Math.max(d.compras, piso),
+        insetLeft: 0.5,
+        insetRight: 0.5,
+        fill: "#fff",
+        stroke: CONTORNO,
+        strokeWidth: 1.5,
+        title: (d: (typeof lista)[number]) =>
+          d.minimo === d.maximo
+            ? `${cuantas(d.compras)} de ${valor(d.minimo)}`
+            : `${cuantas(d.compras)} de ${valor(d.minimo)} a ${valor(d.maximo)}`,
+        tip,
       }),
     );
-  }
-  if (spec.tipo === "puntos") {
+  } else if (spec.tipo === "puntos") {
     const datos = spec.valores.map((v, i) => ({
       v,
       reciente: i < spec.recientes,
@@ -207,11 +225,32 @@ function graficar(
           strokeWidth: 1.5,
           title: (d: (typeof datos)[number]) =>
             `${valor(d.v)}${d.reciente ? "\nDe las 5 más recientes" : ""}`,
-          tip: { fontSize: 13, fontFamily: c.texto },
-          clip: "frame",
+          tip,
         }),
       ),
     );
+  }
+  // Encima de los puntos, sin tapar su tooltip.
+  if (mitad !== null) {
+    marcas_.push(
+      Plot.ruleX([mitad.mediana], {
+        stroke: c.tinta,
+        strokeWidth: 3,
+        pointerEvents: "none",
+      }),
+    );
+  }
+  if (dominio.limite !== null) {
+    marcas_.push(
+      Plot.ruleX([dominio.limite], {
+        stroke: LIMITE,
+        strokeWidth: 2,
+        strokeDasharray: "4,3",
+        pointerEvents: "none",
+      }),
+    );
+  }
+  if (spec.tipo === "puntos") {
     if (mitad !== null) {
       marcas_.push(
         etiqueta(mitad.mediana, `Mediana ${valor(mitad.mediana)}`, 0, c.tinta),
@@ -242,6 +281,7 @@ function graficar(
       label: null,
       axis: eje ? "bottom" : null,
     },
+    y: { axis: null, insetTop: 4 },
     marks: [Plot.frame({ anchor: "bottom", stroke: "#C9D0DC" }), ...marcas_],
   });
 }
@@ -262,7 +302,7 @@ function barras(
     texto:
       conteo.length === 1
         ? `${f.compras.toLocaleString("en-US")} de ${total.toLocaleString("en-US")} compras (100 %)`
-        : `${f.compras === 1 ? "1 compra" : `${f.compras.toLocaleString("en-US")} compras`} · ${Math.round((f.compras / total) * 100)} %`,
+        : `${f.compras === 1 ? "1 compra" : `${f.compras.toLocaleString("en-US")} compras`} · ${porcentaje(f.compras, total)}`,
     comun: f.compras === mas,
   }));
   const fuente = `13px ${c.texto}`;

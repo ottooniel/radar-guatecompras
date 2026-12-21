@@ -18,7 +18,7 @@ import {
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import { textoDatosAl } from "@/lib/fechas";
-import { escalaComun, LIMITE } from "@/lib/graficas";
+import { escalaComun, LIMITE, topeTexto } from "@/lib/graficas";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
@@ -225,9 +225,7 @@ export function Bandeja({
               {montos.dominio !== null && (
                 <p className="escala t-sm mut">
                   Montos típicos en la misma escala, de Q0 a{" "}
-                  {formatoMontoRedondeado(
-                    String(Math.round(montos.dominio.hasta)),
-                  )}
+                  {topeTexto(montos.dominio.hasta)}
                   {montos.dominio.limite === null
                     ? ""
                     : `; la línea punteada es el límite de compra directa, ${formatoMontoRedondeado(String(LIMITE))}`}

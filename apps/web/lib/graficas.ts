@@ -38,6 +38,8 @@ export type Spec =
       /** `null` con menos de 5 compras: sin banda ni mediana. */
       mitad: Mitad | null;
       radio: number;
+      /** La pila no cabe ni con puntos de 2 px: columnas en vez de puntos. */
+      histograma: boolean;
     }
   | {
       tipo: "barras";
@@ -109,35 +111,80 @@ function conLimite(
 
 /**
  * Radio y alto del enjambre, sin depender del ancho: se cuenta cuántos puntos
- * caen en cada columna de 2 radios al ancho de 320 px (el peor caso). Si la
- * pila más alta no cabe en 120 px, los puntos se achican hasta 2 px.
+ * caen a menos de 2 radios entre sí al ancho de 320 px (el peor caso). Si la
+ * pila más alta no cabe en 120 px, los puntos se achican hasta 2 px; si ni
+ * así cabe, va un histograma (ningún punto queda oculto).
  */
 export function medidasPuntos(
   valores: number[],
   dominio: Dominio,
-): { radio: number; alto: number } {
+): { radio: number; alto: number; histograma: boolean } {
   const rango = dominio.hasta - dominio.desde || 1;
-  let radio = 4.5;
-  let pila = 0;
-  for (; radio >= 2; radio -= 0.5) {
-    const columnas = new Map<number, number>();
-    for (const v of valores) {
-      const c = Math.floor(
-        (((v - dominio.desde) / rango) * ANCHO_MINIMO) / (2 * radio),
-      );
-      columnas.set(c, (columnas.get(c) ?? 0) + 1);
+  const x = valores
+    .map((v) => ((v - dominio.desde) / rango) * ANCHO_MINIMO)
+    .sort((a, b) => a - b);
+  const area = (radio: number) => {
+    let pila = 0;
+    for (let i = 0, j = 0; j < x.length; j++) {
+      while (x[j]! - x[i]! >= 2 * radio) i++;
+      pila = Math.max(pila, j - i + 1);
     }
-    pila = Math.max(...columnas.values());
-    if (pila * 2 * radio + 2 * radio + 8 <= ALTO_MAXIMO_PUNTOS) {
-      break;
+    return pila * 2 * radio + 2 * radio + 8;
+  };
+  for (let radio = 4.5; radio >= 2; radio -= 0.5) {
+    const alto = area(radio);
+    if (alto <= ALTO_MAXIMO_PUNTOS) {
+      return { radio, alto: Math.ceil(Math.max(28, alto)), histograma: false };
     }
   }
-  radio = Math.max(radio, 2);
-  const area = Math.min(
-    ALTO_MAXIMO_PUNTOS,
-    Math.max(28, pila * 2 * radio + 2 * radio + 8),
-  );
-  return { radio, alto: Math.ceil(area) };
+  return { radio: 2, alto: ALTO_MAXIMO_PUNTOS, histograma: true };
+}
+
+export interface Columna {
+  x1: number;
+  x2: number;
+  compras: number;
+  minimo: number;
+  maximo: number;
+}
+
+/**
+ * Columnas del histograma: una por valor si hay pocos distintos (hasta 12);
+ * si no, tramos iguales de la escala, de unos 14 px a `ancho`.
+ */
+export function columnas(
+  valores: number[],
+  dominio: Dominio,
+  ancho: number,
+): Columna[] {
+  const rango = dominio.hasta - dominio.desde || 1;
+  const distintos = [...new Set(valores)].sort((a, b) => a - b);
+  if (distintos.length <= 12) {
+    const medio = (rango * 6) / Math.max(1, ancho);
+    return distintos.map((v) => ({
+      x1: v - medio,
+      x2: v + medio,
+      compras: valores.filter((w) => w === v).length,
+      minimo: v,
+      maximo: v,
+    }));
+  }
+  const tramos = Math.min(30, Math.max(8, Math.floor(ancho / 14)));
+  const paso = rango / tramos;
+  const lista = new Map<number, Columna>();
+  for (const v of valores) {
+    const i = Math.min(tramos - 1, Math.floor((v - dominio.desde) / paso));
+    const c = lista.get(i);
+    if (c === undefined) {
+      const x1 = dominio.desde + i * paso;
+      lista.set(i, { x1, x2: x1 + paso, compras: 1, minimo: v, maximo: v });
+    } else {
+      c.compras++;
+      c.minimo = Math.min(c.minimo, v);
+      c.maximo = Math.max(c.maximo, v);
+    }
+  }
+  return [...lista.values()].sort((a, b) => a.x1 - b.x1);
 }
 
 /** Alto total de una gráfica de puntos: etiquetas arriba, eje abajo. */
@@ -169,6 +216,21 @@ export function montoCorto(valor: number): string {
     return corto(valor / 1_000, "k");
   }
   return corto(valor / 1_000_000, "M");
+}
+
+/** Tope de una escala en palabras: «Q95k», «Q2.7 millones». */
+export function topeTexto(valor: number): string {
+  if (valor < 1_000_000) {
+    return montoCorto(valor);
+  }
+  const m = Number((valor / 1_000_000).toFixed(1));
+  return `Q${m.toLocaleString("en-US")} ${m === 1 ? "millón" : "millones"}`;
+}
+
+/** «63 %», «menos de 1 %». */
+export function porcentaje(parte: number, total: number): string {
+  const p = (parte / total) * 100;
+  return p < 1 ? "menos de 1 %" : `${Math.round(p)} %`;
 }
 
 /** «Mismo día», «1 día», «12 días». */

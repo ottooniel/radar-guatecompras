@@ -1,6 +1,7 @@
 import type { Parecidas } from "@radar-guatecompras/core/estimacion";
 import { describe, expect, it } from "vitest";
 import {
+  columnas,
   diasTexto,
   dominioPuntos,
   escalaComun,
@@ -8,6 +9,8 @@ import {
   marcas,
   medidasPuntos,
   montoCorto,
+  porcentaje,
+  topeTexto,
 } from "./graficas";
 
 describe("escala de los puntos", () => {
@@ -44,13 +47,46 @@ describe("escala de los puntos", () => {
 
 describe("medidas del enjambre", () => {
   it("una pila alta achica los puntos y no pasa de 120 px", () => {
-    const valores = Array.from({ length: 150 }, () => 88_972.8);
-    const { radio, alto } = medidasPuntos(
-      valores,
-      dominioPuntos(valores, LIMITE),
-    );
-    expect(radio).toBe(2);
-    expect(alto).toBe(120);
+    const valores = Array.from({ length: 25 }, () => 88_972.8);
+    expect(medidasPuntos(valores, dominioPuntos(valores, LIMITE))).toEqual({
+      radio: 2,
+      alto: 112,
+      histograma: false,
+    });
+  });
+
+  it("150 compras con 90 iguales: histograma con todas, ninguna oculta", () => {
+    const valores = [
+      ...Array.from({ length: 90 }, () => 50_000),
+      ...Array.from({ length: 60 }, (_, i) => 10_000 + i * 1_300),
+    ];
+    const dominio = dominioPuntos(valores, LIMITE);
+    expect(medidasPuntos(valores, dominio)).toEqual({
+      radio: 2,
+      alto: 120,
+      histograma: true,
+    });
+    for (const ancho of [216, 400, 1000]) {
+      const lista = columnas(valores, dominio, ancho);
+      expect(lista.reduce((suma, c) => suma + c.compras, 0)).toBe(150);
+      expect(Math.max(...lista.map((c) => c.compras))).toBeGreaterThanOrEqual(
+        90,
+      );
+      for (const c of lista) {
+        expect(c.minimo).toBeGreaterThanOrEqual(c.x1);
+        expect(c.maximo).toBeLessThanOrEqual(c.x2);
+      }
+    }
+  });
+
+  it("pocos valores distintos: una columna por valor", () => {
+    const valores = [...Array.from({ length: 140 }, () => 3), 5, 5, 8];
+    const lista = columnas(valores, dominioPuntos(valores, null), 300);
+    expect(lista.map((c) => [c.minimo, c.compras])).toEqual([
+      [3, 140],
+      [5, 2],
+      [8, 1],
+    ]);
   });
 
   it("pocos puntos separados: radio grande y alto mínimo", () => {
@@ -58,6 +94,7 @@ describe("medidas del enjambre", () => {
     expect(medidasPuntos(valores, dominioPuntos(valores, null))).toEqual({
       radio: 4.5,
       alto: 28,
+      histograma: false,
     });
   });
 });
@@ -76,6 +113,16 @@ it("marcas cortas y redondas", () => {
   expect(marcas({ desde: 0, hasta: 5.2, limite: null }, 8, true)).toEqual([
     0, 1, 2, 3, 4, 5,
   ]);
+  expect([94_500, 1_000_000, 2_712_000].map(topeTexto)).toEqual([
+    "Q95k",
+    "Q1 millón",
+    "Q2.7 millones",
+  ]);
+  expect([
+    porcentaje(1, 300),
+    porcentaje(3, 300),
+    porcentaje(299, 300),
+  ]).toEqual(["menos de 1 %", "1 %", "100 %"]);
   expect([0, 1, 29.5].map(diasTexto)).toEqual([
     "Mismo día",
     "1 día",

@@ -22,6 +22,7 @@ import {
   dominioRegla,
   LIMITE,
   mitadDe,
+  topeTexto,
   type Dominio,
 } from "@/lib/graficas";
 import { GraficaPlot } from "./GraficaPlot";
@@ -181,7 +182,7 @@ export function MontoTipico({
   // Sin la escala común (y sin eje, en la bandeja), los extremos en palabras.
   const propia =
     escala === undefined && !ejemplo
-      ? ` Escala propia: de Q0 a ${q(String(Math.round(dominio.hasta)))}.`
+      ? ` Escala propia: de Q0 a ${topeTexto(dominio.hasta)}.`
       : "";
   return (
     <div className={ejemplo ? "cifra" : "cifra chico"}>

@@ -84,14 +84,14 @@ describe("monto típico en la fila (v6.2)", () => {
       <MontoTipico parecidas={parecidas(5)} meses={5} />,
     );
     expect(texto(html)).toContain(
-      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q94,500.|",
+      "|Mediana|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
     );
     expect(html).toContain('role="img"');
     expect(html).toContain(
       'aria-label="Monto típico de compras parecidas: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
     );
     // Sin escala común: la propia, con los extremos en palabras.
-    expect(texto(html)).toContain("Escala propia: de Q0 a Q94,500.");
+    expect(texto(html)).toContain("Escala propia: de Q0 a Q95k.");
     expect(html).toMatch(/class="plot" role="img"[^>]*style="height:22px"/);
   });
 

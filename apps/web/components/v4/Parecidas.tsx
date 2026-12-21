@@ -193,18 +193,31 @@ function Trio({ parecidas }: { parecidas: ResumenParecidas }) {
   const conLimite =
     graficaMonto?.spec.tipo === "puntos" &&
     graficaMonto.spec.dominio.limite !== null;
+  const formas = [graficaMonto, graficaDias].flatMap((g) =>
+    g?.spec.tipo === "puntos" ? [g.spec.histograma] : [],
+  );
   return (
     <>
       {(graficaMonto !== null || graficaDias !== null) && (
         <ul className="ley" aria-label="Cómo leer las gráficas">
-          <li>
-            <i className="k-rec" aria-hidden="true" />
-            Las {RECIENTES} más recientes
-          </li>
-          <li>
-            <i className="k-pt" aria-hidden="true" />
-            Las demás
-          </li>
+          {formas.includes(false) && (
+            <>
+              <li>
+                <i className="k-rec" aria-hidden="true" />
+                Las {RECIENTES} más recientes
+              </li>
+              <li>
+                <i className="k-pt" aria-hidden="true" />
+                Las demás
+              </li>
+            </>
+          )}
+          {formas.includes(true) && (
+            <li>
+              <i className="k-col" aria-hidden="true" />
+              Columna: compras en ese tramo
+            </li>
+          )}
           <li>
             <i className="k-bd" aria-hidden="true" />
             La mitad de las compras
@@ -289,7 +302,7 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
     [...valores, mitad.p25, mitad.p75, mitad.mediana],
     limite,
   );
-  const { radio, alto } = medidasPuntos(valores, dominio);
+  const { radio, alto, histograma } = medidasPuntos(valores, dominio);
   const { cifra, valor, etiqueta } = medida;
   const q = quetzales(String(LIMITE));
   const textoLimite =
@@ -301,7 +314,7 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
   // valores trae hasta 150 de las más recientes, con o sin el dato.
   const tope =
     medida.valores.length < medida.total
-      ? ` Puntos: las ${entero(medida.valores.length)} más recientes de ${entero(medida.total)}. La mediana y la mitad usan todas.`
+      ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(medida.valores.length)} más recientes de ${entero(medida.total)}. La mediana y la mitad usan todas.`
       : "";
   const mitadTexto = textoMitad(medida);
   const extremos = textoExtremos(medida);
@@ -314,6 +327,7 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
       dominio,
       mitad,
       radio,
+      histograma,
     },
     alto: altoPuntos(alto, dominio),
     lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoLimite}${tope}`,

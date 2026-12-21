@@ -440,6 +440,12 @@ body {
   background: #fff;
   border: 1.5px solid var(--field);
 }
+.rg .k-col {
+  width: 8px;
+  height: 14px;
+  background: #fff;
+  border: 1.5px solid #76819a;
+}
 .rg .k-bd {
   width: 14px;
   height: 10px;
