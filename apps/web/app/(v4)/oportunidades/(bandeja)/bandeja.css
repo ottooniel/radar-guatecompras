@@ -679,6 +679,10 @@ a.al-b:not([aria-current="page"])::before {
 .rg .colh {
   display: none;
 }
+/* La escala común de los montos, una vez arriba de la lista. */
+.rg .escala {
+  margin-top: 8px;
+}
 .rg .items > li {
   padding: 18px 0;
 }

@@ -521,6 +521,18 @@ export interface ResumenParecidas {
   diasEvaluacion: Cifra<number>;
   /** Hasta MAX_PARECIDAS, la adjudicada más reciente primero. */
   lista: CompraParecida[];
+  /**
+   * Para las gráficas del detalle (no van en la API ni en el MCP): las
+   * MAX_PUNTOS más recientes, en el orden de `lista` (la posición dice cuáles
+   * son las más recientes). `null` donde la compra no publica el dato.
+   */
+  valores: {
+    monto: number[];
+    ofertas: (number | null)[];
+    dias: (number | null)[];
+  };
+  /** Cuántas parecidas recibieron cada número de ofertas, sobre todas. */
+  conteoOfertas: { ofertas: number; compras: number }[];
 }
 
 export interface DetalleOportunidad {
@@ -536,6 +548,9 @@ export interface DetalleOportunidad {
 }
 
 export const MAX_PARECIDAS = 10;
+
+/** Tope de puntos por gráfica: un grupo llega a 15,651 compras. */
+export const MAX_PUNTOS = 150;
 
 /** Resumen de la columna `col` de `par`; `valor` la convierte para el JSON. */
 function cifra(col: string, valor: (expr: string) => string): string {
@@ -603,7 +618,28 @@ SELECT
       ORDER BY adjudicada DESC NULLS LAST, nog DESC
       LIMIT ${MAX_PARECIDAS}
     ) AS r
-  ), '[]'::json) AS lista
+  ), '[]'::json) AS lista,
+  (
+    SELECT json_build_object(
+      'monto', coalesce(array_agg(monto::float8 ORDER BY adjudicada DESC NULLS LAST, nog DESC), '{}'),
+      'ofertas', coalesce(array_agg(n_ofertas ORDER BY adjudicada DESC NULLS LAST, nog DESC), '{}'),
+      'dias', coalesce(array_agg(dias_evaluacion ORDER BY adjudicada DESC NULLS LAST, nog DESC), '{}')
+    )
+    FROM (
+      SELECT * FROM par
+      ORDER BY adjudicada DESC NULLS LAST, nog DESC
+      LIMIT ${MAX_PUNTOS}
+    ) AS r
+  ) AS valores,
+  coalesce((
+    SELECT json_agg(json_build_object('ofertas', n_ofertas, 'compras', compras) ORDER BY n_ofertas)
+    FROM (
+      SELECT n_ofertas, count(*)::int AS compras
+      FROM par
+      WHERE n_ofertas IS NOT NULL
+      GROUP BY n_ofertas
+    ) AS c
+  ), '[]'::json) AS conteo_ofertas
 FROM t
 ${JOIN_PLAZO}
 `;
@@ -664,6 +700,8 @@ export async function obtenerDetalleOportunidad(
                 ? null
                 : new Date(compra.adjudicada).toISOString(),
           })),
+          valores: fila.valores,
+          conteoOfertas: fila.conteo_ofertas,
         }
       : null,
   };
@@ -683,4 +721,6 @@ interface FilaDetalle extends QueryResultRow {
   ofertas: Cifra<number>;
   dias: Cifra<number>;
   lista: CompraParecida[];
+  valores: ResumenParecidas["valores"];
+  conteo_ofertas: ResumenParecidas["conteoOfertas"];
 }
