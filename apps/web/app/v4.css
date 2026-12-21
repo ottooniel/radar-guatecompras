@@ -249,13 +249,42 @@ body {
   font-weight: 750;
   font-stretch: 112%;
 }
+/* Logo (dic 2026): ícono y palabra «Radar» en trazos, juntos como en el logo
+   horizontal; «Guatecompras» sigue como texto. El enlace mide 44 px de alto. */
+.rg .brand {
+  /* El logo trae 3.5 px entre ícono y palabra: con 4 px más queda en ~7.5. */
+  gap: 4px;
+}
+.rg .brand > span {
+  display: inline-flex;
+  align-items: center;
+}
+.rg .brand-ico,
+.rg .brand-pal {
+  display: block;
+  flex: none;
+  height: 30px;
+}
+
+.rg .brand-ico {
+  width: 30px;
+}
+.rg .brand-pal {
+  width: 57.8px; /* 30 × 721 / 374 */
+}
 .rg .brand .full {
+  white-space: pre;
   font-family: var(--f-text);
-  font-weight: 400;
+  font-weight: 500;
   font-stretch: 100%;
   font-size: 15px;
-  color: var(--ink-2);
+  /* Tinta y no azul: el azul queda solo en el logo y no compite con «Radar». */
+  color: var(--ink);
   margin-left: 2px;
+  /* Centrada, su línea base queda 1.6 px arriba de la de «Radar» (a 112 de
+     374 unidades del borde de abajo del SVG): se baja a la misma línea. */
+  position: relative;
+  top: 1.6px;
 }
 .rg .nav a,
 .rg .nav button {
@@ -330,6 +359,14 @@ body {
   .rg .brand {
     font-size: 17px;
     font-stretch: 106%;
+  }
+  .rg .brand-ico {
+    width: 27px;
+    height: 27px;
+  }
+  .rg .brand-pal {
+    width: 52px;
+    height: 27px;
   }
   .rg .nav a,
   .rg .nav button {

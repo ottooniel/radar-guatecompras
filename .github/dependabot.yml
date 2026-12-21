@@ -19,3 +19,8 @@ updates:
         patterns:
           - "*"
         update-types: ["minor", "patch"]
+    ignore:
+      # Los tipos siguen la versión mínima de Node que corre el código (.nvmrc
+      # y engines >=22). Subir el mayor solo junto con el runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
