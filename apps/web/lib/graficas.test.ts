@@ -182,6 +182,36 @@ describe("escala común de la bandeja", () => {
     expect(dominio?.limite).toBeNull();
   });
 
+  it("las filas con menos de 5 compras no cuentan para la escala", () => {
+    // Datos reales («medicamentos», 21 dic): las filas de 2 y 3 compras no
+    // dibujan regla y sacaban a la única que sí.
+    const pocas = (mediana: number) => ({ ...fila(mediana), n: 2 });
+    const unica = fila(5_900, 61_625);
+    const { dominio, cabe } = escalaComun([
+      pocas(86_787),
+      pocas(39_880),
+      pocas(89_825),
+      unica,
+    ]);
+    expect(cabe(unica)).toBe(true);
+    expect(cabe(pocas(86_787))).toBe(false);
+    expect(dominio?.hasta).toBe(LIMITE * 1.05);
+  });
+
+  it("una mediana lejana cabe si su mitad entra en la escala sin aplastarse", () => {
+    // Datos reales («tomografia», 21 dic): Q7,200 con la mitad hasta
+    // Q27,500 junto a filas de Q76,855: su escala propia era la misma.
+    const otras = [
+      fila(76_855, 88_400),
+      fila(88_830, 90_000),
+      fila(54_000, 82_771),
+    ];
+    const chica = fila(7_200, 27_500);
+    const { dominio, cabe } = escalaComun([...otras, chica, chica]);
+    expect(cabe(chica)).toBe(true);
+    expect(dominio?.hasta).toBe(LIMITE * 1.05);
+  });
+
   it("sin filas con mediana no hay escala", () => {
     expect(escalaComun([null]).dominio).toBeNull();
   });

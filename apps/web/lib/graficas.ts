@@ -1,4 +1,7 @@
-import type { Parecidas } from "@radar-guatecompras/core/estimacion";
+import {
+  MINIMO_PARA_MEDIANA,
+  type Parecidas,
+} from "@radar-guatecompras/core/estimacion";
 import { LIMITE_COMPRA_DIRECTA_GTQ } from "@radar-guatecompras/core/modalidades";
 
 /**
@@ -332,33 +335,40 @@ function mediana(valores: number[]): number {
 }
 
 /**
- * Escala común de las filas de una página. Una fila cuya mediana pasa de 10
- * veces la mediana de las filas (o no llega a la décima parte, y quedaría
- * aplastada contra el cero) no cabe: usa la suya (`cabe` da false).
+ * Escala común de las filas de una página. Solo cuentan las filas que dibujan
+ * la regla (MINIMO_PARA_MEDIANA o más compras). La escala sale de las filas
+ * cuya mediana no pasa de 10 veces la mediana de las filas ni queda debajo de
+ * su décima parte. Otra fila también cabe si su mitad entra en esa escala sin
+ * quedar aplastada (p75 de al menos la décima parte del tope); si no, usa la
+ * suya (`cabe` da false).
  */
 export function escalaComun(lista: (Parecidas | null)[]): {
   dominio: Dominio | null;
   cabe: (parecidas: Parecidas) => boolean;
 } {
+  const mitadDibujada = (p: Parecidas | null) =>
+    p === null || p.n < MINIMO_PARA_MEDIANA ? null : mitadDe(p);
   const mitades = lista.flatMap((p) => {
-    const m = p === null ? null : mitadDe(p);
+    const m = mitadDibujada(p);
     return m === null ? [] : [m];
   });
   // Contra la mediana de todas (no de «las demás»): con filas muy
   // distintas, comparar cada una contra las demás las sacaba a todas.
   const base =
     mitades.length === 0 ? 0 : mediana(mitades.map((m) => m.mediana));
-  const fuera = new Set(
-    mitades
-      .filter((m) => m.mediana > 10 * base || m.mediana * 10 < base)
-      .map((m) => m.mediana),
-  );
-  const dentro = mitades.filter((m) => !fuera.has(m.mediana));
+  const lejos = (m: Mitad) => m.mediana > 10 * base || m.mediana * 10 < base;
+  const dentro = mitades.filter((m) => !lejos(m));
+  const dominio = dentro.length === 0 ? null : dominioRegla(dentro);
   return {
-    dominio: dentro.length === 0 ? null : dominioRegla(dentro),
+    dominio,
     cabe: (p) => {
-      const m = mitadDe(p);
-      return m !== null && !fuera.has(m.mediana);
+      const m = mitadDibujada(p);
+      if (m === null || dominio === null) {
+        return false;
+      }
+      return (
+        !lejos(m) || (m.p75 <= dominio.hasta && m.p75 >= dominio.hasta / 10)
+      );
     },
   };
 }
