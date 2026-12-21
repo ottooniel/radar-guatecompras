@@ -13,6 +13,7 @@ import { fechaCorta } from "@/lib/fechas";
 import {
   altoBarras,
   altoPuntos,
+  corteExtremos,
   diasTexto,
   dominioPuntos,
   LIMITE,
@@ -293,10 +294,15 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
   if (mitad === null) {
     return null;
   }
-  const valores = medida.valores.filter((v): v is number => v !== null);
+  // Los extremos (más allá del corte) no se dibujan: la lectura los cuenta.
+  const crudo = corteExtremos(mitad, formato === "dias" ? 10 : 0);
+  const corte = formato === "dias" ? Math.ceil(crudo) : Math.round(crudo);
+  const conDato = medida.valores.filter((v): v is number => v !== null);
+  const valores = conDato.filter((v) => v <= corte);
+  const fuera = conDato.length - valores.length;
   const recientes = medida.valores
     .slice(0, RECIENTES)
-    .filter((v) => v !== null).length;
+    .filter((v) => v !== null && v <= corte).length;
   const limite = formato === "monto" ? LIMITE : null;
   const dominio = dominioPuntos(
     [...valores, mitad.p25, mitad.p75, mitad.mediana],
@@ -308,13 +314,18 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
   const textoLimite =
     limite === null
       ? ""
-      : dominio.limite === null
-        ? ` El límite de compra directa (${q}) queda fuera de la escala: no se dibuja.`
-        : ` Punteada: límite de compra directa, ${q}.`;
-  // valores trae hasta 150 de las más recientes, con o sin el dato.
+      : dominio.limite !== null
+        ? ` Punteada: límite de compra directa, ${q}.`
+        : limite > dominio.desde && limite < dominio.hasta
+          ? ` El límite de compra directa (${q}) queda pegado al inicio de la escala: no se dibuja.`
+          : ` El límite de compra directa (${q}) queda fuera de la escala: no se dibuja.`;
+  const comprasFuera = `${fuera === 1 ? "1 compra" : `${entero(fuera)} compras`} de más de ${valor(corte)}`;
+  const textoFuera = fuera === 0 ? "" : ` Fuera de la escala: ${comprasFuera}.`;
+  // valores trae hasta 150 de las más recientes; se cuentan las que tienen
+  // el dato, contra todas las que lo tienen (cifra.n).
   const tope =
-    medida.valores.length < medida.total
-      ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(medida.valores.length)} más recientes de ${entero(medida.total)}. La mediana y la mitad usan todas.`
+    conDato.length < cifra.n
+      ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(conDato.length)} más recientes de ${entero(cifra.n)}. La mediana y la mitad usan todas.`
       : "";
   const mitadTexto = textoMitad(medida);
   const extremos = textoExtremos(medida);
@@ -330,8 +341,8 @@ function puntos(medida: Medida, formato: "monto" | "dias"): ConGrafica | null {
       histograma,
     },
     alto: altoPuntos(alto, dominio),
-    lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoLimite}${tope}`,
-    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}.`,
+    lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoFuera}${textoLimite}${tope}`,
+    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}${fuera === 0 ? "" : `; fuera de la escala: ${comprasFuera}`}.`,
   };
 }
 

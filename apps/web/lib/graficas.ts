@@ -125,6 +125,21 @@ function conLimite(
 }
 
 /**
+ * Corte de los extremos de una gráfica de puntos: p75 + 3 veces la mitad
+ * (p75 − p25), y al menos el doble del p75 (y `minimo` más que el p75: los
+ * días con la mitad en «Mismo día»). Lo que pasa del corte no se dibuja y la
+ * lectura lo cuenta: un solo monto de Q40 millones dejaba la mediana pegada
+ * al cero en 1 de cada 5 grupos reales (dic 2026).
+ */
+export function corteExtremos(mitad: Mitad, minimo = 0): number {
+  return Math.max(
+    mitad.p75 + 3 * (mitad.p75 - mitad.p25),
+    2 * mitad.p75,
+    mitad.p75 + minimo,
+  );
+}
+
+/**
  * Radio y alto del enjambre, sin depender del ancho: se cuenta cuántos puntos
  * caen a menos de 2 radios entre sí al ancho de 320 px (el peor caso). Si la
  * pila más alta no cabe en 80 px, los puntos se achican hasta 2 px; si ni

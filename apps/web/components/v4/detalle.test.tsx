@@ -256,12 +256,40 @@ describe("bloque de parecidas (v6.2)", () => {
   it("más de 150: los puntos son las más recientes y la lectura lo dice", () => {
     const resumen = muchas();
     resumen.n = 15_651;
+    resumen.montos = { ...resumen.montos, n: 15_651 };
     resumen.valores = valores(
       Array.from({ length: 150 }, (_, i) => compra(i % 10)),
     );
     expect(texto(pintar(resumen))).toContain(
       "Columnas: las 150 más recientes de 15,651. La mediana y la mitad usan todas.",
     );
+  });
+
+  it("un monto extremo no aplasta la escala: queda fuera y se cuenta", () => {
+    // Real (dic 2026): una compra de Q40 millones dejaba la mediana en Q0.
+    const resumen = muchas();
+    resumen.valores = {
+      ...resumen.valores,
+      monto: [40_000_000, ...resumen.valores.monto.slice(1)],
+    };
+    resumen.montos = { ...resumen.montos, maximo: "40000000" };
+    const html = pintar(resumen);
+    const t = texto(html);
+    // Corte: p75 + 3 × (p75 − p25) = 18,400.60 + 3 × 11,080.60.
+    expect(t).toContain("Fuera de la escala: 1 compra de más de Q51,642.");
+    expect(t).toContain("Todas, de Q5,900 a Q40,000,000.");
+    expect(html).toContain("; fuera de la escala: 1 compra de más de Q51,642.");
+  });
+
+  it("sin el dato en algunas: cuenta las que lo tienen", () => {
+    const resumen = muchas();
+    resumen.n = 4_745;
+    resumen.diasEvaluacion = { ...resumen.diasEvaluacion, n: 4_744 };
+    resumen.valores = valores(
+      Array.from({ length: 150 }, (_, i) => compra(i % 10)),
+    );
+    resumen.valores.dias[0] = null;
+    expect(texto(pintar(resumen))).toContain("las 149 más recientes de 4,744.");
   });
 
   it("0 días se escribe «Mismo día»", () => {

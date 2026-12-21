@@ -2,6 +2,7 @@ import type { Parecidas } from "@radar-guatecompras/core/estimacion";
 import { describe, expect, it } from "vitest";
 import {
   columnas,
+  corteExtremos,
   diasTexto,
   dominioPuntos,
   escalaComun,
@@ -231,5 +232,26 @@ describe("marcasRedondas", () => {
     expect(
       marcasRedondas({ desde: 0, hasta: 41.4, limite: null }, 216, true),
     ).toEqual([0, 20, 40]);
+  });
+});
+
+describe("corteExtremos", () => {
+  it("p75 + 3 veces la mitad, con datos reales", () => {
+    // NOG 33116814: la mitad Q43,750 a Q88,578; extremos de Q600k y Q880k.
+    expect(corteExtremos({ mediana: 77_952, p25: 43_750, p75: 88_578 })).toBe(
+      88_578 + 3 * (88_578 - 43_750),
+    );
+  });
+
+  it("con la mitad en un solo valor, al menos el doble del p75", () => {
+    // NOG 32626436: la mitad Q81,875 a Q89,775 y una compra de Q40 millones.
+    expect(corteExtremos({ mediana: 86_400, p25: 81_875, p75: 89_775 })).toBe(
+      2 * 89_775,
+    );
+    expect(corteExtremos({ mediana: 5, p25: 5, p75: 5 })).toBe(10);
+  });
+
+  it("días en «Mismo día»: el mínimo extra", () => {
+    expect(corteExtremos({ mediana: 0, p25: 0, p75: 0 }, 10)).toBe(10);
   });
 });
