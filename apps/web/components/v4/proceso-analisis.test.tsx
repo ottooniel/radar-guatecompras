@@ -18,6 +18,7 @@ const FICHA = {
   estado: "Adjudicado",
   modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
   fechaPublicacion: "2026-11-10T15:00:00Z",
+  cierrePublicado: null,
   cierre: {
     tipo: "deducido",
     fecha: "2026-11-12T15:19:00Z",
@@ -196,7 +197,58 @@ describe("ficha de proceso en análisis", () => {
     const html = vigente(5);
     expect(html).not.toContain('class="tl"');
     expect(html).not.toContain("Acta");
-    expect(html).toContain("Consúltalo en Guatecompras");
+    expect(html).toContain("Consúltala en Guatecompras");
+  });
+
+  it.each([
+    [
+      "futura",
+      new Date(AHORA.getTime() + DIA_MS).toISOString(),
+      "Vigente, recibe ofertas.",
+      "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras.",
+    ],
+    [
+      "pasada",
+      new Date(AHORA.getTime() - DIA_MS).toISOString(),
+      "Vigente en los datos cargados.",
+      "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras.",
+    ],
+    [
+      "sin publicar",
+      null,
+      "Vigente, recibe ofertas.",
+      "Consúltala en Guatecompras: los datos abiertos no la traen para este concurso.",
+    ],
+  ])(
+    "línea de tiempo con fecha de cierre %s",
+    (_caso, cierrePublicado, estado, dice) => {
+      const html = vigente(5, { cierrePublicado });
+      expect(html).toContain(estado);
+      expect(html).toContain(dice);
+      expect(html.includes("recibe ofertas")).toBe(
+        estado === "Vigente, recibe ofertas.",
+      );
+      expect(html.includes("Sin fecha")).toBe(cierrePublicado === null);
+      if (cierrePublicado !== null) {
+        expect(html).toContain(`dateTime="${cierrePublicado}"`);
+      }
+      expect(html).not.toContain("mientras está vigente");
+    },
+  );
+
+  it.each([
+    ["pasado", -DIA_MS, "Sin adjudicación en los datos cargados"],
+    ["futuro", DIA_MS, "Sigue vigente"],
+    ["sin publicar", null, "Sigue vigente"],
+  ])("«Días en evaluación», vigente con cierre %s", (_caso, desfase, dice) => {
+    const html = vigente(5, {
+      cierrePublicado:
+        desfase === null
+          ? null
+          : new Date(AHORA.getTime() + desfase).toISOString(),
+    });
+    const indicador = /Días en evaluación<\/span><span class="sin">([^<]*)</;
+    expect(indicador.exec(html)?.[1]).toBe(dice);
   });
 
   it("«Ver como oportunidad» solo en una compra abierta, como en la bandeja", () => {

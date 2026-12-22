@@ -1,7 +1,11 @@
 import { mensajePalabrasVacias } from "@radar-guatecompras/core/consultas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cerrarPool } from "@/lib/db";
-import { CACHE_PUBLICO } from "@/lib/http";
+import { CACHE_ABIERTAS } from "@/lib/http";
+import {
+  respuestaOportunidad,
+  respuestaOportunidades,
+} from "../../../../../packages/mcp/src/esquemas";
 import { crearBaseConFixture } from "../../../../../test/base-fixture";
 import { GET as detalle } from "./[nog]/route";
 import { GET } from "./route";
@@ -110,7 +114,7 @@ describe.skipIf(databaseUrl === undefined)(
         "?q=mejoramiento+vitamina+supervision",
       );
       expect(status).toBe(200);
-      expect(cache).toBe(CACHE_PUBLICO);
+      expect(cache).toBe(CACHE_ABIERTAS);
       expect(json.filtros).toMatchObject({
         q: "mejoramiento vitamina supervision",
         vista: "nuevas",
@@ -247,7 +251,7 @@ describe.skipIf(databaseUrl === undefined)(
 
       const abierto = await pedirDetalle("29956382");
       expect(abierto.status).toBe(200);
-      expect(abierto.cache).toBe(CACHE_PUBLICO);
+      expect(abierto.cache).toBe(CACHE_ABIERTAS);
       expect(abierto.json).toMatchObject({
         nog: "29956382",
         estado: "Vigente",
@@ -286,6 +290,51 @@ describe.skipIf(databaseUrl === undefined)(
         expect(json).toMatchSnapshot();
       } finally {
         await estado(antes.rows[0]!.status_detail);
+        await db.end();
+      }
+    });
+
+    it("cierre_publicado: opcional, el MCP publicado lo tolera y al cerrar ya no sale", async () => {
+      const NOG = "29956382";
+      const { Pool } = await import("pg");
+      const db = new Pool({ connectionString: process.env.DATABASE_URL });
+      const cierra = (fecha: string | null) =>
+        db.query("UPDATE tenders SET tender_end = $1 WHERE nog = $2", [
+          fecha,
+          NOG,
+        ]);
+      const lista = () => pedir("?q=mejoramiento&vista=todas&limit=20");
+      const una = (json: { compras: { nog: string }[] }) =>
+        json.compras.find((c) => c.nog === NOG);
+      try {
+        const antes = await lista();
+        expect(una(antes.json)).not.toHaveProperty("cierre_publicado");
+
+        await cierra("2026-11-24T12:01:00-06:00");
+        const abierta = await lista();
+        const cierre = { cierre_publicado: "2026-11-24T18:01:00.000Z" };
+        expect(una(abierta.json)).toMatchObject(cierre);
+        const ficha = await pedirDetalle(NOG);
+        // cierre_estado no cambia: el MCP lo valida contra una lista fija.
+        expect(ficha.json).toMatchObject({
+          ...cierre,
+          cierre_estado: "vigente",
+          cierre_ofertas: null,
+        });
+        expect(respuestaOportunidades.safeParse(abierta.json).success).toBe(
+          true,
+        );
+        expect(respuestaOportunidad.safeParse(ficha.json).success).toBe(true);
+
+        await cierra(AHORA);
+        const cerrada = await lista();
+        expect(una(cerrada.json)).toBeUndefined();
+        expect(cerrada.json.total).toBe(abierta.json.total - 1);
+        const detalleCerrado = await pedirDetalle(NOG);
+        expect(detalleCerrado.status).toBe(404);
+        expect(detalleCerrado.json.error).toMatch(/no han cerrado/);
+      } finally {
+        await cierra(null);
         await db.end();
       }
     });

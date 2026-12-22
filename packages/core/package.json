@@ -8,6 +8,7 @@
     "./correo": "./src/correo.ts",
     "./envio-alertas": "./src/envio-alertas.ts",
     "./tokens": "./src/tokens.ts",
+    "./cierre": "./src/cierre.ts",
     "./analisis": "./src/analisis.ts",
     "./busqueda-guardada": "./src/busqueda-guardada.ts",
     "./ca-supabase": "./src/ca-supabase.ts",

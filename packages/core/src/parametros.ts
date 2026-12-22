@@ -225,9 +225,10 @@ export type VistaBandeja = (typeof VISTAS_BANDEJA)[number];
 
 /**
  * v6.2: «Más relevantes» pone primero las compras con la palabra en el
- * título; «Más recientes», solo por fecha.
+ * título; «Más recientes», solo por fecha; «Cierran pronto», primero la que
+ * cierra antes y al final las que no publican cuándo.
  */
-export const ORDENES_BANDEJA = ["relevancia", "recientes"] as const;
+export const ORDENES_BANDEJA = ["relevancia", "recientes", "cierre"] as const;
 
 export type OrdenBandeja = (typeof ORDENES_BANDEJA)[number];
 

@@ -329,6 +329,7 @@ const FICHA: Ficha = {
   categoria: "goods",
   fechaPublicacion: "2026-11-19T22:25:03.000Z",
   cierre: { tipo: "vigente" },
+  cierrePublicado: null,
   fechaAdjudicacion: null,
   diasAbierta: null,
   diasEvaluacion: null,
@@ -366,6 +367,7 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
       detalle={{
         ficha: FICHA,
         abierta: true,
+        cerrada: false,
         vigenteVieja: false,
         plazo: { n: 31, mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 12 },
         meses: 5,
@@ -377,6 +379,8 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
         texto: "Volver a tu búsqueda",
       }}
       urlPagina="https://radar.example/oportunidades/25454005"
+      ahora={new Date("2026-11-24T12:00:00-06:00")}
+      actualizacion="2026-11-24T08:30:00.000Z"
     />,
   );
 }
@@ -405,7 +409,7 @@ describe("detalle", () => {
     );
     expect(t).toContain("Ofertar en Guatecompras");
     expect(t).toContain(
-      "Cierre de ofertas Ver en Guatecompras Los datos abiertos no lo traen mientras el concurso está abierto.",
+      "Cierre de ofertas Ver en Guatecompras Los datos abiertos no traen la fecha de cierre de este concurso.",
     );
     expect(t).toContain(
       "Tiempo para ofertar en esta unidad 6 días Por lo general, entre 5 y 8.",
@@ -420,6 +424,60 @@ describe("detalle", () => {
     expect(html).toContain('href="/oportunidades?q=cloro&amp;vista=todas"');
     expect(html).toContain('href="/analisis?unidad=52-154&amp;rubro=Salud');
     expect(t).toContain("Radar no muestra nombres de funcionarios.");
+  });
+
+  const plano = (html: string) => texto(html).replace(/[\u00a0\u202f]/gu, " ");
+
+  it("abierto con cierre publicado: arriba y en los datos, con la nota", () => {
+    const html = detalle({
+      ficha: { ...FICHA, cierrePublicado: "2026-11-26T09:00:00-06:00" },
+    });
+    const t = plano(html);
+    expect(t).toContain(
+      "Abierto, recibe ofertas Cierra el 26 nov, 9:00 a. m. · te quedan 2 días",
+    );
+    expect(t).toContain(
+      "Cierre de ofertas 26 nov 2026, 9:00 a. m. Ver en Guatecompras Fecha publicada en los datos abiertos, cargados el 24 nov 2026, 2:30 a. m. Puede cambiar: confírmala en Guatecompras antes de ofertar.",
+    );
+    // El plazo habitual sigue como referencia.
+    expect(t).toContain("Tiempo para ofertar en esta unidad 6 días");
+  });
+
+  it.each([
+    ["Cotización (Art. 38 LCE)", true],
+    ["Licitación Pública (Art. 17 LCE)", true],
+    ["Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)", false],
+  ])("hora de presentación en %s: %s", (modalidad, avisa) => {
+    const PRESENTACION =
+      "La hora de presentación puede ser antes: revísala en Guatecompras.";
+    const nota = (cierrePublicado: string | null, cerrada = false) =>
+      plano(
+        detalle({
+          abierta: !cerrada,
+          cerrada,
+          ficha: { ...FICHA, modalidad, cierrePublicado },
+        }),
+      );
+    expect(nota("2026-11-26T09:00:00-06:00").includes(PRESENTACION)).toBe(
+      avisa,
+    );
+    // Sin fecha publicada o ya cerrada, nunca.
+    expect(nota(null)).not.toContain(PRESENTACION);
+    expect(nota("2026-11-24T08:00:00-06:00", true)).not.toContain(PRESENTACION);
+  });
+
+  it("vigente con el cierre ya pasado: «Cerró el…», sin invitar a ofertar", () => {
+    const html = detalle({
+      abierta: false,
+      cerrada: true,
+      ficha: { ...FICHA, cierrePublicado: "2026-11-24T08:00:00-06:00" },
+    });
+    const t = plano(html);
+    expect(t).toContain(
+      "Cerró el 24 nov, 8:00 a. m. Según los datos cargados el 24 nov 2026, 2:30 a. m. Revisa en Guatecompras si hubo prórroga.",
+    );
+    expect(t).not.toMatch(/Abierto|Ofertar en|antes de ofertar/);
+    expect(t).toContain("Ver en Guatecompras");
   });
 
   it("no abierto: su estado real, sin ofertar", () => {

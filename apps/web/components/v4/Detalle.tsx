@@ -1,4 +1,9 @@
-import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
+import {
+  AVISO_PRESENTACION,
+  avisaPresentacion,
+  textoCierre,
+} from "@radar-guatecompras/core/cierre";
+import type { Ficha } from "@radar-guatecompras/core/consultas";
 import { estimarPlazo, textoPlazo } from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
@@ -31,16 +36,22 @@ export function Detalle({
   detalle,
   volver,
   urlPagina,
+  ahora,
+  actualizacion,
   alertas = false,
 }: {
   detalle: DetalleOportunidad;
+  ahora: Date;
+  /** Última carga correcta; `null` si no se sabe. */
+  actualizacion: string | null;
   volver: { href: string; texto: string };
   /** URL absoluta de esta página, para compartir. */
   urlPagina: string;
   /** Alertas encendidas: ofrece recibir concursos como este. */
   alertas?: boolean;
 }) {
-  const { ficha, abierta } = detalle;
+  const { ficha, abierta, cerrada } = detalle;
+  const cierre = textoCierre(ficha.cierrePublicado, ahora);
   const { comprador } = ficha;
   const titulo = aTitulo(ficha.titulo) || "Título no publicado";
   const numero: "NOG" | "NPG" = ficha.tipoNumero === "NPG" ? "NPG" : "NOG";
@@ -89,8 +100,25 @@ export function Detalle({
         <div className="dg-main">
           <div className="hd">
             <p className={abierta ? "st st-open" : "st"}>
-              {abierta ? "Abierto, recibe ofertas" : textoEstado(ficha.estado)}
+              {abierta
+                ? "Abierto, recibe ofertas"
+                : cerrada
+                  ? cierre
+                  : textoEstado(ficha.estado)}
             </p>
+            {cerrada ? (
+              <p className="t-sm">
+                Según los datos cargados{" "}
+                {actualizacion === null
+                  ? "en Radar."
+                  : `el ${fechaHoraCorta(actualizacion)}`}{" "}
+                Revisa en Guatecompras si hubo prórroga.
+              </p>
+            ) : (
+              (abierta || ficha.cierrePublicado !== null) && (
+                <p className="strong">{cierre}</p>
+              )
+            )}
             {detalle.vigenteVieja && (
               <p className="t-sm strong">
                 Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma
@@ -190,7 +218,12 @@ export function Detalle({
               <div>
                 <dt>Cierre de ofertas</dt>
                 <dd>
-                  <Cierre cierre={ficha.cierre} href={ofertar} />
+                  <Cierre
+                    ficha={ficha}
+                    href={ofertar}
+                    actualizacion={actualizacion}
+                    cerrada={cerrada}
+                  />
                 </dd>
               </div>
               <div>
@@ -373,16 +406,25 @@ function textoEstado(estado: string | null): string {
 }
 
 function Cierre({
-  cierre,
+  ficha: { cierre, cierrePublicado, modalidad },
   href,
+  actualizacion,
+  cerrada,
 }: {
-  cierre: CierreOfertas;
+  ficha: Ficha;
   href: string | null;
+  actualizacion: string | null;
+  /** Su cierre publicado ya pasó: sin invitar a ofertar. */
+  cerrada: boolean;
 }) {
   switch (cierre.tipo) {
     case "vigente":
       return (
         <>
+          {cierrePublicado !== null && (
+            <span className="num">{fechaHoraCorta(cierrePublicado)}</span>
+          )}
+          {cierrePublicado !== null && <br />}
           {href === null ? (
             "Consúltalo en Guatecompras"
           ) : (
@@ -391,7 +433,18 @@ function Cierre({
             </a>
           )}
           <span className="sub">
-            Los datos abiertos no lo traen mientras el concurso está abierto.
+            {cierrePublicado === null
+              ? "Los datos abiertos no traen la fecha de cierre de este concurso."
+              : `Fecha publicada en los datos abiertos${
+                  // La hora ya termina en punto: «2:17 a. m.».
+                  actualizacion === null
+                    ? "."
+                    : `, cargados el ${fechaHoraCorta(actualizacion)}`
+                }${cerrada ? "" : " Puede cambiar: confírmala en Guatecompras antes de ofertar."}`}
+            {cierrePublicado !== null &&
+              !cerrada &&
+              avisaPresentacion(modalidad) &&
+              ` ${AVISO_PRESENTACION}`}
           </span>
         </>
       );

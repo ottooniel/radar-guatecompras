@@ -66,6 +66,11 @@ test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
   await expect(page.getByText("Abierto, recibe ofertas")).toBeVisible();
   const ofertar = visible(page, /^Ofertar en Guatecompras/);
   await expect(ofertar).toHaveCount(1);
+  // Al cargar las fuentes el título se vuelve a medir y mueve el botón: un clic
+  // a media mudanza cae fuera.
+  await esperarHidratacion(page, "h1.ttl");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
   const [ventana] = await Promise.all([
     page.waitForEvent("popup"),
     ofertar.click(),
@@ -368,10 +373,14 @@ test("el título completo conserva el punto final", async ({ page }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
   await esperarHidratacion(page, "h1.ttl");
   const boton = page.getByRole("button", { name: "Ver título completo" });
-  if ((await boton.count()) > 0) {
-    await boton.click();
-  }
-  await expect(page.locator("h1.ttl")).toHaveText(/\.$/);
+  // El título se vuelve a medir cuando cargan las fuentes: el botón puede
+  // aparecer después de la primera mirada.
+  await expect(async () => {
+    if ((await boton.count()) > 0) {
+      await boton.click({ timeout: 1_000 });
+    }
+    await expect(page.locator("h1.ttl")).toHaveText(/\.$/, { timeout: 500 });
+  }).toPass();
 });
 
 test("«Ver título completo» abre y cierra un título largo", async ({

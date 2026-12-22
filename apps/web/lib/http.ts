@@ -10,6 +10,13 @@ export { describirFallo };
 export const CACHE_PUBLICO =
   "public, s-maxage=900, stale-while-revalidate=3600";
 
+/**
+ * Para compras abiertas, que cierran a su hora: 5 minutos y 5 más sirviendo la
+ * vieja. Una cerrada no sale como abierta más de 10 minutos.
+ */
+export const CACHE_ABIERTAS =
+  "public, s-maxage=300, stale-while-revalidate=300";
+
 export function jsonOk(cuerpo: unknown): Response {
   return Response.json(cuerpo, {
     headers: { "cache-control": "no-store" },
@@ -17,9 +24,12 @@ export function jsonOk(cuerpo: unknown): Response {
 }
 
 /** Datos publicados: el CDN puede guardarlos. Los errores siguen en no-store. */
-export function jsonCacheable(cuerpo: unknown): Response {
+export function jsonCacheable(
+  cuerpo: unknown,
+  cache = CACHE_PUBLICO,
+): Response {
   return Response.json(cuerpo, {
-    headers: { "cache-control": CACHE_PUBLICO },
+    headers: { "cache-control": cache },
   });
 }
 

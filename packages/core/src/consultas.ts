@@ -1,5 +1,6 @@
 import type { Pool, QueryResultRow } from "pg";
 import { armarIndicadores, type ProporcionComprador } from "./indicadores";
+import { CIERRE_PUBLICADO } from "./cierre";
 import { ocultarEnTitulo } from "./datos-personales";
 import { recortar } from "./formato";
 import { esModalidadAbierta } from "./modalidades";
@@ -48,11 +49,13 @@ export interface AdjudicacionFicha {
 }
 
 /**
- * Cierre de ofertas. Los datos abiertos no lo traen: en los procesos que ya no
- * están vigentes lo deduce el ETL (tenders.cierre_ofertas).
+ * Cierre de ofertas de los procesos que ya no están vigentes: lo deduce el ETL
+ * (tenders.cierre_ofertas). El de los vigentes, si lo publican, va aparte en
+ * `Ficha.cierrePublicado`: los tipos de aquí son `cierre_estado` en la API y el
+ * MCP publicado los valida contra una lista fija.
  */
 export type CierreOfertas =
-  /** Se consulta en Guatecompras. */
+  /** Ver `Ficha.cierrePublicado`; sin él, se consulta en Guatecompras. */
   | { tipo: "vigente" }
   | { tipo: "deducido"; fecha: string; regla: string }
   /** La modalidad no tiene plazo de ofertas. */
@@ -69,6 +72,8 @@ export interface Ficha {
   categoria: string | null;
   fechaPublicacion: string | null;
   cierre: CierreOfertas;
+  /** Hasta cuándo se puede ofertar (CIERRE_PUBLICADO); solo en vigentes. */
+  cierrePublicado: string | null;
   fechaAdjudicacion: string | null;
   diasAbierta: number | null;
   diasEvaluacion: number | null;
@@ -188,6 +193,7 @@ SELECT
   t.category,
   t.date_published,
   t.cierre_ofertas,
+  ${CIERRE_PUBLICADO} AS cierre_publicado,
   t.cierre_regla,
   t.fecha_adjudicacion,
   t.dias_abierta,
@@ -354,6 +360,7 @@ export async function obtenerFicha(
     categoria: fila.category,
     fechaPublicacion: instante(fila.date_published),
     cierre: cierreDe(fila),
+    cierrePublicado: instante(fila.cierre_publicado),
     fechaAdjudicacion: instante(fila.fecha_adjudicacion),
     diasAbierta: fila.dias_abierta,
     diasEvaluacion: fila.dias_evaluacion,
@@ -563,7 +570,7 @@ function mapearResultado(fila: FilaBusqueda): ResultadoBusqueda {
 }
 
 function cierreDe(fila: FilaFicha): CierreOfertas {
-  // Vigente va primero: nunca tiene cierre, sea cual sea su modalidad.
+  // Vigente va primero: nunca tiene cierre deducido, sea cual sea su modalidad.
   if (fila.status_detail === "Vigente") {
     return { tipo: "vigente" };
   }
@@ -677,6 +684,7 @@ interface FilaFicha extends QueryResultRow {
   category: string | null;
   date_published: Date | string | null;
   cierre_ofertas: Date | string | null;
+  cierre_publicado: Date | string | null;
   cierre_regla: string | null;
   fecha_adjudicacion: Date | string | null;
   dias_abierta: number | null;

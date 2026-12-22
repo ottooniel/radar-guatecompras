@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { Bandeja } from "./Bandeja";
-import { FilaCompra, MontoTipico } from "./FilaCompra";
+import { FilaCompra, FilaGrupo, MontoTipico } from "./FilaCompra";
 
 const AHORA = new Date("2026-11-24T12:00:00-06:00");
 
@@ -41,6 +41,8 @@ const COMPRA: CompraAbierta = {
   plazo: PLAZO,
   parecidas: null,
   casiIguales: 0,
+  cierrePublicado: null,
+  cierresDistintos: false,
 };
 
 function parecidas(n: number): Parecidas {
@@ -145,9 +147,47 @@ it("un concurso: título, unidad y entidad, modalidad corta, NOG y fecha", () =>
   expect(t).toContain(
     "|Encargado de Compras|Municipalidad de Chisec, Alta Verapaz|",
   );
-  expect(t).toContain("|Compra directa|NOG |32146396|Nuevo, publicado ayer|");
+  expect(t).toContain(
+    "|Fecha de cierre: consúltala en Guatecompras|Compra directa|NOG |32146396|Nuevo, publicado ayer|",
+  );
   // v6.2: lo que se repite en todas las filas ya no va en cada una.
   expect(t).not.toMatch(/Coincide con|Plazo habitual|producto/);
+});
+
+describe("cierre en la lista", () => {
+  const plano = (html: string) => texto(html).replace(/[\u00a0\u202f]/gu, " ");
+  const CIERRE = "2026-11-25T08:00:00-06:00";
+
+  it("con fecha publicada, va primero en el renglón de datos", () => {
+    const html = renderToStaticMarkup(
+      <FilaCompra
+        compra={{ ...COMPRA, cierrePublicado: CIERRE }}
+        meses={5}
+        ahora={AHORA}
+      />,
+    );
+    expect(plano(html)).toContain("|Cierra mañana, 8:00 a. m.|Compra directa|");
+  });
+
+  it.each([
+    [false, CIERRE, "|Cierran mañana, 8:00 a. m.|"],
+    [true, CIERRE, "|El primero cierra mañana, 8:00 a. m.|"],
+    [false, null, "|Fecha de cierre: consúltala en Guatecompras|"],
+  ])("grupo, distintos %s y cierre %s", (cierresDistintos, cierre, dice) => {
+    const html = renderToStaticMarkup(
+      <FilaGrupo
+        compra={{
+          ...COMPRA,
+          casiIguales: 3,
+          cierrePublicado: cierre,
+          cierresDistintos,
+        }}
+        ahora={AHORA}
+        href="/oportunidades"
+      />,
+    );
+    expect(plano(html)).toContain(dice);
+  });
 });
 
 describe("bandeja", () => {
@@ -287,6 +327,28 @@ describe("bandeja", () => {
     expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
   });
 
+  it("grupo con 0, 1 y 2 abiertas", () => {
+    const con = (n: number, total = 41) =>
+      pintar("vista=todas&grupo=30576954", {
+        total,
+        filas: n === 0 ? null : n,
+        compras: Array.from({ length: n }, (_, i) => ({
+          ...COMPRA,
+          nog: String(30576954 + i),
+        })),
+      });
+    for (const html of [con(0), con(0, 0)]) {
+      expect(html).toContain("Estos concursos ya cerraron.");
+      expect(html).toContain(
+        'href="/oportunidades?vista=todas&amp;por=20">Ver todos los concursos</a>',
+      );
+      expect(html).not.toContain("Esta página no existe");
+    }
+    expect(con(1)).toContain("Queda 1 compra abierta de este grupo.");
+    expect(con(1)).not.toContain("casi iguales");
+    expect(con(2)).toContain("2 compras casi iguales: misma unidad");
+  });
+
   it("sin búsqueda: el formulario arriba, la alerta y la nota al final", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Concursos abiertos");
@@ -302,7 +364,7 @@ describe("bandeja", () => {
     // La explicación del monto va una sola vez, al final.
     expect(html.match(/límite de compra directa/g)).toHaveLength(1);
     expect(html).toContain(
-      "El cierre oficial está en la ficha de Guatecompras.",
+      "La fecha de cierre es la publicada en los datos abiertos y puede cambiar",
     );
     expect(html).toContain("en los últimos 5 meses cargados;");
     expect(pintar("", { meses: 1 })).toContain("en el último mes cargado;");

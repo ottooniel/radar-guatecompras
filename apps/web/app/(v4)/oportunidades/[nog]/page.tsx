@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Detalle } from "@/components/v4/Detalle";
+import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas, urlCanonica } from "@/lib/env";
@@ -44,6 +45,8 @@ export default async function PaginaDetalle({ params, searchParams }: Props) {
   return (
     <Detalle
       detalle={detalle}
+      ahora={leerAhora()}
+      actualizacion={await leerActualizacionSegura()}
       volver={volverA(await aSearchParams(searchParams))}
       urlPagina={await urlAbsoluta(`/oportunidades/${leido.nog}`)}
       alertas={alertasAbiertas()}

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { ocultarDatosPersonales } from "@radar-guatecompras/core/datos-personales";
+import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { join } from "node:path";
 import {
   DuckDBInstance,
@@ -52,6 +53,8 @@ export interface OpcionesCarga {
    */
   rehacerBusqueda?: boolean;
   log?: (mensaje: string) => void;
+  /** Se inyecta para probar la revisión del cierre publicado. */
+  ahora?: Date;
 }
 
 export interface ResultadoMes {
@@ -70,6 +73,7 @@ export interface ResultadoCarga {
   plazos: number;
   /** Filas de compras_cercanas (compras en algún grupo, por ventana). */
   comprasCercanas: number;
+  cierrePublicado: { vigentes: number; sinFecha: number };
 }
 
 type Fila = Record<string, string | null>;
@@ -144,6 +148,11 @@ export async function cargarOcds(
     log(
       `Alertas sin confirmar: ${await podarAlertasPendientes(client)} borradas`,
     );
+    const cierrePublicado = await revisarCierrePublicado(
+      client,
+      opciones.ahora ?? new Date(),
+      log,
+    );
     // La carga solo reescribe los procesos que cambiaron, pero esos y los
     // borrados dejan filas muertas. Sin vacuum, los conteos por índice (la
     // proporción del comprador en la ficha) vuelven a leer la tabla hasta que
@@ -158,10 +167,53 @@ export async function cargarOcds(
       buyers: poda.buyers,
       plazos,
       comprasCercanas,
+      cierrePublicado,
     };
   } finally {
     await client.end();
   }
+}
+
+const DIAS_CIERRE_PUBLICADO = 15;
+/** Desde aquí se avisa: la fuente dejó de publicar el cierre (dic 2026: 0 %). */
+const MAX_SIN_CIERRE_PUBLICADO = 0.2;
+
+/**
+ * Cuántas vigentes recientes de modalidad abierta vienen sin tender_end, el
+ * cierre publicado (core/cierre.ts). La fuente ya cambió ese campo una vez: si
+ * vuelve a cambiar, avisa sin detener la carga.
+ */
+async function revisarCierrePublicado(
+  client: Client,
+  ahora: Date,
+  log: (mensaje: string) => void,
+): Promise<ResultadoCarga["cierrePublicado"]> {
+  const { rows } = await client.query<{ vigentes: number; sinFecha: number }>(
+    `
+      SELECT count(*)::int AS vigentes,
+        count(*) FILTER (WHERE tender_end IS NULL)::int AS "sinFecha"
+      FROM tenders
+      WHERE status_detail = 'Vigente'
+        AND method_detail ILIKE ANY ($1::text[])
+        AND date_published <= $2::timestamptz
+        AND date_published
+          >= $2::timestamptz - interval '${DIAS_CIERRE_PUBLICADO} days'
+    `,
+    [[...MODALIDADES_ABIERTAS], ahora.toISOString()],
+  );
+  const { vigentes, sinFecha } = rows[0]!;
+  const parte = vigentes === 0 ? 0 : sinFecha / vigentes;
+  const resumen = `Cierre publicado: ${sinFecha} de ${vigentes} vigentes de los últimos ${DIAS_CIERRE_PUBLICADO} días vienen sin fecha (${Math.round(parte * 100)} %)`;
+  if (parte > MAX_SIN_CIERRE_PUBLICADO) {
+    // En Actions, «::warning::» lo sube al resumen de la corrida.
+    const aviso = process.env.GITHUB_ACTIONS === "true" ? "::warning::" : "";
+    log(
+      `${aviso}Aviso: ${resumen}. Revisa si Guatecompras cambió tenderPeriod.endDate.`,
+    );
+  } else {
+    log(resumen);
+  }
+  return { vigentes, sinFecha };
 }
 
 /**

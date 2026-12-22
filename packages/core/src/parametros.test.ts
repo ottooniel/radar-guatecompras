@@ -227,6 +227,10 @@ it("bandeja v6.2: con búsqueda la página puede abrir en «todas»", () => {
   expect(
     leerBandeja(new URLSearchParams("q=cloro&vista=nuevas"), "todas"),
   ).toMatchObject({ busqueda: { vista: "nuevas" } });
+  expect(leerBandeja(new URLSearchParams("orden=cierre"))).toMatchObject({
+    ok: true,
+    busqueda: { orden: "cierre" },
+  });
   expect(leerBandeja(new URLSearchParams("orden=fecha"))).toMatchObject({
     ok: false,
   });

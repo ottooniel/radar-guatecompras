@@ -3,7 +3,9 @@
  * Mismo valor real → mismo falso, en el orden del archivo (determinista).
  * Pensado para el extracto original: si un valor ya es falso, se queda.
  *
- *   pnpm exec tsx packages/etl/scripts/anonimizar-fixture.ts
+ *   pnpm exec tsx packages/etl/scripts/anonimizar-fixture.ts [archivo]
+ *
+ * Sin archivo, el de noviembre (2026-11-muestra.json).
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -272,7 +274,8 @@ export function instantaneaEstable(paquete: Paquete): unknown {
 }
 
 async function main(): Promise<void> {
-  const original = JSON.parse(await readFile(FIXTURE, "utf8")) as Paquete;
+  const archivo = process.argv[2] ?? FIXTURE;
+  const original = JSON.parse(await readFile(archivo, "utf8")) as Paquete;
   const anonimo = anonimizarPaquete(original);
   const antes = JSON.stringify(instantaneaEstable(original));
   const despues = JSON.stringify(instantaneaEstable(anonimo));
@@ -281,7 +284,7 @@ async function main(): Promise<void> {
       "La anonimización movió compradores, proveedores, ofertas, montos, fechas, región o localidad",
     );
   }
-  await writeFile(FIXTURE, `${JSON.stringify(anonimo)}\n`);
+  await writeFile(archivo, `${JSON.stringify(anonimo)}\n`);
 }
 
 if (

@@ -1,3 +1,4 @@
+import { textoCierre } from "@radar-guatecompras/core/cierre";
 import {
   MINIMO_PARA_MEDIANA,
   type Parecidas,
@@ -32,7 +33,7 @@ import { Pendiente } from "./Pendiente";
 
 /**
  * Un concurso de la bandeja (Bandeja62.dc.html). Solo lo que distingue una
- * fila de otra: título, unidad y entidad, modalidad, NOG, fecha y monto
+ * fila de otra: título, unidad y entidad, cierre, modalidad, NOG, fecha y monto
  * típico. La explicación del monto va una vez, al final de la lista.
  */
 export function FilaCompra({
@@ -84,6 +85,9 @@ export function FilaCompra({
           )}
         </p>
         <p className="it-meta">
+          <span className="strong">
+            {textoCierre(compra.cierrePublicado, ahora)}
+          </span>
           <span>{modalidad}</span>
           <span>
             NOG <span className="num">{compra.nog}</span>
@@ -252,6 +256,7 @@ export function FilaGrupo({
           <p className="t-sm mut grp-desc">
             {titulo}, {cuando}. Mismo título salvo el número.
           </p>
+          <p className="t-sm strong">{cierreDeGrupo(compra, ahora)}</p>
         </div>
       </div>
       <Link className="btn btn-sec" href={href} prefetch={false}>
@@ -259,6 +264,14 @@ export function FilaGrupo({
         <Pendiente zona="panel-compras" />
       </Link>
     </li>
+  );
+}
+
+/** «Cierran mañana, 8:00 a. m.» o, si no es a la vez, «El primero cierra…». */
+function cierreDeGrupo(compra: CompraAbierta, ahora: Date): string {
+  return textoCierre(compra.cierrePublicado, ahora).replace(
+    /^Cierra(?= )/u,
+    compra.cierresDistintos ? "El primero cierra" : "Cierran",
   );
 }
 

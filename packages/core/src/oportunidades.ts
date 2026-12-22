@@ -1,13 +1,16 @@
 import type { Pool, QueryResultRow } from "pg";
+import { CIERRE_PUBLICADO, SIN_CERRAR } from "./cierre";
 import { ocultarEnTitulo } from "./datos-personales";
 import { obtenerFicha, type Ficha } from "./consultas";
 import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
+import type { OrdenBandeja } from "./parametros";
 import {
   DIAS_PUBLICACION_ABIERTA,
   esCompraAbierta,
   esModalidadAbierta,
   MODALIDADES_ABIERTAS,
   publicadaReciente,
+  yaCerro,
 } from "./modalidades";
 
 export interface OpcionesAbiertas {
@@ -40,9 +43,10 @@ export interface OpcionesAbiertas {
   /**
    * v6.2, «relevancia»: primero las que tienen alguna palabra de la búsqueda
    * en el título, luego por fecha. «recientes» (por defecto, como la API):
-   * solo por fecha.
+   * solo por fecha. «cierre»: primero la que cierra antes, al final las que no
+   * publican cuándo.
    */
-  orden?: "relevancia" | "recientes";
+  orden?: OrdenBandeja;
   pagina: number;
   limit: number;
   /** Se inyecta para que «nueva» se pueda probar. */
@@ -74,6 +78,13 @@ export interface CompraAbierta {
    * incluida), desde UMBRAL_CASI_IGUALES; 0 si va sola.
    */
   casiIguales: number;
+  /**
+   * Hasta cuándo se puede ofertar (CIERRE_PUBLICADO). En un grupo de casi
+   * iguales, el primero del grupo.
+   */
+  cierrePublicado: string | null;
+  /** El grupo no cierra todo a la misma hora, o alguna no publica cuándo. */
+  cierresDistintos: boolean;
 }
 
 export interface PaginaAbiertas {
@@ -125,9 +136,10 @@ export const CLAVE_CASI_IGUALES = `
   END`;
 
 /**
- * Compra abierta: vigente, NOG (nunca NPG), de modalidad con plazo de ofertas
- * y publicada en los últimos DIAS_PUBLICACION_ABIERTA días. Nueva: publicada desde las 7:00 a. m. de Guatemala del día anterior
- * a `ahora`, la misma ventana del correo diario.
+ * Compra abierta: vigente, NOG (nunca NPG), de modalidad con plazo de ofertas,
+ * con su cierre publicado (cierre.ts) por delante; si no lo publica, publicada
+ * en los últimos DIAS_PUBLICACION_ABIERTA días. Nueva: publicada desde las 7:00 a. m. de
+ * Guatemala del día anterior a `ahora`, la misma ventana del correo diario.
  *
  * $1 palabras, $2 palabras excluidas, $3 departamentos, $4 NOG, $5 modalidades,
  * $6 ahora, $7 rubros, $8 unidades. `periodo` es lo único que cambia entre la
@@ -150,6 +162,7 @@ ventana AS MATERIALIZED (
 abiertas AS (
   SELECT
     t.*,
+    ${CIERRE_PUBLICADO} AS cierre_publicado,
     coalesce(
       t.date_published >= v.inicio AND t.date_published <= $6::timestamptz,
       false
@@ -182,8 +195,12 @@ abiertas AS (
 `;
 
 const BASE = baseDeCompras(`t.status_detail = 'Vigente'
-    AND t.date_published
-      >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'`);
+    AND ${SIN_CERRAR}
+    AND (
+      ${CIERRE_PUBLICADO} IS NOT NULL
+      OR t.date_published
+        >= $6::timestamptz - interval '${DIAS_PUBLICACION_ABIERTA} days'
+    )`);
 
 /** Meses con carga correcta: el periodo que cubren las parecidas. */
 export const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
@@ -201,8 +218,8 @@ FROM abiertas
 `;
 
 /**
- * Parecidas de la compra `t`: compras de la misma unidad y el mismo rubro
- * (categoria_aprox) con adjudicación vigente, sin contar la propia. Una fila
+ * Parecidas de la unidad y el rubro (categoria_aprox) de `t`: sus compras con
+ * adjudicación vigente. Quien la usa quita la propia. Una fila
  * por compra; monto = suma adjudicada, sin las adjudicaciones canceladas
  * («Inhabilitado»). Única definición: la usan la bandeja y el detalle.
  */
@@ -217,7 +234,6 @@ const PARECIDAS = `
   JOIN awards AS a ON a.nog = o.nog
   WHERE o.unit_gcuc = t.unit_gcuc
     AND o.categoria_aprox = t.categoria_aprox
-    AND o.nog <> t.nog
     AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
   GROUP BY o.nog
   HAVING sum(a.amount_gtq) IS NOT NULL
@@ -240,9 +256,20 @@ const EN_TITULO = `(
   )
 )`;
 
+/** La fila representa a un grupo de casi iguales. */
+const ES_GRUPO = `$12::boolean AND $13::bigint IS NULL
+      AND g.grupo_n >= ${UMBRAL_CASI_IGUALES}`;
+
+/** $14: el orden de la bandeja. `f` es la fila con sus columnas. */
+const ordenDe = (f: string) => `
+      CASE WHEN $14::text = 'relevancia' THEN ${f}.en_titulo END DESC NULLS LAST,
+      CASE WHEN $14::text = 'cierre' THEN ${f}.cierre_publicado END ASC NULLS LAST,
+      ${f}.date_published DESC NULLS LAST,
+      ${f}.nog DESC`;
+
 /**
  * $1 a $8 de baseDeCompras; $9 solo nuevas, $10 límite, $11 desplazamiento,
- * $12 agrupar, $13 grupo, $14 por relevancia. La ventana de casi iguales ordena columnas angostas
+ * $12 agrupar, $13 grupo, $14 orden. La ventana de casi iguales ordena columnas angostas
  * (tenders trae el embedding); el resto se lee solo para la página.
  */
 export const SQL_ABIERTAS = `
@@ -252,6 +279,7 @@ filtradas AS (
     a.nog,
     a.date_published,
     a.nueva,
+    a.cierre_publicado,
     ${EN_TITULO} AS en_titulo,
     ${CLAVE_CASI_IGUALES} AS clave
   FROM abiertas AS a
@@ -263,33 +291,80 @@ agrupadas AS (
     count(*) OVER (PARTITION BY f.clave)::int AS grupo_n,
     row_number() OVER (
       PARTITION BY f.clave ORDER BY f.date_published DESC NULLS LAST, f.nog DESC
-    ) AS grupo_i
+    ) AS grupo_i,
+    min(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_cierre,
+    max(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_ultimo,
+    count(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_con_cierre
   FROM filtradas AS f
 ),
 visibles AS (
-  SELECT g.nog, g.date_published, g.nueva, g.en_titulo, g.grupo_n
+  SELECT
+    g.nog, g.date_published, g.nueva, g.en_titulo,
+    CASE WHEN ${ES_GRUPO} THEN g.grupo_n ELSE 0 END AS casi_iguales,
+    CASE WHEN ${ES_GRUPO} THEN g.grupo_cierre ELSE g.cierre_publicado END
+      AS cierre_publicado,
+    ${ES_GRUPO} AND (
+      g.grupo_cierre IS DISTINCT FROM g.grupo_ultimo
+      OR g.grupo_con_cierre NOT IN (0, g.grupo_n)
+    ) AS cierres_distintos
   FROM agrupadas AS g
   WHERE CASE
     WHEN $13::bigint IS NOT NULL
-      THEN g.clave = (SELECT x.clave FROM agrupadas AS x WHERE x.nog = $13::bigint)
+      -- De tenders y no de la lista: «Ver los N» sigue sirviendo cuando la
+      -- compra del enlace ya cerró y las demás no.
+      THEN g.clave = (
+        SELECT ${CLAVE_CASI_IGUALES} FROM tenders AS a WHERE a.nog = $13::bigint
+      )
     WHEN $12::boolean
       THEN g.grupo_n < ${UMBRAL_CASI_IGUALES} OR g.grupo_i = 1
     ELSE true
   END
 ),
+-- Con «Cierran pronto» casi toda la página es de las mismas unidades del IGSS:
+-- las parecidas de cada par de unidad y rubro se leen una sola vez.
 pagina AS (
-  SELECT d.*, v.nueva, v.en_titulo, v.grupo_n
+  SELECT
+    d.*, v.nueva, v.en_titulo, v.casi_iguales, v.cierre_publicado,
+    v.cierres_distintos
   FROM (
     SELECT *
-    FROM visibles
-    ORDER BY
-      CASE WHEN $14::boolean THEN en_titulo END DESC NULLS LAST,
-      date_published DESC NULLS LAST,
-      nog DESC
+    FROM visibles AS o
+    ORDER BY ${ordenDe("o")}
     LIMIT $10::int
     OFFSET $11::int
   ) AS v
   JOIN tenders AS d ON d.nog = v.nog
+),
+montos AS MATERIALIZED (
+  SELECT t.unit_gcuc, t.categoria_aprox, m.nog, m.monto
+  FROM (SELECT DISTINCT unit_gcuc, categoria_aprox FROM pagina) AS t
+  CROSS JOIN LATERAL (${PARECIDAS}) AS m
+),
+-- \`propia\`: la compra ya tiene adjudicaciones y hay que quitarla de su cifra.
+comparadas AS (
+  SELECT p.nog, p.unit_gcuc, p.categoria_aprox, m.nog AS propia
+  FROM pagina AS p
+  LEFT JOIN montos AS m ON m.nog = p.nog
+),
+resumen AS (
+  SELECT
+    c.unit_gcuc,
+    c.categoria_aprox,
+    c.propia,
+    count(*)::int AS n,
+    round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
+    round(percentile_cont(0.25) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p25,
+    round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
+    min(m.monto)::text AS minimo,
+    max(m.monto)::text AS maximo
+  FROM (
+    SELECT DISTINCT unit_gcuc, categoria_aprox, propia FROM comparadas
+  ) AS c
+  JOIN montos AS m
+    ON m.unit_gcuc = c.unit_gcuc
+    AND m.categoria_aprox = c.categoria_aprox
+    AND m.nog IS DISTINCT FROM c.propia
+  GROUP BY c.unit_gcuc, c.categoria_aprox, c.propia
 )
 SELECT
   t.nog::text AS nog,
@@ -314,34 +389,23 @@ SELECT
   ph.minimo AS plazo_minimo,
   ph.maximo AS plazo_maximo,
   t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL AS comparable,
-  par.n AS par_n,
+  coalesce(par.n, 0) AS par_n,
   par.mediana AS par_mediana,
   par.p25 AS par_p25,
   par.p75 AS par_p75,
   par.minimo AS par_minimo,
   par.maximo AS par_maximo,
-  CASE
-    WHEN $12::boolean AND $13::bigint IS NULL
-      AND t.grupo_n >= ${UMBRAL_CASI_IGUALES}
-      THEN t.grupo_n
-    ELSE 0
-  END AS casi_iguales,
+  t.casi_iguales,
+  t.cierre_publicado,
+  t.cierres_distintos,
   (SELECT count(*)::int FROM visibles) AS filas
 FROM pagina AS t
-${JOIN_PLAZO}CROSS JOIN LATERAL (
-  SELECT
-    count(*)::int AS n,
-    round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
-    round(percentile_cont(0.25) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p25,
-    round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
-    min(m.monto)::text AS minimo,
-    max(m.monto)::text AS maximo
-  FROM (${PARECIDAS}) AS m
-) AS par
-ORDER BY
-  CASE WHEN $14::boolean THEN t.en_titulo END DESC NULLS LAST,
-  t.date_published DESC NULLS LAST,
-  t.nog DESC
+${JOIN_PLAZO}JOIN comparadas AS c ON c.nog = t.nog
+LEFT JOIN resumen AS par
+  ON par.unit_gcuc = c.unit_gcuc
+  AND par.categoria_aprox = c.categoria_aprox
+  AND par.propia IS NOT DISTINCT FROM c.propia
+ORDER BY ${ordenDe("t")}
 `;
 
 /** Los parámetros $1 a $8 de baseDeCompras. */
@@ -375,7 +439,7 @@ export async function buscarAbiertas(
       (opciones.pagina - 1) * opciones.limit,
       opciones.agrupar === true,
       opciones.grupo ?? null,
-      opciones.orden === "relevancia",
+      opciones.orden ?? "recientes",
     ]),
     db.query<{
       total: number;
@@ -452,6 +516,8 @@ function mapear(fila: FilaAbierta): CompraAbierta {
         }
       : null,
     casiIguales: fila.casi_iguales,
+    cierrePublicado: fila.cierre_publicado?.toISOString() ?? null,
+    cierresDistintos: fila.cierres_distintos,
   };
 }
 
@@ -482,6 +548,8 @@ interface FilaAbierta extends QueryResultRow {
   par_minimo: string | null;
   par_maximo: string | null;
   casi_iguales: number;
+  cierre_publicado: Date | null;
+  cierres_distintos: boolean;
   filas: number;
 }
 
@@ -539,7 +607,9 @@ export interface DetalleOportunidad {
   ficha: Ficha;
   /** Se puede ofertar: lo mismo que pide la bandeja. */
   abierta: boolean;
-  /** NOG de modalidad abierta, vigente, publicado hace más de DIAS_PUBLICACION_ABIERTA días. */
+  /** Vigente en los datos cargados, pero su cierre publicado ya pasó. */
+  cerrada: boolean;
+  /** NOG de modalidad abierta, vigente, publicado hace más de DIAS_PUBLICACION_ABIERTA días y sin cierre publicado. */
   vigenteVieja: boolean;
   plazo: Plazo | null;
   meses: number;
@@ -589,6 +659,7 @@ par AS (
   FROM t
   CROSS JOIN LATERAL (${PARECIDAS}) AS m
   JOIN tenders AS o ON o.nog = m.nog
+  WHERE m.nog <> t.nog
 )
 SELECT
   t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL AS comparable,
@@ -668,12 +739,14 @@ export async function obtenerDetalleOportunidad(
   return {
     ficha,
     abierta: esCompraAbierta(ficha, opciones.ahora),
+    cerrada: yaCerro(ficha.cierrePublicado, opciones.ahora),
     // Solo un NOG de modalidad abierta puede haber recibido ofertas.
     vigenteVieja:
       vigente &&
       ficha.tipoNumero === "NOG" &&
       esModalidadAbierta(ficha.modalidad) &&
       ficha.fechaPublicacion !== null &&
+      ficha.cierrePublicado === null &&
       !reciente,
     plazo:
       fila.plazo_n === null

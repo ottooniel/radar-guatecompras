@@ -6,7 +6,7 @@ import {
   formatoMontoRedondeado,
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
-import { esCompraAbierta } from "@radar-guatecompras/core/modalidades";
+import { esCompraAbierta, yaCerro } from "@radar-guatecompras/core/modalidades";
 import type {
   OfertaProceso,
   ProcesoAnalisis as Proceso,
@@ -153,7 +153,12 @@ export function ProcesoAnalisis({
             <span className="t-lbl">Días en evaluación</span>
             {ficha.diasEvaluacion === null ? (
               <span className="sin">
-                {sinEvaluacion(ficha.cierre, adjudicado)}
+                {sinEvaluacion(
+                  ficha.cierre,
+                  adjudicado,
+                  ficha.cierrePublicado,
+                  ahora,
+                )}
               </span>
             ) : (
               <span className="t-fig c-dias">
@@ -227,7 +232,11 @@ export function ProcesoAnalisis({
 
       <div className="grid">
         <div className="col">
-          <LineaDeTiempo proceso={proceso} proveedores={proveedores} />
+          <LineaDeTiempo
+            proceso={proceso}
+            proveedores={proveedores}
+            ahora={ahora}
+          />
 
           <section className="sec" aria-labelledby="h-of">
             <h2 className="t-sec" id="h-of">
@@ -564,10 +573,17 @@ function comparar(mediana: number | null | undefined): string {
     : `Mediana de procesos parecidos: ${Math.round(mediana)}`;
 }
 
-function sinEvaluacion(cierre: CierreOfertas, adjudicado: boolean): string {
+function sinEvaluacion(
+  cierre: CierreOfertas,
+  adjudicado: boolean,
+  cierrePublicado: string | null,
+  ahora: Date,
+): string {
   switch (cierre.tipo) {
     case "vigente":
-      return "Sigue vigente";
+      return yaCerro(cierrePublicado, ahora)
+        ? "Sin adjudicación en los datos cargados"
+        : "Sigue vigente";
     case "no_aplica":
       return "Esta modalidad no tiene plazo de ofertas";
     case "sin_dato":
@@ -584,12 +600,16 @@ function sinEvaluacion(cierre: CierreOfertas, adjudicado: boolean): string {
 export function LineaDeTiempo({
   proceso,
   proveedores,
+  ahora,
 }: {
   proceso: Proceso;
   proveedores: number;
+  ahora: Date;
 }) {
   const { ficha } = proceso;
-  const { cierre, diasAbierta, diasEvaluacion } = ficha;
+  const { cierre, cierrePublicado, diasAbierta, diasEvaluacion } = ficha;
+  const fechaCierre =
+    cierre.tipo === "deducido" ? cierre.fecha : cierrePublicado;
   const tramos = [
     diasAbierta === null
       ? null
@@ -645,12 +665,16 @@ export function LineaDeTiempo({
           )}
           <p>
             <b>Publicación.</b>
-            {cierre.tipo === "no_aplica" ? "" : " Vigente, recibe ofertas."}
+            {cierre.tipo === "no_aplica"
+              ? ""
+              : yaCerro(cierrePublicado, ahora)
+                ? " Vigente en los datos cargados."
+                : " Vigente, recibe ofertas."}
           </p>
         </li>
         <li>
-          {cierre.tipo === "deducido" ? (
-            <time dateTime={cierre.fecha}>{fechaHoraCorta(cierre.fecha)}</time>
+          {fechaCierre !== null ? (
+            <time dateTime={fechaCierre}>{fechaHoraCorta(fechaCierre)}</time>
           ) : (
             <span className="sf">Sin fecha</span>
           )}
@@ -659,7 +683,9 @@ export function LineaDeTiempo({
             {cierre.tipo === "deducido"
               ? "Pasa a evaluación de forma automática. Fecha tomada del cambio de estado."
               : cierre.tipo === "vigente"
-                ? "Consúltalo en Guatecompras: los datos abiertos no lo traen mientras está vigente."
+                ? cierrePublicado === null
+                  ? "Consúltala en Guatecompras: los datos abiertos no la traen para este concurso."
+                  : "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras."
                 : cierre.tipo === "no_aplica"
                   ? "Esta modalidad no tiene plazo de ofertas."
                   : "No se pudo deducir de los datos abiertos."}

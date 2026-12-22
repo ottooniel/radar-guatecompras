@@ -31,12 +31,14 @@ export interface CifrasInicio {
 const RECIENTES = 4;
 
 /**
- * Cifras de Inicio, en caché 10 minutos. Sin argumentos: `ahora` se lee
- * dentro, así la clave no cambia con cada pedido. El conteo puede quedar
- * hasta 10 minutos atrás.
+ * Cifras de Inicio, en caché 10 minutos. La clave es el turno de 10 minutos y
+ * no la hora: `revalidate` solo sirve lo viejo mientras recalcula, y tras un
+ * rato sin visitas mostraba compras que cerraron hace horas.
  */
 const cifrasEnCache = unstable_cache(
-  async (): Promise<CifrasInicio> => {
+  // El turno solo cambia la clave de la caché.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async (_turno: number): Promise<CifrasInicio> => {
     const pool = obtenerPool();
     const ahora = leerAhora();
     const [actualizacion, todas, nuevas, meses] = await Promise.all([
@@ -80,7 +82,9 @@ const cifrasEnCache = unstable_cache(
 /** `null` si la base no responde: Inicio se muestra sin cifras. */
 export async function leerCifrasInicio(): Promise<CifrasInicio | null> {
   try {
-    return await cifrasEnCache();
+    return await cifrasEnCache(
+      Math.floor(leerAhora().getTime() / (REVALIDAR_INICIO_S * 1000)),
+    );
   } catch {
     return null;
   }

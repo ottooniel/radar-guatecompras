@@ -5,6 +5,12 @@
  */
 import { PROMESAS } from "./alerta-borrador";
 import { enlaceDeAlerta, type Alerta } from "./alertas";
+import {
+  AVISO_PRESENTACION,
+  avisaPresentacion,
+  fechaDeCierre,
+  SIN_FECHA_DE_CIERRE,
+} from "./cierre";
 import { escapar, type Correo } from "./correo";
 import { estimarPlazo, textoPlazo, type Plazo } from "./estimacion";
 import { formatoEntero } from "./formato";
@@ -21,6 +27,8 @@ export interface CompraDeCorreo {
   unidad: string | null;
   modalidad: string | null;
   publicada: Date;
+  /** Cierre publicado (cierre.ts), si la compra lo trae. */
+  cierre: Date | null;
   plazo: Plazo | null;
   /** CLAVE_CASI_IGUALES. Sin ella, la compra va sola. */
   clave?: string;
@@ -35,8 +43,8 @@ export interface DatosDelCorreo {
     "id" | "nombre" | "departamentos" | "frecuencia" | "enlacesVersion"
   >;
   /**
-   * Las más recientes primero. Entran hasta MAX_COMPRAS_EN_CORREO bloques:
-   * un grupo de casi iguales cuenta uno y nunca se parte.
+   * La que cierra antes primero y al final las que no publican cuándo. Entran
+   * hasta MAX_COMPRAS_EN_CORREO bloques: un grupo de casi iguales cuenta uno y nunca se parte.
    */
   compras: readonly CompraDeCorreo[];
   destinatarioId: string;
@@ -75,6 +83,28 @@ function lineaDePlazo(plazo: Plazo | null): string {
   }
 }
 
+/**
+ * Con día y hora, nunca «hoy» ni «mañana»: el correo se lee después. Sin fecha
+ * publicada, dónde consultarla y el plazo habitual.
+ */
+function lineasDeCierre(
+  grupo: readonly CompraDeCorreo[],
+  ahora: Date,
+): string[] {
+  // Vienen por cierre: la primera del grupo es la que cierra antes.
+  const [{ cierre, plazo }] = grupo as [CompraDeCorreo];
+  if (cierre === null) {
+    return [SIN_FECHA_DE_CIERRE, lineaDePlazo(plazo)];
+  }
+  const verbo =
+    grupo.length === 1
+      ? "Cierra"
+      : grupo.every((c) => c.cierre?.getTime() === cierre.getTime())
+        ? "Cierran"
+        : "La primera cierra";
+  return [`${verbo} el ${fechaDeCierre(cierre.toISOString(), ahora)}`];
+}
+
 function quien({ entidad, unidad, modalidad }: CompraDeCorreo): string {
   const nombres = [aTitulo(entidad), aTitulo(unidad)].filter(
     (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
@@ -89,8 +119,14 @@ function bloques(compras: readonly CompraDeCorreo[]): CompraDeCorreo[][] {
     const clave = compra.clave ?? compra.nog;
     grupos.set(clave, [...(grupos.get(clave) ?? []), compra]);
   }
-  return [...grupos.values()].flatMap((g) =>
-    g.length >= UMBRAL_CASI_IGUALES ? [g] : g.map((c) => [c]),
+  const lugar = new Map(compras.map((c, i) => [c.nog, i]));
+  return (
+    [...grupos.values()]
+      .flatMap((g) =>
+        g.length >= UMBRAL_CASI_IGUALES ? [g] : g.map((c) => [c]),
+      )
+      // Dos casi iguales van sueltas: cada una vuelve a su lugar por cierre.
+      .sort((a, b) => lugar.get(a[0]!.nog)! - lugar.get(b[0]!.nog)!)
   );
 }
 
@@ -194,8 +230,6 @@ export function correoDeAlerta({
       : LISTA.format(alerta.departamentos);
   const contexto = `Alerta «${alerta.nombre}» · ${zona}`;
   const promesa = PROMESAS[alerta.frecuencia];
-  const nota =
-    "El plazo habitual es el tiempo que la unidad suele dar para recibir ofertas, estimado con sus compras anteriores (solo con 5 o más). La fecha límite de cada compra, consúltala en Guatecompras.";
   const fuente =
     "Fuente: Datos abiertos de Guatecompras, cargados cada madrugada. Radar es independiente y no oficial.";
 
@@ -216,7 +250,7 @@ export function correoDeAlerta({
       publicada: junto
         ? `${formatoEntero(grupo.length)} compras casi iguales · publicadas el ${fechaCorta(compra.publicada)}`
         : `Publicada el ${fechaCorta(compra.publicada)}`,
-      plazo: lineaDePlazo(compra.plazo),
+      cierre: lineasDeCierre(grupo, ahora),
       ver: url(`/oportunidades/${compra.nog}`),
       lista:
         junto?.nombres.map((nombre, i) => ({
@@ -227,6 +261,24 @@ export function correoDeAlerta({
       no: responde("no"),
     };
   });
+  const enCorreo = todos.slice(0, MAX_COMPRAS_EN_CORREO).flat();
+  const nota = [
+    ...(enCorreo.some((c) => c.cierre !== null)
+      ? [
+          "La fecha de cierre es la publicada en los datos abiertos y puede cambiar: confírmala en Guatecompras antes de ofertar.",
+        ]
+      : []),
+    ...(enCorreo.some(
+      (c) => c.cierre !== null && avisaPresentacion(c.modalidad),
+    )
+      ? [AVISO_PRESENTACION]
+      : []),
+    ...(enCorreo.some((c) => c.cierre === null)
+      ? [
+          "Si una compra no trae la fecha de cierre, consúltala en Guatecompras: el plazo habitual es el tiempo que la unidad suele dar para recibir ofertas, estimado con sus compras anteriores (solo con 5 o más).",
+        ]
+      : []),
+  ].join(" ");
   const verTodas =
     todos.length > items.length
       ? {
@@ -261,7 +313,7 @@ export function correoDeAlerta({
         c.titulo,
         c.meta,
         c.publicada,
-        c.plazo,
+        ...c.cierre,
         ...(c.lista?.map((e) => `${e.texto}: ${e.url}`) ?? [
           `Ver detalle: ${c.ver}`,
         ]),
@@ -281,7 +333,7 @@ export function correoDeAlerta({
 <h2 style="margin:0 0 4px;font-size:16px;line-height:1.4;font-weight:600;"><a href="${escapar(c.ver)}" style="color:${TINTA};text-decoration:none;">${escapar(c.titulo)}</a></h2>
 ${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.meta))}
 ${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.publicada))}
-${parrafo(`font-size:14px;color:${TINTA_2};`, escapar(c.plazo))}
+${c.cierre.map((linea, i) => parrafo(`font-size:14px;color:${i === 0 ? `${TINTA};font-weight:600` : TINTA_2};`, escapar(linea))).join("\n")}
 ${c.lista === null ? "" : `${parrafo("", c.lista.map((e) => enlace(e.url, escapar(e.texto), "margin-right:16px;")).join(" "))}\n`}${fila([...(c.lista === null ? [enlace(c.ver, "Ver detalle")] : []), "¿Te sirve?", enlace(c.si, "Sí"), enlace(c.no, "No")])}
 </td></tr>`,
     )

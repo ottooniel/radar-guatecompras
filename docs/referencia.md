@@ -76,7 +76,7 @@ Con el puerto 6543 el pool de la web usa una sola conexión por instancia. Las c
 
 Certificado de la base: con un host de Supabase (`*.supabase.com`, `*.supabase.co`) y `sslmode=verify-full` (o `require`, `verify-ca` o sin `sslmode`), `opcionesTls` en `packages/core/src/conexion.ts` quita `sslmode` de la cadena y pasa a `pg` la CA raíz de Supabase (`packages/core/src/ca-supabase.ts`, «Supabase Root 2021 CA», vence en abril de 2031) con `rejectUnauthorized: true`: se verifican la CA y el nombre del host. Lo usan la web y el ETL. `sslmode=no-verify` se respeta tal cual, solo como vuelta atrás. `pnpm tls host:puerto` hace solo el handshake TLS (sin credenciales) y `pnpm tls --conexion` conecta con `DATABASE_URL` y dice si el certificado quedó verificado. El workflow `TLS Supabase` hace el handshake cada lunes: si Supabase cambia de CA, falla antes que el ETL. La cadena no se imprime en logs ni se manda al navegador. No hay otras variables. Los valores de los filtros de Explorar se recuerdan 10 minutos en la memoria del servidor.
 
-La API JSON que usa el MCP. Una respuesta completa lleva `jsonCacheable` (15 minutos en el CDN: `s-maxage=900`, y una hora sirviendo la vieja mientras revalida). Un error lleva `jsonError`: `{ "error": "…" }` y `cache-control: no-store`. En Vercel, `/api/oportunidades` y `/api/analisis` van en la misma regla de 60 por minuto por IP que `/analisis/csv`, `/api/search`, `/api/compras-cercanas` y `/analisis/sugerencias`.
+La API JSON que usa el MCP. Una respuesta completa lleva `jsonCacheable` (15 minutos en el CDN: `s-maxage=900`, y una hora sirviendo la vieja mientras revalida). `/api/oportunidades` y su detalle llevan `CACHE_ABIERTAS` (5 minutos y 5 más sirviendo la vieja): una compra que ya cerró no sale como abierta más de 10 minutos. Un error lleva `jsonError`: `{ "error": "…" }` y `cache-control: no-store`. En Vercel, `/api/oportunidades` y `/api/analisis` van en la misma regla de 60 por minuto por IP que `/analisis/csv`, `/api/search`, `/api/compras-cercanas` y `/analisis/sugerencias`.
 
 | Endpoint                       | Parámetros                                                                                                                                                                                                                                         | Qué devuelve                                                                                                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -206,14 +206,14 @@ Los endpoints que ya existían y no cambian de contrato:
 - `GET /api/compras-cercanas` devuelve los grupos de «Compras cercanas» de mayor suma: acepta los filtros de `/analisis` (`q`, `entidad`, `unidad`, `modalidad`, `rubro`, `departamento`, `proveedor`, `codigo_igss`, `desde`, `hasta`), `ventana` (`0`, mismo día, si falta; o `7`) y `pagina` (10 grupos por página, acumulados). Responde `{ ventana, total, mostrados, aviso, grupos }`: `total` cuenta todos los grupos que cumplen los filtros; se ven hasta 500 (página 50), y entonces `aviso` dice «Mostrando 500 de N grupos, ordenados por suma. El CSV los trae todos.» (si no, `null`); cada grupo trae unidad, entidad, proveedor (NIT sin prefijo), código IGSS (o `null`), número de compras, suma, primera y última fecha, montos mínimo, máximo y mediana, compras entre Q85,000 y el límite y las primeras 20 compras. Con `?nog=` devuelve `{ nog, grupos }`, los grupos de ese NOG en las dos ventanas. Un filtro inválido responde 400 con el error. Es un indicador, no una acusación.
 - `GET /analisis/sugerencias` responde una lista `[{ valor, nombre }]`. `campo` es `entidad`, `unidad` o `proveedor`. `q` admite hasta 120 caracteres. Otro `campo` responde 400. El cuerpo no lleva más campos.
 
-El cierre de ofertas sale de `tenders.cierre_ofertas`, que deduce el ETL; `tender_end` no es el cierre y no sale del motor. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
+El cierre de ofertas de un proceso que ya no está vigente sale de `tenders.cierre_ofertas`, que deduce el ETL. En los vigentes, `tender_end` es el cierre publicado: `/api/oportunidades` y su detalle lo traen en `cierre_publicado`, un campo opcional que solo va si hay fecha. La ficha JSON trae `cierre_ofertas` (fecha o `null`) y `cierre_estado`:
 
-| `cierre_estado` | Cuándo                                                                 | Qué dice la web                                                                        |
-| --------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `vigente`       | el proceso está «Vigente», sea cual sea su modalidad                   | «Consúltalo en Guatecompras» y «Los datos abiertos no lo traen mientras está vigente.» |
-| `deducido`      | ya no está vigente y el ETL dedujo el cierre                           | la fecha y la hora en Guatemala                                                        |
-| `no_aplica`     | modalidad sin plazo de ofertas (`packages/core/src/modalidades.ts`)    | «Esta modalidad no tiene plazo de ofertas»                                             |
-| `sin_dato`      | modalidad abierta o no publicada, ya no vigente y sin cierre deducible | «No se pudo deducir de los datos abiertos»                                             |
+| `cierre_estado` | Cuándo                                                                 | Qué dice la web                                                                  |
+| --------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `vigente`       | el proceso está «Vigente», sea cual sea su modalidad                   | la fecha publicada y «confírmala en Guatecompras»; sin ella, que se consulte ahí |
+| `deducido`      | ya no está vigente y el ETL dedujo el cierre                           | la fecha y la hora en Guatemala                                                  |
+| `no_aplica`     | modalidad sin plazo de ofertas (`packages/core/src/modalidades.ts`)    | «Esta modalidad no tiene plazo de ofertas»                                       |
+| `sin_dato`      | modalidad abierta o no publicada, ya no vigente y sin cierre deducible | «No se pudo deducir de los datos abiertos»                                       |
 
 Cambio de contrato (nov 2026): `cierre_ofertas` y `cierre_estado` reemplazan a `fecha_cierre` y `fecha_cierre_publicada`, que salían de `tender_end`. Se agregan `fecha_adjudicacion`, `dias_abierta`, `dias_evaluacion`, `n_ofertas`, `oferta_min_gtq`, `oferta_max_gtq`, `tipo_numero` y `categoria_aprox`.
 
@@ -336,7 +336,11 @@ El job diario solo refresca los últimos 3. Los anteriores se quedan hasta que h
 
 ### Cierre de ofertas, días en evaluación y plazo habitual
 
-`tender_end` (`tenderPeriod.endDate`) **no es el cierre de ofertas**: en procesos cerrados suele traer la fecha de adjudicación, y los vigentes no lo traen. El archivo mensual tampoco trae el contenido de cada versión, solo su fecha (`releases[].date`), y la ruta `/release/...` de Guatecompras no responde a clientes automáticos, así que no se consulta.
+`tender_end` (`tenderPeriod.endDate`) **es el cierre publicado solo en los vigentes**. Entre el 19 y el 24 de noviembre de 2026 cambió lo que trae ese campo: desde el 1 de diciembre las compras vigentes publican ahí hasta cuándo se puede ofertar; las anteriores no lo traen. En los procesos que cerraron antes del cambio es la fecha de adjudicación (NOG 32009046), así que en los que ya no están vigentes manda `cierre_ofertas`.
+
+La regla está una sola vez, en `packages/core/src/cierre.ts`: hay cierre publicado si el proceso está «Vigente», su modalidad es abierta y `tender_end` es posterior a la publicación. Una compra con cierre publicado está abierta hasta esa hora, sin importar cuándo se publicó; si no lo publica, solo cuenta si salió en los últimos 60 días (`DIAS_PUBLICACION_ABIERTA`). Se compara en la consulta, con la hora actual, porque la carga corre una vez al día. Al final de cada carga se cuenta cuántas vigentes de los últimos 15 días vienen sin fecha: si pasan del 20 %, deja un aviso sin fallar.
+
+El archivo mensual tampoco trae el contenido de cada versión, solo su fecha (`releases[].date`), y la ruta `/release/...` de Guatecompras no responde a clientes automáticos, así que no se consulta.
 
 Regla (`packages/etl/src/derivar.ts`): `cierre_ofertas` es la fecha de la primera versión publicada después de la última oferta. Solo aplica si el proceso ya no está «Vigente», tiene al menos una oferta y su modalidad es de concurso (compra directa con oferta electrónica 43 b, cotización, licitación, subasta). En casos de excepción, arrendamientos o convenios la regla no sirve y queda `NULL`. `cierre_regla` dice qué regla se usó.
 
@@ -385,7 +389,7 @@ Fechas en `TIMESTAMPTZ`. El texto trae offset `-06:00` y se guarda el instante, 
 | `method_detail`  | `tender.procurementMethodDetails`                         |
 | `category`       | `tender.mainProcurementCategory`                          |
 | `date_published` | `tender.datePublished`                                    |
-| `tender_end`     | `tender.tenderPeriod.endDate` (no es el cierre)           |
+| `tender_end`     | `tender.tenderPeriod.endDate` (cierre solo en vigentes)   |
 | `buyer_nit`      | `buyer.id` sin `GT-NIT-`                                  |
 | `buyer_name`     | `buyer.name`                                              |
 | `unit_gcuc`      | id de la unidad `GT-GCUC-` con rol `buyer`, sin prefijo   |

@@ -19,8 +19,9 @@ import { CATEGORIA_OTROS, prefijosCategoria } from "./categorias.js";
  * Al llegar la hora de cierre, Guatecompras pasa el proceso a «Evaluación» y
  * publica una versión nueva. El archivo mensual no trae el contenido de cada
  * versión, solo su fecha; por eso se ubica con las ofertas. Sin ofertas no se
- * deduce (queda NULL). `tenderPeriod.endDate` no se usa: en procesos cerrados
- * suele traer la fecha de adjudicación.
+ * deduce (queda NULL). `tenderPeriod.endDate` (tender_end) no se usa aquí: es
+ * el cierre publicado solo mientras el proceso está vigente (core/cierre.ts);
+ * en los que cerraron antes de dic 2026 trae la fecha de adjudicación.
  *
  * Verificada el 29 nov 2026 con los archivos completos de sep y nov 2026
  * (`cli-verificar-cierre.ts`): el 94 % de los cierres deducidos cae entre el

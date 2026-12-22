@@ -91,8 +91,23 @@ export default async function PaginaOportunidades({
     leerActualizacionSegura(),
     opcionesDeAlerta(),
   ]);
+  // Sin filas puede ser que el grupo cerró o que los filtros o «Nuevos» lo
+  // dejan fuera: no se dice «ya cerraron» de algo que sigue abierto.
+  const grupoAbierto =
+    !enGuardadas &&
+    busqueda.grupo !== null &&
+    pagina.compras.length === 0 &&
+    (
+      await buscarAbiertas(pool, {
+        grupo: busqueda.grupo,
+        pagina: 1,
+        limit: 1,
+        ahora,
+      })
+    ).compras.length > 0;
   return (
     <Bandeja
+      grupoAbierto={grupoAbierto}
       busqueda={busqueda}
       pagina={pagina}
       guardadas={guardadas}
