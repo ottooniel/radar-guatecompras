@@ -164,12 +164,12 @@ export const MODALIDAD_COMPRA_DIRECTA =
   "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)";
 
 /**
- * Límite de la compra directa (artículo 43, inciso b, de la Ley de
- * Contrataciones del Estado, Decreto 57-92, reformado por el Decreto 9-2015):
- * Q90,000. No se pudo leer el texto oficial vigente (guatecompras.gt,
- * minfin.gob.gt y congreso.gob.gt rechazan la descarga automática); el monto
- * coincide con el umbral que ya usa el indicador de la ficha (formato.ts) y
- * con la prensa (Prensa Libre). Una compra entra si vale menos que esto (y al
+ * Límite de la compra directa con oferta electrónica: más de Q25,000 y hasta
+ * Q90,000 (artículo 43, inciso b, de la Ley de Contrataciones del Estado,
+ * Decreto 57-92). De ahí y hasta Q900,000 es cotización (artículo 38). Fuente:
+ * la ley compilada que publica Guatecompras. En noviembre de 2026 se discutía
+ * la iniciativa 6688, que subiría los montos; al 21 dic 2026 no encontramos
+ * que esté aprobada. Una compra entra si vale menos que esto (y al
  * menos MINIMO_COMPRA_GTQ); el grupo, si su suma pasa de esto.
  */
 export const LIMITE_COMPRA_DIRECTA_GTQ = 90_000;

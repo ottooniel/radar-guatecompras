@@ -119,7 +119,7 @@ Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción h
       "departamento": "ESCUINTLA",
       "nueva": true,
       "coincide": ["mejoramiento"],
-      "url_radar": "https://radar-guatecompras.vercel.app/oportunidades/29956382",
+      "url_radar": "https://radarguatecompras.com/oportunidades/29956382",
       "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29956382"
     }
   ]
@@ -134,7 +134,7 @@ Ejemplos recortados. Los NOG son del fixture de noviembre 2026; en producción h
   "estado": "Vigente",
   "cierre_estado": "vigente",
   "cierre_ofertas": null,
-  "url_radar": "https://radar-guatecompras.vercel.app/oportunidades/29956382"
+  "url_radar": "https://radarguatecompras.com/oportunidades/29956382"
 }
 ```
 
