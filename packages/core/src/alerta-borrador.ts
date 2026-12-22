@@ -26,14 +26,14 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      .split(/[,;:.\n]+|\s+(?:y|e)\s+/iu)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
+      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y|e)\s+/iu)
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")
           .trim()
           .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
-          .trim()
-          .slice(0, MAX_LARGO_PALABRA),
+          .trim(),
       )
       .filter((parte) => parte !== ""),
   );
@@ -86,6 +86,10 @@ export function enmascarar(email: string): string {
   return `${email.slice(0, 1)}•••${email.slice(arroba)}`;
 }
 
+/** Las primeras palabras de una frase larga, para reconocerla. */
+const comienzo = (texto: string) =>
+  texto.slice(0, 30).replace(/(?<=\S)\s+\S*$/u, "");
+
 /**
  * Las palabras van en un correo a terceros: sin «:», «/», «.» ni «@», nada de
  * lo que se escriba puede formar un enlace.
@@ -98,10 +102,10 @@ const frase = z
     z
       .string()
       .min(1)
-      .max(
-        MAX_LARGO_PALABRA,
-        `Cada palabra admite hasta ${MAX_LARGO_PALABRA} caracteres`,
-      )
+      .max(MAX_LARGO_PALABRA, {
+        error: ({ input }) =>
+          `Acorta «${comienzo(String(input))}…»: cada producto admite hasta ${MAX_LARGO_PALABRA} caracteres`,
+      })
       .regex(
         /^[\p{L}\p{N} ,'-]+$/u,
         "Usa solo letras, números, espacios, comas, apóstrofos y guiones",

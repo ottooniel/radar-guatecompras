@@ -9,6 +9,7 @@ import {
   erroresDe,
   esquemaBorrador,
   esquemaCambios,
+  esquemaFiltros,
   MAX_DESTINATARIOS,
   MAX_LARGO_PALABRA,
   MAX_TEXTO,
@@ -895,6 +896,20 @@ function cuerpoDeVista(f: Formulario): string | null {
   });
 }
 
+/** Por qué no valen las palabras; `null` si valen o si aún no hay. */
+function motivoDe(f: Formulario): string | null {
+  if (f.palabras.length === 0) {
+    return null;
+  }
+  const leido = esquemaFiltros.safeParse(f);
+  const { palabras, excluir }: Errores = leido.success
+    ? {}
+    : erroresDe(leido.error);
+  return (
+    palabras ?? (excluir === undefined ? null : `«No me avises de»: ${excluir}`)
+  );
+}
+
 /** Una consulta por cambio, con pausa. */
 function useVista(cuerpo: string | null) {
   const [dato, setDato] = useState<{
@@ -931,7 +946,8 @@ function useVista(cuerpo: string | null) {
 
 function Vista({ formulario }: { formulario: Formulario }) {
   const [abierta, setAbierta] = useState(false);
-  const cuerpo = cuerpoDeVista(formulario);
+  const motivo = motivoDe(formulario);
+  const cuerpo = motivo === null ? cuerpoDeVista(formulario) : null;
   const dato = useVista(cuerpo);
   const donde = formulario.todoElPais
     ? "todo el país"
@@ -945,11 +961,13 @@ function Vista({ formulario }: { formulario: Formulario }) {
         <p className="t-sm mut">
           {formulario.palabras.length === 0
             ? "Agrega una palabra de lo que vendes para ver cuántas compras te habrían llegado."
-            : cuerpo === null
-              ? "Elige al menos un departamento y una modalidad para ver cuántas compras te habrían llegado."
-              : dato?.cuerpo === cuerpo
-                ? "No pudimos calcular la vista previa. Puedes guardar la alerta igual."
-                : "Calculando…"}
+            : motivo !== null
+              ? `${motivo}.`
+              : cuerpo === null
+                ? "Elige al menos un departamento y una modalidad para ver cuántas compras te habrían llegado."
+                : dato?.cuerpo === cuerpo
+                  ? "No pudimos calcular la vista previa. Puedes guardar la alerta igual."
+                  : "Calculando…"}
         </p>
       </>
     );

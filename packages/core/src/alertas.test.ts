@@ -107,6 +107,28 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
+  it("no corta una frase larga: el límite lo dice el esquema", () => {
+    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
+    expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);
+    const leido = esquemaBorrador.safeParse({
+      ...filtros({ palabras: [larga] }),
+      frecuencia: "diaria",
+      correos: ["a@example.com"],
+    });
+    expect(erroresDe(leido.error!)).toEqual({
+      palabras:
+        "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres",
+    });
+  });
+
+  it("un punto entre dos números no separa; los demás sí", () => {
+    expect(palabrasDeTexto("tubo 2.5 pulgadas. Cloro.escobas")).toEqual([
+      "tubo 2.5 pulgadas",
+      "Cloro",
+      "escobas",
+    ]);
+  });
+
   it("una frase guardada con «y» o coma sigue entera al editar", () => {
     const guardadas = ["cloro", "agua y jabón", "papel, bond"];
     const texto = guardadas.join(", ");

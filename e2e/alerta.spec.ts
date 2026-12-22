@@ -217,6 +217,42 @@ test("errores: marcan el campo, llevan el foco y se quitan al corregir", async (
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
 });
 
+const SIMBOLOS =
+  "Usa solo letras, números, espacios, comas, apóstrofos y guiones.";
+for (const [escrito, motivo] of [
+  [
+    "mantenimiento correctivo de equipo de aire acondicionado",
+    "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres.",
+  ],
+  ["A/C", SIMBOLOS],
+  ["tubo 2.5 pulgadas", SIMBOLOS],
+] as const) {
+  test(`«${escrito}» dice por qué no vale, sin pedir la vista previa`, async ({
+    page,
+  }) => {
+    let pedidas = 0;
+    page.on("request", (r) => {
+      pedidas += r.url().endsWith("/oportunidades/alerta/vista") ? 1 : 0;
+    });
+    await abrirFormulario(page);
+    await vendo(page).fill(escrito);
+    await page.getByLabel("Tu correo").fill("uno@example.com");
+    await expect(page.locator(".pv").getByText(motivo)).toBeVisible();
+    await expect(page.locator("#err-palabras")).toHaveCount(0);
+    // La consulta sale 400 ms después de escribir.
+    await page.waitForTimeout(800);
+    expect(pedidas).toBe(0);
+    await guardar(page).click();
+    await expect(page.locator("#err-palabras")).toHaveText(motivo);
+    await expect(vendo(page)).toBeFocused();
+    await expect(page.getByText(/Puedes guardar la alerta igual/)).toHaveCount(
+      0,
+    );
+    await sinDesborde(page);
+    expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
+  });
+}
+
 test("un error en «Más opciones» la abre y lleva el foco ahí", async ({
   page,
 }, info) => {
