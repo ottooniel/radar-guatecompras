@@ -103,6 +103,33 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
     return client;
   }
 
+  it("avisa sin fallar si las vigentes recientes vienen sin cierre publicado", async () => {
+    const cargar = async (ahora: string) => {
+      const mensajes: string[] = [];
+      const { cierrePublicado } = await cargarOcds({
+        raiz,
+        databaseUrl: url,
+        desde: "2026-11",
+        hasta: "2026-11",
+        log: (m) => mensajes.push(m),
+        ahora: new Date(ahora),
+      });
+      return {
+        ...cierrePublicado,
+        linea: mensajes.find((m) => m.includes("Cierre publicado:")),
+      };
+    };
+    // En noviembre ninguna vigente lo traía.
+    const nov = await cargar("2026-11-24T12:00:00-06:00");
+    expect(nov.vigentes).toBeGreaterThan(0);
+    expect(nov.sinFecha).toBe(nov.vigentes);
+    expect(nov.linea).toMatch(/Aviso: .*\(100 %\)/);
+    // Sin vigentes recientes no hay de qué avisar.
+    const despues = await cargar("2027-02-01T12:00:00-06:00");
+    expect(despues.vigentes).toBe(0);
+    expect(despues.linea).not.toContain("Aviso");
+  });
+
   it("la segunda carga del mismo mes no reescribe filas y un NOG cambiado sí", async () => {
     const cargar = (desde: string): Promise<unknown> =>
       cargarOcds({
