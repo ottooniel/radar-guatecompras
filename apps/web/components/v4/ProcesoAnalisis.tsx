@@ -153,7 +153,12 @@ export function ProcesoAnalisis({
             <span className="t-lbl">Días en evaluación</span>
             {ficha.diasEvaluacion === null ? (
               <span className="sin">
-                {sinEvaluacion(ficha.cierre, adjudicado)}
+                {sinEvaluacion(
+                  ficha.cierre,
+                  adjudicado,
+                  ficha.cierrePublicado,
+                  ahora,
+                )}
               </span>
             ) : (
               <span className="t-fig c-dias">
@@ -568,10 +573,17 @@ function comparar(mediana: number | null | undefined): string {
     : `Mediana de procesos parecidos: ${Math.round(mediana)}`;
 }
 
-function sinEvaluacion(cierre: CierreOfertas, adjudicado: boolean): string {
+function sinEvaluacion(
+  cierre: CierreOfertas,
+  adjudicado: boolean,
+  cierrePublicado: string | null,
+  ahora: Date,
+): string {
   switch (cierre.tipo) {
     case "vigente":
-      return "Sigue vigente";
+      return yaCerro(cierrePublicado, ahora)
+        ? "Sin adjudicación en los datos cargados"
+        : "Sigue vigente";
     case "no_aplica":
       return "Esta modalidad no tiene plazo de ofertas";
     case "sin_dato":

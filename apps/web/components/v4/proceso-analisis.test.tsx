@@ -236,6 +236,21 @@ describe("ficha de proceso en análisis", () => {
     },
   );
 
+  it.each([
+    ["pasado", -DIA_MS, "Sin adjudicación en los datos cargados"],
+    ["futuro", DIA_MS, "Sigue vigente"],
+    ["sin publicar", null, "Sigue vigente"],
+  ])("«Días en evaluación», vigente con cierre %s", (_caso, desfase, dice) => {
+    const html = vigente(5, {
+      cierrePublicado:
+        desfase === null
+          ? null
+          : new Date(AHORA.getTime() + desfase).toISOString(),
+    });
+    const indicador = /Días en evaluación<\/span><span class="sin">([^<]*)</;
+    expect(indicador.exec(html)?.[1]).toBe(dice);
+  });
+
   it("«Ver como oportunidad» solo en una compra abierta, como en la bandeja", () => {
     expect(vigente(59)).toContain(OPORTUNIDAD);
     expect(vigente(61)).not.toContain(OPORTUNIDAD);
