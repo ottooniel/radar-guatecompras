@@ -14,6 +14,7 @@ import {
   type Alerta,
   type Destinatario,
 } from "./alertas";
+import { SIN_CERRAR } from "./cierre";
 import type { Correo, Enviado, EnviarCorreos } from "./correo";
 import {
   correoDeAlerta,
@@ -136,18 +137,20 @@ const SQL_CANDIDATAS = `
 ${baseDeCompras(`t.status_detail = 'Vigente'
     AND t.date_published >= $6::timestamptz - make_interval(days => $10)
     AND t.date_published <= $6::timestamptz
+    AND ${SIN_CERRAR}
     AND NOT EXISTS (
       SELECT 1 FROM alerta_envios AS e
       WHERE e.alerta_id = $9::uuid AND e.nog = t.nog
     )`)}
 SELECT t.nog::text AS nog, t.title AS titulo, t.buyer_name AS entidad,
   t.unit_name AS unidad, t.method_detail AS modalidad,
-  t.date_published AS publicada,
+  t.date_published AS publicada, t.cierre_publicado AS cierre,
   CASE WHEN ph.n IS NOT NULL THEN json_build_object(
     'n', ph.n, 'mediana', ph.mediana, 'p25', ph.p25, 'p75', ph.p75,
     'minimo', ph.minimo, 'maximo', ph.maximo) END AS plazo
 FROM abiertas AS t
-${JOIN_PLAZO}ORDER BY t.date_published DESC, t.nog DESC
+${JOIN_PLAZO}ORDER BY t.cierre_publicado ASC NULLS LAST,
+  t.date_published DESC, t.nog DESC
 `;
 
 /** La misma clave con la que agrupa la bandeja; el correo arma los bloques. */
@@ -216,7 +219,8 @@ export async function enviarAlertas(
     sinMandar: 0,
     sinTiempo: false,
   };
-  const fin = Date.now() + TIEMPO_DE_CORRIDA_MS;
+  const inicio = Date.now();
+  const fin = inicio + TIEMPO_DE_CORRIDA_MS;
   let bajas = 0;
   for (const alerta of alertas) {
     const destinatarios = alerta.destinatarios.filter(
@@ -233,7 +237,12 @@ export async function enviarAlertas(
     }
     resumen.revisadas += 1;
     try {
-      const compras = await candidatasDeAlerta(db, alerta, ahora);
+      // La corrida dura hasta 10 minutos: lo que cerró mientras tanto no va.
+      const compras = await candidatasDeAlerta(
+        db,
+        alerta,
+        new Date(ahora.getTime() + Date.now() - inicio),
+      );
       if (compras.length === 0) {
         continue;
       }

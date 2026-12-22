@@ -399,10 +399,13 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
       nog: string;
       status_detail: string;
       date_published: Date;
-    }>("SELECT nog::text AS nog, status_detail, date_published FROM tenders");
+      tender_end: Date | null;
+    }>(
+      "SELECT nog::text AS nog, status_detail, date_published, tender_end FROM tenders",
+    );
     await db.query("UPDATE tenders SET status_detail = 'Evaluación'");
     await db.query(
-      `UPDATE tenders SET status_detail = 'Vigente',
+      `UPDATE tenders SET status_detail = 'Vigente', tender_end = NULL,
          date_published = '2026-11-23T10:00:00-06:00'
        WHERE nog = ANY ($1::bigint[])`,
       [todas],
@@ -426,15 +429,57 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
       expect(await enviadas(id)).toEqual([...todas].sort());
     } finally {
       await db.query(
-        `UPDATE tenders AS t SET status_detail = v.s, date_published = v.d
-         FROM unnest($1::bigint[], $2::text[], $3::timestamptz[]) AS v(n, s, d)
+        `UPDATE tenders AS t
+         SET status_detail = v.s, date_published = v.d, tender_end = v.e
+         FROM unnest($1::bigint[], $2::text[], $3::timestamptz[],
+           $4::timestamptz[]) AS v(n, s, d, e)
          WHERE t.nog = v.n`,
         [
           antes.rows.map((f) => f.nog),
           antes.rows.map((f) => f.status_detail),
           antes.rows.map((f) => f.date_published),
+          antes.rows.map((f) => f.tender_end),
         ],
       );
+    }
+  });
+
+  it("no manda las que ya cerraron y ordena por la que cierra primero", async () => {
+    const id = await alerta({ "a@example.com": "confirmado" });
+    const [cerrada, tarde, pronto, ...sinFecha] = recientes as [
+      string,
+      string,
+      string,
+      ...string[],
+    ];
+    const cierres = (valores: (Date | null)[]) =>
+      db.query(
+        `UPDATE tenders AS t SET tender_end = v.f
+         FROM unnest($1::bigint[], $2::timestamptz[]) AS v(n, f)
+         WHERE t.nog = v.n`,
+        [[cerrada, tarde, pronto], valores],
+      );
+    // La primera cierra justo a la hora del envío.
+    await cierres([MARTES, en(50), en(2)]);
+    try {
+      await expect(correr()).resolves.toMatchObject({
+        compras: recientes.length - 1,
+      });
+      const { asunto, texto } = lotes[0]!.correos[0]!;
+      expect(asunto).toContain(`${recientes.length - 1} compras abiertas`);
+      const nogs = [
+        ...new Set(
+          [...texto.matchAll(/\/oportunidades\/(\d+)/g)].map((m) => m[1]),
+        ),
+      ];
+      expect(nogs.slice(0, 2)).toEqual([pronto, tarde]);
+      expect(nogs.slice(2).sort()).toEqual([...sinFecha].sort());
+      expect(texto).toMatch(/Cierra el 24 nov, 8:17/);
+      expect(await enviadas(id)).toEqual(
+        recientes.filter((n) => n !== cerrada),
+      );
+    } finally {
+      await cierres([null, null, null]);
     }
   });
 

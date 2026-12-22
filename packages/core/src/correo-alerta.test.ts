@@ -16,6 +16,7 @@ const compra = (i: number): CompraDeCorreo => ({
   unidad: "DIRECCIÓN DEPARTAMENTAL",
   modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
   publicada: new Date("2026-11-27T02:00:00-06:00"),
+  cierre: null,
   plazo:
     i === 0
       ? { n: 31, mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 20 }
@@ -55,13 +56,15 @@ describe("correoDeAlerta", () => {
     );
   });
 
-  it("tablas y estilos en línea, 600 px, sin imágenes ni texto de cierre", () => {
+  it("tablas y estilos en línea, 600 px, sin imágenes ni cuentas regresivas", () => {
     const { html, texto } = de();
     expect(html).not.toMatch(/<style|class=|<img|<link|<script/i);
     expect(html).toContain("max-width:600px");
     expect(html).not.toContain("<b>");
     for (const parte of [html, texto]) {
-      expect(parte).not.toMatch(/cierr|antes de que|la mitad/i);
+      expect(parte).not.toMatch(
+        /cierra (hoy|mañana)|te quedan|antes de que|la mitad/i,
+      );
       expect(parte).toContain(
         "Cada mañana te mandamos las compras abiertas que todavía no te habíamos enviado, solo si hay.",
       );
@@ -152,6 +155,65 @@ describe("correoDeAlerta", () => {
       expect(texto).toContain(`Evento ${n}-2026: https://`);
     }
     expect(html).toContain("Ver las 14 en Radar");
+  });
+
+  /** Con cierre el día `dia` de diciembre a las 8:00 a. m. */
+  const conCierre = (
+    i: number,
+    dia: number,
+    base = compra,
+  ): CompraDeCorreo => ({
+    ...base(i),
+    cierre: new Date(`2026-12-${String(dia).padStart(2, "0")}T08:00:00-06:00`),
+  });
+  const plano = (t: string) => t.replace(/[\u00a0\u202f]/gu, " ");
+  const CONFIRMAR = "confírmala en Guatecompras antes de ofertar";
+  const CONSULTAR = "Si una compra no trae la fecha de cierre";
+
+  it("cada compra con su cierre: la fecha, o dónde consultarla y el plazo", () => {
+    const { html, texto } = de({ compras: [conCierre(1, 1), compra(0)] });
+    for (const parte of [plano(html), plano(texto)]) {
+      expect(parte).toContain("Cierra el 1 dic, 8:00 a. m.");
+      expect(parte.match(/Fecha de cierre: consúltala/g)).toHaveLength(1);
+      // El plazo habitual, solo en la que no trae fecha.
+      expect(parte.match(/Plazo habitual:/g)).toHaveLength(1);
+      expect(parte).toContain(CONFIRMAR);
+      expect(parte).toContain(CONSULTAR);
+      expect(parte).not.toMatch(/Cierra (hoy|mañana)|te quedan/);
+    }
+  });
+
+  it("la nota solo habla de lo que trae el correo", () => {
+    const con = de({ compras: [conCierre(1, 1)] }).texto;
+    expect(con).toContain(CONFIRMAR);
+    expect(con).not.toContain(CONSULTAR);
+    const sin = de({ compras: [compra(1)] }).texto;
+    expect(sin).not.toContain(CONFIRMAR);
+    expect(sin).toContain(CONSULTAR);
+  });
+
+  it("casi iguales: «La primera cierra el…» si no cierran a la vez", () => {
+    const grupo = (dias: number[]) =>
+      plano(de({ compras: dias.map((d, i) => conCierre(i, d, igual)) }).texto);
+    expect(grupo([1, 2, 2])).toContain(
+      "La primera cierra el 1 dic, 8:00 a. m.",
+    );
+    expect(grupo([2, 2, 2])).toContain("Cierran el 2 dic, 8:00 a. m.");
+  });
+
+  it("dos casi iguales sueltas conservan su lugar por cierre", () => {
+    const { texto } = de({
+      compras: [
+        conCierre(1, 1, igual),
+        conCierre(5, 2),
+        conCierre(2, 3, igual),
+      ],
+    });
+    expect(plano(texto).match(/Cierra el \d+ dic/g)).toEqual([
+      "Cierra el 1 dic",
+      "Cierra el 2 dic",
+      "Cierra el 3 dic",
+    ]);
   });
 
   it("10 compras como máximo y «Ver las N» solo si hay más", () => {
