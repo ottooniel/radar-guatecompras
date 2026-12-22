@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+/** La búsqueda las ignora: en la caja solo estorban. */
+const COMUNES = /^(?:y|e|o|u|de|del|la|las|el|los|para|por|con|en)$/iu;
+
 /** Crear alerta (O3). Se precarga con la búsqueda de la bandeja. */
 export default async function PaginaCrearAlerta({
   searchParams,
@@ -39,16 +42,15 @@ export default async function PaginaCrearAlerta({
     <>
       <div className="ph">
         <h1 className="t-page">Crea tu alerta</h1>
-        <p className="t-sm mut">Tres preguntas. Puedes cambiar todo después.</p>
+        <p className="t-sm mut">Dinos qué vendes y a qué correo te avisamos.</p>
       </div>
       {correo.ok ? (
         <FormularioAlerta
           rubros={opciones.rubros}
           inicial={{
-            palabras: separarPalabras(b?.q),
+            palabras: separarPalabras(b?.q).filter((p) => !COMUNES.test(p)),
             excluir: separarPalabras(b?.excluir),
-            todoElPais:
-              b !== null && search.size > 0 && b.departamentos.length === 0,
+            todoElPais: (b?.departamentos.length ?? 0) === 0,
             departamentos: b?.departamentos ?? [],
             rubros: b?.rubros ?? [],
             unidades: opciones.unidades(b?.unidades ?? []),

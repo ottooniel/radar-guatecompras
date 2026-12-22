@@ -1,4 +1,4 @@
-/* Crear alerta: estilos de O3-Alerta.dc.html, móvil primero y por pasos. */
+/* Crear alerta: estilos de O3-Alerta.dc.html, móvil primero. */
 .ph {
   display: flex;
   flex-direction: column;
@@ -9,56 +9,25 @@
   border-top: 1px solid var(--line);
   padding: 24px 0;
 }
-.prog {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.prog-bar {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.prog-bar i {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--line);
-}
-.prog-bar i.on {
-  background: var(--accent);
-}
 .lay {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 .frm {
-  min-width: 0;
-}
-.step {
-  display: none;
-  min-width: 0;
-}
-.step.on {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.step h2 .num {
-  display: none;
-  color: var(--ink-3);
-  font-family: var(--f-text);
-  font-weight: 500;
-  font-size: 14px;
-  letter-spacing: 0;
-  margin-bottom: 2px;
+  min-width: 0;
 }
 .fld {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+.fld[hidden] {
+  display: none;
 }
 .toks {
   display: flex;
@@ -77,14 +46,6 @@
 .add .in {
   flex: 1;
   min-width: 180px;
-}
-.rubro {
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.rubro b {
-  color: var(--ink);
-  font-weight: 600;
 }
 .xl {
   display: flex;
@@ -176,14 +137,33 @@ details.mods summary {
 details.mods summary::-webkit-details-marker {
   display: none;
 }
-details.mods summary svg.i {
+details.mods summary > svg.i {
   transition: transform 0.15s;
 }
-details.mods[open] summary svg.i {
+details.mods[open] > summary > svg.i {
   transform: rotate(180deg);
+}
+.mas-op > summary > span > * {
+  display: block;
+}
+.mas-op > summary {
+  padding: 8px 0;
+}
+.mod-l {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 15px;
 }
 details.mods .body {
   padding: 0 0 12px;
+}
+details.mas-op > .body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 12px 0 20px;
 }
 details.mods .check {
   padding: 6px 0;
@@ -215,21 +195,9 @@ details.mods .check {
   opacity: 0;
   pointer-events: none;
 }
-.nav-s {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-  margin-top: 24px;
-}
-.nav-s .btn-pri {
-  flex: 1;
-  max-width: 280px;
-  white-space: normal;
-}
 .acts {
-  display: none;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-top: 8px;
@@ -317,29 +285,6 @@ details.mods .check {
   align-items: center;
 }
 @container (min-width:900px) {
-  .prog,
-  .nav-s {
-    display: none;
-  }
-  .step h2 .num {
-    display: block;
-  }
-  .step {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: 24px 0;
-    border-top: 1px solid var(--line);
-  }
-  .step:first-of-type {
-    border-top: 0;
-    padding-top: 8px;
-  }
-  .acts {
-    display: flex;
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
-  }
   .lay {
     grid-template-columns: minmax(0, 1fr) 340px;
     gap: 56px;

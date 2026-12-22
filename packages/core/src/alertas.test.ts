@@ -106,6 +106,23 @@ describe("palabrasDeTexto", () => {
       "bolsas para basura",
     ]);
   });
+
+  it("una frase guardada con «y» o coma sigue entera al editar", () => {
+    const guardadas = ["cloro", "agua y jabón", "papel, bond"];
+    const texto = guardadas.join(", ");
+    expect(palabrasDeTexto(texto, guardadas)).toEqual(guardadas);
+    expect(palabrasDeTexto(`${texto}, escobas y trapos`, guardadas)).toEqual([
+      ...guardadas,
+      "escobas",
+      "trapos",
+    ]);
+    // Si se cambia, es texto nuevo.
+    expect(palabrasDeTexto("agua y jabón líquido", guardadas)).toEqual([
+      "agua",
+      "jabón líquido",
+    ]);
+    expect(palabrasDeTexto("cloro", guardadas)).toEqual(["cloro"]);
+  });
 });
 
 describe.skipIf(databaseUrl === undefined)("alertas", () => {
@@ -195,6 +212,32 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     const porUnidad = await vista({ ...mantenimiento, unidades: ["13-2"] });
     expect(porUnidad.total).toBe(20);
     expect(porUnidad.rubro).toBe("Otros tipos de bienes o servicios");
+  });
+
+  it("los ejemplos: primero los de la palabra en el título, luego por fecha", async () => {
+    const { ejemplos: vistos, total } = await vista({
+      palabras: ["mantenimiento"],
+      todoElPais: true,
+      departamentos: [],
+    });
+    const { rows } = await db.query<{ nog: string; en_titulo: boolean }>(
+      `SELECT nog::text AS nog,
+         to_tsvector('spanish', unaccent(coalesce(title, '')))
+           @@ plainto_tsquery('spanish', 'mantenimiento') AS en_titulo
+       FROM tenders
+       WHERE search @@ plainto_tsquery('spanish', 'mantenimiento')
+         AND tipo_numero = 'NOG'
+         AND method_detail ILIKE ANY ($1::text[])
+         AND date_published BETWEEN $2::timestamptz - interval '30 days' AND $2
+       ORDER BY en_titulo DESC, date_published DESC, tenders.nog DESC`,
+      [[...MODALIDADES_ABIERTAS], AHORA],
+    );
+    expect(total).toBe(rows.length);
+    // Hay de las dos clases: el orden se nota.
+    expect(new Set(rows.map((r) => r.en_titulo)).size).toBe(2);
+    expect(vistos.map((e) => e.nog)).toEqual(
+      rows.slice(0, 3).map((r) => r.nog),
+    );
   });
 
   it("la vista previa y sus ejemplos usan solo las modalidades marcadas", async () => {

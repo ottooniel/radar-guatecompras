@@ -22,6 +22,7 @@ import { diaEnGuatemala } from "./formato";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import {
   baseDeCompras,
+  EN_TITULO,
   parametrosDeBase,
   type OpcionesAbiertas,
 } from "./oportunidades";
@@ -116,7 +117,7 @@ export interface EjemploDeAlerta {
 export interface VistaPrevia {
   total: number;
   porSemana: number;
-  /** Las tres más recientes. */
+  /** Tres: primero las que traen la palabra en el título; luego, por fecha. */
   ejemplos: EjemploDeAlerta[];
   /** El rubro aproximado más frecuente entre ellas. */
   rubro: string | null;
@@ -138,8 +139,8 @@ SELECT
     FROM (
       SELECT nog::text AS nog, title AS titulo, buyer_name AS entidad,
         department AS departamento, method_detail AS modalidad
-      FROM abiertas
-      ORDER BY date_published DESC, abiertas.nog DESC
+      FROM abiertas AS a
+      ORDER BY ${EN_TITULO} DESC, a.date_published DESC, a.nog DESC
       LIMIT 3
     ) AS e
   ), '[]'::json) AS ejemplos
@@ -158,7 +159,14 @@ export async function vistaPrevia(
     }),
   );
   const fila = rows[0]!;
-  return { ...fila, porSemana: (fila.total * 7) / DIAS_VISTA_PREVIA };
+  return {
+    ...fila,
+    ejemplos: fila.ejemplos.map((e) => ({
+      ...e,
+      titulo: ocultarEnTitulo(e.titulo),
+    })),
+    porSemana: (fila.total * 7) / DIAS_VISTA_PREVIA,
+  };
 }
 
 export function enPrueba(

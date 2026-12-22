@@ -1,9 +1,10 @@
 "use client";
 
-// aria-invalid va en el role="group" del paso o filtro que falla.
+// aria-invalid va en el role="group" del filtro que falla.
 /* eslint-disable jsx-a11y/role-supports-aria-props */
 
 import {
+  correoValido,
   DEMASIADAS,
   erroresDe,
   esquemaBorrador,
@@ -19,6 +20,7 @@ import {
   type Frecuencia,
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { VistaPrevia } from "@radar-guatecompras/core/alertas";
+import { formatoEntero } from "@radar-guatecompras/core/formato";
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import {
   incluyeCompraDirecta,
@@ -28,7 +30,6 @@ import { MAX_RUBROS } from "@radar-guatecompras/core/parametros";
 import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { flushSync } from "react-dom";
 import {
   crear,
   editar,
@@ -66,25 +67,18 @@ export interface DestinatarioVisible {
 
 const PRINCIPALES = ["Guatemala", "Sacatepéquez", "Chimaltenango", "Escuintla"];
 
-const PASO: Record<Campo, number> = {
-  palabras: 1,
-  excluir: 1,
-  rubros: 1,
-  departamentos: 2,
-  unidades: 2,
-  modalidades: 2,
-  correos: 3,
-  frecuencia: 3,
-};
-
-const SIGUIENTE = [
-  "Siguiente: dónde entregas",
-  "Siguiente: a quién avisamos",
-  "Guardar alerta",
+/** Los que van en «Más opciones». `correos` depende de cuál falle. */
+const EN_OPCIONES: readonly Campo[] = [
+  "excluir",
+  "departamentos",
+  "rubros",
+  "unidades",
+  "frecuencia",
 ];
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
-const esCorreo = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const cuantos = (n: number, uno: string, varios: string) =>
+  n === 0 ? null : `${n} ${n === 1 ? uno : varios}`;
 const alternar = (lista: string[], valor: string) =>
   lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor];
 
@@ -102,9 +96,8 @@ export function FormularioAlerta({
   destinatarios?: DestinatarioVisible[];
 }) {
   const editando = token !== undefined;
-  const [texto, setTexto] = useState("");
-  const [agregadas, setAgregadas] = useState(inicial.palabras);
-  const [quitadas, setQuitadas] = useState<string[]>([]);
+  /** Lo único que dice qué se vende: de aquí salen las palabras. */
+  const [texto, setTexto] = useState(inicial.palabras.join(", "));
   const [excluir, setExcluir] = useState(inicial.excluir);
   const [rubros, setRubros] = useState(inicial.rubros);
   const [todo, setTodo] = useState(inicial.todoElPais);
@@ -115,8 +108,18 @@ export function FormularioAlerta({
   const [quitar, setQuitar] = useState<string[]>([]);
   const [frecuencia, setFrecuencia] = useState(inicial.frecuencia);
   const [trampa, setTrampa] = useState("");
-  const [paso, setPaso] = useState(1);
+  const [mas, setMas] = useState(
+    editando &&
+      (inicial.excluir.length > 0 ||
+        !inicial.todoElPais ||
+        inicial.rubros.length > 0 ||
+        inicial.unidades.length > 0 ||
+        inicial.frecuencia !== "diaria"),
+  );
+  const [verModalidades, setVerModalidades] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
+  /** Los correos que rechazó el servidor: aquí no hay cómo volver a revisarlos. */
+  const [rechazados, setRechazados] = useState<string | null>(null);
   const [aEnfocar, setAEnfocar] = useState(0);
   const [aviso, setAviso] = useState("");
   const [hecho, setHecho] = useState<Extract<
@@ -127,17 +130,12 @@ export function FormularioAlerta({
   const tarda = useTardanza(guardando);
   const form = useRef<HTMLFormElement>(null);
 
-  const palabras = sinRepetidas([
-    ...palabrasDeTexto(texto),
-    ...agregadas,
-  ]).filter((p) => !quitadas.includes(p.toLocaleLowerCase("es-GT")));
-
   const quitados = destinatarios.filter((d) => quitar.includes(d.id)).length;
   const quedan = destinatarios.length - quitados;
   const cupo = MAX_DESTINATARIOS - quedan;
 
   const formulario: Formulario = {
-    palabras,
+    palabras: palabrasDeTexto(texto, inicial.palabras),
     excluir,
     todoElPais: todo,
     departamentos: deps,
@@ -153,7 +151,7 @@ export function FormularioAlerta({
   const conDirecta =
     modalidades.length > 0 && incluyeCompraDirecta(modalidades);
 
-  /** Al agregar la compra directa, el aviso pasa a diario y el paso 3 lo dice. */
+  /** Al agregar la compra directa, el aviso pasa a diario y Frecuencia lo dice. */
   function cambiarModalidad(patron: string) {
     const nuevas = alternar(modalidades, patron);
     setModalidades(nuevas);
@@ -170,26 +168,56 @@ export function FormularioAlerta({
     }
   }, [aEnfocar]);
 
-  function mostrar(nuevos: Errores, hasta = 3): boolean {
-    const visibles = Object.fromEntries(
-      Object.entries(nuevos).filter(([c]) => PASO[c as Campo] <= hasta),
-    ) as Errores;
-    setErrores(visibles);
-    const primero = Math.min(
-      ...Object.keys(visibles).map((c) => PASO[c as Campo]),
-    );
-    if (primero === Infinity) {
-      return false;
+  const llenos = correos.map((c) => c.trim().toLowerCase());
+  const correosRotos = llenos.some((c) => c !== "" && !correoValido(c));
+  const hayRepetido = llenos.some((c, i) => c !== "" && llenos.indexOf(c) < i);
+  /** Cuál de los correos falla: ese lleva el aviso y el foco. */
+  const correoMalo = (i: number): boolean => {
+    const c = llenos[i]!;
+    if (c === "") {
+      return i === 0 && llenos.every((otro) => otro === "");
     }
-    setPaso(primero);
-    setAEnfocar((n) => n + 1);
-    return true;
+    return correosRotos
+      ? !correoValido(c)
+      : !hayRepetido || llenos.indexOf(c) < i;
+  };
+  const malos = correos.map(
+    (_, i) => errores.correos !== undefined && correoMalo(i),
+  );
+  const falloEnOtroCorreo = malos.includes(true) && !malos[0];
+
+  // Un error corregido se quita al momento. Solo se quitan: los nuevos salen al
+  // guardar, no mientras la persona escribe.
+  const claveCorreos = JSON.stringify([correos, quitar]);
+  const vistos = Object.entries(errores);
+  if (vistos.length > 0) {
+    const ahora = validar();
+    const siguen = vistos.filter(
+      ([campo, mensaje]) =>
+        ahora[campo as Campo] === mensaje ||
+        (campo === "correos" && rechazados === claveCorreos),
+    );
+    if (siguen.length < vistos.length) {
+      setErrores(Object.fromEntries(siguen));
+    }
   }
 
-  /** Avanzar o retroceder: el foco va al título del paso nuevo. */
-  function irAlPaso(n: number) {
-    flushSync(() => setPaso(n));
-    form.current?.querySelector<HTMLElement>(`#st${n}`)?.focus();
+  function mostrar(nuevos: Errores): boolean {
+    setErrores(nuevos);
+    if (Object.keys(nuevos).length === 0) {
+      return false;
+    }
+    if (
+      EN_OPCIONES.some((campo) => nuevos[campo]) ||
+      (nuevos.correos && !correoMalo(0))
+    ) {
+      setMas(true);
+    }
+    if (nuevos.modalidades) {
+      setVerModalidades(true);
+    }
+    setAEnfocar((n) => n + 1);
+    return true;
   }
 
   function validar(): Errores {
@@ -213,6 +241,7 @@ export function FormularioAlerta({
       if (esFallo(r)) {
         setAviso(r.fallo);
       } else if (r.estado === "errores") {
+        setRechazados(claveCorreos);
         mostrar(r.errores);
       } else if (r.estado === "aviso") {
         setAviso(r.mensaje);
@@ -254,76 +283,201 @@ export function FormularioAlerta({
     ...PRINCIPALES,
     ...deps.filter((d) => !PRINCIPALES.includes(d)),
   ];
-  const clase = (n: number) => (paso === n ? "step on" : "step");
-  const quitarPalabra = (p: string) => {
-    setQuitadas([...quitadas, p.toLocaleLowerCase("es-GT")]);
-    setAgregadas(agregadas.filter((a) => a !== p));
-  };
-  const agregarPalabra = (p: string) => {
-    setQuitadas(quitadas.filter((q) => q !== p.toLocaleLowerCase("es-GT")));
-    setAgregadas([...agregadas, p]);
-  };
+  const caben = correos.slice(0, Math.max(cupo, 0));
+  const elegidas = MODALIDADES.filter((m) => modalidades.includes(m.patron));
+  const resumenModalidades = LISTA.format(
+    elegidas.map((m, i) => (i === 0 ? m.corto : m.corto.toLowerCase())),
+  );
+  const resumen = [
+    todo
+      ? "Todo el país"
+      : deps.length > 0
+        ? LISTA.format(deps)
+        : "Sin departamento",
+    cuantos(unidades.length, "unidad", "unidades"),
+    cuantos(rubros.length, "rubro", "rubros"),
+    cuantos(excluir.length, "palabra excluida", "palabras excluidas"),
+    cuantos(
+      llenos.slice(1).filter((c) => c !== "").length,
+      "correo más",
+      "correos más",
+    ),
+    frecuencia === "diaria" ? "cada mañana" : "cada lunes",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const campoCorreo = (valor: string, i: number) => (
+    <div className="fld" key={i}>
+      <label className="fl" htmlFor={`mail-${i}`}>
+        {i > 0
+          ? `Correo ${i + 1}`
+          : editando
+            ? "Agregar un correo"
+            : "Tu correo"}
+      </label>
+      <div className="add">
+        <input
+          className="in"
+          id={`mail-${i}`}
+          type="email"
+          autoComplete={i === 0 ? "email" : "off"}
+          value={valor}
+          onChange={(e) => setCorreos(correos.with(i, e.target.value))}
+          aria-invalid={malos[i] ? true : undefined}
+          aria-describedby={malos[i] ? "mail-h err-correos" : "mail-h"}
+        />
+        {i > 0 && (
+          <button
+            type="button"
+            className="btn btn-gh"
+            aria-label={`Quitar correo ${i + 1}`}
+            onClick={() => setCorreos(correos.filter((_, j) => j !== i))}
+          >
+            <Icono nombre="x" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   return (
-    <>
-      <div className="prog" aria-live="polite">
-        <span className="t-lbl">Paso {paso} de 3</span>
-        <div className="prog-bar" aria-hidden="true">
-          {[1, 2, 3].map((n) => (
-            <i key={n} className={paso >= n ? "on" : ""} />
-          ))}
+    <div className="lay">
+      <form
+        className="frm"
+        ref={form}
+        noValidate
+        aria-busy={guardando || undefined}
+        onSubmit={(e) => {
+          e.preventDefault();
+          guardar();
+        }}
+      >
+        <div className="fld">
+          <label className="fl" htmlFor="vendo">
+            ¿Qué vendes?
+          </label>
+          <textarea
+            className="in"
+            id="vendo"
+            rows={2}
+            maxLength={900}
+            placeholder="Por ejemplo: cloro, escobas"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            aria-describedby={
+              errores.palabras ? "vendo-h err-palabras" : "vendo-h"
+            }
+            aria-invalid={errores.palabras ? true : undefined}
+          />
+          <p className="hint" id="vendo-h">
+            Sepáralo con comas. Buscamos esas palabras en el título y en los
+            productos de cada compra.
+          </p>
+          <Falla campo="palabras" errores={errores} />
         </div>
-      </div>
-
-      <div className="lay">
-        <form
-          className="frm"
-          ref={form}
-          noValidate
-          aria-busy={guardando || undefined}
-          onSubmit={(e) => {
-            e.preventDefault();
-            guardar();
+        {destinatarios.length > 0 && (
+          <ul className="dest">
+            {destinatarios.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.correo}{" "}
+                  <span className="mut3">
+                    {quitar.includes(d.id)
+                      ? "se quitará al guardar"
+                      : d.confirmado
+                        ? "confirmado"
+                        : "sin confirmar"}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="lnk"
+                  aria-label={`${quitar.includes(d.id) ? "Conservar" : "Quitar"} ${d.correo}`}
+                  onClick={() => setQuitar(alternar(quitar, d.id))}
+                >
+                  {quitar.includes(d.id) ? "Conservar" : "Quitar"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="fld">
+          {caben.slice(0, 1).map(campoCorreo)}
+          <p className="hint" id="mail-h">
+            Usamos cada correo solo para mandarte esta alerta. Cada uno confirma
+            por su cuenta y puede darse de baja en cualquier momento. No
+            necesitas contraseña.
+          </p>
+          {!falloEnOtroCorreo && <Falla campo="correos" errores={errores} />}
+        </div>
+        <div>
+          <p className="mod-l">
+            <span>{resumenModalidades || "Ninguna modalidad elegida"}</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              className="lnk"
+              aria-label="Cambiar modalidades"
+              aria-expanded={verModalidades}
+              aria-controls="modalidades"
+              onClick={() => setVerModalidades(!verModalidades)}
+            >
+              Cambiar
+            </button>
+          </p>
+          <div
+            className="fld"
+            id="modalidades"
+            hidden={!verModalidades}
+            role="group"
+            aria-labelledby="modalidades-l"
+            aria-invalid={errores.modalidades ? true : undefined}
+            aria-describedby={
+              errores.modalidades
+                ? "modalidades-h err-modalidades"
+                : "modalidades-h"
+            }
+            tabIndex={-1}
+          >
+            <p className="fl" id="modalidades-l">
+              Modalidades incluidas
+            </p>
+            <p className="hint" id="modalidades-h">
+              Son las modalidades en las que todavía se puede ofertar.
+            </p>
+            <div>
+              {MODALIDADES.map(({ patron, nombre }) => (
+                <label className="check" key={patron}>
+                  <input
+                    type="checkbox"
+                    checked={modalidades.includes(patron)}
+                    onChange={() => cambiarModalidad(patron)}
+                  />
+                  {nombre}
+                </label>
+              ))}
+            </div>
+            <Falla campo="modalidades" errores={errores} />
+          </div>
+        </div>
+        <details
+          className="mods mas-op"
+          open={mas}
+          onToggle={(e) => {
+            // «Rubros» es otro details adentro.
+            if (e.target === e.currentTarget) {
+              setMas(e.currentTarget.open);
+            }
           }}
         >
-          <section className={clase(1)} role="group" aria-labelledby="st1">
-            <h2 className="t-sec" id="st1" tabIndex={-1}>
-              <span className="num">1 de 3</span>¿Qué vendes?
-            </h2>
-            <div className="fld">
-              <label className="fl" htmlFor="vendo">
-                Descríbelo en tus palabras
-              </label>
-              <p className="hint" id="vendo-h">
-                Separa lo que vendes con comas. Buscamos esas palabras en el
-                título y en los productos de cada compra.
-              </p>
-              <textarea
-                className="in"
-                id="vendo"
-                rows={3}
-                maxLength={600}
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                aria-describedby={
-                  errores.palabras ? "vendo-h err-palabras" : "vendo-h"
-                }
-                aria-invalid={errores.palabras ? true : undefined}
-              />
-            </div>
-            <div className="fld">
-              <p className="fl">Lo que entendimos</p>
-              <Entendido formulario={formulario} />
-              <Fichas
-                palabras={palabras}
-                onQuitar={quitarPalabra}
-                onAgregar={agregarPalabra}
-                agregar="Agregar palabra"
-                etiqueta="Palabra nueva"
-                ejemplo="Por ejemplo: jabón líquido"
-              />
-              <Falla campo="palabras" errores={errores} />
-            </div>
+          <summary>
+            <span>
+              <b className="strong">Más opciones</b>
+              <span className="t-sm mut">{resumen}</span>
+            </span>
+            <Icono nombre="down" />
+          </summary>
+          <div className="body">
             <div
               className="fld"
               role="group"
@@ -350,62 +504,9 @@ export function FormularioAlerta({
               />
               <Falla campo="excluir" errores={errores} />
             </div>
-            <div
-              className="fld"
-              role="group"
-              aria-labelledby="rubros-l"
-              aria-describedby={
-                errores.rubros ? "rubros-h err-rubros" : "rubros-h"
-              }
-              aria-invalid={errores.rubros ? true : undefined}
-              tabIndex={-1}
-            >
-              <p className="fl" id="rubros-l">
-                Rubro <span className="opt">(opcional)</span>
-              </p>
-              <p className="hint" id="rubros-h">
-                Rubro aproximado, deducido de los productos; no es la categoría
-                oficial. Si eliges alguno, las compras sin rubro quedan fuera.
-              </p>
-              <details className="mods" open={inicial.rubros.length > 0}>
-                <summary>
-                  <span>
-                    Rubros:{" "}
-                    <b className="strong">
-                      {rubros.length === 0
-                        ? "cualquiera"
-                        : rubros.length === 1
-                          ? "1 elegido"
-                          : `${rubros.length} elegidos`}
-                    </b>
-                  </span>
-                  <Icono nombre="down" />
-                </summary>
-                <div className="body">
-                  {opciones.map((r) => (
-                    <label className="check" key={r}>
-                      <input
-                        type="checkbox"
-                        checked={rubros.includes(r)}
-                        disabled={
-                          !rubros.includes(r) && rubros.length >= MAX_RUBROS
-                        }
-                        onChange={() => setRubros(alternar(rubros, r))}
-                      />
-                      {r}
-                    </label>
-                  ))}
-                </div>
-              </details>
-              <Falla campo="rubros" errores={errores} />
-            </div>
-          </section>
-
-          <section className={clase(2)} role="group" aria-labelledby="st2">
-            <h2 className="t-sec" id="st2" tabIndex={-1}>
-              <span className="num">2 de 3</span>¿Dónde puedes entregar?
-            </h2>
             <div className="fld">
+              {" "}
+              <p className="fl">¿Dónde puedes entregar?</p>
               <p className="hint">
                 Por el departamento de la entidad que compra. Elige al menos
                 uno.
@@ -460,6 +561,55 @@ export function FormularioAlerta({
                 </select>
               </label>
               <Falla campo="departamentos" errores={errores} />
+            </div>{" "}
+            <div
+              className="fld"
+              role="group"
+              aria-labelledby="rubros-l"
+              aria-describedby={
+                errores.rubros ? "rubros-h err-rubros" : "rubros-h"
+              }
+              aria-invalid={errores.rubros ? true : undefined}
+              tabIndex={-1}
+            >
+              <p className="fl" id="rubros-l">
+                Rubro <span className="opt">(opcional)</span>
+              </p>
+              <p className="hint" id="rubros-h">
+                Rubro aproximado, deducido de los productos; no es la categoría
+                oficial. Si eliges alguno, las compras sin rubro quedan fuera.
+              </p>
+              <details className="mods" open={inicial.rubros.length > 0}>
+                <summary>
+                  <span>
+                    Rubros:{" "}
+                    <b className="strong">
+                      {rubros.length === 0
+                        ? "cualquiera"
+                        : rubros.length === 1
+                          ? "1 elegido"
+                          : `${rubros.length} elegidos`}
+                    </b>
+                  </span>
+                  <Icono nombre="down" />
+                </summary>
+                <div className="body">
+                  {opciones.map((r) => (
+                    <label className="check" key={r}>
+                      <input
+                        type="checkbox"
+                        checked={rubros.includes(r)}
+                        disabled={
+                          !rubros.includes(r) && rubros.length >= MAX_RUBROS
+                        }
+                        onChange={() => setRubros(alternar(rubros, r))}
+                      />
+                      {r}
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <Falla campo="rubros" errores={errores} />
             </div>
             <SelectorUnidades
               id="unidades"
@@ -469,139 +619,8 @@ export function FormularioAlerta({
             />
             <div
               className="fld"
-              role="group"
-              aria-labelledby="modalidades-l"
-              aria-invalid={errores.modalidades ? true : undefined}
-              aria-describedby={
-                errores.modalidades
-                  ? "modalidades-h err-modalidades"
-                  : "modalidades-h"
-              }
-              tabIndex={-1}
-            >
-              <p className="fl" id="modalidades-l">
-                Modalidades incluidas
-              </p>
-              <p className="hint" id="modalidades-h">
-                Son las modalidades en las que todavía se puede ofertar.
-              </p>
-              <div>
-                {MODALIDADES.map(({ patron, nombre }) => (
-                  <label className="check" key={patron}>
-                    <input
-                      type="checkbox"
-                      checked={modalidades.includes(patron)}
-                      onChange={() => cambiarModalidad(patron)}
-                    />
-                    {nombre}
-                  </label>
-                ))}
-              </div>
-              <Falla campo="modalidades" errores={errores} />
-            </div>
-          </section>
-
-          <section className={clase(3)} role="group" aria-labelledby="st3">
-            <h2 className="t-sec" id="st3" tabIndex={-1}>
-              <span className="num">3 de 3</span>¿A quién le avisamos?
-            </h2>
-            {destinatarios.length > 0 && (
-              <ul className="dest">
-                {destinatarios.map((d) => (
-                  <li key={d.id}>
-                    <span>
-                      {d.correo}{" "}
-                      <span className="mut3">
-                        {quitar.includes(d.id)
-                          ? "se quitará al guardar"
-                          : d.confirmado
-                            ? "confirmado"
-                            : "sin confirmar"}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      className="lnk"
-                      aria-label={`${quitar.includes(d.id) ? "Conservar" : "Quitar"} ${d.correo}`}
-                      onClick={() => setQuitar(alternar(quitar, d.id))}
-                    >
-                      {quitar.includes(d.id) ? "Conservar" : "Quitar"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="fld">
-              {correos.slice(0, Math.max(cupo, 0)).map((valor, i) => {
-                const malo =
-                  errores.correos !== undefined &&
-                  (valor.trim() === ""
-                    ? i === 0 && !editando
-                    : !esCorreo(valor) ||
-                      correos.every((c) => c.trim() === "" || esCorreo(c)));
-                return (
-                  <div className="fld" key={i}>
-                    <label className="fl" htmlFor={`mail-${i}`}>
-                      {i === 0
-                        ? editando
-                          ? "Agregar un correo"
-                          : "Tu correo"
-                        : `Correo ${i + 1}`}
-                    </label>
-                    <div className="add">
-                      <input
-                        className="in"
-                        id={`mail-${i}`}
-                        type="email"
-                        autoComplete={i === 0 ? "email" : "off"}
-                        value={valor}
-                        onChange={(e) =>
-                          setCorreos(correos.with(i, e.target.value))
-                        }
-                        aria-invalid={malo ? true : undefined}
-                        aria-describedby={
-                          errores.correos ? "mail-h err-correos" : "mail-h"
-                        }
-                      />
-                      {i > 0 && (
-                        <button
-                          type="button"
-                          className="btn btn-gh"
-                          aria-label={`Quitar correo ${i + 1}`}
-                          onClick={() =>
-                            setCorreos(correos.filter((_, j) => j !== i))
-                          }
-                        >
-                          <Icono nombre="x" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-              {correos.length < cupo && (
-                <div>
-                  <button
-                    type="button"
-                    className="lnk"
-                    onClick={() => setCorreos([...correos, ""])}
-                  >
-                    <Icono nombre="plus" />
-                    Agregar otro correo
-                  </button>
-                </div>
-              )}
-              <p className="hint" id="mail-h">
-                Usamos cada correo solo para mandarte esta alerta. Cada uno
-                confirma por su cuenta y puede darse de baja en cualquier
-                momento. No necesitas contraseña.
-              </p>
-              <Falla campo="correos" errores={errores} />
-            </div>
-            <div
-              className="fld"
               role="radiogroup"
-              aria-label="Frecuencia"
+              aria-labelledby="frecuencia-l"
               aria-invalid={errores.frecuencia ? true : undefined}
               aria-describedby={
                 [
@@ -613,6 +632,9 @@ export function FormularioAlerta({
               }
               tabIndex={-1}
             >
+              <p className="fl" id="frecuencia-l">
+                ¿Cada cuánto te avisamos?
+              </p>
               {conDirecta && (
                 <p className="hint" id="frecuencia-h">
                   Las compras directas suelen cerrar en 2 o 3 días.{" "}
@@ -651,76 +673,66 @@ export function FormularioAlerta({
               )}
               <Falla campo="frecuencia" errores={errores} />
             </div>
-          </section>
-
-          {/* Trampa para robots: fuera de la vista y del foco. */}
-          <input
-            className="trampa"
-            name="sitio_web"
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden="true"
-            value={trampa}
-            onChange={(e) => setTrampa(e.target.value)}
-          />
-
-          {tarda && (
-            <p className="err" role="alert">
-              {SIN_RESPUESTA_FORMULARIO}
-            </p>
-          )}
-          {aviso && (
-            <p className="err" role="alert">
-              {aviso}
-            </p>
-          )}
-
-          <div className="nav-s">
-            {paso === 1 ? (
-              <Link className="btn btn-gh" href="/oportunidades">
-                Cancelar
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-gh"
-                onClick={() => irAlPaso(paso - 1)}
-              >
-                <Icono nombre="back" />
-                Atrás
-              </button>
+            {(caben.length > 1 || correos.length < cupo) && (
+              <div className="fld">
+                <p className="fl">Más correos</p>
+                {caben.slice(1).map((v, i) => campoCorreo(v, i + 1))}
+                {falloEnOtroCorreo && (
+                  <Falla campo="correos" errores={errores} />
+                )}
+                {correos.length < cupo && (
+                  <div>
+                    <button
+                      type="button"
+                      className="lnk"
+                      onClick={() => setCorreos([...correos, ""])}
+                    >
+                      <Icono nombre="plus" />
+                      Agregar otro correo
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
-            <button
-              key={paso === 3 ? "guardar" : "seguir"}
-              type={paso === 3 ? "submit" : "button"}
-              className="btn btn-pri"
-              disabled={guardando}
-              onClick={
-                paso === 3
-                  ? undefined
-                  : () => {
-                      if (!mostrar(validar(), paso)) {
-                        irAlPaso(paso + 1);
-                      }
-                    }
-              }
-            >
-              {paso === 3 && guardando ? "Guardando…" : SIGUIENTE[paso - 1]}
-            </button>
           </div>
-          <div className="acts">
-            <button type="submit" className="btn btn-pri" disabled={guardando}>
-              {guardando ? "Guardando…" : "Guardar alerta"}
-            </button>
+        </details>
+
+        {/* Trampa para robots: fuera de la vista y del foco. */}
+        <input
+          className="trampa"
+          name="sitio_web"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          value={trampa}
+          onChange={(e) => setTrampa(e.target.value)}
+        />
+
+        {tarda && (
+          <p className="err" role="alert">
+            {SIN_RESPUESTA_FORMULARIO}
+          </p>
+        )}
+        {aviso && (
+          <p className="err" role="alert">
+            {aviso}
+          </p>
+        )}
+
+        <div className="acts">
+          <button type="submit" className="btn btn-pri" disabled={guardando}>
+            {guardando ? "Guardando…" : "Guardar alerta"}
+          </button>
+          {editando && (
             <Link className="btn btn-gh" href="/oportunidades">
               Cancelar
             </Link>
-          </div>
-        </form>
+          )}
+        </div>
+      </form>
 
-        <Vista formulario={formulario} />
-      </div>
-    </>
+      <Vista formulario={formulario} />
+    </div>
   );
 }
 
@@ -840,7 +852,7 @@ function cuerpoDeVista(f: Formulario): string | null {
   });
 }
 
-/** Una consulta por cambio, con pausa: la comparten el paso 1 y el costado. */
+/** Una consulta por cambio, con pausa. */
 function useVista(cuerpo: string | null) {
   const [dato, setDato] = useState<{
     cuerpo: string;
@@ -874,21 +886,6 @@ function useVista(cuerpo: string | null) {
   return dato;
 }
 
-function Entendido({ formulario }: { formulario: Formulario }) {
-  const dato = useVista(cuerpoDeVista(formulario));
-  const rubro = dato?.vista?.rubro;
-  return (
-    <p className="rubro">
-      {rubro && (
-        <>
-          Rubro más frecuente (aproximado): <b>{rubro}</b>.{" "}
-        </>
-      )}
-      Quita una palabra con su ×.
-    </p>
-  );
-}
-
 function Vista({ formulario }: { formulario: Formulario }) {
   const [abierta, setAbierta] = useState(false);
   const cuerpo = cuerpoDeVista(formulario);
@@ -914,7 +911,7 @@ function Vista({ formulario }: { formulario: Formulario }) {
       </>
     );
   } else {
-    const { total, porSemana, ejemplos } = dato.vista;
+    const { total, porSemana, ejemplos, rubro } = dato.vista;
     const compras = total === 1 ? "compra" : "compras";
     const semana = Math.round(porSemana);
     contenido = (
@@ -947,7 +944,8 @@ function Vista({ formulario }: { formulario: Formulario }) {
                 : semana === 1
                   ? "Una por semana."
                   : `Unas ${semana} por semana.`}{" "}
-              Las más recientes:
+              {rubro && `Rubro más frecuente (aproximado): ${rubro}. `}
+              Ejemplos, primero los que traen tu palabra en el título:
             </p>
           )}
           <ul>
@@ -968,16 +966,16 @@ function Vista({ formulario }: { formulario: Formulario }) {
           </ul>
           {total <= DEMASIADAS && (
             <p className="t-sm mut3">
-              ¿Muchas? Quita un departamento o agrega algo a «No me avises de».
-              ¿Pocas? Agrega productos o departamentos.
+              ¿Muchas? Usa palabras más específicas. ¿Pocas? Agrega productos o
+              departamentos.
             </p>
           )}
         </div>
         {total > DEMASIADAS && (
           <p className="warn">
-            Esta alerta habría traído {total} compras al mes. Prueba quitar
-            «Todo el país», acotar por rubro o por unidad, o agregar algo a «No
-            me avises de».
+            Son muchas: {formatoEntero(total)} compras en 30 días. Prueba con
+            palabras más específicas, como «cloro para piscina» en vez de
+            «cloro», o acota en «Más opciones». Puedes guardarla así.
           </p>
         )}
       </>

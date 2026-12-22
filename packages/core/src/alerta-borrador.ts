@@ -21,11 +21,7 @@ export const MAX_LARGO_PALABRA = 40;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
-/**
- * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
- * Se cortan por comas, «y», puntuación y saltos de línea.
- */
-export function palabrasDeTexto(texto: string): string[] {
+function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
       .split(/[,;:.\n]+|\s+(?:y|e)\s+/iu)
@@ -38,6 +34,36 @@ export function palabrasDeTexto(texto: string): string[] {
           .slice(0, MAX_LARGO_PALABRA),
       )
       .filter((parte) => parte !== ""),
+  );
+}
+
+/**
+ * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
+ * Se cortan por comas, «y», puntuación y saltos de línea.
+ *
+ * `guardadas` son las frases que ya tenía la alerta: una como «agua y jabón»
+ * sigue entera mientras esté escrita igual entre comas.
+ */
+export function palabrasDeTexto(
+  texto: string,
+  guardadas: readonly string[] = [],
+): string[] {
+  const enteras = guardadas
+    .filter((frase) => separarFrases(frase).join("|") !== frase)
+    .sort((a, b) => b.length - a.length)
+    .map((frase) => frase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (enteras.length === 0) {
+    return separarFrases(texto);
+  }
+  // Con un grupo de captura, `split` deja las enteras en los impares.
+  const corte = new RegExp(
+    `(?<=^\\s*|[,;\\n]\\s*)(${enteras.join("|")})(?=\\s*(?:[,;\\n]|$))`,
+    "giu",
+  );
+  return sinRepetidas(
+    texto
+      .split(corte)
+      .flatMap((parte, i) => (i % 2 === 1 ? [parte] : separarFrases(parte))),
   );
 }
 
@@ -155,6 +181,9 @@ const correo = z
       .email("Revisa el correo: le falta algo, por ejemplo la @")
       .max(254, "Revisa el correo: es demasiado largo"),
   );
+
+/** Un correo suelto, con la misma regla que al guardar. */
+export const correoValido = (texto: string) => correo.safeParse(texto).success;
 
 const correos = z
   .array(correo)

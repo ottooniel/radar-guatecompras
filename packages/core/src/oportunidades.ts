@@ -250,7 +250,7 @@ LEFT JOIN plazos_habituales AS ph
 `;
 
 /** La palabra está en el título, no solo en los productos (`a` = tenders). */
-const EN_TITULO = `(
+export const EN_TITULO = `(
   cardinality($1::text[]) = 0
   OR EXISTS (
     SELECT 1 FROM palabras AS p
