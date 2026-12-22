@@ -16,7 +16,7 @@ El comando es experimental y pide Node 22.20 o superior. Para revisar el código
 
 La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web y el envío de alertas usan el mismo motor. El servidor MCP no importa el motor: llama a la API pública. La web los importa por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
 
-«Qué esperar» y el monto típico de la bandeja comparan con compras adjudicadas del mismo producto en todo el país: un solo producto, la misma descripción normalizada (`claveProductoSql`, indexada en la `0015`) y la misma modalidad. Con menos de 5, o si la compra trae varios productos, comparan por unidad y rubro. `base` dice cuál se usó; nunca se mezclan. La web lo pide con `porProducto: true`; la API y el MCP siguen por unidad y rubro.
+«Qué esperar» y el monto típico de la bandeja comparan con compras adjudicadas con la misma descripción en todo el país: un solo producto, la misma descripción normalizada (`claveProductoSql`, indexada en la `0015`) y la misma modalidad. Con menos de 5, o si la compra trae varios productos, comparan por unidad y rubro. `base` dice cuál se usó; nunca se mezclan. La web lo pide con `porProducto: true`; la API y el MCP siguen por unidad y rubro.
 
 ## Web
 

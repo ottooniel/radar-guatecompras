@@ -85,9 +85,18 @@ function monto(par: Parecidas | null, meses = 5) {
 describe("monto típico en la fila (v6.2)", () => {
   it("dice con qué base se comparó", () => {
     expect(monto(parecidas(5, "producto"))).toContain(
-      "|Mediana · mismo producto|Q8,100|",
+      "|Mediana · misma descripción|Q8,100|",
     );
     expect(monto(parecidas(5))).toContain("|Mediana · unidad y rubro|");
+    const ejemplo = renderToStaticMarkup(
+      <MontoTipico parecidas={parecidas(5, "producto")} meses={0} ejemplo />,
+    );
+    expect(ejemplo).toContain(
+      "Monto típico, 5 compras con la misma descripción",
+    );
+    expect(ejemplo).toContain(
+      'aria-label="Monto típico de compras con la misma descripción:',
+    );
   });
 
   it.each([

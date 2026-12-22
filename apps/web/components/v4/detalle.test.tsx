@@ -134,7 +134,7 @@ describe("bloque de parecidas (v6.2)", () => {
       conteoOfertas: [],
     });
     expect(texto(html)).toContain(
-      "No hay suficientes compras del mismo producto para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
+      "No hay suficientes compras con la misma descripción para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
     expect(html).not.toContain('class="cifra');
@@ -151,7 +151,7 @@ describe("bloque de parecidas (v6.2)", () => {
     const t = texto(html);
     expect(html).toContain('<p class="aviso');
     expect(t).toContain(
-      "No hay suficientes compras del mismo producto para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
+      "No hay suficientes compras con la misma descripción para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
     );
     expect(t.indexOf("Describen")).toBeLessThan(t.indexOf("Monto adjudicado"));
   });
@@ -210,16 +210,20 @@ describe("bloque de parecidas (v6.2)", () => {
     );
     const t = texto(html);
     expect(t).toContain(
-      "Qué esperar, según 31 compras de este mismo producto en todo el país",
+      "Qué esperar, según 31 compras con esta misma descripción en todo el país",
     );
     expect(t).toContain(
-      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50, Galón.",
+      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón).",
     );
+    expect(t).toContain(
+      "Compras de un solo producto y de la misma modalidad, adjudicadas en los últimos 5 meses. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
+    );
+    expect(t).not.toContain("mismo producto");
     expect(t).toContain("Municipalidad de Mixco NOG 32000000");
-    expect(html.match(/1,200, Unidad - 1 Unidad/g)).toHaveLength(5);
+    expect(html.match(/1,200 \(Unidad - 1 Unidad\)/g)).toHaveLength(5);
     expect(t).toContain("Buscar este producto en Análisis");
     expect(t).not.toContain("Ver las 31");
-    expect(t).not.toContain("No hay suficientes compras del mismo producto");
+    expect(t).not.toContain("No hay suficientes compras");
   });
 
   it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
@@ -427,6 +431,55 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
 }
 
 describe("detalle", () => {
+  it("con varios productos, el respaldo dice por qué no compara por descripción", () => {
+    const item = {
+      id: "1",
+      descripcion: "Cloro",
+      unspsc: null,
+      cantidad: "5",
+      unidad: null,
+    };
+    const pinta = (items: Ficha["items"], parecidas: ResumenParecidas) =>
+      texto(detalle({ ficha: { ...FICHA, items }, parecidas }));
+    const VARIOS =
+      "Este concurso pide varios productos, por eso no se compara por descripción.";
+    const POCAS =
+      "No hay suficientes compras con la misma descripción para comparar.";
+    const ninguna = {
+      ...pocas(0),
+      montos: VACIA,
+      ofertas: VACIA,
+      diasEvaluacion: VACIA,
+    };
+    const dos = [item, { ...item, id: "2" }];
+    expect(pinta(dos, pocas(2))).toContain(`${VARIOS} Compras de esta unidad`);
+    expect(pinta(dos, ninguna)).toContain(`${VARIOS} Ninguna compra`);
+    expect(pinta(dos, pocas(2))).not.toContain(POCAS);
+    expect(pinta([item], pocas(2))).toContain(POCAS);
+    expect(pinta([item], pocas(2))).not.toContain(VARIOS);
+  });
+
+  it("sin medida publicada, solo la cantidad", () => {
+    const t = texto(
+      detalle({
+        ficha: {
+          ...FICHA,
+          items: [
+            {
+              id: "1",
+              descripcion: "Cloro",
+              unspsc: null,
+              cantidad: "300.0000",
+              unidad: null,
+            },
+          ],
+        },
+        parecidas: { ...muchas(), base: "producto" },
+      }),
+    );
+    expect(t).toContain("Esta compra: 300.");
+  });
+
   it("por producto, el enlace a Análisis busca la descripción sin operadores ni datos ocultos", () => {
     const html = detalle({
       ficha: {

@@ -176,6 +176,7 @@ export function Detalle({
             meses={detalle.meses}
             analisis={analisis}
             producto={unico}
+            variosProductos={ficha.items.length > 1}
           />
 
           <section className="sec" aria-labelledby="h-que">

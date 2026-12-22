@@ -198,9 +198,9 @@ export function MontoTipico({
       <div className="cab">
         <span className="et">
           {ejemplo
-            ? `Monto típico, ${formatoEntero(parecidas.n)} compras ${porProducto ? "del mismo producto" : "de la unidad y el rubro"}`
+            ? `Monto típico, ${formatoEntero(parecidas.n)} compras ${porProducto ? "con la misma descripción" : "de la unidad y el rubro"}`
             : porProducto
-              ? "Mediana · mismo producto"
+              ? "Mediana · misma descripción"
               : "Mediana · unidad y rubro"}
         </span>
         <span className="val num">{q(parecidas.mediana)}</span>
@@ -213,7 +213,7 @@ export function MontoTipico({
           eje: ejemplo,
           propia: escala === undefined && !ejemplo,
         }}
-        etiqueta={`Monto típico de compras ${porProducto ? "del mismo producto" : "de la misma unidad y rubro"}: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
+        etiqueta={`Monto típico de compras ${porProducto ? "con la misma descripción" : "de la misma unidad y rubro"}: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
         alto={altoRegla(ejemplo)}
       />
       <p className="lee">

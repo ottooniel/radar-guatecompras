@@ -47,20 +47,24 @@ export function enPeriodo(meses: number): string {
 /** Cuántas parecidas van en la tabla del detalle (la lista trae hasta 10). */
 const EN_TABLA = 5;
 
-const SIN_PRODUCTO =
-  "No hay suficientes compras del mismo producto para comparar.";
+/** Por qué la comparación es por unidad y rubro. */
+const porQueRespaldo = (variosProductos: boolean) =>
+  variosProductos
+    ? "Este concurso pide varios productos, por eso no se compara por descripción."
+    : "No hay suficientes compras con la misma descripción para comparar.";
 
-/** «120, Dispositivo prellenado - 3 Mililitro(ml)», como se publica. */
+/** «120 (Dispositivo prellenado - 3 Mililitro(ml))», como se publica. */
 function cantidadDe(
   cantidad: string | null | undefined,
   medida: string | null | undefined,
 ): string {
-  return `${formatoCantidad(cantidad ?? null)}, ${medida ?? "unidad no publicada"}`;
+  const texto = formatoCantidad(cantidad ?? null);
+  return medida ? `${texto} (${medida})` : texto;
 }
 
 /**
  * «Qué esperar, según N compras…» (Detalle62.dc.html), con la base en el
- * título: este mismo producto en todo el país o, si no hay suficientes, esta
+ * título: la misma descripción en todo el país o, si no hay suficientes, esta
  * unidad y el mismo rubro. El aviso en una línea de texto, las tres reglas (monto, ofertas y días hasta adjudicar)
  * y las más recientes. Con menos de 5 compras con el dato, cada cifra va en
  * palabras con los valores observados.
@@ -70,6 +74,7 @@ export function Parecidas({
   meses,
   analisis,
   producto,
+  variosProductos = false,
 }: {
   parecidas: ResumenParecidas | null;
   meses: number;
@@ -80,6 +85,8 @@ export function Parecidas({
   analisis: string | null;
   /** El producto de esta compra, para ver su cantidad junto a las demás. */
   producto?: { cantidad: string | null; unidad: string | null };
+  /** El concurso pide más de uno: no se buscó por descripción. */
+  variosProductos?: boolean;
 }) {
   const periodo = enPeriodo(meses);
   if (parecidas === null || parecidas.n === 0) {
@@ -89,7 +96,7 @@ export function Parecidas({
         <p className="aviso">
           {parecidas === null
             ? "Sin compras para comparar: el concurso no publica su unidad o su rubro."
-            : `${SIN_PRODUCTO} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
+            : `${porQueRespaldo(variosProductos)} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
         </p>
         {analisis !== null && (
           <p>
@@ -112,15 +119,14 @@ export function Parecidas({
         <h2 id="h-esp">
           Qué esperar, según{" "}
           {porProducto
-            ? `${compras} de este mismo producto en todo el país`
+            ? `${compras} con esta misma descripción en todo el país`
             : `${compras} de esta unidad y del mismo rubro`}
         </h2>
         <p className="aviso">
           {porProducto
-            ? "Compras de un solo producto, con la misma descripción y la misma modalidad"
-            : `${SIN_PRODUCTO} Compras de esta unidad y del mismo rubro`}
-          , adjudicadas {periodo}. Describen lo que pasó, no califican a nadie.
-          Adjudicado no es pagado.
+            ? `Compras de un solo producto y de la misma modalidad, adjudicadas ${periodo}. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una.`
+            : `${porQueRespaldo(variosProductos)} Compras de esta unidad y del mismo rubro, adjudicadas ${periodo}.`}{" "}
+          Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.
         </p>
         {porProducto && (
           <p className="aviso">
