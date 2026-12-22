@@ -218,14 +218,14 @@ test("errores: marcan el campo, llevan el foco y se quitan al corregir", async (
 });
 
 const SIMBOLOS =
-  "Usa solo letras, números, espacios, comas, apóstrofos y guiones.";
+  "usa solo letras, números, espacios, comas, apóstrofos y guiones.";
 for (const [escrito, motivo] of [
   [
     "mantenimiento correctivo de equipo de aire acondicionado",
     "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres.",
   ],
-  ["A/C", SIMBOLOS],
-  ["tubo 2.5 pulgadas", SIMBOLOS],
+  ["A/C", `Revisa «A/C»: ${SIMBOLOS}`],
+  ["tubo 2.5 pulgadas", `Revisa «tubo 2.5 pulgadas»: ${SIMBOLOS}`],
 ] as const) {
   test(`«${escrito}» dice por qué no vale, sin pedir la vista previa`, async ({
     page,

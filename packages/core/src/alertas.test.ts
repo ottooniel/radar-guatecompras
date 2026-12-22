@@ -121,6 +121,29 @@ describe("palabrasDeTexto", () => {
     });
   });
 
+  it("el aviso de símbolos dice cuál producto falla", () => {
+    const motivo = (texto: string) =>
+      erroresDe(
+        esquemaBorrador.safeParse({
+          ...filtros({ palabras: palabrasDeTexto(texto) }),
+          frecuencia: "diaria",
+          correos: ["a@example.com"],
+        }).error!,
+      ).palabras;
+    const regla =
+      "usa solo letras, números, espacios, comas, apóstrofos y guiones";
+    expect(motivo("cloro, escobas, papel (bond)")).toBe(
+      `Revisa «papel (bond)»: ${regla}`,
+    );
+    expect(motivo("cloro, papel bond (tamaño carta) blanco")).toBe(
+      `Revisa «papel bond (tamaño carta)…»: ${regla}`,
+    );
+    // Larga y con símbolos: basta con el primer aviso.
+    expect(
+      motivo("mantenimiento correctivo de equipo (aire acondicionado)"),
+    ).toMatch(/^Acorta «mantenimiento correctivo de…»/);
+  });
+
   it("un punto entre dos números no separa; los demás sí", () => {
     expect(palabrasDeTexto("tubo 2.5 pulgadas. Cloro.escobas")).toEqual([
       "tubo 2.5 pulgadas",

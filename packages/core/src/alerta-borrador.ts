@@ -86,9 +86,11 @@ export function enmascarar(email: string): string {
   return `${email.slice(0, 1)}•••${email.slice(arroba)}`;
 }
 
-/** Las primeras palabras de una frase larga, para reconocerla. */
+/** La frase, o sus primeras palabras y «…» si es larga, para reconocerla. */
 const comienzo = (texto: string) =>
-  texto.slice(0, 30).replace(/(?<=\S)\s+\S*$/u, "");
+  texto.length <= 30
+    ? texto
+    : `${texto.slice(0, 30).replace(/(?<=\S)\s+\S*$/u, "")}…`;
 
 /**
  * Las palabras van en un correo a terceros: sin «:», «/», «.» ni «@», nada de
@@ -104,12 +106,12 @@ const frase = z
       .min(1)
       .max(MAX_LARGO_PALABRA, {
         error: ({ input }) =>
-          `Acorta «${comienzo(String(input))}…»: cada producto admite hasta ${MAX_LARGO_PALABRA} caracteres`,
+          `Acorta «${comienzo(String(input))}»: cada producto admite hasta ${MAX_LARGO_PALABRA} caracteres`,
       })
-      .regex(
-        /^[\p{L}\p{N} ,'-]+$/u,
-        "Usa solo letras, números, espacios, comas, apóstrofos y guiones",
-      ),
+      .regex(/^[\p{L}\p{N} ,'-]+$/u, {
+        error: ({ input }) =>
+          `Revisa «${comienzo(String(input))}»: usa solo letras, números, espacios, comas, apóstrofos y guiones`,
+      }),
   );
 
 const frases = z
