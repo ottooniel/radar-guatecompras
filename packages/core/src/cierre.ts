@@ -1,0 +1,64 @@
+import { diaEnGuatemala, formatoEntero, formatoHora } from "./formato";
+import { MODALIDADES_ABIERTAS, yaCerro } from "./modalidades";
+
+/**
+ * Cierre publicado de la compra `t` (tenders), o NULL. Única definición.
+ *
+ * Desde fines de noviembre de 2026 Guatecompras publica en
+ * `tenderPeriod.endDate` (tender_end) hasta cuándo se puede ofertar, pero solo
+ * sirve mientras el proceso está «Vigente»: en los que ya cerraron puede ser la
+ * fecha de adjudicación y manda `cierre_ofertas`. Las compras publicadas antes
+ * del cambio no la traen.
+ */
+export const CIERRE_PUBLICADO = `(
+  CASE
+    WHEN t.status_detail = 'Vigente'
+      AND t.method_detail ILIKE ANY (ARRAY[${MODALIDADES_ABIERTAS.map((m) => `'${m}'`).join(", ")}])
+      AND t.tender_end > t.date_published
+      THEN t.tender_end
+  END
+)`;
+
+/** $6 = ahora (baseDeCompras). Sin fecha publicada, la compra sigue visible. */
+export const SIN_CERRAR = `(${CIERRE_PUBLICADO} > $6::timestamptz) IS NOT FALSE`;
+
+const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** «23 dic, 9:00 a. m.» en Guatemala: para el correo, que se lee después. */
+export function fechaDeCierre(iso: string): string {
+  const [, mes, dia] = diaEnGuatemala(new Date(iso)).split("-").map(Number);
+  return `${dia} ${MESES[mes! - 1]}, ${formatoHora(iso)}`;
+}
+
+export const SIN_FECHA_DE_CIERRE =
+  "Fecha de cierre: consúltala en Guatecompras";
+
+/**
+ * «Cierra hoy, 2:00 p. m.», «Cierra mañana, 8:00 a. m.» o «Cierra el 23 dic,
+ * 9:00 a. m. · te quedan 2 días». Los días son del calendario de Guatemala, no
+ * bloques de 24 horas.
+ */
+export function textoCierre(iso: string | null, ahora: Date): string {
+  if (iso === null) {
+    return SIN_FECHA_DE_CIERRE;
+  }
+  const dia = diaEnGuatemala(new Date(iso));
+  const hoy = diaEnGuatemala(ahora);
+  if (yaCerro(iso, ahora)) {
+    const anio = dia.slice(0, 4);
+    return `Cerró el ${
+      anio === hoy.slice(0, 4)
+        ? fechaDeCierre(iso)
+        : fechaDeCierre(iso).replace(",", ` ${anio},`)
+    }`;
+  }
+  const dias = Math.round((Date.parse(dia) - Date.parse(hoy)) / DIA_MS);
+  if (dias === 0) {
+    return `Cierra hoy, ${formatoHora(iso)}`;
+  }
+  if (dias === 1) {
+    return `Cierra mañana, ${formatoHora(iso)}`;
+  }
+  return `Cierra el ${fechaDeCierre(iso)} · te quedan ${formatoEntero(dias)} días`;
+}

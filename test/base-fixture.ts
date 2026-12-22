@@ -12,12 +12,11 @@ import {
 import { crearCliente } from "../packages/etl/src/postgres.js";
 import { directorioOcds, rutaManifest } from "../packages/etl/src/rutas.js";
 
-const FIXTURE = fileURLToPath(
-  new URL(
-    "../packages/etl/test/fixtures/2026-11-muestra.json",
-    import.meta.url,
-  ),
-);
+const FIXTURES = {
+  "2026-11": { archivo: "2026-11-muestra.json", records: 200 },
+  // 8 reales de dic 2026, bajados el 21: ya traen el cierre publicado.
+  "2026-12": { archivo: "2026-12-cierres.json", records: 8 },
+} as const;
 
 /**
  * Crea de cero la base `nombre` en el servidor de `databaseUrl` y le carga el
@@ -27,7 +26,9 @@ const FIXTURE = fileURLToPath(
 export async function crearBaseConFixture(
   databaseUrl: string,
   nombre: `radar_${string}_test` | "radar_e2e",
+  clave: keyof typeof FIXTURES = "2026-11",
 ): Promise<string> {
+  const { archivo, records } = FIXTURES[clave];
   const admin = new URL(databaseUrl);
   admin.pathname = "/postgres";
   const client = crearCliente(admin.toString());
@@ -49,19 +50,21 @@ export async function crearBaseConFixture(
   const raiz = await mkdtemp(join(tmpdir(), "radar-fixture-"));
   try {
     await aplanarOcds({
-      jsonPath: FIXTURE,
+      jsonPath: fileURLToPath(
+        new URL(`../packages/etl/test/fixtures/${archivo}`, import.meta.url),
+      ),
       salidaDir: directorioOcds(raiz, {
         anio: 2026,
-        mes: 11,
-        clave: "2026-11",
+        mes: Number(clave.slice(5)),
+        clave,
       }),
-      sourceMonth: "2026-11",
+      sourceMonth: clave,
     });
     await guardarManifest(rutaManifest(raiz), {
       meses: {
-        "2026-11": {
+        [clave]: {
           sha256: "ab".repeat(32),
-          records: 200,
+          records,
           procesado_en: "2026-11-24T00:00:00.000Z",
         },
       },
@@ -69,8 +72,8 @@ export async function crearBaseConFixture(
     await cargarOcds({
       raiz,
       databaseUrl: url,
-      desde: "2026-11",
-      hasta: "2026-11",
+      desde: clave,
+      hasta: clave,
       log: () => undefined,
     });
   } finally {

@@ -10,7 +10,12 @@ import {
 } from "@radar-guatecompras/core/parametros";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
-import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
+import {
+  CACHE_ABIERTAS,
+  jsonCacheable,
+  jsonError,
+  registrarFallo,
+} from "@/lib/http";
 import {
   parecidasAJson,
   plazoAJson,
@@ -73,26 +78,31 @@ export async function GET(request: Request): Promise<Response> {
       pagina.consultaVacia && busqueda.q !== null
         ? mensajePalabrasVacias(busqueda.q)
         : null;
-    return jsonCacheable({
-      filtros: {
-        q: busqueda.q,
-        excluir: busqueda.excluir,
-        departamento: busqueda.departamentos,
-        // Solo si vienen: sin ellos la respuesta no cambia.
-        ...(busqueda.rubros.length > 0 && { rubro: busqueda.rubros }),
-        ...(busqueda.unidades.length > 0 && { unidad: busqueda.unidades }),
-        vista: busqueda.vista,
-        pagina: busqueda.pagina,
-        limit: limite.limit,
+    return jsonCacheable(
+      {
+        filtros: {
+          q: busqueda.q,
+          excluir: busqueda.excluir,
+          departamento: busqueda.departamentos,
+          // Solo si vienen: sin ellos la respuesta no cambia.
+          ...(busqueda.rubros.length > 0 && { rubro: busqueda.rubros }),
+          ...(busqueda.unidades.length > 0 && { unidad: busqueda.unidades }),
+          vista: busqueda.vista,
+          pagina: busqueda.pagina,
+          limit: limite.limit,
+        },
+        // total es el de la vista pedida. buscarAbiertas.total cuenta todas
+        // las que coinciden, también cuando la lista es solo las nuevas.
+        total: totalDeVista(busqueda.vista, pagina),
+        nuevas: pagina.nuevas,
+        meses: pagina.meses,
+        aviso,
+        compras: pagina.compras.map((compra) =>
+          compraAJson(compra, request.url),
+        ),
       },
-      // total es el de la vista pedida. buscarAbiertas.total cuenta todas
-      // las que coinciden, también cuando la lista es solo las nuevas.
-      total: totalDeVista(busqueda.vista, pagina),
-      nuevas: pagina.nuevas,
-      meses: pagina.meses,
-      aviso,
-      compras: pagina.compras.map((compra) => compraAJson(compra, request.url)),
-    });
+      CACHE_ABIERTAS,
+    );
   } catch (error) {
     registrarFallo("GET /api/oportunidades", error);
     return jsonError(500, "No se pudo consultar la base");
@@ -147,6 +157,10 @@ function compraAJson(compra: CompraAbierta, peticion: string) {
     departamento: compra.departamento,
     modalidad: compra.modalidad,
     fecha_publicacion: compra.fechaPublicacion,
+    // Solo si viene: sin ella la respuesta no cambia.
+    ...(compra.cierrePublicado !== null && {
+      cierre_publicado: compra.cierrePublicado,
+    }),
     nueva: compra.nueva,
     coincide: compra.coincide,
     plazo: plazoAJson(compra.plazo),

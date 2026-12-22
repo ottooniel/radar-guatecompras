@@ -194,7 +194,8 @@ describe.skipIf(databaseUrl === undefined)(
 
     it("parecidas no cuenta la propia compra", async () => {
       await cambiando(
-        "UPDATE tenders SET status_detail = 'Vigente' WHERE nog = 32132468",
+        // Adjudicada: su tender_end es de noviembre y ya pasó.
+        "UPDATE tenders SET status_detail = 'Vigente', tender_end = NULL WHERE nog = 32132468",
         [],
         async (db) => {
           const { compras } = await buscar({ nogs: ["32132468"] }, db);

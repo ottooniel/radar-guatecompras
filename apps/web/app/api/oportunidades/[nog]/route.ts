@@ -8,7 +8,12 @@ import {
 import { leerNog } from "@radar-guatecompras/core/parametros";
 import { leerAhora } from "@/lib/ahora";
 import { obtenerPool } from "@/lib/db";
-import { jsonCacheable, jsonError, registrarFallo } from "@/lib/http";
+import {
+  CACHE_ABIERTAS,
+  jsonCacheable,
+  jsonError,
+  registrarFallo,
+} from "@/lib/http";
 import {
   cifraAJson,
   plazoAJson,
@@ -47,56 +52,63 @@ export async function GET(
     if (!detalle.abierta) {
       return jsonError(
         404,
-        `Ese NOG no es una compra abierta. Solo entran concursos vigentes, con plazo de ofertas, publicados en los últimos ${DIAS_PUBLICACION_ABIERTA} días`,
+        `Ese NOG no es una compra abierta. Solo entran concursos vigentes, con plazo de ofertas, publicados en los últimos ${DIAS_PUBLICACION_ABIERTA} días y que no han cerrado según la fecha publicada`,
       );
     }
     const { ficha } = detalle;
     const cierre = cierreAJson(ficha.cierre);
-    return jsonCacheable({
-      nog: ficha.nog,
-      titulo: tituloPublico(ficha.titulo),
-      entidad: tituloPublico(ficha.comprador.nombre),
-      unidad: tituloPublico(ficha.comprador.unidadNombre),
-      departamento: ficha.comprador.departamento,
-      modalidad: ficha.modalidad,
-      estado: ficha.estado,
-      fecha_publicacion: ficha.fechaPublicacion,
-      cierre_ofertas: cierre.cierre_ofertas,
-      cierre_estado: cierre.cierre_estado,
-      categoria_aprox: ficha.categoriaAprox,
-      meses: detalle.meses,
-      plazo: plazoAJson(detalle.plazo),
-      parecidas:
-        detalle.parecidas === null
-          ? null
-          : {
-              n: detalle.parecidas.n,
-              montos: cifraAJson(detalle.parecidas.montos),
-              ofertas: cifraAJson(detalle.parecidas.ofertas),
-              dias_evaluacion: cifraAJson(detalle.parecidas.diasEvaluacion),
-              compras: detalle.parecidas.lista
-                .slice(0, MAX_PARECIDAS)
-                .map((compra) => ({
-                  nog: compra.nog,
-                  titulo: tituloPublico(compra.titulo),
-                  adjudicada: compra.adjudicada,
-                  proveedores: compra.proveedores.flatMap((nombre) => {
-                    const publico = proveedorPublico(nombre);
-                    return publico === null ? [] : [publico];
-                  }),
-                  dias_evaluacion: compra.diasEvaluacion,
-                  ofertas: compra.ofertas,
-                  monto_gtq: compra.montoGtq,
-                  url_radar: urlRadar(
-                    request.url,
-                    `/oportunidades/${compra.nog}`,
-                  ),
-                  url_guatecompras: urlGuatecompras(compra.nog),
-                })),
-            },
-      url_radar: urlRadar(request.url, `/oportunidades/${ficha.nog}`),
-      url_guatecompras: urlGuatecompras(ficha.nog),
-    });
+    return jsonCacheable(
+      {
+        nog: ficha.nog,
+        titulo: tituloPublico(ficha.titulo),
+        entidad: tituloPublico(ficha.comprador.nombre),
+        unidad: tituloPublico(ficha.comprador.unidadNombre),
+        departamento: ficha.comprador.departamento,
+        modalidad: ficha.modalidad,
+        estado: ficha.estado,
+        fecha_publicacion: ficha.fechaPublicacion,
+        // Solo si viene: sin ella la respuesta no cambia.
+        ...(ficha.cierrePublicado !== null && {
+          cierre_publicado: ficha.cierrePublicado,
+        }),
+        cierre_ofertas: cierre.cierre_ofertas,
+        cierre_estado: cierre.cierre_estado,
+        categoria_aprox: ficha.categoriaAprox,
+        meses: detalle.meses,
+        plazo: plazoAJson(detalle.plazo),
+        parecidas:
+          detalle.parecidas === null
+            ? null
+            : {
+                n: detalle.parecidas.n,
+                montos: cifraAJson(detalle.parecidas.montos),
+                ofertas: cifraAJson(detalle.parecidas.ofertas),
+                dias_evaluacion: cifraAJson(detalle.parecidas.diasEvaluacion),
+                compras: detalle.parecidas.lista
+                  .slice(0, MAX_PARECIDAS)
+                  .map((compra) => ({
+                    nog: compra.nog,
+                    titulo: tituloPublico(compra.titulo),
+                    adjudicada: compra.adjudicada,
+                    proveedores: compra.proveedores.flatMap((nombre) => {
+                      const publico = proveedorPublico(nombre);
+                      return publico === null ? [] : [publico];
+                    }),
+                    dias_evaluacion: compra.diasEvaluacion,
+                    ofertas: compra.ofertas,
+                    monto_gtq: compra.montoGtq,
+                    url_radar: urlRadar(
+                      request.url,
+                      `/oportunidades/${compra.nog}`,
+                    ),
+                    url_guatecompras: urlGuatecompras(compra.nog),
+                  })),
+              },
+        url_radar: urlRadar(request.url, `/oportunidades/${ficha.nog}`),
+        url_guatecompras: urlGuatecompras(ficha.nog),
+      },
+      CACHE_ABIERTAS,
+    );
   } catch (error) {
     registrarFallo("GET /api/oportunidades/[nog]", error);
     return jsonError(500, "No se pudo consultar la base");

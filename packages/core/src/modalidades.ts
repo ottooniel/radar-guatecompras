@@ -51,10 +51,19 @@ export function publicadaReciente(
   );
 }
 
+/** Lo contrario de SIN_CERRAR (cierre.ts), sin ir a la base. */
+export function yaCerro(cierrePublicado: string | null, ahora: Date): boolean {
+  return (
+    cierrePublicado !== null &&
+    new Date(cierrePublicado).getTime() <= ahora.getTime()
+  );
+}
+
 /**
  * Compra abierta: lo mismo que pide la bandeja (`buscarAbiertas`), sin ir a la
- * base. Vigente, NOG (nunca NPG), de modalidad con plazo de ofertas y
- * publicada en los últimos DIAS_PUBLICACION_ABIERTA días.
+ * base. Vigente, NOG (nunca NPG), de modalidad con plazo de ofertas,
+ * publicada en los últimos DIAS_PUBLICACION_ABIERTA días y sin que haya pasado
+ * su cierre publicado (cierre.ts); sin fecha publicada, sigue abierta.
  */
 export function esCompraAbierta(
   ficha: {
@@ -62,6 +71,7 @@ export function esCompraAbierta(
     tipoNumero: string | null;
     modalidad: string | null;
     fechaPublicacion: string | null;
+    cierrePublicado: string | null;
   },
   ahora: Date,
 ): boolean {
@@ -69,7 +79,8 @@ export function esCompraAbierta(
     ficha.estado === "Vigente" &&
     ficha.tipoNumero === "NOG" &&
     esModalidadAbierta(ficha.modalidad) &&
-    publicadaReciente(ficha.fechaPublicacion, ahora)
+    publicadaReciente(ficha.fechaPublicacion, ahora) &&
+    !yaCerro(ficha.cierrePublicado, ahora)
   );
 }
 

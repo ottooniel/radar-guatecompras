@@ -59,6 +59,7 @@ it("compra abierta: vigente, NOG, modalidad con plazo y reciente", () => {
     tipoNumero: "NOG",
     modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
     fechaPublicacion: "2026-11-20T10:00:00-06:00",
+    cierrePublicado: null,
   };
   expect(esCompraAbierta(base, ahora)).toBe(true);
   expect(esCompraAbierta({ ...base, tipoNumero: "NPG" }, ahora)).toBe(false);
@@ -69,4 +70,9 @@ it("compra abierta: vigente, NOG, modalidad con plazo y reciente", () => {
       ahora,
     ),
   ).toBe(false);
+  // Hasta el cierre publicado; a la hora exacta ya no.
+  const cierra = (cierrePublicado: string) =>
+    esCompraAbierta({ ...base, cierrePublicado }, ahora);
+  expect(cierra("2026-11-24T12:00:01-06:00")).toBe(true);
+  expect(cierra("2026-11-24T12:00:00-06:00")).toBe(false);
 });
