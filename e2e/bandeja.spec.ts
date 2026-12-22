@@ -770,7 +770,5 @@ test("sin resultados sigue ofreciendo recibirlos por correo", async ({
   page,
 }) => {
   await page.goto("/oportunidades?q=zzzxq");
-  await expect(
-    page.getByText("Recibir concursos por correo"),
-  ).toBeVisible();
+  await expect(page.getByText("Recibir concursos por correo")).toBeVisible();
 });
