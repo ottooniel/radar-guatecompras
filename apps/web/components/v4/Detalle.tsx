@@ -209,6 +209,33 @@ export function Detalle({
               Especificaciones y bases: en Guatecompras.
             </p>
           </section>
+
+          {abierta && ofertar !== null && (
+            <section className="sec antes" aria-labelledby="h-antes">
+              <h2 id="h-antes">Antes de ofertar</h2>
+              <ul>
+                <li>
+                  Lee las bases y los anexos en Guatecompras. Radar no los lee.
+                </li>
+                <li>Confirma la fecha y la hora de cierre.</li>
+                <li>
+                  Revisa que puedas ofertar en Guatecompras: usuario activo y,
+                  si la compra lo pide, inscripción vigente en el RGAE.
+                </li>
+              </ul>
+              <p className="t-sm mut">
+                Es una guía de Radar, no un requisito oficial.{" "}
+                <a
+                  className="hit"
+                  href={ofertar}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Ver el concurso en Guatecompras
+                </a>
+              </p>
+            </section>
+          )}
         </div>
 
         <aside className="side" aria-labelledby="h-datos">
