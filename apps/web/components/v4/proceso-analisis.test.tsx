@@ -18,6 +18,7 @@ const FICHA = {
   estado: "Adjudicado",
   modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
   fechaPublicacion: "2026-11-10T15:00:00Z",
+  cierrePublicado: null,
   cierre: {
     tipo: "deducido",
     fecha: "2026-11-12T15:19:00Z",
@@ -198,6 +199,42 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("Acta");
     expect(html).toContain("Consúltalo en Guatecompras");
   });
+
+  it.each([
+    [
+      "futura",
+      new Date(AHORA.getTime() + DIA_MS).toISOString(),
+      "Vigente, recibe ofertas.",
+      "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras.",
+    ],
+    [
+      "pasada",
+      new Date(AHORA.getTime() - DIA_MS).toISOString(),
+      "Vigente en los datos cargados.",
+      "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras.",
+    ],
+    [
+      "sin publicar",
+      null,
+      "Vigente, recibe ofertas.",
+      "Consúltalo en Guatecompras: los datos abiertos no la traen para este concurso.",
+    ],
+  ])(
+    "línea de tiempo con fecha de cierre %s",
+    (_caso, cierrePublicado, estado, dice) => {
+      const html = vigente(5, { cierrePublicado });
+      expect(html).toContain(estado);
+      expect(html).toContain(dice);
+      expect(html.includes("recibe ofertas")).toBe(
+        estado === "Vigente, recibe ofertas.",
+      );
+      expect(html.includes("Sin fecha")).toBe(cierrePublicado === null);
+      if (cierrePublicado !== null) {
+        expect(html).toContain(`dateTime="${cierrePublicado}"`);
+      }
+      expect(html).not.toContain("mientras está vigente");
+    },
+  );
 
   it("«Ver como oportunidad» solo en una compra abierta, como en la bandeja", () => {
     expect(vigente(59)).toContain(OPORTUNIDAD);

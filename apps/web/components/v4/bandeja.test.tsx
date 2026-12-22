@@ -327,6 +327,28 @@ describe("bandeja", () => {
     expect(html).not.toMatch(/vista=nuevas&amp;grupo/);
   });
 
+  it("grupo con 0, 1 y 2 abiertas", () => {
+    const con = (n: number, total = 41) =>
+      pintar("vista=todas&grupo=30576954", {
+        total,
+        filas: n === 0 ? null : n,
+        compras: Array.from({ length: n }, (_, i) => ({
+          ...COMPRA,
+          nog: String(30576954 + i),
+        })),
+      });
+    for (const html of [con(0), con(0, 0)]) {
+      expect(html).toContain("Estos concursos ya cerraron.");
+      expect(html).toContain(
+        'href="/oportunidades?vista=todas&amp;por=20">Ver todos los concursos</a>',
+      );
+      expect(html).not.toContain("Esta página no existe");
+    }
+    expect(con(1)).toContain("Queda 1 compra abierta de este grupo.");
+    expect(con(1)).not.toContain("casi iguales");
+    expect(con(2)).toContain("2 compras casi iguales: misma unidad");
+  });
+
   it("sin búsqueda: el formulario arriba, la alerta y la nota al final", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Concursos abiertos");

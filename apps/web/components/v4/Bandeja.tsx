@@ -68,7 +68,10 @@ export function Bandeja({
   opciones = { rubros: [], unidades: [] },
   alerta,
   alertas = false,
+  grupoAbierto = false,
 }: {
+  /** El grupo pedido tiene compras abiertas, pero no con estos filtros. */
+  grupoAbierto?: boolean;
   /** Alertas encendidas: sin esto no se ofrece ni se menciona ninguna. */
   alertas?: boolean;
   busqueda: BusquedaBandeja;
@@ -211,8 +214,9 @@ export function Bandeja({
           )}
           {enGrupo && compras.length > 0 && (
             <p className="t-sm grp-nota">
-              {numero(filas)} compras casi iguales: misma unidad, mismo día y
-              mismo título salvo el número.{" "}
+              {filas === 1
+                ? "Queda 1 compra abierta de este grupo."
+                : `${numero(filas)} compras casi iguales: misma unidad, mismo día y mismo título salvo el número.`}{" "}
               <Link
                 className="lnk"
                 href={enlace({ ...propia, grupo: null }, vista)}
@@ -262,6 +266,22 @@ export function Bandeja({
                 />
               )}
             </>
+          ) : enGrupo && busqueda.pagina === 1 ? (
+            <div className="empty">
+              <p className="strong">
+                {grupoAbierto
+                  ? "Ningún concurso de este grupo está en esta búsqueda."
+                  : "Estos concursos ya cerraron."}
+              </p>
+              <p>
+                <Link
+                  className="lnk"
+                  href={enlace({ ...propia, grupo: null }, "todas")}
+                >
+                  Ver todos los concursos
+                </Link>
+              </p>
+            </div>
           ) : total > 0 ? (
             <div className="empty">
               <p className="strong">Esta página no existe.</p>
@@ -651,7 +671,8 @@ function AccionesVacio() {
 function NotaLista({ meses }: { meses: number }) {
   return (
     <>
-      Solo concursos donde todavía puedes ofertar, publicados en los últimos{" "}
+      Solo concursos donde todavía puedes ofertar: los que no han llegado a su
+      fecha de cierre y, si no la publican, los de los últimos{" "}
       {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado por la
       misma unidad en el mismo rubro {enUltimosMeses(meses)}; el rubro lo
       deducimos de los productos y no es la categoría oficial. Con{" "}

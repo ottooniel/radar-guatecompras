@@ -115,7 +115,7 @@ export function Detalle({
                 <p className="strong">{cierre}</p>
               )
             )}
-            {detalle.vigenteVieja && !cerrada && (
+            {detalle.vigenteVieja && (
               <p className="t-sm strong">
                 Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma
                 en Guatecompras si todavía recibe ofertas.
