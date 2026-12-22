@@ -47,7 +47,7 @@ describe("textoCierre: con el calendario de Guatemala", () => {
     [
       "2027-01-11T08:30",
       "2026-12-31T23:30",
-      "Cierra el 11 ene, 8:30 a. m. · te quedan 11 días",
+      "Cierra el 11 ene 2027, 8:30 a. m. · te quedan 11 días",
     ],
     // Ya pasó: a la hora exacta, cerrada.
     ["2026-12-21T14:00", "2026-12-21T14:00", "Cerró el 21 dic, 2:00 p. m."],
@@ -63,10 +63,10 @@ describe("textoCierre: con el calendario de Guatemala", () => {
 
   it("para el correo, día y hora sin «hoy» ni días que faltan", () => {
     expect(
-      fechaDeCierre(gt("2026-12-21T23:45").toISOString()).replace(
-        /[\u00a0\u202f]/gu,
-        " ",
-      ),
+      fechaDeCierre(
+        gt("2026-12-21T23:45").toISOString(),
+        gt("2026-12-01T08:00"),
+      ).replace(/[\u00a0\u202f]/gu, " "),
     ).toBe("21 dic, 11:45 p. m.");
   });
 });
@@ -243,6 +243,47 @@ describe.skipIf(databaseUrl === undefined)(
           },
         );
       }
+    });
+
+    it("de hace 70 días: abierta solo si publica un cierre que no ha pasado", async () => {
+      const ahora = "2026-12-21T16:00";
+      const NOG = "33087520";
+      for (const [cierre, abierta, vigenteVieja] of [
+        ["'2026-12-23T09:30:00-06:00'", true, false],
+        ["NULL", false, true],
+        ["'2026-12-21T16:00:00-06:00'", false, false],
+      ] as const) {
+        await cambiando(
+          `UPDATE tenders SET tender_end = ${cierre},
+             date_published = '2026-10-12T16:00:00-06:00' WHERE nog = ${NOG}`,
+          async (db) => {
+            const { compras, total } = await buscar(ahora, {}, db);
+            expect(compras.some((c) => c.nog === NOG)).toBe(abierta);
+            expect(total).toBe(compras.length);
+            const detalle = await obtenerDetalleOportunidad(db, NOG, {
+              ahora: gt(ahora),
+            });
+            expect(detalle).toMatchObject({ abierta, vigenteVieja });
+            expect(esCompraAbierta(detalle!.ficha, gt(ahora))).toBe(abierta);
+          },
+        );
+      }
+    });
+
+    it.each([0, 1, 2])("grupo con %i abiertas: trae solo esas", async (n) => {
+      await cambiando(
+        `UPDATE tenders SET tender_end = '2026-12-21T15:00:00-06:00'
+         WHERE nog = ANY ('{${GRUPO.slice(n).join(",")}}')`,
+        async (db) => {
+          const pagina = await buscar(
+            "2026-12-21T16:00",
+            { agrupar: true, grupo: GRUPO[2] },
+            db,
+          );
+          expect(pagina.compras.map((c) => c.nog)).toEqual(GRUPO.slice(0, n));
+          expect(pagina.filas).toBe(n === 0 ? null : n);
+        },
+      );
     });
 
     it("«Ver los N» sirve aunque la compra del enlace ya cerró", async () => {

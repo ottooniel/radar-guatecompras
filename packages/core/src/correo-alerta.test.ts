@@ -183,6 +183,14 @@ describe("correoDeAlerta", () => {
     }
   });
 
+  it("el cierre lleva el año si no es el del correo", () => {
+    const cierre = new Date("2027-08-31T08:30:00-06:00");
+    const { html, texto } = de({ compras: [{ ...compra(1), cierre }] });
+    for (const parte of [html, texto]) {
+      expect(plano(parte)).toContain("Cierra el 31 ago 2027, 8:30 a. m.");
+    }
+  });
+
   it("la nota solo habla de lo que trae el correo", () => {
     const con = de({ compras: [conCierre(1, 1)] }).texto;
     expect(con).toContain(CONFIRMAR);

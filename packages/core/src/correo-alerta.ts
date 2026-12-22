@@ -82,7 +82,10 @@ function lineaDePlazo(plazo: Plazo | null): string {
  * Con día y hora, nunca «hoy» ni «mañana»: el correo se lee después. Sin fecha
  * publicada, dónde consultarla y el plazo habitual.
  */
-function lineasDeCierre(grupo: readonly CompraDeCorreo[]): string[] {
+function lineasDeCierre(
+  grupo: readonly CompraDeCorreo[],
+  ahora: Date,
+): string[] {
   // Vienen por cierre: la primera del grupo es la que cierra antes.
   const [{ cierre, plazo }] = grupo as [CompraDeCorreo];
   if (cierre === null) {
@@ -94,7 +97,7 @@ function lineasDeCierre(grupo: readonly CompraDeCorreo[]): string[] {
       : grupo.every((c) => c.cierre?.getTime() === cierre.getTime())
         ? "Cierran"
         : "La primera cierra";
-  return [`${verbo} el ${fechaDeCierre(cierre.toISOString())}`];
+  return [`${verbo} el ${fechaDeCierre(cierre.toISOString(), ahora)}`];
 }
 
 function quien({ entidad, unidad, modalidad }: CompraDeCorreo): string {
@@ -242,7 +245,7 @@ export function correoDeAlerta({
       publicada: junto
         ? `${formatoEntero(grupo.length)} compras casi iguales · publicadas el ${fechaCorta(compra.publicada)}`
         : `Publicada el ${fechaCorta(compra.publicada)}`,
-      cierre: lineasDeCierre(grupo),
+      cierre: lineasDeCierre(grupo, ahora),
       ver: url(`/oportunidades/${compra.nog}`),
       lista:
         junto?.nombres.map((nombre, i) => ({

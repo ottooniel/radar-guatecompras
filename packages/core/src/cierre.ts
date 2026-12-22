@@ -25,10 +25,14 @@ export const SIN_CERRAR = `(${CIERRE_PUBLICADO} > $6::timestamptz) IS NOT FALSE`
 const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-/** «23 dic, 9:00 a. m.» en Guatemala: para el correo, que se lee después. */
-export function fechaDeCierre(iso: string): string {
-  const [, mes, dia] = diaEnGuatemala(new Date(iso)).split("-").map(Number);
-  return `${dia} ${MESES[mes! - 1]}, ${formatoHora(iso)}`;
+/**
+ * «23 dic, 9:00 a. m.» en Guatemala; con el año si no es el de `ahora`:
+ * «31 ago 2027, 8:30 a. m.».
+ */
+export function fechaDeCierre(iso: string, ahora: Date): string {
+  const [anio, mes, dia] = diaEnGuatemala(new Date(iso)).split("-");
+  const otro = anio === diaEnGuatemala(ahora).slice(0, 4) ? "" : ` ${anio}`;
+  return `${Number(dia)} ${MESES[Number(mes) - 1]}${otro}, ${formatoHora(iso)}`;
 }
 
 export const SIN_FECHA_DE_CIERRE =
@@ -46,12 +50,7 @@ export function textoCierre(iso: string | null, ahora: Date): string {
   const dia = diaEnGuatemala(new Date(iso));
   const hoy = diaEnGuatemala(ahora);
   if (yaCerro(iso, ahora)) {
-    const anio = dia.slice(0, 4);
-    return `Cerró el ${
-      anio === hoy.slice(0, 4)
-        ? fechaDeCierre(iso)
-        : fechaDeCierre(iso).replace(",", ` ${anio},`)
-    }`;
+    return `Cerró el ${fechaDeCierre(iso, ahora)}`;
   }
   const dias = Math.round((Date.parse(dia) - Date.parse(hoy)) / DIA_MS);
   if (dias === 0) {
@@ -60,5 +59,5 @@ export function textoCierre(iso: string | null, ahora: Date): string {
   if (dias === 1) {
     return `Cierra mañana, ${formatoHora(iso)}`;
   }
-  return `Cierra el ${fechaDeCierre(iso)} · te quedan ${formatoEntero(dias)} días`;
+  return `Cierra el ${fechaDeCierre(iso, ahora)} · te quedan ${formatoEntero(dias)} días`;
 }
