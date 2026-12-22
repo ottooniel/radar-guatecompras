@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { DEPARTAMENTOS } from "./lugares";
-import { MODALIDADES_ABIERTAS } from "./modalidades";
+import { incluyeCompraDirecta, MODALIDADES_ABIERTAS } from "./modalidades";
 import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
 
 export const FRECUENCIAS = ["diaria", "semanal"] as const;
@@ -126,6 +126,24 @@ const conLugar = (
   }
 };
 
+/** Una compra directa suele cerrar antes de que llegue el resumen del lunes. */
+const diariaSiDirecta = (
+  valor: { modalidades: string[]; frecuencia: Frecuencia },
+  ctx: z.RefinementCtx,
+) => {
+  if (
+    valor.frecuencia === "semanal" &&
+    incluyeCompraDirecta(valor.modalidades)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["frecuencia"],
+      message:
+        "Las compras directas suelen cerrar en 2 o 3 días: elige el resumen de cada mañana o quita la compra directa",
+    });
+  }
+};
+
 export const esquemaFiltros = z.object(filtros).superRefine(conLugar);
 
 const correo = z
@@ -151,7 +169,8 @@ export const esquemaBorrador = z
     frecuencia,
     correos: correos.refine((v) => v.length > 0, "Escribe tu correo"),
   })
-  .superRefine(conLugar);
+  .superRefine(conLugar)
+  .superRefine(diariaSiDirecta);
 
 /** Al editar, `correos` son solo los que se agregan; `quitar`, los ids. */
 export const esquemaCambios = z
@@ -161,7 +180,8 @@ export const esquemaCambios = z
     correos,
     quitar: z.array(z.uuid()).max(20),
   })
-  .superRefine(conLugar);
+  .superRefine(conLugar)
+  .superRefine(diariaSiDirecta);
 
 export type Filtros = z.output<typeof esquemaFiltros>;
 export type BorradorValido = z.output<typeof esquemaBorrador>;

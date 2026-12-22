@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import {
+  erroresDe,
   esquemaBorrador,
   esquemaCambios,
   palabrasDeTexto,
@@ -32,7 +33,11 @@ import {
 } from "./alertas";
 import { envioArchivo, envioResend } from "./correo";
 import { firmar, verificar } from "./tokens";
-import { MODALIDADES_ABIERTAS } from "./modalidades";
+import {
+  MODALIDADES,
+  MODALIDADES_ABIERTAS,
+  modalidadCorta,
+} from "./modalidades";
 import { buscarAbiertas, type OpcionesAbiertas } from "./oportunidades";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -52,6 +57,41 @@ const filtros = (cambios: Partial<Filtros> = {}): Filtros => ({
 
 const borrador = (correos: string[]): BorradorValido =>
   esquemaBorrador.parse({ ...filtros(), frecuencia: "diaria", correos });
+
+describe("semanal solo sin compra directa", () => {
+  const [directa, cotizacion, licitacion] = MODALIDADES_ABIERTAS;
+  const errores = (modalidades: string[], frecuencia = "semanal") =>
+    [
+      esquemaBorrador.safeParse({
+        ...filtros(),
+        modalidades,
+        frecuencia,
+        correos: ["a@example.com"],
+      }),
+      esquemaCambios.safeParse({
+        ...filtros(),
+        modalidades,
+        frecuencia,
+        correos: [],
+        quitar: [],
+      }),
+    ].map((r) => (r.success ? {} : erroresDe(r.error)));
+
+  it.each([
+    ["con compra directa", [directa, cotizacion]],
+    ["con todas", [...MODALIDADES_ABIERTAS]],
+    ["con la lista vacía, que es todas", []],
+  ])("%s falla al crear y al editar", (_, modalidades) => {
+    for (const e of errores(modalidades)) {
+      expect(e.frecuencia).toMatch(/^Las compras directas suelen cerrar/);
+    }
+  });
+
+  it("sin compra directa pasa, y diaria siempre", () => {
+    expect(errores([cotizacion, licitacion])).toEqual([{}, {}]);
+    expect(errores([directa], "diaria")).toEqual([{}, {}]);
+  });
+});
 
 describe("palabrasDeTexto", () => {
   it("corta por comas, «y» y saltos de línea, sin repetir", () => {
@@ -157,6 +197,26 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     expect(porUnidad.rubro).toBe("Otros tipos de bienes o servicios");
   });
 
+  it("la vista previa y sus ejemplos usan solo las modalidades marcadas", async () => {
+    const amplia = {
+      palabras: ["mantenimiento", "mejoramiento", "compra", "medicamento"],
+      todoElPais: true,
+      departamentos: [],
+    };
+    const [directa, cotizacion, licitacion] = MODALIDADES_ABIERTAS;
+    let suma = 0;
+    for (const modalidad of [directa, cotizacion, licitacion]) {
+      const v = await vista({ ...amplia, modalidades: [modalidad] });
+      const corta = MODALIDADES.find((m) => m.patron === modalidad)!.corto;
+      expect(v.ejemplos.length).toBeGreaterThan(0);
+      for (const e of v.ejemplos) {
+        expect(modalidadCorta(e.modalidad)).toBe(corta);
+      }
+      suma += v.total;
+    }
+    expect(suma).toBe((await vista(amplia)).total);
+  });
+
   it("todo el país con palabras amplias pasa de 60", async () => {
     const amplia = await vista({
       palabras: [
@@ -247,7 +307,10 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
       db,
       creada.id,
       esquemaCambios.parse({
-        ...filtros({ palabras: ["sillas"] }),
+        ...filtros({
+          palabras: ["sillas"],
+          modalidades: ["Cotización%"],
+        }),
         frecuencia: "semanal",
         correos: ["tres@example.com"],
         quitar: [primero!.id],

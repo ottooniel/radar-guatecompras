@@ -3,7 +3,8 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { crearCliente } from "../packages/etl/src/postgres";
-import { urlBase } from "./entorno";
+import { firmar } from "../packages/core/src/tokens";
+import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
 const CORREOS = join(process.cwd(), "apps/web/.correos");
@@ -247,6 +248,139 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await bandeja.click();
   await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
   await expect(page.getByText(/^Te avisamos por correo/)).toBeVisible();
+});
+
+const casilla = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Modalidades incluidas" })
+    .getByRole("checkbox", { name });
+const DIARIO =
+  "Las compras directas suelen cerrar en 2 o 3 días. Por eso este aviso es diario.";
+
+test("una alerta nueva trae compra directa y cotización, a la vista, y es diaria", async ({
+  page,
+}, info) => {
+  const porPasos = await abrirFormulario(page);
+  const seguir = async () => {
+    if (porPasos) {
+      await page.getByRole("button", { name: /^Siguiente/ }).click();
+    }
+  };
+  await page.getByLabel("Descríbelo en tus palabras").fill("escritorios");
+  await seguir();
+  await page.getByRole("checkbox", { name: "Todo el país" }).check();
+  await expect(
+    casilla(page, "Compra directa con oferta electrónica"),
+  ).toBeChecked();
+  await expect(casilla(page, "Cotización")).toBeChecked();
+  await expect(casilla(page, "Licitación pública")).not.toBeChecked();
+  await expect(casilla(page, "Subasta electrónica inversa")).not.toBeChecked();
+  await sinDesborde(page);
+  await page.screenshot({
+    path: `e2e/resultados/capturas/alerta-modalidades-${info.project.name}.png`,
+    fullPage: true,
+    style: "nextjs-portal { display: none }",
+  });
+  await seguir();
+  const semanal = page.getByRole("radio", { name: /semanal/ });
+  await expect(page.getByText(DIARIO)).toBeVisible();
+  await expect(semanal).toHaveCount(0);
+  await sinDesborde(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Sin compra directa se puede semanal; al volver a marcarla, es diaria.
+  const directa = casilla(page, "Compra directa con oferta electrónica");
+  const alLugar = async (accion: () => Promise<void>) => {
+    if (porPasos) {
+      await page.getByRole("button", { name: "Atrás" }).click();
+    }
+    await accion();
+    await seguir();
+  };
+  await alLugar(() => directa.uncheck());
+  await expect(page.getByText(DIARIO)).toHaveCount(0);
+  await semanal.check();
+  await alLugar(() => directa.check());
+  await expect(page.getByText(DIARIO)).toBeVisible();
+  await expect(page.getByRole("radio", { name: /cada mañana/ })).toBeChecked();
+
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  expect(
+    await consultar(
+      "SELECT cardinality(modalidades) AS n, frecuencia FROM alertas",
+    ),
+  ).toEqual([{ n: 2, frecuencia: "diaria" }]);
+});
+
+test("una guardada como «todas» se abre con las cuatro y se guarda igual", async ({
+  page,
+}) => {
+  await llenarAlerta(page);
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  // Como las que se crearon antes del filtro.
+  const [alerta] = await consultar<{ id: string; version: number }>(
+    "UPDATE alertas SET modalidades = '{}' RETURNING id, enlaces_version AS version",
+  );
+  const token = firmar(
+    SECRETO,
+    "editar",
+    alerta!.id,
+    new Date(),
+    alerta!.version,
+  );
+  const porPasos = await abrirFormulario(
+    page,
+    `/oportunidades/alerta/editar?t=${token}`,
+  );
+  const siguiente = page.getByRole("button", { name: /^Siguiente/ });
+  if (porPasos) {
+    await siguiente.click();
+  }
+  const casillas = page
+    .getByRole("group", { name: "Modalidades incluidas" })
+    .getByRole("checkbox");
+  await expect(casillas).toHaveCount(4);
+  for (const una of await casillas.all()) {
+    await expect(una).toBeChecked();
+  }
+  if (porPasos) {
+    await siguiente.click();
+  }
+  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Alerta guardada" }),
+  ).toBeVisible();
+  expect(
+    await consultar("SELECT modalidades, frecuencia FROM alertas"),
+  ).toEqual([{ modalidades: [], frecuencia: "diaria" }]);
+});
+
+test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades?modalidad=compra-directa&q=medicamentos");
+  await page
+    .getByRole("link", { name: "Recibir estos concursos por correo" })
+    .click();
+  await esperarHidratacion(page, "form.frm");
+  await expect(
+    page.getByRole("button", { name: "Quitar medicamentos" }),
+  ).toBeVisible();
+  const siguiente = page.getByRole("button", { name: /^Siguiente/ });
+  if (await siguiente.isVisible()) {
+    await siguiente.click();
+  }
+  await expect(
+    casilla(page, "Compra directa con oferta electrónica"),
+  ).toBeChecked();
+  await expect(casilla(page, "Cotización")).not.toBeChecked();
 });
 
 test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({

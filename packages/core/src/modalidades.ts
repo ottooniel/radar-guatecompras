@@ -67,6 +67,15 @@ export function valoresDe(patrones: readonly string[]): ValorModalidad[] {
   );
 }
 
+/**
+ * Si una alerta con estas modalidades trae compras directas. Vacío (o solo
+ * patrones que ya no existen) es «todas», así que sí.
+ */
+export function incluyeCompraDirecta(patrones: readonly string[]): boolean {
+  const valores = valoresDe(patrones);
+  return valores.length === 0 || valores.includes("compra-directa");
+}
+
 // Solo traduce %, el único comodín que usan los patrones de arriba.
 const EXPRESIONES = MODALIDADES_ABIERTAS.map((patron) => {
   const partes = patron
