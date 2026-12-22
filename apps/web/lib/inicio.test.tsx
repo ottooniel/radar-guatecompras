@@ -110,4 +110,18 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
       tags: ["inicio"],
     });
   });
+
+  it("a los 10 minutos vuelve a contar: una compra cerrada no se queda", async () => {
+    const abiertas = async () =>
+      Number(/Ver los (\d+) concursos/.exec(await pintar())?.[1]);
+    const antes = await abiertas();
+    await obtenerPool().query(
+      `UPDATE tenders SET tender_end = '2026-11-24T12:05:00-06:00'
+       WHERE nog = 29956382`,
+    );
+    process.env.RADAR_AHORA = "2026-11-24T12:09:59-06:00";
+    expect(await abiertas()).toBe(antes);
+    process.env.RADAR_AHORA = "2026-11-24T12:10:00-06:00";
+    expect(await abiertas()).toBe(antes - 1);
+  });
 });

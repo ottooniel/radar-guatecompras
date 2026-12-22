@@ -7,7 +7,7 @@ import { useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
 /**
- * «Orden: Más relevantes / Más recientes» (v6.2). Es un GET con la búsqueda
+ * «Orden: Más relevantes / Más recientes / Cierran pronto» (v6.2). Es un GET con la búsqueda
  * en campos ocultos: al cambiar, se envía; sin JS, con el botón.
  */
 export function Orden({
@@ -38,6 +38,7 @@ export function Orden({
         options={[
           { valor: "relevancia", nombre: "Más relevantes" },
           { valor: "recientes", nombre: "Más recientes" },
+          { valor: "cierre", nombre: "Cierran pronto" },
         ]}
         onChange={(valor) => {
           const search = new URLSearchParams(campos);

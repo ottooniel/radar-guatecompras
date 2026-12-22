@@ -657,8 +657,9 @@ function NotaLista({ meses }: { meses: number }) {
       deducimos de los productos y no es la categoría oficial. Con{" "}
       {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
       mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
-      datos para comparar»: el concurso no publica su unidad o su rubro. El
-      cierre oficial está en la ficha de Guatecompras.{" "}
+      datos para comparar»: el concurso no publica su unidad o su rubro. La
+      fecha de cierre es la publicada en los datos abiertos y puede cambiar:
+      confírmala en Guatecompras antes de ofertar.{" "}
       <Link href="/analisis#calc" prefetch={false}>
         Cómo calculamos las cifras
       </Link>

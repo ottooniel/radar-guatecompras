@@ -16,4 +16,17 @@ await client.query(
      categoria_aprox = 'Salud e insumos hospitalarios'
    WHERE nog = 25454005`,
 );
+// En noviembre ninguna vigente traía el cierre publicado (los registros reales
+// que sí lo traen son de diciembre, fuera del «hoy» de e2e): se les pone uno a
+// cuatro reales para ver cada texto. 30534224 ya cerró: sale de la lista.
+await client.query(
+  `UPDATE tenders AS t SET tender_end = v.f::timestamptz
+   FROM (VALUES
+     (29956382, '2026-11-24T14:00:00-06:00'),
+     (32146396, '2026-11-25T08:00:00-06:00'),
+     (28873629, '2026-11-26T09:00:00-06:00'),
+     (30534224, '2026-11-24T10:00:00-06:00')
+   ) AS v(n, f)
+   WHERE t.nog = v.n`,
+);
 await client.end();
