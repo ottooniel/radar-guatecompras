@@ -5,7 +5,12 @@
  */
 import { PROMESAS } from "./alerta-borrador";
 import { enlaceDeAlerta, type Alerta } from "./alertas";
-import { fechaDeCierre, SIN_FECHA_DE_CIERRE } from "./cierre";
+import {
+  AVISO_PRESENTACION,
+  avisaPresentacion,
+  fechaDeCierre,
+  SIN_FECHA_DE_CIERRE,
+} from "./cierre";
 import { escapar, type Correo } from "./correo";
 import { estimarPlazo, textoPlazo, type Plazo } from "./estimacion";
 import { formatoEntero } from "./formato";
@@ -262,6 +267,11 @@ export function correoDeAlerta({
       ? [
           "La fecha de cierre es la publicada en los datos abiertos y puede cambiar: confírmala en Guatecompras antes de ofertar.",
         ]
+      : []),
+    ...(enCorreo.some(
+      (c) => c.cierre !== null && avisaPresentacion(c.modalidad),
+    )
+      ? [AVISO_PRESENTACION]
       : []),
     ...(enCorreo.some((c) => c.cierre === null)
       ? [

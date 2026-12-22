@@ -443,6 +443,29 @@ describe("detalle", () => {
     expect(t).toContain("Tiempo para ofertar en esta unidad 6 días");
   });
 
+  it.each([
+    ["Cotización (Art. 38 LCE)", true],
+    ["Licitación Pública (Art. 17 LCE)", true],
+    ["Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)", false],
+  ])("hora de presentación en %s: %s", (modalidad, avisa) => {
+    const PRESENTACION =
+      "La hora de presentación puede ser antes: revísala en Guatecompras.";
+    const nota = (cierrePublicado: string | null, cerrada = false) =>
+      plano(
+        detalle({
+          abierta: !cerrada,
+          cerrada,
+          ficha: { ...FICHA, modalidad, cierrePublicado },
+        }),
+      );
+    expect(nota("2026-11-26T09:00:00-06:00").includes(PRESENTACION)).toBe(
+      avisa,
+    );
+    // Sin fecha publicada o ya cerrada, nunca.
+    expect(nota(null)).not.toContain(PRESENTACION);
+    expect(nota("2026-11-24T08:00:00-06:00", true)).not.toContain(PRESENTACION);
+  });
+
   it("vigente con el cierre ya pasado: «Cerró el…», sin invitar a ofertar", () => {
     const html = detalle({
       abierta: false,

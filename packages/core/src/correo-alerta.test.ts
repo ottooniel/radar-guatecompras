@@ -200,6 +200,31 @@ describe("correoDeAlerta", () => {
     expect(sin).toContain(CONSULTAR);
   });
 
+  it("la hora de presentación: solo si va una con fecha que no es compra directa", () => {
+    const PRESENTACION =
+      "La hora de presentación puede ser antes: revísala en Guatecompras.";
+    const cotizacion = (c: CompraDeCorreo): CompraDeCorreo => ({
+      ...c,
+      modalidad: "Cotización (Art. 38 LCE)",
+    });
+    const con = de({ compras: [conCierre(1, 1), cotizacion(conCierre(2, 2))] });
+    for (const parte of [con.html, con.texto]) {
+      expect(parte.split(PRESENTACION)).toHaveLength(2);
+    }
+    for (const compras of [
+      [conCierre(1, 1)],
+      // La cotización no trae fecha.
+      [conCierre(1, 1), cotizacion(compra(2))],
+      // La cotización quedó fuera del correo por el tope.
+      [
+        ...Array.from({ length: 10 }, (_, i) => conCierre(i, 1)),
+        cotizacion(conCierre(10, 2)),
+      ],
+    ]) {
+      expect(de({ compras }).texto).not.toContain(PRESENTACION);
+    }
+  });
+
   it("casi iguales: «La primera cierra el…» si no cierran a la vez", () => {
     const grupo = (dias: number[]) =>
       plano(de({ compras: dias.map((d, i) => conCierre(i, d, igual)) }).texto);

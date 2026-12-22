@@ -1,5 +1,9 @@
 import { diaEnGuatemala, formatoEntero, formatoHora } from "./formato";
-import { MODALIDADES_ABIERTAS, yaCerro } from "./modalidades";
+import {
+  MODALIDAD_COMPRA_DIRECTA,
+  MODALIDADES_ABIERTAS,
+  yaCerro,
+} from "./modalidades";
 
 /**
  * Cierre publicado de la compra `t` (tenders), o NULL. Única definición.
@@ -37,6 +41,19 @@ export function fechaDeCierre(iso: string, ahora: Date): string {
 
 export const SIN_FECHA_DE_CIERRE =
   "Fecha de cierre: consúltala en Guatecompras";
+
+/**
+ * Fuera de la compra directa, Guatecompras publica además una «Fecha de
+ * presentación de ofertas» que puede ser antes del cierre (30 minutos en los
+ * NOG 32965311 y 32739559). Radar no la muestra: solo avisa.
+ */
+export const AVISO_PRESENTACION =
+  "La hora de presentación puede ser antes: revísala en Guatecompras.";
+
+/** Para una compra con cierre publicado. */
+export function avisaPresentacion(modalidad: string | null): boolean {
+  return modalidad?.includes(MODALIDAD_COMPRA_DIRECTA) !== true;
+}
 
 /**
  * «Cierra hoy, 2:00 p. m.», «Cierra mañana, 8:00 a. m.» o «Cierra el 23 dic,

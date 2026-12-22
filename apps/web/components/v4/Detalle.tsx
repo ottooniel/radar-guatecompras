@@ -1,4 +1,8 @@
-import { textoCierre } from "@radar-guatecompras/core/cierre";
+import {
+  AVISO_PRESENTACION,
+  avisaPresentacion,
+  textoCierre,
+} from "@radar-guatecompras/core/cierre";
 import type { Ficha } from "@radar-guatecompras/core/consultas";
 import { estimarPlazo, textoPlazo } from "@radar-guatecompras/core/estimacion";
 import {
@@ -402,7 +406,7 @@ function textoEstado(estado: string | null): string {
 }
 
 function Cierre({
-  ficha: { cierre, cierrePublicado },
+  ficha: { cierre, cierrePublicado, modalidad },
   href,
   actualizacion,
   cerrada,
@@ -437,6 +441,10 @@ function Cierre({
                     ? "."
                     : `, cargados el ${fechaHoraCorta(actualizacion)}`
                 }${cerrada ? "" : " Puede cambiar: confírmala en Guatecompras antes de ofertar."}`}
+            {cierrePublicado !== null &&
+              !cerrada &&
+              avisaPresentacion(modalidad) &&
+              ` ${AVISO_PRESENTACION}`}
           </span>
         </>
       );
