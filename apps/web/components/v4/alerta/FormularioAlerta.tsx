@@ -10,7 +10,6 @@ import {
   esquemaCambios,
   MAX_DESTINATARIOS,
   MAX_LARGO_PALABRA,
-  NOMBRES_MODALIDADES,
   palabrasDeTexto,
   PROMESAS,
   sinRepetidas,
@@ -21,7 +20,10 @@ import {
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { VistaPrevia } from "@radar-guatecompras/core/alertas";
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
-import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import {
+  incluyeCompraDirecta,
+  MODALIDADES,
+} from "@radar-guatecompras/core/modalidades";
 import { MAX_RUBROS } from "@radar-guatecompras/core/parametros";
 import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
@@ -50,7 +52,7 @@ export interface Inicial {
   departamentos: string[];
   rubros: string[];
   unidades: Unidad[];
-  /** Patrones de MODALIDADES_ABIERTAS. */
+  /** Patrones de MODALIDADES. */
   modalidades: string[];
   frecuencia: Frecuencia;
 }
@@ -146,6 +148,19 @@ export function FormularioAlerta({
     correos: correos.filter((c) => c.trim() !== ""),
     quitar,
   };
+
+  // Sin ninguna marcada todavía no hay nada que explicar: falta elegir.
+  const conDirecta =
+    modalidades.length > 0 && incluyeCompraDirecta(modalidades);
+
+  /** Al agregar la compra directa, el aviso pasa a diario y el paso 3 lo dice. */
+  function cambiarModalidad(patron: string) {
+    const nuevas = alternar(modalidades, patron);
+    setModalidades(nuevas);
+    if (nuevas.includes(patron) && incluyeCompraDirecta([patron])) {
+      setFrecuencia("diaria");
+    }
+  }
 
   useEffect(() => {
     if (aEnfocar > 0) {
@@ -453,49 +468,35 @@ export function FormularioAlerta({
               error={errores.unidades}
             />
             <div
+              className="fld"
               role="group"
-              aria-label="Modalidades incluidas"
+              aria-labelledby="modalidades-l"
               aria-invalid={errores.modalidades ? true : undefined}
               aria-describedby={
-                errores.modalidades ? "err-modalidades" : undefined
+                errores.modalidades
+                  ? "modalidades-h err-modalidades"
+                  : "modalidades-h"
               }
               tabIndex={-1}
             >
-              <details
-                className="mods"
-                open={errores.modalidades !== undefined}
-              >
-                <summary>
-                  <span>
-                    Modalidades incluidas:{" "}
-                    <b className="strong">
-                      {modalidades.length === MODALIDADES_ABIERTAS.length
-                        ? "las 4 abiertas"
-                        : `${modalidades.length} de 4`}
-                    </b>{" "}
-                    <span className="opt">(opcional)</span>
-                  </span>
-                  <Icono nombre="down" />
-                </summary>
-                <div className="body">
-                  {MODALIDADES_ABIERTAS.map((patron, i) => (
-                    <label className="check" key={patron}>
-                      <input
-                        type="checkbox"
-                        checked={modalidades.includes(patron)}
-                        onChange={() =>
-                          setModalidades(alternar(modalidades, patron))
-                        }
-                      />
-                      {NOMBRES_MODALIDADES[i]}
-                    </label>
-                  ))}
-                  <p className="hint">
-                    Solo modalidades abiertas, en las que todavía se puede
-                    ofertar.
-                  </p>
-                </div>
-              </details>
+              <p className="fl" id="modalidades-l">
+                Modalidades incluidas
+              </p>
+              <p className="hint" id="modalidades-h">
+                Son las modalidades en las que todavía se puede ofertar.
+              </p>
+              <div>
+                {MODALIDADES.map(({ patron, nombre }) => (
+                  <label className="check" key={patron}>
+                    <input
+                      type="checkbox"
+                      checked={modalidades.includes(patron)}
+                      onChange={() => cambiarModalidad(patron)}
+                    />
+                    {nombre}
+                  </label>
+                ))}
+              </div>
               <Falla campo="modalidades" errores={errores} />
             </div>
           </section>
@@ -597,7 +598,29 @@ export function FormularioAlerta({
               </p>
               <Falla campo="correos" errores={errores} />
             </div>
-            <div className="fld" role="radiogroup" aria-label="Frecuencia">
+            <div
+              className="fld"
+              role="radiogroup"
+              aria-label="Frecuencia"
+              aria-invalid={errores.frecuencia ? true : undefined}
+              aria-describedby={
+                [
+                  conDirecta && "frecuencia-h",
+                  errores.frecuencia && "err-frecuencia",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              tabIndex={-1}
+            >
+              {conDirecta && (
+                <p className="hint" id="frecuencia-h">
+                  Las compras directas suelen cerrar en 2 o 3 días.{" "}
+                  {frecuencia === "diaria"
+                    ? "Por eso este aviso es diario."
+                    : "Elige el resumen de cada mañana o quita la compra directa."}
+                </p>
+              )}
               <label className="radio">
                 <input
                   type="radio"
@@ -610,18 +633,23 @@ export function FormularioAlerta({
                   <small>{PROMESAS.diaria}</small>
                 </span>
               </label>
-              <label className="radio">
-                <input
-                  type="radio"
-                  name="frecuencia"
-                  checked={frecuencia === "semanal"}
-                  onChange={() => setFrecuencia("semanal")}
-                />
-                <span>
-                  Un resumen semanal, los lunes
-                  <small>{PROMESAS.semanal}</small>
-                </span>
-              </label>
+              {/* Una guardada como semanal con compra directa la sigue viendo:
+                  la persona elige qué cambiar, no se cambia sola. */}
+              {(!conDirecta || frecuencia === "semanal") && (
+                <label className="radio">
+                  <input
+                    type="radio"
+                    name="frecuencia"
+                    checked={frecuencia === "semanal"}
+                    onChange={() => setFrecuencia("semanal")}
+                  />
+                  <span>
+                    Un resumen semanal, los lunes
+                    <small>{PROMESAS.semanal}</small>
+                  </span>
+                </label>
+              )}
+              <Falla campo="frecuencia" errores={errores} />
             </div>
           </section>
 

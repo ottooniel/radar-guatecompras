@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { DEPARTAMENTOS } from "./lugares";
-import { MODALIDADES_ABIERTAS } from "./modalidades";
+import { incluyeCompraDirecta, MODALIDADES_ABIERTAS } from "./modalidades";
 import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
 
 export const FRECUENCIAS = ["diaria", "semanal"] as const;
@@ -20,14 +20,6 @@ export const MAX_PALABRAS = 20;
 export const MAX_LARGO_PALABRA = 40;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
-
-/** Nombre corto de cada patrón de MODALIDADES_ABIERTAS, en el mismo orden. */
-export const NOMBRES_MODALIDADES = [
-  "Compra directa con oferta electrónica",
-  "Cotización",
-  "Licitación pública",
-  "Subasta electrónica inversa",
-] as const;
 
 /**
  * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
@@ -134,6 +126,24 @@ const conLugar = (
   }
 };
 
+/** Una compra directa suele cerrar antes de que llegue el resumen del lunes. */
+const diariaSiDirecta = (
+  valor: { modalidades: string[]; frecuencia: Frecuencia },
+  ctx: z.RefinementCtx,
+) => {
+  if (
+    valor.frecuencia === "semanal" &&
+    incluyeCompraDirecta(valor.modalidades)
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["frecuencia"],
+      message:
+        "Las compras directas suelen cerrar en 2 o 3 días: elige el resumen de cada mañana o quita la compra directa",
+    });
+  }
+};
+
 export const esquemaFiltros = z.object(filtros).superRefine(conLugar);
 
 const correo = z
@@ -159,7 +169,8 @@ export const esquemaBorrador = z
     frecuencia,
     correos: correos.refine((v) => v.length > 0, "Escribe tu correo"),
   })
-  .superRefine(conLugar);
+  .superRefine(conLugar)
+  .superRefine(diariaSiDirecta);
 
 /** Al editar, `correos` son solo los que se agregan; `quitar`, los ids. */
 export const esquemaCambios = z
@@ -169,7 +180,8 @@ export const esquemaCambios = z
     correos,
     quitar: z.array(z.uuid()).max(20),
   })
-  .superRefine(conLugar);
+  .superRefine(conLugar)
+  .superRefine(diariaSiDirecta);
 
 export type Filtros = z.output<typeof esquemaFiltros>;
 export type BorradorValido = z.output<typeof esquemaBorrador>;

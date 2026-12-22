@@ -91,6 +91,7 @@ it("bandeja: departamento repetible y con nombre oficial", () => {
       excluir: null,
       rubros: [],
       unidades: [],
+      modalidades: [],
       vista: "nuevas",
       orden: "relevancia",
       nogs: [],
@@ -142,6 +143,8 @@ it.each([
   ["vista=foo", "La pestaña “foo” no existe"],
   ["q=a&q=b", "El enlace trae dos veces la búsqueda"],
   ["departamento=Chiapas", "El departamento “Chiapas” no es uno de los 22"],
+  ["modalidad=directa", "La modalidad “directa” no existe"],
+  ["modalidad=cotizacion&modalidad=x", "La modalidad “x” no existe"],
   ["pagina=0", "La página va de la 1 a la 1000"],
   [`excluir=${"x".repeat(201)}`, "Lo que excluyes admite hasta 200 caracteres"],
   ["q=%00", "Revisa la búsqueda"],
@@ -198,6 +201,19 @@ it("los mensajes que repiten la URL cortan el valor a 40 caracteres", () => {
     error: `La pestaña “${cortado}” no existe`,
   });
   expect(recortar("corto")).toBe("corto");
+});
+
+it("bandeja: modalidad repetible, con valores cortos", () => {
+  expect(
+    leerBandeja(
+      new URLSearchParams(
+        "modalidad=cotizacion&modalidad=compra-directa&modalidad=cotizacion&modalidad=",
+      ),
+    ),
+  ).toMatchObject({
+    ok: true,
+    busqueda: { modalidades: ["cotizacion", "compra-directa"] },
+  });
 });
 
 it("bandeja: rubro y unidad repetibles, hasta 10 de cada uno", () => {

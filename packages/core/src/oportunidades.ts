@@ -85,6 +85,8 @@ export interface CompraAbierta {
   cierrePublicado: string | null;
   /** El grupo no cierra todo a la misma hora, o alguna no publica cuándo. */
   cierresDistintos: boolean;
+  /** El grupo junta más de una modalidad: `modalidad` es la de una sola. */
+  modalidadesDistintas: boolean;
 }
 
 export interface PaginaAbiertas {
@@ -280,6 +282,7 @@ filtradas AS (
     a.date_published,
     a.nueva,
     a.cierre_publicado,
+    a.method_detail,
     ${EN_TITULO} AS en_titulo,
     ${CLAVE_CASI_IGUALES} AS clave
   FROM abiertas AS a
@@ -294,7 +297,9 @@ agrupadas AS (
     ) AS grupo_i,
     min(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_cierre,
     max(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_ultimo,
-    count(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_con_cierre
+    count(f.cierre_publicado) OVER (PARTITION BY f.clave) AS grupo_con_cierre,
+    min(f.method_detail) OVER (PARTITION BY f.clave)
+      <> max(f.method_detail) OVER (PARTITION BY f.clave) AS grupo_mixto
   FROM filtradas AS f
 ),
 visibles AS (
@@ -306,7 +311,8 @@ visibles AS (
     ${ES_GRUPO} AND (
       g.grupo_cierre IS DISTINCT FROM g.grupo_ultimo
       OR g.grupo_con_cierre NOT IN (0, g.grupo_n)
-    ) AS cierres_distintos
+    ) AS cierres_distintos,
+    ${ES_GRUPO} AND g.grupo_mixto AS modalidades_distintas
   FROM agrupadas AS g
   WHERE CASE
     WHEN $13::bigint IS NOT NULL
@@ -325,7 +331,7 @@ visibles AS (
 pagina AS (
   SELECT
     d.*, v.nueva, v.en_titulo, v.casi_iguales, v.cierre_publicado,
-    v.cierres_distintos
+    v.cierres_distintos, v.modalidades_distintas
   FROM (
     SELECT *
     FROM visibles AS o
@@ -398,6 +404,7 @@ SELECT
   t.casi_iguales,
   t.cierre_publicado,
   t.cierres_distintos,
+  t.modalidades_distintas,
   (SELECT count(*)::int FROM visibles) AS filas
 FROM pagina AS t
 ${JOIN_PLAZO}JOIN comparadas AS c ON c.nog = t.nog
@@ -518,6 +525,7 @@ function mapear(fila: FilaAbierta): CompraAbierta {
     casiIguales: fila.casi_iguales,
     cierrePublicado: fila.cierre_publicado?.toISOString() ?? null,
     cierresDistintos: fila.cierres_distintos,
+    modalidadesDistintas: fila.modalidades_distintas,
   };
 }
 
@@ -550,6 +558,7 @@ interface FilaAbierta extends QueryResultRow {
   casi_iguales: number;
   cierre_publicado: Date | null;
   cierres_distintos: boolean;
+  modalidades_distintas: boolean;
   filas: number;
 }
 

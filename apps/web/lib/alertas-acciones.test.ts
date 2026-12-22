@@ -1,10 +1,13 @@
-import { crearAlerta } from "@radar-guatecompras/core/alertas";
-import { esquemaBorrador } from "@radar-guatecompras/core/alerta-borrador";
+import { crearAlerta, editarAlerta } from "@radar-guatecompras/core/alertas";
+import {
+  esquemaBorrador,
+  esquemaCambios,
+} from "@radar-guatecompras/core/alerta-borrador";
 import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { firmar } from "@radar-guatecompras/core/tokens";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
-import { crear } from "@/app/(v4)/oportunidades/alerta/acciones";
+import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
 
@@ -64,6 +67,50 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       "",
     );
     expect(muchas.estado).toBe("errores");
+  });
+
+  it("a mano, semanal con compra directa o con la lista vacía no pasa ni al crear ni al editar", async () => {
+    const creada = await crearAlerta(
+      obtenerPool(),
+      esquemaBorrador.parse(formulario),
+      new Date(),
+    );
+    const token = firmar(SECRETO, "editar", creada.id, new Date(), 1);
+    for (const modalidades of [[...MODALIDADES_ABIERTAS], []]) {
+      const malo = {
+        ...formulario,
+        modalidades,
+        frecuencia: "semanal" as const,
+      };
+      for (const r of [
+        await crear(malo, ""),
+        await editar(token, { ...malo, correos: [] }),
+      ]) {
+        expect(r).toMatchObject({
+          estado: "errores",
+          errores: {
+            frecuencia: expect.stringContaining("suelen cerrar en 2 o 3 días"),
+          },
+        });
+      }
+    }
+    // Guardada como «todas» (lista vacía): se guarda sin cambios y sigue vacía.
+    const guardada = async () =>
+      (
+        await obtenerPool().query(
+          "SELECT modalidades, frecuencia FROM alertas WHERE id = $1",
+          [creada.id],
+        )
+      ).rows[0];
+    expect(await guardada()).toEqual({ modalidades: [], frecuencia: "diaria" });
+    await editarAlerta(
+      obtenerPool(),
+      creada.id,
+      esquemaCambios.parse({ ...formulario, correos: [] }),
+      new Date(),
+    );
+    expect(await guardada()).toEqual({ modalidades: [], frecuencia: "diaria" });
+    await obtenerPool().query("DELETE FROM alertas WHERE id = $1", [creada.id]);
   });
 
   it("solo el creador recibe el enlace de editar, y solo una vez", async () => {

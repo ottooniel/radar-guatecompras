@@ -7,6 +7,7 @@ import {
   formatoEntero,
   formatoMontoRedondeado,
 } from "@radar-guatecompras/core/formato";
+import { modalidadCorta } from "@radar-guatecompras/core/modalidades";
 import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
 import {
   aDepartamento,
@@ -33,7 +34,7 @@ import { Pendiente } from "./Pendiente";
 
 /**
  * Un concurso de la bandeja (Bandeja62.dc.html). Solo lo que distingue una
- * fila de otra: título, unidad y entidad, cierre, modalidad, NOG, fecha y monto
+ * fila de otra: título, unidad y entidad, modalidad, cierre, NOG, fecha y monto
  * típico. La explicación del monto va una vez, al final de la lista.
  */
 export function FilaCompra({
@@ -55,10 +56,6 @@ export function FilaCompra({
   pie?: ReactNode;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
-  const modalidad = modalidadSinArticulo(compra.modalidad).replace(
-    / con oferta electrónica$/iu,
-    "",
-  );
   // El detalle consulta si el NOG existe antes del esqueleto: sin esto, en
   // arranque en frío el clic no mostraba nada.
   const zona = `compra-${compra.nog}`;
@@ -85,10 +82,10 @@ export function FilaCompra({
           )}
         </p>
         <p className="it-meta">
+          <span>{modalidadDe(compra)}</span>
           <span className="strong">
             {textoCierre(compra.cierrePublicado, ahora)}
           </span>
-          <span>{modalidad}</span>
           <span>
             NOG <span className="num">{compra.nog}</span>
           </span>
@@ -115,6 +112,13 @@ export function FilaCompra({
         />
       </div>
     </li>
+  );
+}
+
+/** El nombre corto, el mismo del filtro de la bandeja. */
+export function modalidadDe(compra: Pick<CompraAbierta, "modalidad">): string {
+  return (
+    modalidadCorta(compra.modalidad) ?? modalidadSinArticulo(compra.modalidad)
   );
 }
 
@@ -256,7 +260,14 @@ export function FilaGrupo({
           <p className="t-sm mut grp-desc">
             {titulo}, {cuando}. Mismo título salvo el número.
           </p>
-          <p className="t-sm strong">{cierreDeGrupo(compra, ahora)}</p>
+          <p className="it-meta">
+            <span>
+              {compra.modalidadesDistintas
+                ? "Varias modalidades"
+                : modalidadDe(compra)}
+            </span>
+            <span className="strong">{cierreDeGrupo(compra, ahora)}</span>
+          </p>
         </div>
       </div>
       <Link className="btn btn-sec" href={href} prefetch={false}>

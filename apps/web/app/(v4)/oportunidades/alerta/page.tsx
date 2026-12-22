@@ -1,4 +1,7 @@
-import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import {
+  MODALIDADES_CHICAS,
+  patronesDe,
+} from "@radar-guatecompras/core/modalidades";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
@@ -49,7 +52,9 @@ export default async function PaginaCrearAlerta({
             departamentos: b?.departamentos ?? [],
             rubros: b?.rubros ?? [],
             unidades: opciones.unidades(b?.unidades ?? []),
-            modalidades: [...MODALIDADES_ABIERTAS],
+            modalidades: patronesDe(
+              b?.modalidades.length ? b.modalidades : MODALIDADES_CHICAS,
+            ),
             frecuencia: "diaria",
           }}
         />

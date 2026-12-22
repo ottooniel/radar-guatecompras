@@ -532,6 +532,27 @@ describe.skipIf(databaseUrl === undefined)("enviarAlertas", () => {
     expect(lotes).toHaveLength(1);
   });
 
+  it("una semanal con compra directa sigue semanal y deja una advertencia sin datos personales", async () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const todas = await semanal();
+    const sinDirecta = await semanal();
+    await db.query(
+      "UPDATE alertas SET modalidades = '{Cotización%}' WHERE id = $1",
+      [sinDirecta],
+    );
+    await correr({ ahora: dia("2026-11-23") });
+    expect(lotes).toHaveLength(2);
+    expect(aviso.mock.calls).toEqual([
+      [
+        `Alerta ${todas}: es semanal e incluye compra directa; se manda como semanal`,
+      ],
+    ]);
+    expect(
+      await uno("SELECT frecuencia FROM alertas WHERE id = $1", [todas]),
+    ).toEqual({ frecuencia: "semanal" });
+    aviso.mockRestore();
+  });
+
   it.each(["2026-11-24", "2026-11-25"])(
     "si el lunes no salió, sale el %s",
     async (fecha) => {

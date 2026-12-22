@@ -15,6 +15,7 @@ import {
   type Destinatario,
 } from "./alertas";
 import { SIN_CERRAR } from "./cierre";
+import { incluyeCompraDirecta } from "./modalidades";
 import type { Correo, Enviado, EnviarCorreos } from "./correo";
 import {
   correoDeAlerta,
@@ -236,6 +237,15 @@ export async function enviarAlertas(
       break;
     }
     resumen.revisadas += 1;
+    if (
+      alerta.frecuencia === "semanal" &&
+      incluyeCompraDirecta(alerta.modalidades)
+    ) {
+      // El formulario ya no lo permite. No se le cambia la frecuencia a nadie.
+      console.warn(
+        `Alerta ${alerta.id}: es semanal e incluye compra directa; se manda como semanal`,
+      );
+    }
     try {
       // La corrida dura hasta 10 minutos: lo que cerró mientras tanto no va.
       const compras = await candidatasDeAlerta(

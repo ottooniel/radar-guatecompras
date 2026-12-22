@@ -2,7 +2,7 @@
 
 Compras públicas de Guatemala para quien vende al Estado y para quien las analiza. Cada resultado cita el NOG de Guatecompras.
 
-- **Web:** <https://radar-guatecompras.vercel.app>. Compras abiertas para ofertar (`/oportunidades`) y compras adjudicadas con cifras, proveedores y compras cercanas (`/analisis`), con CSV.
+- **Web:** <https://radarguatecompras.com>. Compras abiertas para ofertar (`/oportunidades`) y compras adjudicadas con cifras, proveedores y compras cercanas (`/analisis`), con CSV.
 - **MCP:** `radar-guatecompras-mcp` en [npm](https://www.npmjs.com/package/radar-guatecompras-mcp) y en el MCP Registry (`io.github.ottooniel/radar-guatecompras-mcp`). Le permite a tu asistente consultar las compras. Ver [packages/mcp](packages/mcp/README.md).
 - **Alertas por correo:** cada mañana, las compras abiertas de tu alerta que todavía no te habíamos enviado, solo si hay. Se crean desde `/oportunidades` y se confirman por correo.
 

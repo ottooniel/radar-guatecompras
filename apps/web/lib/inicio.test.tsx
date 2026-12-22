@@ -94,7 +94,16 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     expect(hechas).toBeGreaterThan(0);
     // v6.2: la búsqueda y la lista de ayer, sin héroe.
     expect(primero).toMatch(/Ver los \d+ concursos abiertos/);
-    expect(primero).toContain("Publicados desde ayer, 23 de noviembre");
+    expect(primero).toContain(
+      "Compras directas y cotizaciones desde ayer, 23 de noviembre",
+    );
+    const modalidades = [
+      ...primero.matchAll(/<span class="mod">([^<]+)</g),
+    ].map((m) => m[1]);
+    expect(modalidades.length).toBeGreaterThan(0);
+    for (const modalidad of modalidades) {
+      expect(["Compra directa", "Cotización"]).toContain(modalidad);
+    }
     expect(primero.match(/<li/g)?.length ?? 0).toBeGreaterThan(0);
     // «Qué buscas»: Enter del teclado virtual dice «buscar» y el campo no
     // cambia de tipo (type="search" cambia su aspecto en Safari y Chrome).

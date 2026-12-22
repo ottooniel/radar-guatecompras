@@ -12,6 +12,70 @@ export const MODALIDADES_ABIERTAS = [
   "%Subasta%",
 ] as const;
 
+/**
+ * El único mapa de cada modalidad abierta: valor en la URL (estable: hay
+ * enlaces guardados), nombre, nombre corto y patrón.
+ */
+export const MODALIDADES = [
+  {
+    valor: "compra-directa",
+    nombre: "Compra directa con oferta electrónica",
+    corto: "Compra directa",
+    patron: MODALIDADES_ABIERTAS[0],
+  },
+  {
+    valor: "cotizacion",
+    nombre: "Cotización",
+    corto: "Cotización",
+    patron: MODALIDADES_ABIERTAS[1],
+  },
+  {
+    valor: "licitacion",
+    nombre: "Licitación pública",
+    corto: "Licitación",
+    patron: MODALIDADES_ABIERTAS[2],
+  },
+  {
+    valor: "subasta",
+    nombre: "Subasta electrónica inversa",
+    corto: "Subasta",
+    patron: MODALIDADES_ABIERTAS[3],
+  },
+] as const;
+
+export type ValorModalidad = (typeof MODALIDADES)[number]["valor"];
+
+export const VALORES_MODALIDAD = MODALIDADES.map((m) => m.valor);
+
+/** Las que suele atender una empresa chica: Inicio y una alerta nueva. */
+export const MODALIDADES_CHICAS: readonly ValorModalidad[] = [
+  "compra-directa",
+  "cotizacion",
+];
+
+/** Patrones de los valores de la URL. Vacío = todas, como en la base. */
+export function patronesDe(valores: readonly ValorModalidad[]) {
+  return MODALIDADES.filter((m) => valores.includes(m.valor)).map(
+    (m) => m.patron,
+  );
+}
+
+/** Lo contrario de `patronesDe`: lo guardado en una alerta, a valores. */
+export function valoresDe(patrones: readonly string[]): ValorModalidad[] {
+  return MODALIDADES.filter((m) => patrones.includes(m.patron)).map(
+    (m) => m.valor,
+  );
+}
+
+/**
+ * Si una alerta con estas modalidades trae compras directas. Vacío (o solo
+ * patrones que ya no existen) es «todas», así que sí.
+ */
+export function incluyeCompraDirecta(patrones: readonly string[]): boolean {
+  const valores = valoresDe(patrones);
+  return valores.length === 0 || valores.includes("compra-directa");
+}
+
 // Solo traduce %, el único comodín que usan los patrones de arriba.
 const EXPRESIONES = MODALIDADES_ABIERTAS.map((patron) => {
   const partes = patron
@@ -19,6 +83,12 @@ const EXPRESIONES = MODALIDADES_ABIERTAS.map((patron) => {
     .map((parte) => parte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return new RegExp(`^${partes.join(".*")}$`, "isu");
 });
+
+/** «Compra directa», «Cotización»; `null` si no es una modalidad abierta. */
+export function modalidadCorta(texto: string | null): string | null {
+  const i = texto === null ? -1 : EXPRESIONES.findIndex((e) => e.test(texto));
+  return MODALIDADES[i]?.corto ?? null;
+}
 
 /** Lo mismo que `texto ILIKE ANY (MODALIDADES_ABIERTAS)`, sin ir a la base. */
 export function esModalidadAbierta(texto: string | null): boolean {
@@ -94,12 +164,12 @@ export const MODALIDAD_COMPRA_DIRECTA =
   "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)";
 
 /**
- * Límite de la compra directa (artículo 43, inciso b, de la Ley de
- * Contrataciones del Estado, Decreto 57-92, reformado por el Decreto 9-2015):
- * Q90,000. No se pudo leer el texto oficial vigente (guatecompras.gt,
- * minfin.gob.gt y congreso.gob.gt rechazan la descarga automática); el monto
- * coincide con el umbral que ya usa el indicador de la ficha (formato.ts) y
- * con la prensa (Prensa Libre). Una compra entra si vale menos que esto (y al
+ * Límite de la compra directa con oferta electrónica: más de Q25,000 y hasta
+ * Q90,000 (artículo 43, inciso b, de la Ley de Contrataciones del Estado,
+ * Decreto 57-92). De ahí y hasta Q900,000 es cotización (artículo 38). Fuente:
+ * la ley compilada que publica Guatecompras. En noviembre de 2026 se discutía
+ * la iniciativa 6688, que subiría los montos; al 21 dic 2026 no encontramos
+ * que esté aprobada. Una compra entra si vale menos que esto (y al
  * menos MINIMO_COMPRA_GTQ); el grupo, si su suma pasa de esto.
  */
 export const LIMITE_COMPRA_DIRECTA_GTQ = 90_000;

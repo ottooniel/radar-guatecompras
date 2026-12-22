@@ -109,6 +109,25 @@ describe.skipIf(databaseUrl === undefined)(
       process.env.SITIO_URL = entorno.SITIO_URL;
     });
 
+    it("modalidad filtra y viene en filtros; una desconocida es 400", async () => {
+      const { json } = await pedir(
+        "?vista=todas&modalidad=licitacion&limit=20",
+      );
+      expect(json.filtros.modalidad).toEqual(["licitacion"]);
+      expect(json.total).toBe(json.compras.length);
+      expect(json.total).toBeGreaterThan(0);
+      for (const { modalidad } of json.compras) {
+        expect(modalidad).toMatch(/licitación/iu);
+      }
+      expect((await pedir("?vista=todas")).json.filtros).not.toHaveProperty(
+        "modalidad",
+      );
+      expect(await pedir("?modalidad=directa")).toMatchObject({
+        status: 400,
+        json: { error: "La modalidad “directa” no existe" },
+      });
+    });
+
     it("q trae las cuatro compras nuevas conocidas", async () => {
       const { status, cache, json } = await pedir(
         "?q=mejoramiento+vitamina+supervision",

@@ -1,5 +1,9 @@
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
-import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
+import {
+  DIAS_PUBLICACION_ABIERTA,
+  MODALIDADES,
+  type ValorModalidad,
+} from "@radar-guatecompras/core/modalidades";
 import type {
   CompraAbierta,
   PaginaAbiertas,
@@ -166,6 +170,8 @@ export function Bandeja({
       ) : (
         <>
           <FormBusqueda busqueda={propia} opciones={opciones} id="buscar" />
+          {/* «Guardados» no filtra: ahí el filtro se vería activo sin serlo. */}
+          {vista !== "guardadas" && <FiltroModalidad busqueda={propia} />}
           {alertas && <Recibir busqueda={busqueda} />}
           {alertas && <TusAlertas />}
         </>
@@ -339,11 +345,73 @@ function cuenta(busqueda: BusquedaBandeja, total: number, zona: string) {
       : nuevos
         ? "concursos nuevos"
         : "concursos abiertos";
+  const de = busqueda.modalidades.length === 0 ? "" : ` de ${cortas(busqueda)}`;
   const con = busqueda.q === null ? "" : ` con «${busqueda.q}»`;
-  return `${numero(total)} ${sustantivo}${con} en ${zona}.`;
+  return `${numero(total)} ${sustantivo}${de}${con} en ${zona}.`;
 }
 
-/** «Recibir estos concursos por correo»: la alerta precargada con la búsqueda. */
+/** «compra directa y cotización» */
+function cortas({ modalidades }: BusquedaBandeja): string {
+  return LISTA.format(
+    MODALIDADES.filter((m) => modalidades.includes(m.valor)).map((m) =>
+      m.corto.toLocaleLowerCase("es"),
+    ),
+  );
+}
+
+/** Hoy no hay ninguna subasta abierta: solo entra en «Todas». */
+const FILTROS_MODALIDAD: { valor: ValorModalidad | null; nombre: string }[] = [
+  { valor: null, nombre: "Todas" },
+  ...MODALIDADES.filter((m) => m.valor !== "subasta").map((m) => ({
+    valor: m.valor,
+    nombre: m.corto,
+  })),
+];
+
+/** Cada opción es un enlace, como las pestañas: sirve sin JS y con teclado. */
+function FiltroModalidad({ busqueda }: { busqueda: Busqueda }) {
+  return (
+    <nav className="fmod" aria-labelledby="fmod-l">
+      <span className="fl" id="fmod-l">
+        Modalidad
+      </span>
+      <div className="fmod-o">
+        {FILTROS_MODALIDAD.map(({ valor, nombre }) => {
+          const activa =
+            valor === null
+              ? busqueda.modalidades.length === 0
+              : busqueda.modalidades.includes(valor);
+          return (
+            <Link
+              key={nombre}
+              className="btn btn-sec"
+              href={enlace(
+                {
+                  ...busqueda,
+                  modalidades: valor === null ? [] : [valor],
+                  grupo: null,
+                },
+                busqueda.vista,
+              )}
+              scroll={false}
+              prefetch={false}
+              aria-current={activa ? "true" : undefined}
+            >
+              {nombre}
+              <Pendiente zona="panel-compras" />
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/**
+ * La alerta precargada con la búsqueda. Dice «estos» solo con una modalidad
+ * elegida: sin ella la alerta empieza con compra directa y cotización
+ * (MODALIDADES_CHICAS), y la lista trae también licitaciones.
+ */
 function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const search = new URLSearchParams();
   agregarFiltros(search, { ...busqueda });
@@ -352,14 +420,16 @@ function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
     <div className="recibir">
       <Link className="btn btn-sec" href={href}>
         <Icono nombre="mail" />
-        {busqueda.q === null
+        {busqueda.q === null || busqueda.modalidades.length === 0
           ? "Recibir concursos por correo"
           : "Recibir estos concursos por correo"}
       </Link>
       <p className="t-sm mut">
         {busqueda.q === null
           ? "Escribe qué vendes y te escribimos cuando se publique un concurso nuevo."
-          : `Te escribimos cuando se publique uno nuevo con «${busqueda.q}».`}
+          : busqueda.modalidades.length === 0
+            ? `Te escribimos cuando se publique una compra directa o una cotización con «${busqueda.q}». Puedes agregar licitaciones.`
+            : `Te escribimos cuando se publique uno nuevo con «${busqueda.q}».`}
       </p>
     </div>
   );
@@ -381,6 +451,7 @@ function EstaAlerta({
     busqueda.q ?? "Cualquier producto",
     zona.charAt(0).toLocaleUpperCase("es") + zona.slice(1),
     busqueda.excluir === null ? null : `Sin: ${busqueda.excluir}`,
+    busqueda.modalidades.length === 0 ? null : `Modalidad: ${cortas(busqueda)}`,
     busqueda.rubros.length > 0
       ? `Rubro: ${LISTA.format(busqueda.rubros)}`
       : null,
@@ -559,6 +630,14 @@ function FormBusqueda({
           />
         </div>
       </details>
+      {busqueda.modalidades.map((modalidad) => (
+        <input
+          key={modalidad}
+          type="hidden"
+          name="modalidad"
+          value={modalidad}
+        />
+      ))}
       {busqueda.vista !== "guardadas" && (
         <input type="hidden" name="vista" value={busqueda.vista} />
       )}
@@ -610,11 +689,14 @@ function Vacio({
             ? "No hay concursos abiertos con esta búsqueda."
             : "No hay concursos abiertos en los datos cargados."}
         </p>
+        <QuitarModalidad busqueda={busqueda} />
         {hayBusqueda(busqueda) && <AccionesVacio />}
       </div>
     );
   }
-  const de = busqueda.q === null ? "" : ` de ${busqueda.q}`;
+  const de =
+    (busqueda.q === null ? "" : ` de ${busqueda.q}`) +
+    (busqueda.modalidades.length === 0 ? "" : ` en ${cortas(busqueda)}`);
   return (
     <div className="empty">
       <p className="strong">
@@ -638,8 +720,32 @@ function Vacio({
           </Link>
         </p>
       )}
+      <QuitarModalidad busqueda={busqueda} />
       {hayBusqueda(busqueda) && pagina.total === 0 && <AccionesVacio />}
     </div>
+  );
+}
+
+/** En la bandeja de una alerta no: ahí el filtro es de la alerta. */
+function QuitarModalidad({ busqueda }: { busqueda: Busqueda }) {
+  if (busqueda.modalidades.length === 0 || busqueda.alerta !== undefined) {
+    return null;
+  }
+  return (
+    <p>
+      <Link
+        className="lnk"
+        href={enlace(
+          { ...busqueda, modalidades: [], grupo: null },
+          busqueda.vista,
+        )}
+        scroll={false}
+        prefetch={false}
+      >
+        Buscar en todas las modalidades
+        <Pendiente zona="panel-compras" />
+      </Link>
+    </p>
   );
 }
 
@@ -768,7 +874,8 @@ function hayBusqueda(busqueda: BusquedaBandeja): boolean {
     busqueda.excluir !== null ||
     busqueda.departamentos.length > 0 ||
     busqueda.rubros.length > 0 ||
-    busqueda.unidades.length > 0
+    busqueda.unidades.length > 0 ||
+    busqueda.modalidades.length > 0
   );
 }
 
@@ -816,6 +923,9 @@ function agregarFiltros(search: URLSearchParams, busqueda: Busqueda): void {
   }
   for (const unidad of busqueda.unidades) {
     search.append("unidad", unidad);
+  }
+  for (const modalidad of busqueda.modalidades) {
+    search.append("modalidad", modalidad);
   }
 }
 

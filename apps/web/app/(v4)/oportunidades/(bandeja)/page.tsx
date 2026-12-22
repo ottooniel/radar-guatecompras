@@ -3,6 +3,7 @@ import {
   leerRespuestas,
   type Alerta,
 } from "@radar-guatecompras/core/alertas";
+import { patronesDe, valoresDe } from "@radar-guatecompras/core/modalidades";
 import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import {
   leerBandeja,
@@ -68,6 +69,7 @@ export default async function PaginaOportunidades({
             excluir: busqueda.excluir,
             rubros: busqueda.rubros,
             unidades: busqueda.unidades,
+            modalidades: patronesDe(busqueda.modalidades),
           }
         : consultaDeAlerta(alerta)),
       soloNuevas: busqueda.vista === "nuevas",
@@ -149,5 +151,6 @@ function conAlerta(base: BusquedaBandeja, alerta: Alerta): BusquedaBandeja {
     departamentos: alerta.departamentos,
     rubros: alerta.rubros,
     unidades: alerta.unidades,
+    modalidades: valoresDe(alerta.modalidades),
   };
 }
