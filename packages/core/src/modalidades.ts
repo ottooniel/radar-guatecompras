@@ -29,8 +29,8 @@ export function esModalidadAbierta(texto: string | null): boolean {
 
 /**
  * Guatecompras deja «Vigente» compras de hace meses en las que ya no se puede
- * ofertar, y la carga diaria solo refresca los últimos meses. Una compra
- * abierta debe haberse publicado en estos días contados hacia atrás desde
+ * ofertar, y la carga diaria solo refresca los últimos meses. Si no publica su
+ * cierre (cierre.ts), una compra abierta debe haberse publicado en estos días contados hacia atrás desde
  * `ahora` (el día exacto entra). Sin fecha de publicación no entra.
  */
 export const DIAS_PUBLICACION_ABIERTA = 60;
@@ -62,8 +62,8 @@ export function yaCerro(cierrePublicado: string | null, ahora: Date): boolean {
 /**
  * Compra abierta: lo mismo que pide la bandeja (`buscarAbiertas`), sin ir a la
  * base. Vigente, NOG (nunca NPG), de modalidad con plazo de ofertas,
- * publicada en los últimos DIAS_PUBLICACION_ABIERTA días y sin que haya pasado
- * su cierre publicado (cierre.ts); sin fecha publicada, sigue abierta.
+ * con su cierre publicado (cierre.ts) por delante; si no lo publica, publicada en
+ * los últimos DIAS_PUBLICACION_ABIERTA días.
  */
 export function esCompraAbierta(
   ficha: {
@@ -79,8 +79,9 @@ export function esCompraAbierta(
     ficha.estado === "Vigente" &&
     ficha.tipoNumero === "NOG" &&
     esModalidadAbierta(ficha.modalidad) &&
-    publicadaReciente(ficha.fechaPublicacion, ahora) &&
-    !yaCerro(ficha.cierrePublicado, ahora)
+    (ficha.cierrePublicado === null
+      ? publicadaReciente(ficha.fechaPublicacion, ahora)
+      : !yaCerro(ficha.cierrePublicado, ahora))
   );
 }
 

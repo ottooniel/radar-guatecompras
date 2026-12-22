@@ -192,6 +192,54 @@ describe.skipIf(databaseUrl === undefined)(
       );
     });
 
+    it("el resumen de parecidas es el mismo que calcularlo compra por compra", async () => {
+      // Todas las compras del fixture como abiertas, también las adjudicadas:
+      // su propia adjudicación no cuenta.
+      await cambiando(
+        `UPDATE tenders SET status_detail = 'Vigente', tipo_numero = 'NOG',
+           method_detail = 'Cotización (Art. 38 LCE)', tender_end = NULL,
+           date_published = $1`,
+        [AHORA],
+        async (db) => {
+          // El cálculo de antes, tal cual: una subconsulta por fila.
+          const { rows } = await db.query<{ nog: string; par: unknown }>(`
+            SELECT t.nog::text AS nog,
+              CASE WHEN t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL
+                THEN to_jsonb(par) END AS par
+            FROM tenders AS t
+            CROSS JOIN LATERAL (
+              SELECT
+                count(*)::int AS n,
+                round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
+                round(percentile_cont(0.25) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p25,
+                round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
+                min(m.monto)::text AS minimo,
+                max(m.monto)::text AS maximo
+              FROM (
+                SELECT o.nog, sum(a.amount_gtq) AS monto
+                FROM tenders AS o
+                JOIN awards AS a ON a.nog = o.nog
+                WHERE o.unit_gcuc = t.unit_gcuc
+                  AND o.categoria_aprox = t.categoria_aprox
+                  AND o.nog <> t.nog
+                  AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
+                GROUP BY o.nog
+                HAVING sum(a.amount_gtq) IS NOT NULL
+              ) AS m
+            ) AS par`);
+          const antes = Object.fromEntries(rows.map((f) => [f.nog, f.par]));
+          const { compras } = await buscar({}, db);
+          expect(compras).toHaveLength(200);
+          expect(
+            Object.fromEntries(compras.map((c) => [c.nog, c.parecidas])),
+          ).toEqual(antes);
+          expect(
+            compras.filter((c) => (c.parecidas?.n ?? 0) > 1).length,
+          ).toBeGreaterThan(10);
+        },
+      );
+    });
+
     it("parecidas no cuenta la propia compra", async () => {
       await cambiando(
         // Adjudicada: su tender_end es de noviembre y ya pasó.

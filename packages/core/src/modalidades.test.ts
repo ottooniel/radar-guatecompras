@@ -70,6 +70,17 @@ it("compra abierta: vigente, NOG, modalidad con plazo y reciente", () => {
       ahora,
     ),
   ).toBe(false);
+  // Con cierre publicado no cuenta cuándo se publicó.
+  expect(
+    esCompraAbierta(
+      {
+        ...base,
+        fechaPublicacion: "2026-08-01T10:00:00Z",
+        cierrePublicado: "2026-11-25T08:00:00-06:00",
+      },
+      ahora,
+    ),
+  ).toBe(true);
   // Hasta el cierre publicado; a la hora exacta ya no.
   const cierra = (cierrePublicado: string) =>
     esCompraAbierta({ ...base, cierrePublicado }, ahora);

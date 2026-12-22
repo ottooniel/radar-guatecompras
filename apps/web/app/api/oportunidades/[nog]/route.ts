@@ -52,7 +52,7 @@ export async function GET(
     if (!detalle.abierta) {
       return jsonError(
         404,
-        `Ese NOG no es una compra abierta. Solo entran concursos vigentes, con plazo de ofertas, publicados en los últimos ${DIAS_PUBLICACION_ABIERTA} días y que no han cerrado según la fecha publicada`,
+        `Ese NOG no es una compra abierta. Solo entran concursos vigentes, con plazo de ofertas, que no han cerrado según la fecha publicada; si no la publican, solo los de los últimos ${DIAS_PUBLICACION_ABIERTA} días`,
       );
     }
     const { ficha } = detalle;

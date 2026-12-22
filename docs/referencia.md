@@ -338,7 +338,7 @@ El job diario solo refresca los últimos 3. Los anteriores se quedan hasta que h
 
 `tender_end` (`tenderPeriod.endDate`) **es el cierre publicado solo en los vigentes**. Entre el 19 y el 24 de noviembre de 2026 cambió lo que trae ese campo: desde el 1 de diciembre las compras vigentes publican ahí hasta cuándo se puede ofertar; las anteriores no lo traen. En los procesos que cerraron antes del cambio es la fecha de adjudicación (NOG 32009046), así que en los que ya no están vigentes manda `cierre_ofertas`.
 
-La regla está una sola vez, en `packages/core/src/cierre.ts`: hay cierre publicado si el proceso está «Vigente», su modalidad es abierta y `tender_end` es posterior a la publicación. Una compra está abierta si ese cierre no ha pasado o no se publicó; se compara en la consulta, con la hora actual, porque la carga corre una vez al día. Al final de cada carga se cuenta cuántas vigentes de los últimos 15 días vienen sin fecha: si pasan del 20 %, deja un aviso sin fallar.
+La regla está una sola vez, en `packages/core/src/cierre.ts`: hay cierre publicado si el proceso está «Vigente», su modalidad es abierta y `tender_end` es posterior a la publicación. Una compra con cierre publicado está abierta hasta esa hora, sin importar cuándo se publicó; si no lo publica, solo cuenta si salió en los últimos 60 días (`DIAS_PUBLICACION_ABIERTA`). Se compara en la consulta, con la hora actual, porque la carga corre una vez al día. Al final de cada carga se cuenta cuántas vigentes de los últimos 15 días vienen sin fecha: si pasan del 20 %, deja un aviso sin fallar.
 
 El archivo mensual tampoco trae el contenido de cada versión, solo su fecha (`releases[].date`), y la ruta `/release/...` de Guatecompras no responde a clientes automáticos, así que no se consulta.
 
