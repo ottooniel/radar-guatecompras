@@ -587,6 +587,33 @@ test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad"
   await expect(casilla(page, "Cotización")).not.toBeChecked();
 });
 
+test("desde un concurso, «Más opciones» llega abierta con la unidad a la vista", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades/25454005");
+  await page
+    .getByRole("link", { name: "Recibir concursos como este por correo" })
+    .click();
+  await esperarHidratacion(page, "form.frm");
+  const unidad = new URL(page.url()).searchParams.get("unidad")!;
+  const [{ nombre }] = (await consultar<{ nombre: string }>(
+    `SELECT unit_name AS nombre FROM tenders WHERE unit_gcuc = '${unidad}'
+       AND unit_name IS NOT NULL LIMIT 1`,
+  )) as [{ nombre: string }];
+  await expect(opciones(page)).toHaveAttribute("open");
+  const ficha = opciones(page).locator(".toks .tok");
+  await expect(ficha).toBeVisible();
+  await expect(ficha).toHaveText(new RegExp(nombre.slice(0, 12), "i"));
+  await sinDesborde(page);
+
+  // Con solo departamento sigue cerrada: el resumen ya dice cuál es.
+  await abrirFormulario(page, "/oportunidades/alerta?departamento=Escuintla");
+  await expect(opciones(page)).not.toHaveAttribute("open");
+  await expect(opciones(page).locator(":scope > summary")).toContainText(
+    "Escuintla",
+  );
+});
+
 test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
   page,
   context,

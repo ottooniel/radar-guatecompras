@@ -140,13 +140,14 @@ export function FormularioAlerta({
   const [quitar, setQuitar] = useState<string[]>([]);
   const [frecuencia, setFrecuencia] = useState(inicial.frecuencia);
   const [trampa, setTrampa] = useState("");
+  // Una unidad o un rubro que la persona no eligió aquí se ven al llegar.
   const [mas, setMas] = useState(
-    editando &&
-      (inicial.excluir.length > 0 ||
-        !inicial.todoElPais ||
-        inicial.rubros.length > 0 ||
-        inicial.unidades.length > 0 ||
-        inicial.frecuencia !== "diaria"),
+    inicial.rubros.length > 0 ||
+      inicial.unidades.length > 0 ||
+      (editando &&
+        (inicial.excluir.length > 0 ||
+          !inicial.todoElPais ||
+          inicial.frecuencia !== "diaria")),
   );
   const [verModalidades, setVerModalidades] = useState(false);
   const [errores, setErrores] = useState<Errores>({});
