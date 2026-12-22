@@ -146,6 +146,7 @@ it("marcas cortas y redondas", () => {
 
 describe("escala común de la bandeja", () => {
   const fila = (mediana: number, p75 = mediana * 1.2): Parecidas => ({
+    base: "unidad_rubro",
     n: 8,
     mediana: String(mediana),
     p25: String(mediana * 0.8),

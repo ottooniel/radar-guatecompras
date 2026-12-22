@@ -136,3 +136,147 @@ exports[`GET /api/oportunidades con el fixture real > el JSON del detalle con pa
   "url_radar": "http://localhost:3000/oportunidades/31947042",
 }
 `;
+
+exports[`GET /api/oportunidades con el fixture real > la API sigue por unidad y rubro: lista y detalle no cambian 1`] = `
+{
+  "aviso": null,
+  "compras": [
+    {
+      "coincide": [
+        "liraglutide",
+      ],
+      "departamento": "GUATEMALA",
+      "entidad": "Instituto Guatemalteco de Seguridad Social -IGSS-",
+      "fecha_publicacion": "2026-11-11T14:17:41.000Z",
+      "modalidad": "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+      "nog": "32132468",
+      "nueva": false,
+      "parecidas": {
+        "maximo": "84000.00",
+        "mediana": null,
+        "minimo": "80700.00",
+        "n": 2,
+        "p25": null,
+        "p75": null,
+      },
+      "plazo": {
+        "maximo": 3,
+        "mediana": null,
+        "minimo": 2,
+        "n": 2,
+        "p25": null,
+        "p75": null,
+      },
+      "titulo": "Código IGSS 10,578 liraglutide solucion inyectable 6 MG/ML en dispositivo prellenado 3 ml. Solicitud: 5230/2026.",
+      "unidad": "Centro de atención médica integral para pensionados "camip 3 Zunil"",
+      "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=32132468",
+      "url_radar": "http://localhost:3000/oportunidades/32132468",
+    },
+  ],
+  "filtros": {
+    "departamento": [],
+    "excluir": null,
+    "limit": 10,
+    "pagina": 1,
+    "q": "liraglutide",
+    "vista": "todas",
+  },
+  "meses": 1,
+  "nuevas": 0,
+  "total": 1,
+}
+`;
+
+exports[`GET /api/oportunidades con el fixture real > la API sigue por unidad y rubro: lista y detalle no cambian 2`] = `
+{
+  "categoria_aprox": "Salud e insumos hospitalarios",
+  "cierre_estado": "vigente",
+  "cierre_ofertas": null,
+  "departamento": "GUATEMALA",
+  "entidad": "Instituto Guatemalteco de Seguridad Social -IGSS-",
+  "estado": "Vigente",
+  "fecha_publicacion": "2026-11-11T14:17:41.000Z",
+  "meses": 1,
+  "modalidad": "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+  "nog": "32132468",
+  "parecidas": {
+    "compras": [
+      {
+        "adjudicada": "2026-11-17T16:52:21.000Z",
+        "dias_evaluacion": 5,
+        "monto_gtq": "84000.00",
+        "nog": "29921414",
+        "ofertas": 5,
+        "proveedores": [
+          "Premium global sales, Sociedad Anónima",
+        ],
+        "titulo": "Adquisición de perfusor para el centro médico militar.",
+        "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29921414",
+        "url_radar": "http://localhost:3000/oportunidades/29921414",
+      },
+      {
+        "adjudicada": "2026-11-17T16:30:29.000Z",
+        "dias_evaluacion": 4,
+        "monto_gtq": "80700.00",
+        "nog": "29921422",
+        "ofertas": 5,
+        "proveedores": [
+          "Premium global sales, Sociedad Anónima",
+        ],
+        "titulo": "Adquisición de aspirador de secreciones para el centro médico militar.",
+        "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=29921422",
+        "url_radar": "http://localhost:3000/oportunidades/29921422",
+      },
+    ],
+    "dias_evaluacion": {
+      "maximo": 5,
+      "mediana": null,
+      "minimo": 4,
+      "n": 2,
+      "observados": [
+        4,
+        5,
+      ],
+      "p25": null,
+      "p75": null,
+    },
+    "montos": {
+      "maximo": "84000.00",
+      "mediana": null,
+      "minimo": "80700.00",
+      "n": 2,
+      "observados": [
+        "80700.00",
+        "84000.00",
+      ],
+      "p25": null,
+      "p75": null,
+    },
+    "n": 2,
+    "ofertas": {
+      "maximo": 5,
+      "mediana": null,
+      "minimo": 5,
+      "n": 2,
+      "observados": [
+        5,
+        5,
+      ],
+      "p25": null,
+      "p75": null,
+    },
+  },
+  "plazo": {
+    "maximo": 3,
+    "mediana": null,
+    "minimo": 2,
+    "n": 2,
+    "p25": null,
+    "p75": null,
+  },
+  "titulo": "Código IGSS 10,578 liraglutide solucion inyectable 6 MG/ML en dispositivo prellenado 3 ml. Solicitud: 5230/2026.",
+  "unidad": "Centro de atención médica integral para pensionados "camip 3 Zunil"",
+  "url_guatecompras": "https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=32132468",
+  "url_radar": "http://localhost:3000/oportunidades/32132468",
+}
+`;

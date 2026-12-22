@@ -313,6 +313,41 @@ describe.skipIf(databaseUrl === undefined)(
       }
     });
 
+    it("la API sigue por unidad y rubro: lista y detalle no cambian", async () => {
+      // 32132468 (Liraglutide, real) tiene 5 compras del mismo producto. En la
+      // 6-1 tiene 2 de unidad y rubro: por producto, la respuesta sería otra.
+      // Las instantáneas se tomaron con el código de main (8011ec4).
+      const { Pool } = await import("pg");
+      const db = new Pool({ connectionString: process.env.DATABASE_URL });
+      const NOG = "32132468";
+      const { rows } = await db.query<Record<string, unknown>>(
+        "SELECT status_detail, tender_end, unit_gcuc FROM tenders WHERE nog = $1",
+        [NOG],
+      );
+      const poner = (fila: Record<string, unknown>) =>
+        db.query(
+          "UPDATE tenders SET status_detail = $2, tender_end = $3, unit_gcuc = $4 WHERE nog = $1",
+          [NOG, fila.status_detail, fila.tender_end, fila.unit_gcuc],
+        );
+      try {
+        await poner({
+          status_detail: "Vigente",
+          tender_end: null,
+          unit_gcuc: "6-1",
+        });
+        const lista = await pedir("?q=liraglutide&vista=todas");
+        expect(lista.json.compras).toHaveLength(1);
+        expect(lista.json.compras[0].parecidas.n).toBe(2);
+        expect(lista.json).toMatchSnapshot();
+        const { json } = await pedirDetalle(NOG);
+        expect(json.parecidas.n).toBe(2);
+        expect(json).toMatchSnapshot();
+      } finally {
+        await poner(rows[0]!);
+        await db.end();
+      }
+    });
+
     it("cierre_publicado: opcional, el MCP publicado lo tolera y al cerrar ya no sale", async () => {
       const NOG = "29956382";
       const { Pool } = await import("pg");
