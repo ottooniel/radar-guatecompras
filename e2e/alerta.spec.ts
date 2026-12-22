@@ -590,20 +590,23 @@ test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad"
 test("desde un concurso, «Más opciones» llega abierta con la unidad a la vista", async ({
   page,
 }) => {
-  await page.goto("/oportunidades/25454005");
+  await page.goto("/oportunidades/29956382");
   await page
     .getByRole("link", { name: "Recibir concursos como este por correo" })
     .click();
   await esperarHidratacion(page, "form.frm");
-  const unidad = new URL(page.url()).searchParams.get("unidad")!;
-  const [{ nombre }] = (await consultar<{ nombre: string }>(
-    `SELECT unit_name AS nombre FROM tenders WHERE unit_gcuc = '${unidad}'
-       AND unit_name IS NOT NULL LIMIT 1`,
-  )) as [{ nombre: string }];
   await expect(opciones(page)).toHaveAttribute("open");
   const ficha = opciones(page).locator(".toks .tok");
   await expect(ficha).toBeVisible();
-  await expect(ficha).toHaveText(new RegExp(nombre.slice(0, 12), "i"));
+  await expect(ficha).toHaveText("DMP Guanagazapa");
+  // La lista de resultados la escribe igual.
+  await page.getByRole("button", { name: "Quitar DMP Guanagazapa" }).click();
+  await page.getByPlaceholder("Busca por nombre").fill("guanagazapa");
+  await expect(
+    page
+      .locator(".sug")
+      .getByRole("button", { name: "DMP Guanagazapa", exact: true }),
+  ).toBeVisible();
   await sinDesborde(page);
 
   // Con solo departamento sigue cerrada: el resumen ya dice cuál es.
