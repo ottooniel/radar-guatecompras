@@ -197,7 +197,7 @@ describe("ficha de proceso en análisis", () => {
     const html = vigente(5);
     expect(html).not.toContain('class="tl"');
     expect(html).not.toContain("Acta");
-    expect(html).toContain("Consúltalo en Guatecompras");
+    expect(html).toContain("Consúltala en Guatecompras");
   });
 
   it.each([
@@ -217,7 +217,7 @@ describe("ficha de proceso en análisis", () => {
       "sin publicar",
       null,
       "Vigente, recibe ofertas.",
-      "Consúltalo en Guatecompras: los datos abiertos no la traen para este concurso.",
+      "Consúltala en Guatecompras: los datos abiertos no la traen para este concurso.",
     ],
   ])(
     "línea de tiempo con fecha de cierre %s",

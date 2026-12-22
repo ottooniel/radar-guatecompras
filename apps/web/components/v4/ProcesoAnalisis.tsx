@@ -672,7 +672,7 @@ export function LineaDeTiempo({
               ? "Pasa a evaluación de forma automática. Fecha tomada del cambio de estado."
               : cierre.tipo === "vigente"
                 ? cierrePublicado === null
-                  ? "Consúltalo en Guatecompras: los datos abiertos no la traen para este concurso."
+                  ? "Consúltala en Guatecompras: los datos abiertos no la traen para este concurso."
                   : "Fecha publicada en los datos abiertos. Puede cambiar: confírmala en Guatecompras."
                 : cierre.tipo === "no_aplica"
                   ? "Esta modalidad no tiene plazo de ofertas."
