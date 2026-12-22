@@ -170,7 +170,8 @@ export function Bandeja({
       ) : (
         <>
           <FormBusqueda busqueda={propia} opciones={opciones} id="buscar" />
-          <FiltroModalidad busqueda={propia} />
+          {/* «Guardados» no filtra: ahí el filtro se vería activo sin serlo. */}
+          {vista !== "guardadas" && <FiltroModalidad busqueda={propia} />}
           {alertas && <Recibir busqueda={busqueda} />}
           {alertas && <TusAlertas />}
         </>
@@ -390,8 +391,7 @@ function FiltroModalidad({ busqueda }: { busqueda: Busqueda }) {
                   modalidades: valor === null ? [] : [valor],
                   grupo: null,
                 },
-                // «Guardados» no filtra.
-                busqueda.vista === "guardadas" ? "todas" : busqueda.vista,
+                busqueda.vista,
               )}
               scroll={false}
               prefetch={false}

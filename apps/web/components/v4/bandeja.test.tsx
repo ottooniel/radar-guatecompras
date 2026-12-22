@@ -515,11 +515,18 @@ describe("bandeja", () => {
       );
     });
 
-    it("en «Guardados» lleva a la lista, que sí filtra", () => {
-      const html = pintar("vista=guardadas", {}, { ...PAGINA, total: 0 });
-      expect(html).toContain(
-        'href="/oportunidades?modalidad=cotizacion&amp;vista=todas&amp;por=20"',
+    it("en «Guardados» no está, y «Abiertos» conserva la modalidad", () => {
+      const html = pintar(
+        "vista=guardadas&modalidad=cotizacion",
+        {},
+        { ...PAGINA, total: 0 },
       );
+      expect(html).not.toContain('class="fmod"');
+      for (const vista of ["todas", "nuevas"]) {
+        expect(html).toContain(
+          `class="tab" href="/oportunidades?modalidad=cotizacion&amp;vista=${vista}&amp;por=20"`,
+        );
+      }
     });
 
     it("sin resultados, ofrece quitarla", () => {
