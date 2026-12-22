@@ -14,7 +14,10 @@ import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./detalle.css";
 
 const detalleDe = cache(async (nog: string) =>
-  obtenerDetalleOportunidad(obtenerPool(), nog, { ahora: leerAhora() }),
+  obtenerDetalleOportunidad(obtenerPool(), nog, {
+    ahora: leerAhora(),
+    porProducto: true,
+  }),
 );
 
 interface Props {

@@ -39,6 +39,7 @@
 - Títulos con aTitulo (packages/core/src/titulo.ts). Nombre y afiliación de pacientes se ocultan en una sola regla (packages/core/src/datos-personales.ts) para web, CSV, API y `tenders.search` (el ETL indexa el texto ya oculto): todo título nuevo pasa por limpiarTitulo u ocultarEnTitulo. Solo detecta lo que sigue a «paciente», «beneficiario», «a nombre de», «afiliado/afiliación», «DPI» o «CUI»; nunca se presenta como protección total. Si cambia la regla, correr el ETL con «Rehacer la búsqueda».
 - Compras casi iguales (v4.2): misma unidad, mismo día y mismo título salvo números, desde 3, van en una fila de la bandeja (CLAVE_CASI_IGUALES en packages/core/src/oportunidades.ts). La API y el MCP no agrupan.
 - Montos: estimaciones, parecidas, ofertas y adjudicación de la ficha sin centavos (formatoMontoRedondeado); «Adjudicado» de Explorar y el CSV, exactos. Conteos y días con coma de miles (formatoEntero).
+- Parecidas, dos bases que no se mezclan (packages/core/src/oportunidades.ts): mismo producto en todo el país (5 o más; claveProductoSql, igual a la del índice 0015) o, de respaldo, unidad y rubro. La web pide `porProducto`; la API y el MCP no. Los montos son totales: nunca un precio unitario.
 - UNSPSC: el OCDS publica solo el código, sin nombre oficial. Se muestra el código; no se traducen nombres a mano.
 - No raspar guatecompras.gt. Enlace externo: `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=`
 

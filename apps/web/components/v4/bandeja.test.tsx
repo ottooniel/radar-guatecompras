@@ -46,10 +46,22 @@ const COMPRA: CompraAbierta = {
   modalidadesDistintas: false,
 };
 
-function parecidas(n: number): Parecidas {
+function parecidas(
+  n: number,
+  base: Parecidas["base"] = "unidad_rubro",
+): Parecidas {
   return n === 0
-    ? { n, mediana: null, p25: null, p75: null, minimo: null, maximo: null }
+    ? {
+        base,
+        n,
+        mediana: null,
+        p25: null,
+        p75: null,
+        minimo: null,
+        maximo: null,
+      }
     : {
+        base,
         n,
         mediana: "8100.00",
         p25: "5900.00",
@@ -71,6 +83,13 @@ function monto(par: Parecidas | null, meses = 5) {
 }
 
 describe("monto típico en la fila (v6.2)", () => {
+  it("dice con qué base se comparó", () => {
+    expect(monto(parecidas(5, "producto"))).toContain(
+      "|Mediana · mismo producto|Q8,100|",
+    );
+    expect(monto(parecidas(5))).toContain("|Mediana · unidad y rubro|");
+  });
+
   it.each([
     [0, "|Sin compras parecidas|Ninguna en los últimos 5 meses.|"],
     [1, "|Pocas compras para estimar|1 compra parecida, por Q2,480.|"],
@@ -87,11 +106,11 @@ describe("monto típico en la fila (v6.2)", () => {
       <MontoTipico parecidas={parecidas(5)} meses={5} />,
     );
     expect(texto(html)).toContain(
-      "|Mediana · escala propia|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
+      "|Mediana · unidad y rubro|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
     );
     expect(html).toContain('role="img"');
     expect(html).toContain(
-      'aria-label="Monto típico de compras parecidas: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
+      'aria-label="Monto típico de compras de la misma unidad y rubro: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
     );
     // Sin escala común: la propia, con los extremos en palabras.
     expect(texto(html)).toContain("Escala propia: de Q0 a Q95k.");

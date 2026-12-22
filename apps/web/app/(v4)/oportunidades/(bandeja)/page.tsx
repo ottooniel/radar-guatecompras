@@ -77,6 +77,7 @@ export default async function PaginaOportunidades({
       agrupar: !enGuardadas,
       grupo: enGuardadas ? null : busqueda.grupo,
       orden: busqueda.orden,
+      porProducto: true,
       pagina: busqueda.pagina,
       // En «Guardadas» solo hacen falta los conteos de las otras pestañas.
       limit: enGuardadas ? 0 : por,
@@ -85,6 +86,7 @@ export default async function PaginaOportunidades({
     enGuardadas
       ? buscarAbiertas(pool, {
           nogs: busqueda.nogs,
+          porProducto: true,
           pagina: 1,
           limit: MAX_GUARDADAS,
           ahora,
