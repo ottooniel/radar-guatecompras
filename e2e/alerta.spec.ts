@@ -145,6 +145,44 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
   await foto(page, "con-palabras", info.project.name);
 });
 
+for (const ruta of ["/oportunidades/alerta", "/oportunidades/alerta?q=cloro"]) {
+  test(`lo escrito antes de que cargue se queda: ${ruta}`, async ({ page }) => {
+    await page.route(/\.js(\?|$)/, async (r) => {
+      await new Promise((listo) => setTimeout(listo, 2_000));
+      await r.continue();
+    });
+    const pedidas: string[][] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/oportunidades/alerta/vista")) {
+        pedidas.push((r.postDataJSON() as { palabras: string[] }).palabras);
+      }
+    });
+    await page.goto(ruta, { waitUntil: "commit" });
+    await vendo(page).fill("sillas");
+    await page.getByLabel("Tu correo").fill("x@y.com");
+    // Si ya cargó, la prueba no prueba nada.
+    expect(
+      await page
+        .locator("form.frm")
+        .evaluate((el) =>
+          Object.keys(el).some((clave) => clave.startsWith("__reactFiber")),
+        ),
+    ).toBe(false);
+    await esperarHidratacion(page, "form.frm");
+    await expect.poll(() => pedidas).toEqual([["sillas"]]);
+    await expect(vendo(page)).toHaveValue("sillas");
+    await expect(page.getByLabel("Tu correo")).toHaveValue("x@y.com");
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Revisa tu correo" }),
+    ).toBeVisible();
+    await expect(page.getByText("Escribe tu correo.")).toHaveCount(0);
+    expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+      { palabras: ["sillas"] },
+    ]);
+  });
+}
+
 test("errores: marcan el campo, llevan el foco y se quitan al corregir", async ({
   page,
 }) => {

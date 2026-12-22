@@ -30,7 +30,13 @@ import {
 import { MAX_RUBROS } from "@radar-guatecompras/core/parametros";
 import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   crear,
   editar,
@@ -70,6 +76,22 @@ export interface DestinatarioVisible {
 
 const PRINCIPALES = ["Guatemala", "Sacatepéquez", "Chimaltenango", "Escuintla"];
 
+/**
+ * Lo escrito antes de que cargue el JavaScript. Se lee al calcular el primer
+ * estado: después React pone su valor en la caja y ya no está.
+ */
+function escritoAntes(id: string): string | null {
+  const campo =
+    typeof document === "undefined"
+      ? null
+      : document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+          `#${id}`,
+        );
+  return campo !== null && campo.value !== campo.defaultValue
+    ? campo.value
+    : null;
+}
+
 /** Los que van en «Más opciones». `correos` depende de cuál falle. */
 const EN_OPCIONES: readonly Campo[] = [
   "excluir",
@@ -103,6 +125,10 @@ export function FormularioAlerta({
   const [texto, setTexto] = useState(
     inicial.texto ?? inicial.palabras.join(", "),
   );
+  const [antes] = useState(() => ({
+    texto: escritoAntes("vendo"),
+    correo: escritoAntes("mail-0"),
+  }));
   const [excluir, setExcluir] = useState(inicial.excluir);
   const [rubros, setRubros] = useState(inicial.rubros);
   const [todo, setTodo] = useState(inicial.todoElPais);
@@ -164,6 +190,18 @@ export function FormularioAlerta({
       setFrecuencia("diaria");
     }
   }
+
+  // En un efecto y no como primer estado: ese tiene que ser igual al del
+  // servidor. Antes de pintar, para que la caja no parpadee.
+  useLayoutEffect(() => {
+    if (antes.texto !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTexto(antes.texto);
+    }
+    if (antes.correo !== null) {
+      setCorreos([antes.correo]);
+    }
+  }, [antes]);
 
   useEffect(() => {
     if (aEnfocar > 0) {
