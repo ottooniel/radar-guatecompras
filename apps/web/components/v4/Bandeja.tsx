@@ -407,7 +407,11 @@ function FiltroModalidad({ busqueda }: { busqueda: Busqueda }) {
   );
 }
 
-/** «Recibir estos concursos por correo»: la alerta precargada con la búsqueda. */
+/**
+ * La alerta precargada con la búsqueda. Dice «estos» solo con una modalidad
+ * elegida: sin ella la alerta empieza con compra directa y cotización
+ * (MODALIDADES_CHICAS), y la lista trae también licitaciones.
+ */
 function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const search = new URLSearchParams();
   agregarFiltros(search, { ...busqueda });
@@ -416,14 +420,16 @@ function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
     <div className="recibir">
       <Link className="btn btn-sec" href={href}>
         <Icono nombre="mail" />
-        {busqueda.q === null
+        {busqueda.q === null || busqueda.modalidades.length === 0
           ? "Recibir concursos por correo"
           : "Recibir estos concursos por correo"}
       </Link>
       <p className="t-sm mut">
         {busqueda.q === null
           ? "Escribe qué vendes y te escribimos cuando se publique un concurso nuevo."
-          : `Te escribimos cuando se publique uno nuevo con «${busqueda.q}».`}
+          : busqueda.modalidades.length === 0
+            ? `Te escribimos cuando se publique una compra directa o una cotización con «${busqueda.q}». Puedes agregar licitaciones.`
+            : `Te escribimos cuando se publique uno nuevo con «${busqueda.q}».`}
       </p>
     </div>
   );

@@ -403,7 +403,7 @@ describe("bandeja", () => {
     expect(html).toMatch(/<details class="bsq-todo" open="">/);
     expect(html).toContain('name="excluir" value="piscina"');
     expect(html).toContain(
-      "Te escribimos cuando se publique uno nuevo con «cloro».",
+      "Te escribimos cuando se publique una compra directa o una cotización con «cloro». Puedes agregar licitaciones.",
     );
     expect(html).toContain(
       'href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina"',
@@ -452,6 +452,28 @@ describe("bandeja", () => {
       );
     }
     expect(pintar("q=cloro&departamento=Guatemala")).not.toContain("También:");
+  });
+
+  it.each([
+    [
+      "q=construcción",
+      "Recibir concursos por correo",
+      "Te escribimos cuando se publique una compra directa o una cotización con «construcción». Puedes agregar licitaciones.",
+    ],
+    [
+      "q=construcción&modalidad=licitacion",
+      "Recibir estos concursos por correo",
+      "Te escribimos cuando se publique uno nuevo con «construcción».",
+    ],
+    [
+      "",
+      "Recibir concursos por correo",
+      "Escribe qué vendes y te escribimos cuando se publique un concurso nuevo.",
+    ],
+  ])("«%s»: Recibir promete lo que trae la alerta", (consulta, boton, nota) => {
+    expect(texto(pintar(consulta, { compras: [COMPRA] }))).toContain(
+      `|${boton}|${nota}|`,
+    );
   });
 
   describe("filtro de modalidad", () => {
