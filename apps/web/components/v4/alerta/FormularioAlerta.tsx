@@ -1051,7 +1051,7 @@ function Vista({ formulario }: { formulario: Formulario }) {
     >
       <p className="t-sm strong">
         {formulario.frecuencia === "diaria"
-          ? "Te avisamos al día siguiente de publicada, con el plazo habitual de esa unidad para ofertar."
+          ? "Normalmente te avisamos dos días después de que se publica, con el plazo habitual de esa unidad para ofertar."
           : PROMESAS.semanal}
       </p>
       {contenido}
