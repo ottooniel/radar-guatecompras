@@ -82,13 +82,20 @@ test("Inicio enlaza a Análisis para quien analiza compras", async ({
   await expect(page).toHaveURL(/\/analisis$/);
 });
 
+const FRASES = "equipo de cómputo, bolsas para basura";
+
 test("Inicio lleva a crear la alerta con lo escrito", async ({ page }) => {
   await page.goto("/");
   const enlace = page.getByRole("link", { name: /^Recibe por correo/ });
   await esperarHidratacion(page, ".avisame a");
   expect((await enlace.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.getByLabel("Producto o servicio").fill("cloro escobas");
+  await page.getByLabel("Producto o servicio").fill(FRASES);
+  const vista = page.waitForRequest("**/oportunidades/alerta/vista");
   await enlace.click();
-  await expect(page).toHaveURL(/\/oportunidades\/alerta\?q=cloro\+escobas$/);
-  await expect(page.getByLabel("¿Qué vendes?")).toHaveValue("cloro, escobas");
+  await expect(page).toHaveURL(/\/oportunidades\/alerta\?vendes=[^&]+$/);
+  await expect(page.getByLabel("¿Qué vendes?")).toHaveValue(FRASES);
+  // Cada frase entera: partida trae compras que no tienen que ver.
+  expect((await vista).postDataJSON()).toMatchObject({
+    palabras: ["equipo de cómputo", "bolsas para basura"],
+  });
 });

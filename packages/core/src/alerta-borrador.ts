@@ -18,6 +18,8 @@ export const PROMESAS: Record<Frecuencia, string> = {
 };
 export const MAX_PALABRAS = 20;
 export const MAX_LARGO_PALABRA = 40;
+/** Tope de la caja «¿Qué vendes?». */
+export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 

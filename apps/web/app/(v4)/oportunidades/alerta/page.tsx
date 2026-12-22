@@ -2,6 +2,7 @@ import {
   MODALIDADES_CHICAS,
   patronesDe,
 } from "@radar-guatecompras/core/modalidades";
+import { MAX_TEXTO } from "@radar-guatecompras/core/alerta-borrador";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
@@ -33,6 +34,12 @@ export default async function PaginaCrearAlerta({
   const search = await aSearchParams(searchParams);
   search.delete("vista");
   search.delete("pagina");
+  // De Inicio: el texto tal como se escribió. Manda sobre `q`.
+  const vendes = search.get("vendes");
+  if (vendes !== null) {
+    search.delete("vendes");
+    search.delete("q");
+  }
   // Una búsqueda que no vale deja el formulario vacío.
   const leido = leerBandeja(search);
   const b = leido.ok ? leido.busqueda : null;
@@ -48,6 +55,7 @@ export default async function PaginaCrearAlerta({
         <FormularioAlerta
           rubros={opciones.rubros}
           inicial={{
+            texto: vendes?.slice(0, MAX_TEXTO),
             palabras: separarPalabras(b?.q).filter((p) => !COMUNES.test(p)),
             excluir: separarPalabras(b?.excluir),
             todoElPais: (b?.departamentos.length ?? 0) === 0,

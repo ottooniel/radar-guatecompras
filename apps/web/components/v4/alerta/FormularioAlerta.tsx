@@ -11,6 +11,7 @@ import {
   esquemaCambios,
   MAX_DESTINATARIOS,
   MAX_LARGO_PALABRA,
+  MAX_TEXTO,
   palabrasDeTexto,
   PROMESAS,
   sinRepetidas,
@@ -47,6 +48,8 @@ import { guardarAlerta, idDeToken } from "./misAlertas";
 import { SelectorUnidades, type Unidad } from "./SelectorUnidades";
 
 export interface Inicial {
+  /** Lo que ya escribió, tal cual; sin él la caja lleva `palabras`. */
+  texto?: string;
   palabras: string[];
   excluir: string[];
   todoElPais: boolean;
@@ -97,7 +100,9 @@ export function FormularioAlerta({
 }) {
   const editando = token !== undefined;
   /** Lo único que dice qué se vende: de aquí salen las palabras. */
-  const [texto, setTexto] = useState(inicial.palabras.join(", "));
+  const [texto, setTexto] = useState(
+    inicial.texto ?? inicial.palabras.join(", "),
+  );
   const [excluir, setExcluir] = useState(inicial.excluir);
   const [rubros, setRubros] = useState(inicial.rubros);
   const [todo, setTodo] = useState(inicial.todoElPais);
@@ -360,7 +365,7 @@ export function FormularioAlerta({
             className="in"
             id="vendo"
             rows={2}
-            maxLength={900}
+            maxLength={MAX_TEXTO}
             placeholder="Por ejemplo: cloro, escobas"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}

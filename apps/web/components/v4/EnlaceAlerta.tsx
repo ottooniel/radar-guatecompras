@@ -15,7 +15,8 @@ export function EnlaceAlerta({ children }: { children: string }) {
     const search = new URLSearchParams();
     for (const [campo, valor] of new FormData(form ?? undefined)) {
       if (typeof valor === "string" && valor.trim() !== "") {
-        search.append(campo, valor.trim());
+        // `vendes` y no `q`: `q` se parte palabra por palabra.
+        search.append(campo === "q" ? "vendes" : campo, valor.trim());
       }
     }
     e.currentTarget.href = search.size > 0 ? `${RUTA}?${search}` : RUTA;
