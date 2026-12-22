@@ -10,7 +10,6 @@ import {
   esquemaCambios,
   MAX_DESTINATARIOS,
   MAX_LARGO_PALABRA,
-  NOMBRES_MODALIDADES,
   palabrasDeTexto,
   PROMESAS,
   sinRepetidas,
@@ -21,7 +20,7 @@ import {
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { VistaPrevia } from "@radar-guatecompras/core/alertas";
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
-import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
+import { MODALIDADES } from "@radar-guatecompras/core/modalidades";
 import { MAX_RUBROS } from "@radar-guatecompras/core/parametros";
 import { aDepartamento, aTitulo } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
@@ -50,7 +49,7 @@ export interface Inicial {
   departamentos: string[];
   rubros: string[];
   unidades: Unidad[];
-  /** Patrones de MODALIDADES_ABIERTAS. */
+  /** Patrones de MODALIDADES. */
   modalidades: string[];
   frecuencia: Frecuencia;
 }
@@ -469,7 +468,7 @@ export function FormularioAlerta({
                   <span>
                     Modalidades incluidas:{" "}
                     <b className="strong">
-                      {modalidades.length === MODALIDADES_ABIERTAS.length
+                      {modalidades.length === MODALIDADES.length
                         ? "las 4 abiertas"
                         : `${modalidades.length} de 4`}
                     </b>{" "}
@@ -478,7 +477,7 @@ export function FormularioAlerta({
                   <Icono nombre="down" />
                 </summary>
                 <div className="body">
-                  {MODALIDADES_ABIERTAS.map((patron, i) => (
+                  {MODALIDADES.map(({ patron, nombre }) => (
                     <label className="check" key={patron}>
                       <input
                         type="checkbox"
@@ -487,7 +486,7 @@ export function FormularioAlerta({
                           setModalidades(alternar(modalidades, patron))
                         }
                       />
-                      {NOMBRES_MODALIDADES[i]}
+                      {nombre}
                     </label>
                   ))}
                   <p className="hint">

@@ -122,7 +122,7 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await expect(tira.getByRole("link")).toHaveCount(3);
   await expect(nuevas).toHaveAttribute("aria-current", "page");
   await expect(tira.locator("[aria-current]")).toHaveCount(1);
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     await page.keyboard.press("Tab");
     if (await nuevas.evaluate((el) => el === document.activeElement)) {
       break;
@@ -298,7 +298,11 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
   }
 });
 
-for (const ruta of ["/oportunidades", BUSQUEDA]) {
+for (const ruta of [
+  "/oportunidades",
+  BUSQUEDA,
+  "/oportunidades?modalidad=cotizacion",
+]) {
   test(`axe sin fallas: ${ruta}`, async ({ page }) => {
     await abrir(page, ruta);
     // Con búsqueda, el formulario de «Cambiar» abierto también se revisa.
@@ -380,6 +384,95 @@ test("«Ver los 20» abre los concursos casi iguales y vuelve a todos", async ({
   await expect(page).not.toHaveURL(/grupo=/);
   await expect(page.locator("li.grp")).toHaveCount(1);
 });
+
+test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni volver", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=mejoramiento");
+  const filtro = page.getByRole("navigation", { name: "Modalidad" });
+  await expect(filtro.locator("[aria-current]")).toHaveText("Todas");
+  for (const boton of await filtro.getByRole("link").all()) {
+    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await filtro.getByRole("link", { name: "Todas" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const cotizacion = filtro.getByRole("link", { name: "Cotización" });
+  await expect(cotizacion).toBeFocused();
+  await expect(cotizacion).toHaveCSS("outline-width", "3px");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/q=mejoramiento&modalidad=cotizacion/);
+  await expect(filtro.locator("[aria-current]")).toHaveText("Cotización");
+
+  const primeros = page.locator(".it-meta > span:first-child");
+  expect(await primeros.count()).toBeGreaterThan(0);
+  for (const texto of await primeros.allInnerTexts()) {
+    expect(texto).toBe("Cotización");
+  }
+  const n = await pestana(page, /^Abiertos/)
+    .locator(".n")
+    .innerText();
+  await expect(page.locator(".cuenta")).toHaveText(
+    new RegExp(`^${n} concursos? abiertos? de cotización con «mejoramiento»`),
+  );
+
+  await page.getByLabel("Producto o servicio").fill("supervision");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page).toHaveURL(/q=supervision.*modalidad=cotizacion/);
+  await esperarHidratacion(page, "form.ord");
+  await page.getByRole("combobox", { name: "Orden" }).click();
+  await page.getByRole("option", { name: "Más recientes" }).click();
+  await expect(page).toHaveURL(/modalidad=cotizacion.*orden=recientes/);
+  await expect(
+    page.getByRole("link", { name: "Recibir estos concursos por correo" }),
+  ).toHaveAttribute(
+    "href",
+    "/oportunidades/alerta?q=supervision&modalidad=cotizacion",
+  );
+
+  await page.goto("/oportunidades?q=mejoramiento&modalidad=licitacion");
+  await titulos(page).first().click();
+  await page.getByRole("link", { name: "Volver a «mejoramiento»" }).click();
+  await expect(page).toHaveURL(/q=mejoramiento&modalidad=licitacion/);
+});
+
+test("modalidad sin resultados: ofrece quitarla", async ({ page }) => {
+  await abrir(page, "/oportunidades?q=mejoramiento&modalidad=subasta");
+  await page
+    .getByRole("link", { name: "Buscar en todas las modalidades" })
+    .click();
+  await expect(page).toHaveURL(/q=mejoramiento&vista=todas$/);
+  await expect(titulos(page).first()).toBeVisible();
+});
+
+// Como la búsqueda: es un enlace y el servidor manda la lista ya filtrada.
+test("modalidad: el servidor filtra sin JavaScript", async ({ request }) => {
+  const html = await (
+    await request.get("/oportunidades?modalidad=licitacion")
+  ).text();
+  expect(html).toMatch(/\d+ concursos abiertos de licitación en todo el país/);
+  expect(html).toContain('href="/oportunidades?modalidad=cotizacion&amp;vista');
+});
+
+for (const ruta of [
+  "/",
+  "/oportunidades?modalidad=compra-directa",
+  "/oportunidades/alerta",
+]) {
+  test(`${ruta} no desborda a 320`, async ({ page }, info) => {
+    test.skip(info.project.name !== "390", "mide a 320");
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto(ruta);
+    await expect(page.locator("h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const sobra = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(sobra).toBeLessThanOrEqual(0);
+  });
+}
 
 test("un grupo inválido se explica en palabras", async ({ page }) => {
   const respuesta = await page.goto("/oportunidades?grupo=abc");

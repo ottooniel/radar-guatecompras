@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { recortar } from "./formato";
 import { DEPARTAMENTOS } from "./lugares";
+import { VALORES_MODALIDAD, type ValorModalidad } from "./modalidades";
 
 export const TAMANO_PAGINA = 20;
 export const LIMITE_API_MAX = 50;
@@ -241,6 +242,8 @@ export interface BusquedaBandeja {
   rubros: string[];
   /** GCUC de unidades compradoras, sin repetir. */
   unidades: string[];
+  /** Sin repetir. Vacío = todas. */
+  modalidades: ValorModalidad[];
   vista: VistaBandeja;
   orden: OrdenBandeja;
   /** NOG guardados en el navegador; solo con vista=guardadas. */
@@ -317,6 +320,12 @@ const esquemaBandeja = z.object({
     .max(22, "Se pueden elegir hasta 22 departamentos"),
   rubros: lista(MAX_RUBROS, 80, "el rubro", "rubros"),
   unidades: lista(MAX_UNIDADES, 40, "la unidad compradora", "unidades"),
+  modalidades: z.array(
+    z.enum(VALORES_MODALIDAD, {
+      error: (issue) =>
+        `La modalidad “${recortar(String(issue.input))}” no existe`,
+    }),
+  ),
   vista: z.enum(VISTAS_BANDEJA, {
     error: (issue) => `La pestaña “${recortar(String(issue.input))}” no existe`,
   }),
@@ -338,7 +347,7 @@ const esquemaBandeja = z.object({
 });
 
 /**
- * Parámetros de /oportunidades. `departamento` se puede repetir. Sin búsqueda,
+ * Parámetros de /oportunidades. `departamento` y `modalidad` se pueden repetir. Sin búsqueda,
  * la vista por defecto es «todas»; con búsqueda, «nuevas», salvo que se pida
  * otra (v6.2: la bandeja abre siempre en «Abiertos»; la API sigue igual). El
  * orden por defecto es «relevancia».
@@ -363,16 +372,22 @@ export function leerBandeja(
   const departamentos = varios("departamento");
   const rubros = [...new Set(varios("rubro"))];
   const unidades = [...new Set(varios("unidad"))];
+  const modalidades = [...new Set(varios("modalidad"))];
   const conBusqueda =
     q !== null ||
     excluir !== null ||
-    departamentos.length + rubros.length + unidades.length > 0;
+    departamentos.length +
+      rubros.length +
+      unidades.length +
+      modalidades.length >
+      0;
   const parsed = esquemaBandeja.safeParse({
     q,
     excluir,
     departamentos,
     rubros,
     unidades,
+    modalidades,
     vista: uno("vista") ?? (conBusqueda ? vistaConBusqueda : "todas"),
     orden: uno("orden") ?? "relevancia",
     nogs: uno("nog")?.split(",") ?? [],

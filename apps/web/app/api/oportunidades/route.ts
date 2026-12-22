@@ -1,5 +1,6 @@
 import { mensajePalabrasVacias } from "@radar-guatecompras/core/consultas";
 import { urlGuatecompras } from "@radar-guatecompras/core/formato";
+import { patronesDe } from "@radar-guatecompras/core/modalidades";
 import {
   buscarAbiertas,
   type CompraAbierta,
@@ -32,8 +33,8 @@ const LIMITE_INVALIDO = "El límite va de 1 a 20";
 
 /**
  * Compras abiertas para el MCP. Los mismos parámetros que la bandeja
- * (q, excluir, departamento, rubro y unidad repetibles, vista, pagina), sin nog: las
- * guardadas viven en el navegador. Sin grupo: la API no junta compras casi
+ * (q, excluir, departamento, rubro, unidad y modalidad repetibles, vista, pagina),
+ * sin nog: las guardadas viven en el navegador. Sin grupo: la API no junta compras casi
  * iguales. limit va de 1 a 20; si falta, son 10.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -69,6 +70,7 @@ export async function GET(request: Request): Promise<Response> {
       excluir: busqueda.excluir,
       rubros: busqueda.rubros,
       unidades: busqueda.unidades,
+      modalidades: patronesDe(busqueda.modalidades),
       soloNuevas: busqueda.vista === "nuevas",
       pagina: busqueda.pagina,
       limit: limite.limit,
@@ -87,6 +89,9 @@ export async function GET(request: Request): Promise<Response> {
           // Solo si vienen: sin ellos la respuesta no cambia.
           ...(busqueda.rubros.length > 0 && { rubro: busqueda.rubros }),
           ...(busqueda.unidades.length > 0 && { unidad: busqueda.unidades }),
+          ...(busqueda.modalidades.length > 0 && {
+            modalidad: busqueda.modalidades,
+          }),
           vista: busqueda.vista,
           pagina: busqueda.pagina,
           limit: limite.limit,

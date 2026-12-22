@@ -43,6 +43,7 @@ const COMPRA: CompraAbierta = {
   casiIguales: 0,
   cierrePublicado: null,
   cierresDistintos: false,
+  modalidadesDistintas: false,
 };
 
 function parecidas(n: number): Parecidas {
@@ -148,7 +149,7 @@ it("un concurso: título, unidad y entidad, modalidad corta, NOG y fecha", () =>
     "|Encargado de Compras|Municipalidad de Chisec, Alta Verapaz|",
   );
   expect(t).toContain(
-    "|Fecha de cierre: consúltala en Guatecompras|Compra directa|NOG |32146396|Nuevo, publicado ayer|",
+    "|Compra directa|Fecha de cierre: consúltala en Guatecompras|NOG |32146396|Nuevo, publicado ayer|",
   );
   // v6.2: lo que se repite en todas las filas ya no va en cada una.
   expect(t).not.toMatch(/Coincide con|Plazo habitual|producto/);
@@ -158,7 +159,7 @@ describe("cierre en la lista", () => {
   const plano = (html: string) => texto(html).replace(/[\u00a0\u202f]/gu, " ");
   const CIERRE = "2026-11-25T08:00:00-06:00";
 
-  it("con fecha publicada, va primero en el renglón de datos", () => {
+  it("con fecha publicada, va después de la modalidad", () => {
     const html = renderToStaticMarkup(
       <FilaCompra
         compra={{ ...COMPRA, cierrePublicado: CIERRE }}
@@ -166,7 +167,7 @@ describe("cierre en la lista", () => {
         ahora={AHORA}
       />,
     );
-    expect(plano(html)).toContain("|Cierra mañana, 8:00 a. m.|Compra directa|");
+    expect(plano(html)).toContain("|Compra directa|Cierra mañana, 8:00 a. m.|");
   });
 
   it.each([
@@ -188,6 +189,21 @@ describe("cierre en la lista", () => {
     );
     expect(plano(html)).toContain(dice);
   });
+});
+
+it("un grupo dice su modalidad, o que junta varias", () => {
+  const grupo = (modalidadesDistintas: boolean) =>
+    texto(
+      renderToStaticMarkup(
+        <FilaGrupo
+          compra={{ ...COMPRA, casiIguales: 3, modalidadesDistintas }}
+          ahora={AHORA}
+          href="/oportunidades"
+        />,
+      ),
+    );
+  expect(grupo(false)).toContain("|Compra directa|Fecha de cierre");
+  expect(grupo(true)).toContain("|Varias modalidades|Fecha de cierre");
 });
 
 describe("bandeja", () => {
@@ -352,7 +368,10 @@ describe("bandeja", () => {
   it("sin búsqueda: el formulario arriba, la alerta y la nota al final", () => {
     const html = pintar("", { compras: [COMPRA] });
     expect(html).toContain("Concursos abiertos");
-    expect(html).toContain("Datos al 24 nov, 3:30 a. m.");
+    // Según la versión de ICU, «a. m.» trae espacio normal o de no separación.
+    expect(html.replace(/[\u00a0\u202f]/gu, " ")).toContain(
+      "Datos al 24 nov, 3:30 a. m.",
+    );
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
     expect(html).toContain("Producto o servicio");
@@ -433,6 +452,72 @@ describe("bandeja", () => {
       );
     }
     expect(pintar("q=cloro&departamento=Guatemala")).not.toContain("También:");
+  });
+
+  describe("filtro de modalidad", () => {
+    const elegidas = (html: string) =>
+      [...html.matchAll(/aria-current="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+
+    it("sin parámetro, «Todas»; la subasta no tiene botón", () => {
+      const html = pintar("q=cloro", { compras: [COMPRA] });
+      expect(elegidas(html)).toEqual(["Todas"]);
+      expect(html).not.toContain("modalidad=subasta");
+      expect(html).toContain(
+        'href="/oportunidades?q=cloro&amp;modalidad=compra-directa&amp;vista=nuevas&amp;por=20"',
+      );
+    });
+
+    it("se conserva al buscar, paginar, ordenar, cambiar de vista, abrir y crear la alerta", () => {
+      const html = pintar(
+        "q=cloro&modalidad=compra-directa&vista=todas&orden=recientes",
+        { compras: [COMPRA] },
+      );
+      expect(elegidas(html)).toEqual(["Compra directa"]);
+      expect(html).toContain(
+        "41 concursos abiertos de compra directa con «cloro» en todo el país.",
+      );
+      // El formulario de búsqueda y el de orden.
+      expect(
+        html.match(
+          /<input type="hidden" name="modalidad" value="compra-directa"\/>/g,
+        ),
+      ).toHaveLength(2);
+      const base = "?q=cloro&amp;modalidad=compra-directa&amp;vista=";
+      expect(html).toContain(
+        `${base}todas&amp;orden=recientes&amp;pagina=2&amp;por=20"`,
+      );
+      expect(html).toContain(`${base}nuevas&amp;orden=recientes&amp;por=20"`);
+      expect(html).toContain(`href="/oportunidades/32146396${base}todas`);
+      expect(html).toContain(
+        'href="/oportunidades/alerta?q=cloro&amp;modalidad=compra-directa"',
+      );
+    });
+
+    it("en «Guardados» lleva a la lista, que sí filtra", () => {
+      const html = pintar("vista=guardadas", {}, { ...PAGINA, total: 0 });
+      expect(html).toContain(
+        'href="/oportunidades?modalidad=cotizacion&amp;vista=todas&amp;por=20"',
+      );
+    });
+
+    it("sin resultados, ofrece quitarla", () => {
+      for (const vista of ["todas", "nuevas"]) {
+        const html = pintar(`q=cloro&modalidad=cotizacion&vista=${vista}`, {
+          total: 0,
+        });
+        expect(html).toMatch(
+          new RegExp(
+            `href="/oportunidades\\?q=cloro&amp;vista=${vista}&amp;por=20"[^>]*>Buscar en todas las modalidades`,
+          ),
+        );
+      }
+      expect(pintar("q=cloro&vista=todas", { total: 0 })).not.toContain(
+        "todas las modalidades",
+      );
+      expect(pintar("q=cloro&modalidad=cotizacion&vista=nuevas")).toContain(
+        "No hubo concursos nuevos de cloro en cotización desde ayer",
+      );
+    });
   });
 
   it("hoy no hay compras nuevas", () => {

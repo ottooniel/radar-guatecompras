@@ -21,14 +21,6 @@ export const MAX_LARGO_PALABRA = 40;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
-/** Nombre corto de cada patrón de MODALIDADES_ABIERTAS, en el mismo orden. */
-export const NOMBRES_MODALIDADES = [
-  "Compra directa con oferta electrónica",
-  "Cotización",
-  "Licitación pública",
-  "Subasta electrónica inversa",
-] as const;
-
 /**
  * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
  * Se cortan por comas, «y», puntuación y saltos de línea.

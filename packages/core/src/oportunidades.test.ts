@@ -6,6 +6,9 @@ import { estimarPlazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
   esModalidadAbierta,
+  MODALIDADES,
+  modalidadCorta,
+  patronesDe,
   publicadaReciente,
 } from "./modalidades";
 import {
@@ -141,6 +144,36 @@ describe.skipIf(databaseUrl === undefined)(
       expect(despues.nuevas).toBe(0);
       expect(despues.nuevasDiaAnterior).toBe(4);
       expect(despues.total).toBe((await buscar()).total);
+    });
+
+    it("por modalidad: cada valor de la URL trae solo la suya y suman el total", async () => {
+      let suma = 0;
+      for (const { valor, corto } of MODALIDADES) {
+        const { compras, total } = await buscar({
+          modalidades: patronesDe([valor]),
+        });
+        expect(compras).toHaveLength(total);
+        for (const { modalidad } of compras) {
+          expect(modalidadCorta(modalidad)).toBe(corto);
+        }
+        suma += total;
+      }
+      expect(suma).toBe((await buscar()).total);
+    });
+
+    it("un grupo de casi iguales avisa si junta modalidades", async () => {
+      const grupo = async (db?: Pool) =>
+        (await buscar({ agrupar: true }, db)).compras.find(
+          (c) => c.casiIguales > 0,
+        );
+      const antes = await grupo();
+      expect(antes?.modalidadesDistintas).toBe(false);
+      await cambiando(
+        "UPDATE tenders SET method_detail = $2 WHERE nog = $1",
+        [antes?.nog, CD],
+        async (db) =>
+          expect((await grupo(db))?.modalidadesDistintas).toBe(true),
+      );
     });
 
     it("el límite de las 7:00 a. m. es exacto", async () => {

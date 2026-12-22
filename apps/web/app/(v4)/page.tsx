@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
-import { aTitulo, modalidadSinArticulo } from "@radar-guatecompras/core/titulo";
-import { MontoTipico, quienEnDos } from "@/components/v4/FilaCompra";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  modalidadDe,
+  MontoTipico,
+  quienEnDos,
+} from "@/components/v4/FilaCompra";
 import { Icono } from "@/components/v4/iconos";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { SelectCustom } from "@/components/v4/SelectCustom";
@@ -125,8 +129,8 @@ export default async function PaginaInicio() {
           <div className="cab2">
             <h2 id="hoy-t">
               {cifras === null || cifras.hayNuevos
-                ? `Publicados desde ayer, ${diaLargo(ayer)}`
-                : "Los más recientes"}
+                ? `Compras directas y cotizaciones desde ayer, ${diaLargo(ayer)}`
+                : "Compras directas y cotizaciones más recientes"}
             </h2>
             <span className="stamp">{textoDatosAl(actualizacion)}</span>
           </div>
@@ -137,7 +141,8 @@ export default async function PaginaInicio() {
             </p>
           ) : cifras.recientes.length === 0 ? (
             <p className="vacio t-sm mut">
-              No hay concursos abiertos en los datos cargados.
+              No hay compras directas ni cotizaciones abiertas en los datos
+              cargados.
             </p>
           ) : (
             <ul>
@@ -210,12 +215,7 @@ function Reciente({
         </h3>
         <p className="ent mut">{abajo ?? arriba}</p>
       </div>
-      <span className="mod">
-        {modalidadSinArticulo(compra.modalidad).replace(
-          / con oferta electrónica$/iu,
-          "",
-        )}
-      </span>
+      <span className="mod">{modalidadDe(compra)}</span>
       <span className="hr num">
         {compra.fechaPublicacion === null
           ? ""

@@ -7,6 +7,10 @@ import {
   buscarAbiertas,
   type CompraAbierta,
 } from "@radar-guatecompras/core/oportunidades";
+import {
+  MODALIDADES_CHICAS,
+  patronesDe,
+} from "@radar-guatecompras/core/modalidades";
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
 import { unstable_cache } from "next/cache";
 import { leerAhora } from "./ahora";
@@ -20,7 +24,10 @@ export interface CifrasInicio {
   actualizacion: string | null;
   abiertas: number;
   meses: string[];
-  /** v6.2: los nuevos desde ayer a las 7:00 a. m. (o, si no hay, los más recientes). */
+  /**
+   * v6.2: los nuevos desde ayer a las 7:00 a. m. (o, si no hay, los más
+   * recientes). Solo compras directas y cotizaciones.
+   */
   recientes: CompraAbierta[];
   /** Hay nuevos: `recientes` son los de ayer. */
   hayNuevos: boolean;
@@ -41,9 +48,17 @@ const cifrasEnCache = unstable_cache(
   async (_turno: number): Promise<CifrasInicio> => {
     const pool = obtenerPool();
     const ahora = leerAhora();
-    const [actualizacion, todas, nuevas, meses] = await Promise.all([
+    const recientes = {
+      modalidades: patronesDe(MODALIDADES_CHICAS),
+      pagina: 1,
+      limit: RECIENTES,
+      agrupar: true,
+      orden: "recientes",
+      ahora,
+    } as const;
+    const [actualizacion, todas, ultimas, nuevas, meses] = await Promise.all([
       leerActualizacion(pool),
-      // Los más recientes traen también el ejemplo con parecidas.
+      // El total y el ejemplo con parecidas, de cualquier modalidad.
       buscarAbiertas(pool, {
         pagina: 1,
         limit: 40,
@@ -51,14 +66,8 @@ const cifrasEnCache = unstable_cache(
         orden: "recientes",
         ahora,
       }),
-      buscarAbiertas(pool, {
-        pagina: 1,
-        limit: RECIENTES,
-        agrupar: true,
-        soloNuevas: true,
-        orden: "recientes",
-        ahora,
-      }),
+      buscarAbiertas(pool, recientes),
+      buscarAbiertas(pool, { ...recientes, soloNuevas: true }),
       mesesCargados(pool),
     ]);
     const hayNuevos = nuevas.compras.length > 0;
@@ -66,7 +75,7 @@ const cifrasEnCache = unstable_cache(
       actualizacion,
       abiertas: todas.total,
       meses,
-      recientes: hayNuevos ? nuevas.compras : todas.compras.slice(0, RECIENTES),
+      recientes: hayNuevos ? nuevas.compras : ultimas.compras,
       hayNuevos,
       ejemplo:
         todas.compras.find(

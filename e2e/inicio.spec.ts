@@ -7,7 +7,7 @@ test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
   await expect(page.locator("h1")).toHaveText("¿Qué le vendes al Estado?");
   await expect(
     page.getByRole("heading", {
-      name: "Publicados desde ayer, 23 de noviembre",
+      name: "Compras directas y cotizaciones desde ayer, 23 de noviembre",
     }),
   ).toBeVisible();
   await expect(page.locator(".hoy li").first()).toBeVisible();

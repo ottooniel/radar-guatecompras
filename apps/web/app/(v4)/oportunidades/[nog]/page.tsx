@@ -69,7 +69,8 @@ function volverA(search: URLSearchParams): { href: string; texto: string } {
     return { href, texto: `Volver a «${busqueda.q}»` };
   }
   const conBusqueda =
-    busqueda.excluir !== null || busqueda.departamentos.length > 0;
+    busqueda.excluir !== null ||
+    busqueda.departamentos.length + busqueda.modalidades.length > 0;
   return {
     href,
     texto: conBusqueda ? "Volver a tu búsqueda" : "Volver a concursos abiertos",
