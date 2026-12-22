@@ -18,26 +18,54 @@ export const PROMESAS: Record<Frecuencia, string> = {
 };
 export const MAX_PALABRAS = 20;
 export const MAX_LARGO_PALABRA = 40;
+/** Tope de la caja «¿Qué vendes?». */
+export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
-/**
- * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
- * Se cortan por comas, «y», puntuación y saltos de línea.
- */
-export function palabrasDeTexto(texto: string): string[] {
+function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      .split(/[,;:.\n]+|\s+(?:y|e)\s+/iu)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
+      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y|e)\s+/iu)
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")
           .trim()
           .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
-          .trim()
-          .slice(0, MAX_LARGO_PALABRA),
+          .trim(),
       )
       .filter((parte) => parte !== ""),
+  );
+}
+
+/**
+ * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
+ * Se cortan por comas, «y», puntuación y saltos de línea.
+ *
+ * `guardadas` son las frases que ya tenía la alerta: una como «agua y jabón»
+ * sigue entera mientras esté escrita igual entre comas.
+ */
+export function palabrasDeTexto(
+  texto: string,
+  guardadas: readonly string[] = [],
+): string[] {
+  const enteras = guardadas
+    .filter((frase) => separarFrases(frase).join("|") !== frase)
+    .sort((a, b) => b.length - a.length)
+    .map((frase) => frase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (enteras.length === 0) {
+    return separarFrases(texto);
+  }
+  // Con un grupo de captura, `split` deja las enteras en los impares.
+  const corte = new RegExp(
+    `(?<=^\\s*|[,;\\n]\\s*)(${enteras.join("|")})(?=\\s*(?:[,;\\n]|$))`,
+    "giu",
+  );
+  return sinRepetidas(
+    texto
+      .split(corte)
+      .flatMap((parte, i) => (i % 2 === 1 ? [parte] : separarFrases(parte))),
   );
 }
 
@@ -58,6 +86,12 @@ export function enmascarar(email: string): string {
   return `${email.slice(0, 1)}•••${email.slice(arroba)}`;
 }
 
+/** La frase, o sus primeras palabras y «…» si es larga, para reconocerla. */
+const comienzo = (texto: string) =>
+  texto.length <= 30
+    ? texto
+    : `${texto.slice(0, 30).replace(/(?<=\S)\s+\S*$/u, "")}…`;
+
 /**
  * Las palabras van en un correo a terceros: sin «:», «/», «.» ni «@», nada de
  * lo que se escriba puede formar un enlace.
@@ -70,14 +104,14 @@ const frase = z
     z
       .string()
       .min(1)
-      .max(
-        MAX_LARGO_PALABRA,
-        `Cada palabra admite hasta ${MAX_LARGO_PALABRA} caracteres`,
-      )
-      .regex(
-        /^[\p{L}\p{N} ,'-]+$/u,
-        "Usa solo letras, números, espacios, comas, apóstrofos y guiones",
-      ),
+      .max(MAX_LARGO_PALABRA, {
+        error: ({ input }) =>
+          `Acorta «${comienzo(String(input))}»: cada producto admite hasta ${MAX_LARGO_PALABRA} caracteres`,
+      })
+      .regex(/^[\p{L}\p{N} ,'-]+$/u, {
+        error: ({ input }) =>
+          `Revisa «${comienzo(String(input))}»: usa solo letras, números, espacios, comas, apóstrofos y guiones`,
+      }),
   );
 
 const frases = z
@@ -155,6 +189,9 @@ const correo = z
       .email("Revisa el correo: le falta algo, por ejemplo la @")
       .max(254, "Revisa el correo: es demasiado largo"),
   );
+
+/** Un correo suelto, con la misma regla que al guardar. */
+export const correoValido = (texto: string) => correo.safeParse(texto).success;
 
 const correos = z
   .array(correo)

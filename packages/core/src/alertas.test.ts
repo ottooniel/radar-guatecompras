@@ -106,6 +106,68 @@ describe("palabrasDeTexto", () => {
       "bolsas para basura",
     ]);
   });
+
+  it("no corta una frase larga: el límite lo dice el esquema", () => {
+    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
+    expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);
+    const leido = esquemaBorrador.safeParse({
+      ...filtros({ palabras: [larga] }),
+      frecuencia: "diaria",
+      correos: ["a@example.com"],
+    });
+    expect(erroresDe(leido.error!)).toEqual({
+      palabras:
+        "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres",
+    });
+  });
+
+  it("el aviso de símbolos dice cuál producto falla", () => {
+    const motivo = (texto: string) =>
+      erroresDe(
+        esquemaBorrador.safeParse({
+          ...filtros({ palabras: palabrasDeTexto(texto) }),
+          frecuencia: "diaria",
+          correos: ["a@example.com"],
+        }).error!,
+      ).palabras;
+    const regla =
+      "usa solo letras, números, espacios, comas, apóstrofos y guiones";
+    expect(motivo("cloro, escobas, papel (bond)")).toBe(
+      `Revisa «papel (bond)»: ${regla}`,
+    );
+    expect(motivo("cloro, papel bond (tamaño carta) blanco")).toBe(
+      `Revisa «papel bond (tamaño carta)…»: ${regla}`,
+    );
+    // Larga y con símbolos: basta con el primer aviso.
+    expect(
+      motivo("mantenimiento correctivo de equipo (aire acondicionado)"),
+    ).toMatch(/^Acorta «mantenimiento correctivo de…»/);
+  });
+
+  it("un punto entre dos números no separa; los demás sí", () => {
+    expect(palabrasDeTexto("tubo 2.5 pulgadas. Cloro.escobas")).toEqual([
+      "tubo 2.5 pulgadas",
+      "Cloro",
+      "escobas",
+    ]);
+  });
+
+  it("una frase guardada con «y» o coma sigue entera al editar", () => {
+    const guardadas = ["cloro", "agua y jabón", "papel, bond"];
+    const texto = guardadas.join(", ");
+    expect(palabrasDeTexto(texto, guardadas)).toEqual(guardadas);
+    expect(palabrasDeTexto(`${texto}, escobas y trapos`, guardadas)).toEqual([
+      ...guardadas,
+      "escobas",
+      "trapos",
+    ]);
+    // Si se cambia, es texto nuevo.
+    expect(palabrasDeTexto("agua y jabón líquido", guardadas)).toEqual([
+      "agua",
+      "jabón líquido",
+    ]);
+    expect(palabrasDeTexto("cloro", guardadas)).toEqual(["cloro"]);
+  });
 });
 
 describe.skipIf(databaseUrl === undefined)("alertas", () => {
@@ -195,6 +257,32 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
     const porUnidad = await vista({ ...mantenimiento, unidades: ["13-2"] });
     expect(porUnidad.total).toBe(20);
     expect(porUnidad.rubro).toBe("Otros tipos de bienes o servicios");
+  });
+
+  it("los ejemplos: primero los de la palabra en el título, luego por fecha", async () => {
+    const { ejemplos: vistos, total } = await vista({
+      palabras: ["mantenimiento"],
+      todoElPais: true,
+      departamentos: [],
+    });
+    const { rows } = await db.query<{ nog: string; en_titulo: boolean }>(
+      `SELECT nog::text AS nog,
+         to_tsvector('spanish', unaccent(coalesce(title, '')))
+           @@ plainto_tsquery('spanish', 'mantenimiento') AS en_titulo
+       FROM tenders
+       WHERE search @@ plainto_tsquery('spanish', 'mantenimiento')
+         AND tipo_numero = 'NOG'
+         AND method_detail ILIKE ANY ($1::text[])
+         AND date_published BETWEEN $2::timestamptz - interval '30 days' AND $2
+       ORDER BY en_titulo DESC, date_published DESC, tenders.nog DESC`,
+      [[...MODALIDADES_ABIERTAS], AHORA],
+    );
+    expect(total).toBe(rows.length);
+    // Hay de las dos clases: el orden se nota.
+    expect(new Set(rows.map((r) => r.en_titulo)).size).toBe(2);
+    expect(vistos.map((e) => e.nog)).toEqual(
+      rows.slice(0, 3).map((r) => r.nog),
+    );
   });
 
   it("la vista previa y sus ejemplos usan solo las modalidades marcadas", async () => {

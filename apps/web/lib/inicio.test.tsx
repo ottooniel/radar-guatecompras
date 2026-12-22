@@ -120,6 +120,16 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     });
   });
 
+  it("ofrece el aviso por correo solo con las alertas encendidas", async () => {
+    vi.stubEnv("ALERTAS_ABIERTAS", undefined);
+    expect(await pintar()).not.toContain("¿Prefieres que te avisemos?");
+    vi.stubEnv("ALERTAS_ABIERTAS", "1");
+    const html = await pintar();
+    expect(html).toContain("¿Prefieres que te avisemos?");
+    expect(html).toContain('href="/oportunidades/alerta"');
+    vi.unstubAllEnvs();
+  });
+
   it("a los 10 minutos vuelve a contar: una compra cerrada no se queda", async () => {
     const abiertas = async () =>
       Number(/Ver los (\d+) concursos/.exec(await pintar())?.[1]);

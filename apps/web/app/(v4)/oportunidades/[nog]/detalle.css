@@ -116,6 +116,13 @@
 .prod td:nth-child(2) {
   text-align: right;
 }
+.antes ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: disc;
+  max-width: 64ch;
+}
 .side dl {
   display: grid;
   gap: 16px;
@@ -256,6 +263,7 @@
 /* Enlaces en línea: objetivo de 44 px sin mover el texto. */
 .side a.hit,
 .par a.hit,
+.antes a.hit,
 .esp a.hit {
   padding-block: 14px;
 }

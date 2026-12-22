@@ -8,10 +8,12 @@ import {
   MontoTipico,
   quienEnDos,
 } from "@/components/v4/FilaCompra";
+import { EnlaceAlerta } from "@/components/v4/EnlaceAlerta";
 import { Icono } from "@/components/v4/iconos";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { SelectCustom } from "@/components/v4/SelectCustom";
 import { leerAhora } from "@/lib/ahora";
+import { alertasAbiertas } from "@/lib/env";
 import {
   cargaAtrasada,
   diaLargo,
@@ -122,6 +124,14 @@ export default async function PaginaInicio() {
             </span>
           ))}
         </p>
+        {alertasAbiertas() && (
+          <p className="avisame t-sm mut">
+            ¿Prefieres que te avisemos?{" "}
+            <EnlaceAlerta>
+              Recibe por correo las compras de lo que vendes.
+            </EnlaceAlerta>
+          </p>
+        )}
       </section>
 
       <div className="cols">

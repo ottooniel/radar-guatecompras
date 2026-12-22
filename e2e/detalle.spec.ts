@@ -408,3 +408,31 @@ test("«Ver título completo» abre y cierra un título largo", async ({
   await expect(boton).toBeVisible();
   expect((await h1.boundingBox())!.height).toBe(cerrado);
 });
+
+test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
+  page,
+}, info) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".hd .strong").first()).toBeInViewport({
+    ratio: 1,
+  });
+  const bloque = page.getByRole("region", { name: "Antes de ofertar" });
+  await expect(bloque.getByRole("listitem")).toHaveCount(3);
+  await expect(bloque.getByRole("link")).toHaveAttribute(
+    "href",
+    `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${ABIERTA}`,
+  );
+  // Con el bloque a la vista, su enlace queda libre de la barra fija.
+  await bloque.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await bloque.getByRole("link").click({ trial: true });
+  await page.screenshot({
+    path: `e2e/resultados/capturas/antes-de-ofertar-${info.project.name}.png`,
+    style: "nextjs-portal { display: none }",
+  });
+
+  await page.goto(`/oportunidades/${EVALUACION}`);
+  await expect(page.locator("h1")).toBeVisible();
+  await expect(bloque).toHaveCount(0);
+  await expect(page.getByText("RGAE")).toHaveCount(0);
+});

@@ -542,6 +542,20 @@ describe("detalle", () => {
     expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");
   });
 
+  it("«Antes de ofertar» solo en una abierta, sin decir que el RGAE obliga", () => {
+    const html = detalle({ abierta: true, ficha: FICHA });
+    expect(html).toContain("Antes de ofertar");
+    expect(html).toContain("si la compra lo pide, inscripción vigente");
+    expect(html).toContain("Es una guía de Radar, no un requisito oficial.");
+    // La fecha de cierre va arriba, antes del bloque.
+    expect(html.indexOf('class="hd"')).toBeLessThan(
+      html.indexOf("Antes de ofertar"),
+    );
+    const cerrada = detalle({ abierta: false, ficha: FICHA });
+    expect(cerrada).not.toContain("Antes de ofertar");
+    expect(cerrada).not.toContain("RGAE");
+  });
+
   it("NPG: se rotula NPG y no enlaza a Guatecompras con ?nog=", () => {
     const html = detalle({
       abierta: false,

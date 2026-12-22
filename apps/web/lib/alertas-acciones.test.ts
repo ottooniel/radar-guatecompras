@@ -50,7 +50,7 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
         const r = await crear({ ...formulario, [campo]: [malo] }, "");
         expect(r).toMatchObject({
           estado: "errores",
-          errores: { [campo]: expect.stringContaining("Usa solo letras") },
+          errores: { [campo]: expect.stringContaining("usa solo letras") },
         });
       }
     }
