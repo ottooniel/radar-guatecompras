@@ -72,3 +72,29 @@ test("detalle cerrado: «Cerró el…» y sin invitar a ofertar", async ({
   await expect(page.getByRole("link", { name: /^Ofertar/ })).toHaveCount(0);
   await revisar(page, "detalle-cerrado");
 });
+
+for (const [nombre, nog, dice] of [
+  ["abierta", "28873629", "Vigente, recibe ofertas."],
+  ["cerrada", "30534224", "Vigente en los datos cargados."],
+] as const) {
+  test(`ficha de Análisis ${nombre}: la fecha en la línea de tiempo`, async ({
+    page,
+  }) => {
+    await page.goto(`/analisis/proceso/${nog}`);
+    const linea = page.locator("section", {
+      has: page.locator("#h-tl"),
+    });
+    await expect(linea).toContainText(dice);
+    await expect(linea).toContainText("Fecha publicada en los datos abiertos.");
+    await revisar(page, `analisis-${nombre}`);
+  });
+}
+
+test("un grupo que ya cerró lo dice y lleva a todos", async ({ page }) => {
+  await page.goto("/oportunidades?grupo=30534224");
+  await expect(page.getByText("Estos concursos ya cerraron.")).toBeVisible();
+  await revisar(page, "grupo-cerrado");
+  await page.getByRole("link", { name: "Ver todos los concursos" }).click();
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(page.locator("li.it").first()).toBeVisible();
+});

@@ -657,11 +657,17 @@ test("«Dónde entregas» salta por letra: «es» y Enter deja Escuintla", async
   await page.goto("/oportunidades");
   const donde = page.getByLabel("Dónde entregas");
   await expect(donde).toBeVisible();
+  await esperarHidratacion(page, "#buscar-d");
   await donde.focus();
-  await page.keyboard.type("es");
-  await expect(page.getByRole("option", { name: "Escuintla" })).toHaveClass(
-    /activa/,
-  );
+  // Las letras se juntan si van a menos de 500 ms: con la máquina cargada la
+  // «s» llega tarde y hay que volver a teclear.
+  await expect(async () => {
+    await page.keyboard.type("es");
+    await expect(page.getByRole("option", { name: "Escuintla" })).toHaveClass(
+      /activa/,
+      { timeout: 700 },
+    );
+  }).toPass();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toBeHidden();
   await expect(donde).toContainText("Escuintla");
