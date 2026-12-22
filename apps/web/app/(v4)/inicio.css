@@ -38,6 +38,11 @@
   min-width: 44px;
   padding: 0 4px;
 }
+.rg .avisame a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .rg .ej-p {
   white-space: nowrap;
 }

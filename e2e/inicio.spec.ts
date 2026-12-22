@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { esperarHidratacion } from "./hidratacion";
 
 test("inicio: sin desplazamiento horizontal", async ({ page }, info) => {
   const respuesta = await page.goto("/");
@@ -79,4 +80,15 @@ test("Inicio enlaza a Análisis para quien analiza compras", async ({
     .first()
     .click();
   await expect(page).toHaveURL(/\/analisis$/);
+});
+
+test("Inicio lleva a crear la alerta con lo escrito", async ({ page }) => {
+  await page.goto("/");
+  const enlace = page.getByRole("link", { name: /^Recibe por correo/ });
+  await esperarHidratacion(page, ".avisame a");
+  expect((await enlace.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByLabel("Producto o servicio").fill("cloro escobas");
+  await enlace.click();
+  await expect(page).toHaveURL(/\/oportunidades\/alerta\?q=cloro\+escobas$/);
+  await expect(page.getByLabel("¿Qué vendes?")).toHaveValue("cloro, escobas");
 });
