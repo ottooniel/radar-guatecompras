@@ -88,7 +88,9 @@ test("WhatsApp lleva el NOG y la URL de la página", async ({ page }) => {
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);
   const mensaje = new URL(href).searchParams.get("text") ?? "";
   expect(mensaje).toContain(`NOG ${ABIERTA}`);
-  expect(mensaje).toContain(`http://localhost:3100/oportunidades/${ABIERTA}`);
+  expect(mensaje).toContain(
+    `${new URL(page.url()).origin}/oportunidades/${ABIERTA}`,
+  );
 });
 
 test("una compra que no es oportunidad: su estado, sin ofertar", async ({
@@ -171,9 +173,12 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
     return;
   }
   await expect(barra).toBeVisible();
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  );
+  // La barra deja de flotar al terminar el contenido, justo antes del pie.
+  await page
+    .locator("footer.pie")
+    .evaluate((pie) =>
+      window.scrollBy(0, pie.getBoundingClientRect().top - window.innerHeight),
+    );
   const ultimo = page.locator(".side .panel > p").last();
   await expect(ultimo).toBeInViewport({ ratio: 1 });
   const [caja, tapa] = await Promise.all([
