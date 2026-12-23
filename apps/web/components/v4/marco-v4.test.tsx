@@ -30,9 +30,11 @@ import { Encabezado } from "./Encabezado";
 import { MarcoV4 } from "./MarcoV4";
 
 function actual(html: string): string[] {
-  return [...html.matchAll(/<a href="([^"]+)" aria-current="page"/g)].map(
-    (m) => m[1] ?? "",
-  );
+  return [
+    ...html
+      .split("</nav>")[0]!
+      .matchAll(/<a href="([^"]+)" aria-current="page"/g),
+  ].map((m) => m[1] ?? "");
 }
 
 describe("Encabezado", () => {
@@ -81,20 +83,20 @@ describe("MarcoV4", () => {
     expect(html).toContain('<div class="rg" data-mod="an">');
     expect(html).toContain('<main class="page" id="contenido" tabindex="-1">');
     expect(html).toContain('href="#contenido"');
-    expect(html).toContain("datos al 28 de noviembre.");
+    expect(html).toContain("Última carga: 28 de noviembre");
     expect(html).toContain('<a href="/privacidad">Privacidad</a>');
     expect(html).toContain('<a href="/terminos">Términos de uso</a>');
     expect(html).not.toContain("se atrasó");
     expect(html).toContain("no es un sitio del Gobierno de Guatemala.");
   });
 
-  it("dice cuando no hay fecha de actualización", () => {
+  it("omite la carga sin fecha de actualización", () => {
     const html = renderToStaticMarkup(
       <MarcoV4 actualizacion={null} atrasada={false}>
         <p>x</p>
       </MarcoV4>,
     );
-    expect(html).toContain("sin fecha de actualización.");
+    expect(html).not.toContain("Última carga");
     expect(html).not.toContain("data-mod");
   });
 });

@@ -6,46 +6,72 @@ import { usePathname } from "next/navigation";
 export const VISTAS = [
   { href: "/oportunidades", texto: "Oportunidades" },
   { href: "/analisis", texto: "Análisis" },
+  { href: "/#mcp", texto: "MCP" },
+  { href: "/analisis#calc", texto: "Metodología" },
 ] as const;
 
 function enVista(ruta: string, href: string): boolean {
   return ruta === href || ruta.startsWith(`${href}/`);
 }
 
-/**
- * Encabezado: marca a la izquierda y las dos vistas, igual en todo el sitio.
- */
+export function Marca() {
+  return (
+    <Link className="brand" href="/" aria-label="Radar Guatecompras">
+      <IconoMarca />
+      <span>
+        <Palabra />
+        <span className="full"> Guatecompras</span>
+      </span>
+    </Link>
+  );
+}
 export function Encabezado() {
   const ruta = usePathname();
+  const enlaces = (
+    <nav className="nav" aria-label="Vistas">
+      {VISTAS.map(({ href, texto }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={enVista(ruta, href) ? "page" : undefined}
+        >
+          {texto}
+        </Link>
+      ))}
+    </nav>
+  );
   return (
     <header className="top">
-      {/* Dentro del banner: axe (regla region) no depende de reconocerlo como
-          enlace de salto. Es absoluto, no cuenta en el flex del encabezado. */}
       <a className="saltar" href="#contenido">
         Saltar al contenido
       </a>
-      <Link className="brand" href="/">
-        <IconoMarca />
-        <span>
-          <Palabra />
-          <span className="full"> Guatecompras</span>
-        </span>
+      <Marca />
+      {enlaces}
+      <Link href="/oportunidades" className="btn btn-pri">
+        Ver concursos
       </Link>
-      <nav className="nav" aria-label="Vistas">
-        {VISTAS.map((vista) => (
-          <Link
-            key={vista.href}
-            href={vista.href}
-            aria-current={enVista(ruta, vista.href) ? "page" : undefined}
-          >
-            {vista.texto}
-          </Link>
-        ))}
-      </nav>
+      <details
+        className="menu-v7"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && e.currentTarget.open) {
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector("summary")?.focus();
+          }
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget))
+            e.currentTarget.open = false;
+        }}
+        onClick={(e) => {
+          if ((e.target as Element).closest("a")) e.currentTarget.open = false;
+        }}
+      >
+        <summary>Menú</summary>
+        {enlaces}
+      </details>
     </header>
   );
 }
-
 const AZUL_MARCA = "#1A56C4";
 
 /**

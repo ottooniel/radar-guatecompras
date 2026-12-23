@@ -56,94 +56,6 @@ body {
   max-width: 56ch;
 }
 
-/* Menú de Análisis en el encabezado (A1-Explorar.dc.html). */
-.rg .top {
-  position: relative;
-}
-.rg .nav .more-b {
-  display: inline-flex;
-  gap: 2px;
-}
-.rg .pop {
-  position: absolute;
-  right: 12px;
-  top: 58px;
-  z-index: 5;
-  width: min(360px, calc(100% - 24px));
-  max-height: 70vh;
-  overflow-y: auto;
-  background: var(--papel);
-  border: 1px solid var(--line-2);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(22, 27, 34, 0.08);
-  padding: 8px 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.rg .pop a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 15px;
-}
-.rg .pop a:hover {
-  text-decoration: underline;
-}
-.rg .pop .sv {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-  margin-top: 4px;
-}
-.rg .pop .sv p {
-  font-size: 14px;
-}
-.rg .pop .sv li + li {
-  border-top: 1px solid var(--line);
-  padding-top: 4px;
-}
-@container (min-width: 1000px) {
-  .rg .nav .more-b,
-  .rg .pop .more-only {
-    display: none;
-  }
-}
-
-/* Por debajo de 380 px (fuera de las capturas v4.1, que empiezan en 390), en
-   Análisis el encabezado con «Más» medía 364 px y desbordaba a 360:
-   los enlaces pierden 4 px de relleno por lado. */
-@container (max-width: 379px) {
-  .rg .nav a,
-  .rg .nav button {
-    padding: 0 6px;
-  }
-  .rg .nav [aria-current="page"]::after {
-    left: 6px;
-    right: 6px;
-  }
-}
-
-/* Por debajo de 360 (WCAG 1.4.10) sobraban hasta 29 px, según la fuente:
-   la marca queda solo con el logo y su texto pasa a ser solo para lectores
-   (el enlace conserva su nombre). */
-@container (max-width: 359px) {
-  /* Solo el logo: el enlace sigue midiendo 44 × 44 px. */
-  .rg .brand {
-    min-width: 44px;
-    justify-content: center;
-  }
-  .rg .brand > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
 /* Navegación pendiente (Pendiente.tsx): la zona que va a cambiar se atenúa. */
 .rg [aria-busy="true"] {
   opacity: 0.55;
@@ -233,22 +145,6 @@ body {
   background: var(--accent);
 }
 
-/* ---------------------------------------------------------------------------
-   v6.2 (aprobada el 17 dic 2026): encabezado, página y pie del lienzo
-   «Radar Guatecompras v6.1 · propuesta», página v6.2. Va al final para
-   ganarle a tokens.css sin tocar su estructura.
-   ------------------------------------------------------------------------ */
-.rg .top {
-  min-height: 60px;
-  padding: 0 max(16px, calc((100% - 1120px) / 2));
-  gap: 8px;
-}
-.rg .brand {
-  gap: 8px;
-  font-size: 19px;
-  font-weight: 750;
-  font-stretch: 112%;
-}
 /* Logo (dic 2026): ícono y palabra «Radar» en trazos, juntos como en el logo
    horizontal; «Guatecompras» sigue como texto. El enlace mide 44 px de alto. */
 .rg .brand {
@@ -286,94 +182,15 @@ body {
   position: relative;
   top: 1.6px;
 }
-.rg .nav a,
-.rg .nav button {
-  min-height: 60px;
-  padding: 0 12px;
-  font-size: 16px;
-  font-weight: 400;
-  border-radius: 0;
-}
-.rg .nav [aria-current="page"]::after {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
-}
 .rg .page {
   max-width: 1200px;
   padding: 24px 16px 56px;
 }
-.rg .foot {
-  margin-top: 24px;
-  padding: 22px 0 32px;
-  background: var(--surface);
-  color: var(--ink-2);
-}
-.rg .foot > p {
-  max-width: 1200px;
-}
-.rg .foot > p + p {
-  margin-top: 6px;
-}
-.rg .foot-lnk {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-}
-.rg .foot-lnk a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-@container (min-width: 720px) {
+@container (min-width:720px) {
   .rg .page {
     padding: 32px 40px 72px;
   }
-  .rg .foot {
-    margin-top: 32px;
-  }
-  .rg .foot > p {
-    padding: 0 40px;
-  }
 }
-@container (max-width: 719px) {
-  .rg .top {
-    min-height: 56px;
-    padding: 0 8px 0 16px;
-  }
-  .rg .nav a,
-  .rg .nav button {
-    min-height: 56px;
-    padding: 0 8px;
-    font-size: 14.5px;
-  }
-}
-/* A 360 el encabezado de Análisis (marca, 2 vistas y «Más») no cabe con el
-   relleno de escritorio: se aprieta como en la v4.2. */
-@container (max-width: 399px) {
-  .rg .top {
-    padding: 0 4px 0 12px;
-    gap: 4px;
-  }
-  .rg .brand {
-    font-size: 17px;
-    font-stretch: 106%;
-  }
-  .rg .brand-ico {
-    width: 27px;
-    height: 27px;
-  }
-  .rg .brand-pal {
-    width: 52px;
-    height: 27px;
-  }
-  .rg .nav a,
-  .rg .nav button {
-    padding: 0 6px;
-  }
-}
-
 /* Cifra con gráfica de Plot: etiqueta, valor, gráfica y lectura. */
 .rg .cifra .cab {
   display: flex;
@@ -437,13 +254,13 @@ body {
   background: var(--jade);
 }
 .rg .k-pt {
-  background: #fff;
+  background: var(--papel);
   border: 1.5px solid var(--field);
 }
 .rg .k-col {
   width: 8px;
   height: 14px;
-  background: #fff;
+  background: var(--papel);
   border: 1.5px solid var(--field);
 }
 .rg .k-bd {
@@ -766,4 +583,175 @@ body {
 }
 .segmentado .tab:after {
   display: none;
+}
+
+html {
+  scroll-padding-top: 76px;
+}
+.rg {
+  --margen: max(clamp(16px, 4vw, 40px), calc((100% - 1120px) / 2));
+}
+.franja {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px var(--margen);
+}
+.rg .banda {
+  background: var(--banda);
+  color: var(--sobre-banda);
+}
+.rg .banda :is(a, h1, h2, h3) {
+  color: var(--papel);
+}
+.rg .banda :focus-visible {
+  outline-color: var(--papel);
+}
+.rg .legal h1 {
+  font-size: clamp(36px, 4vw, 52px);
+}
+.rg .legal h2 {
+  font-size: clamp(22px, 2.2vw, 26px);
+}
+.rg .estado h1 {
+  font-size: clamp(32px, 3.6vw, 44px);
+}
+.rg .proc .hd h1 {
+  font-size: clamp(28px, 3vw, 40px);
+}
+.rg .top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 64px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  background: var(--papel);
+  padding: 0 var(--margen);
+  border-bottom: 1px solid var(--line);
+}
+.top .nav {
+  display: flex;
+  gap: 18px;
+}
+.top .nav a,
+.menu-v7 summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.top .nav a:hover,
+.top .nav [aria-current] {
+  color: var(--jade);
+  box-shadow: inset 0 -2px var(--jade);
+}
+.menu-v7 {
+  display: none;
+}
+.menu-v7 summary:after {
+  content: "";
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  width: 7px;
+  height: 7px;
+  margin: -4px 3px 0 8px;
+}
+.menu-v7[open] summary:after {
+  transform: rotate(225deg);
+  margin-top: 5px;
+}
+.pie {
+  margin-top: auto;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+.pie .columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding: 40px var(--margen);
+}
+.pie nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.pie a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.pie h2 {
+  font-size: 14px;
+  line-height: 44px;
+}
+.pie .brand .full {
+  display: inline;
+}
+.pie .brand {
+  margin-bottom: 10px;
+}
+.pie > p {
+  font-size: 13px;
+}
+.pie > p {
+  padding: 18px var(--margen);
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 600px) {
+  .brand .full {
+    display: inline;
+  }
+}
+@media (max-width: 899.98px) {
+  .top > .nav,
+  .franja span {
+    display: none;
+  }
+  .menu-v7 {
+    display: block;
+  }
+  .menu-v7 .nav {
+    position: absolute;
+    inset: 100% 0 auto;
+    flex-direction: column;
+    background: var(--papel);
+    padding: 12px var(--margen);
+    box-shadow: 0 8px 16px rgba(22, 27, 34, 0.12);
+    gap: 0;
+    max-height: calc(100dvh - 64px);
+    overflow: auto;
+  }
+  .pie .columnas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pie .columnas > div {
+    grid-column: 1/-1;
+  }
+  .top .btn {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 600px) {
+  .pie .columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (max-width: 359.98px) {
+  .top .btn {
+    display: none;
+  }
 }

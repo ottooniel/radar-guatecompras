@@ -185,7 +185,7 @@ export default async function PaginaInicio() {
                 Ir a Análisis
               </Link>
             </p>
-            <p>
+            <p id="mcp">
               <b>¿Usas un asistente de IA?</b>
               Radar también es un servidor MCP gratuito en npm.{" "}
               <a

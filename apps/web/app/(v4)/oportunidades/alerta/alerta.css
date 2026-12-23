@@ -292,7 +292,7 @@ details.mods .check {
   }
   .pv {
     position: sticky;
-    top: 16px;
+    top: 80px;
     border-top: 0;
     padding-top: 12px;
   }
