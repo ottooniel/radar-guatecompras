@@ -14,6 +14,20 @@ test("«Saltar al contenido» aparece arriba al enfocarlo y lleva al main", asyn
   await expect(page.locator("main#contenido")).toBeFocused();
 });
 
+test("«Ver concursos» se omite solo en la lista de concursos", async ({
+  page,
+}) => {
+  const boton = page
+    .locator("header a.btn")
+    .filter({ hasText: "Ver concursos" });
+  await page.goto("/oportunidades");
+  await expect(boton).toHaveCount(0);
+  for (const ruta of ["/oportunidades/25454005", "/analisis", "/"]) {
+    await page.goto(ruta);
+    await expect(boton).toBeVisible();
+  }
+});
+
 test("fuente, enlaces y pie", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".franja")).toContainText("Última carga");

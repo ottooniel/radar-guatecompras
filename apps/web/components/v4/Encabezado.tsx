@@ -59,9 +59,11 @@ export function Encabezado() {
       </a>
       <Marca />
       {enlaces}
-      <Link href="/oportunidades" className="btn btn-pri">
-        Ver concursos
-      </Link>
+      {ruta !== "/oportunidades" && (
+        <Link href="/oportunidades" className="btn btn-pri">
+          Ver concursos
+        </Link>
+      )}
       <details
         ref={menu}
         className="menu-v7"
