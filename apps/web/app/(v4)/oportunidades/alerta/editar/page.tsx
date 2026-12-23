@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CambiarEnlaces } from "@/components/v4/alerta/CambiarEnlaces";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
+import { Icono } from "@/components/v4/iconos";
 import { alertaDelToken, configDeCorreo } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { alertasAbiertas } from "@/lib/env";
@@ -29,13 +30,19 @@ export default async function PaginaEditarAlerta({
   const alerta = await alertaDelToken(token, "editar");
   if (alerta === null) {
     return (
-      <div className="empty" role="alert">
-        <p className="strong">Este enlace ya no sirve.</p>
-        <p>
-          <Link className="lnk" href="/oportunidades">
-            Ir a la bandeja
-          </Link>
-        </p>
+      <div className="alerta">
+        <div className="listo" role="alert">
+          <h1 className="t-page">Este enlace ya no sirve</h1>
+          <p>
+            Puede que haya vencido o que lo hayas cambiado. Usa el del correo
+            más reciente.
+          </p>
+          <div className="acts">
+            <Link className="btn btn-pri" href="/oportunidades">
+              Ver concursos abiertos
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -46,10 +53,14 @@ export default async function PaginaEditarAlerta({
     correo.ok &&
     enlaceDeAlerta(correo.config.secreto, "ver", alerta, new Date());
   return (
-    <>
+    <div className="alerta">
+      <Link className="volver" href="/oportunidades">
+        <Icono nombre="back" />
+        Volver a concursos abiertos
+      </Link>
       <div className="ph">
         <h1 className="t-page">Edita tu alerta</h1>
-        <p className="t-sm mut">Los cambios valen desde el próximo aviso.</p>
+        <p className="mut">Los cambios valen desde el próximo aviso.</p>
         {ver && (
           <Link className="lnk" href={`/oportunidades?alerta=${ver}`}>
             Ver la bandeja de esta alerta
@@ -79,6 +90,6 @@ export default async function PaginaEditarAlerta({
         }}
       />
       <CambiarEnlaces token={token} />
-    </>
+    </div>
   );
 }

@@ -27,6 +27,11 @@ import {
   mandarConfirmaciones,
 } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
+import {
+  aFormulario,
+  leerValores,
+  type Valores,
+} from "@/components/v4/alerta/valores";
 import { alertasAbiertas, AVISO_APAGADAS, ipDeVisitante } from "@/lib/env";
 import { registrarFallo } from "@/lib/http";
 
@@ -139,6 +144,37 @@ export async function editar(
     }
     registrarFallo("editar alerta", error);
     return aviso(FALLO);
+  }
+}
+
+/**
+ * Crear o editar sin JavaScript: el navegador manda el formulario entero y la
+ * página vuelve con lo escrito y el resultado.
+ */
+export async function enviarSinJavaScript(
+  _antes: { resultado: Resultado; valores: Valores } | null,
+  datos: FormData,
+): Promise<{ resultado: Resultado; valores: Valores }> {
+  const valores = leerValores(datos);
+  const token = datos.get("t");
+  if (token === null) {
+    const formulario = aFormulario(valores, { palabras: [], excluir: [] });
+    const trampa = String(datos.get("sitio_web") ?? "");
+    return { resultado: await crear(formulario, trampa), valores };
+  }
+  try {
+    // Con las guardadas, una frase como «agua y jabón» no se parte.
+    const antes = await alertaDelToken(String(token), "editar");
+    return {
+      resultado:
+        antes === null
+          ? aviso(alertasAbiertas() ? ENLACE_MALO : AVISO_APAGADAS)
+          : await editar(String(token), aFormulario(valores, antes)),
+      valores,
+    };
+  } catch (error) {
+    registrarFallo("editar alerta sin JavaScript", error);
+    return { resultado: aviso(FALLO), valores };
   }
 }
 

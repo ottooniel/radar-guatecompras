@@ -2,11 +2,12 @@ import { finDePausa, leerAlerta } from "@radar-guatecompras/core/alertas";
 import type { Metadata } from "next";
 import { AccionDeCorreo } from "@/components/v4/alerta/AccionDeCorreo";
 import { EnlaceMuerto } from "@/components/v4/alerta/EnlaceMuerto";
+import { Resumen } from "@/components/v4/alerta/Resumen";
 import { idDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
-import "../../oportunidades/alerta/alerta.css";
 import { pausarDesdeCorreo } from "../acciones";
+import { unidadesDe } from "../unidades";
 import { hastaCuando } from "../vistas";
 
 export const metadata: Metadata = {
@@ -40,6 +41,9 @@ export default async function PaginaPausar({
       }}
       boton="Pausar una semana"
       botonEnviando="Pausando…"
-    />
+      pie="La búsqueda queda guardada mientras la alerta está en pausa."
+    >
+      <Resumen alerta={alerta} unidades={await unidadesDe(alerta)} />
+    </AccionDeCorreo>
   );
 }

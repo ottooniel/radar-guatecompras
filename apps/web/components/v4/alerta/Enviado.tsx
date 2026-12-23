@@ -2,12 +2,38 @@
 
 import type { Envio } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { reenviar } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { esFallo, SIN_RESPUESTA_ACCION, sinCaerse } from "@/lib/sin-conexion";
 import { useTardanza } from "@/lib/use-tardanza";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
+
+/** Lo que queda en lugar del formulario; el foco pasa al título. */
+export function Listo({
+  titulo,
+  children,
+}: {
+  titulo: string;
+  children: ReactNode;
+}) {
+  const h2 = useRef<HTMLHeadingElement>(null);
+  useEffect(() => h2.current?.focus(), []);
+  return (
+    <div className="listo">
+      <h2 className="t-sec" ref={h2} tabIndex={-1}>
+        {titulo}
+      </h2>
+      {children}
+    </div>
+  );
+}
 
 /** «Revisa tu correo», con lo que de verdad pasó con cada envío. */
 export function Enviado({
@@ -38,9 +64,8 @@ export function Enviado({
   const sinCupo = de("tope");
 
   return (
-    <div className="ok">
+    <Listo titulo="Revisa tu correo">
       <div role="status">
-        <h2 className="t-sec">Revisa tu correo</h2>
         {enviados.length > 0 && (
           <p>
             Te mandamos un enlace a{" "}
@@ -75,11 +100,11 @@ export function Enviado({
           {SIN_RESPUESTA_ACCION}
         </p>
       )}
-      <div className="acts2">
+      <div className="acts">
         {ver !== null && (
           <button
             type="button"
-            className="btn btn-sec"
+            className="btn btn-sec solo-js"
             disabled={espera > 0 || enviando}
             onClick={() =>
               iniciar(async () => {
@@ -117,6 +142,6 @@ export function Enviado({
           Ir a tu bandeja
         </Link>
       </div>
-    </div>
+    </Listo>
   );
 }

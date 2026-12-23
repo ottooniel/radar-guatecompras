@@ -1,14 +1,21 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, type ReactNode } from "react";
 import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
+import { FormularioDeCorreo, Hecho } from "./AccionDeCorreo";
 import { guardarAlerta, idDeToken } from "./misAlertas";
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
 
-export function Confirmar({ token }: { token: string }) {
+export function Confirmar({
+  token,
+  children,
+}: {
+  token: string;
+  /** El título y el resumen, mientras no se haya confirmado. */
+  children: ReactNode;
+}) {
   const [hecho, accion, enviando] = useActionState(confirmar, null);
   const router = useRouter();
 
@@ -34,32 +41,36 @@ export function Confirmar({ token }: { token: string }) {
 
   if (hecho?.ok) {
     return (
-      <div role="status">
-        <p>Correo confirmado.</p>
-        {hecho.editar === undefined && (
-          <p>
-            Puedes darte de baja cuando quieras, desde cualquiera de los avisos.
-          </p>
-        )}
-        <p>
-          <Link className="lnk" href={`/oportunidades?alerta=${hecho.ver}`}>
-            Ir a tu bandeja
-          </Link>
-        </p>
-      </div>
+      <Hecho
+        enfocar
+        vista={{
+          estado: { texto: "Activa", activa: true },
+          titulo: "Correo confirmado",
+          cuerpo:
+            "Puedes darte de baja cuando quieras, desde cualquiera de los avisos.",
+          enlace: {
+            texto: "Ir a tu bandeja",
+            href: `/oportunidades?alerta=${hecho.ver}`,
+          },
+        }}
+      />
     );
   }
   return (
-    <form action={accion} aria-busy={enviando || undefined}>
-      <input type="hidden" name="t" value={token} />
-      <button className="btn btn-pri" type="submit" disabled={enviando}>
-        {enviando ? "Confirmando…" : "Confirmar mi correo"}
-      </button>
-      {hecho && (
-        <p className="err" role="alert">
-          {hecho.mensaje}
-        </p>
-      )}
-    </form>
+    <>
+      {children}
+      <FormularioDeCorreo
+        accion={accion}
+        campos={{ t: token }}
+        enviando={enviando}
+        boton="Confirmar mi correo"
+        botonEnviando="Confirmando…"
+        error={hecho?.mensaje}
+      />
+      <p className="nota">
+        Si no pediste esta alerta, ignora el correo: sin tu confirmación no te
+        escribimos.
+      </p>
+    </>
   );
 }

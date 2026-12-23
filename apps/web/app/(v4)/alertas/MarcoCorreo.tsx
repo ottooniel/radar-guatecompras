@@ -3,6 +3,7 @@ import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import "../../tokens.css";
 import "../../v4.css";
+import "../oportunidades/alerta/alerta.css";
 
 /** El marco de lo que abre un correo: sin el aviso de datos atrasados. */
 export default async function MarcoCorreo({
@@ -16,7 +17,10 @@ export default async function MarcoCorreo({
       actualizacion={await leerActualizacionSegura()}
       atrasada={false}
     >
-      {children}
+      <div className="alerta-correo">
+        <p className="marca">Alertas de Radar</p>
+        {children}
+      </div>
     </MarcoV4>
   );
 }
