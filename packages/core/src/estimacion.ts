@@ -6,6 +6,25 @@ import { formatoEntero, formatoMontoRedondeado } from "./formato";
  */
 export const MINIMO_PARA_MEDIANA = 5;
 
+/** «Suele recibir pocas ofertas»: compras terminadas que hacen falta… */
+export const MINIMO_TERMINADAS = 10;
+/** …y qué porcentaje de ellas tuvo una oferta o ninguna. */
+export const PORCENTAJE_POCAS_OFERTAS = 80;
+
+/** Compras terminadas con la misma descripción y modalidad, de todo el país. */
+export interface PocasOfertas {
+  terminadas: number;
+  conUnaONinguna: number;
+}
+
+/** El conteo si llega a los dos umbrales; si no, `null`: no se muestra nada. */
+export function siPocasOfertas(conteo: PocasOfertas): PocasOfertas | null {
+  return conteo.terminadas >= MINIMO_TERMINADAS &&
+    conteo.conUnaONinguna * 100 >= conteo.terminadas * PORCENTAJE_POCAS_OFERTAS
+    ? conteo
+    : null;
+}
+
 export interface Plazo {
   n: number;
   mediana: number;
