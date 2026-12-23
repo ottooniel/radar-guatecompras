@@ -6,8 +6,10 @@ import { MAX_TEXTO } from "@radar-guatecompras/core/alerta-borrador";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
+import { Icono } from "@/components/v4/iconos";
 import { configDeCorreo } from "@/lib/alertas";
 import { opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { alertasAbiertas } from "@/lib/env";
@@ -46,10 +48,14 @@ export default async function PaginaCrearAlerta({
   const correo = configDeCorreo();
   const opciones = await opcionesDeAlerta();
   return (
-    <>
+    <div className="alerta">
+      <Link className="volver" href="/oportunidades">
+        <Icono nombre="back" />
+        Volver a concursos abiertos
+      </Link>
       <div className="ph">
         <h1 className="t-page">Crea tu alerta</h1>
-        <p className="t-sm mut">Dinos qué vendes y a qué correo te avisamos.</p>
+        <p className="mut">Dinos qué vendes y a qué correo te avisamos.</p>
       </div>
       {correo.ok ? (
         <FormularioAlerta
@@ -71,6 +77,6 @@ export default async function PaginaCrearAlerta({
       ) : (
         <p className="empty strong">{correo.mensaje}</p>
       )}
-    </>
+    </div>
   );
 }

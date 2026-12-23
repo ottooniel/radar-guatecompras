@@ -1,0 +1,120 @@
+"use client";
+
+import {
+  MAX_TEXTO,
+  sinRepetidas,
+} from "@radar-guatecompras/core/alerta-borrador";
+import { useRef } from "react";
+import { Icono } from "../iconos";
+
+/**
+ * Palabras como etiquetas y un campo para sumar otra. Lo que sigue escrito en
+ * el campo también cuenta: quien no toca «Agregar» no pierde nada. Sin
+ * JavaScript es un campo normal, con todas separadas por comas.
+ */
+export function CampoPalabras({
+  id,
+  name,
+  etiqueta,
+  lista,
+  agregar,
+  ejemplo,
+  palabras,
+  texto,
+  separar,
+  onCambio,
+  describe,
+  error,
+}: {
+  id: string;
+  name: string;
+  etiqueta: string;
+  /** Nombre de la lista de etiquetas. */
+  lista: string;
+  /** Nombre del botón: hay uno por campo. */
+  agregar: string;
+  ejemplo: string;
+  palabras: string[];
+  texto: string;
+  separar: (texto: string) => string[];
+  onCambio: (palabras: string[], texto: string) => void;
+  describe: string;
+  /** El id del aviso, si lo hay. */
+  error?: string;
+}) {
+  const campo = useRef<HTMLInputElement>(null);
+  const sumar = (escrito: string, queda = "") =>
+    onCambio(sinRepetidas([...palabras, ...separar(escrito)]), queda);
+  const quitar = (palabra: string) => {
+    onCambio(
+      palabras.filter((p) => p !== palabra),
+      texto,
+    );
+    campo.current?.focus();
+  };
+  return (
+    <div className="palabras">
+      {palabras.length > 0 && (
+        <ul aria-label={lista}>
+          {palabras.map((p) => (
+            <li className="tok" key={p}>
+              {p}
+              <button
+                type="button"
+                aria-label={`Quitar ${p}`}
+                onClick={() => quitar(p)}
+              >
+                <Icono nombre="x" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className="sr" htmlFor={id}>
+        {etiqueta}
+      </label>
+      <input
+        ref={campo}
+        id={id}
+        name={name}
+        type="text"
+        autoComplete="off"
+        enterKeyHint="done"
+        maxLength={MAX_TEXTO}
+        placeholder={ejemplo}
+        value={texto}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${describe} ${error}` : describe}
+        onChange={(e) => {
+          // La coma y no la tecla: los teclados de Android no dicen cuál fue.
+          const escrito = e.target.value;
+          const coma = escrito.lastIndexOf(",");
+          if (coma === -1) {
+            onCambio(palabras, escrito);
+          } else {
+            sumar(escrito.slice(0, coma), escrito.slice(coma + 1).trimStart());
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            sumar(texto);
+          } else if (e.key === "Backspace" && texto === "") {
+            onCambio(palabras.slice(0, -1), "");
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="btn btn-sec solo-js"
+        aria-label={agregar}
+        onClick={() => {
+          sumar(texto);
+          campo.current?.focus();
+        }}
+      >
+        Agregar
+      </button>
+    </div>
+  );
+}
