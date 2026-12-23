@@ -30,6 +30,7 @@ import {
   UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
 import {
+  aNombre,
   aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
@@ -213,7 +214,7 @@ export function fichasDe(
   poner(
     "unidad",
     "Unidad",
-    (x) => aTitulo(nombre(opciones.unidades, x)) || `GCUC ${x}`,
+    (x) => aNombre(nombre(opciones.unidades, x)) || `GCUC ${x}`,
   );
   poner("modalidad", "Modalidad", (x) => modalidadSinArticulo(x));
   poner("rubro", "Rubro", (x) => x);
@@ -966,7 +967,7 @@ export function TablaProcesos({
                 </td>
                 <td className="u" data-l="Unidad">
                   <span className="u1">
-                    {aTitulo(f.unidad) || "No publicada"}
+                    {aNombre(f.unidad) || "No publicada"}
                   </span>
                   <EntidadDe unidad={f.unidad} entidad={f.entidad} />
                 </td>
@@ -1120,7 +1121,7 @@ function TablaGrupos({
                 <tr key={x.clave}>
                   <td className="t">
                     <Link href={filtrar(x.clave)}>
-                      {aTitulo(x.nombre) || `GCUC ${x.clave}`}
+                      {aNombre(x.nombre) || `GCUC ${x.clave}`}
                     </Link>
                   </td>
                   <td className="r num" data-l="Procesos">
@@ -1274,7 +1275,7 @@ export function TablaCercanas({
                 <tbody key={g.id}>
                   <tr>
                     <td className="t">
-                      {aTitulo(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
+                      {aNombre(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
                       <EntidadDe
                         unidad={g.unidad.nombre}
                         entidad={g.entidad.nombre}

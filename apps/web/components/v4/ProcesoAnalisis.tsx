@@ -12,6 +12,7 @@ import type {
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
 import {
+  aNombre,
   aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
@@ -329,7 +330,7 @@ export function ProcesoAnalisis({
               <dt>Entidad</dt>
               <dd>{aTitulo(comprador.nombre) || "No publicada"}</dd>
               <dt>Unidad</dt>
-              <dd>{aTitulo(comprador.unidadNombre) || "No publicada"}</dd>
+              <dd>{aNombre(comprador.unidadNombre) || "No publicada"}</dd>
               {/* El OCDS publica solo el código UNSPSC, sin nombre oficial: no
                   se traduce a mano (CLAUDE.md). */}
               <dt>Producto</dt>
@@ -375,7 +376,7 @@ export function ProcesoAnalisis({
                               href={`/analisis/proceso/${m.nog}`}
                               prefetch={false}
                             >
-                              {aTitulo(m.unidad) || `NOG ${m.nog}`}
+                              {aNombre(m.unidad) || `NOG ${m.nog}`}
                               <Pendiente />
                             </Link>
                             <span className="t-sm mut num nog">
