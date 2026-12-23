@@ -751,6 +751,8 @@ test("la paginación alinea Anterior y Siguiente", async ({ page }, info) => {
   await page.goto("/analisis?pagina=2");
   const anterior = page.locator(".pag-b").getByText("← Anterior");
   const siguiente = page.locator(".pag-b").getByText("Siguiente →");
+  await expect(anterior).toBeVisible();
+  await expect(siguiente).toBeVisible();
   const a = await anterior.boundingBox();
   const s = await siguiente.boundingBox();
   expect(Math.abs(a!.y + a!.height / 2 - (s!.y + s!.height / 2))).toBeLessThan(
