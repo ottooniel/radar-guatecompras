@@ -119,7 +119,7 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
 }, info) => {
   await page.goto("/oportunidades?q=cloro%20escobas");
   await page
-    .getByRole("link", { name: "Recibir concursos por correo" })
+    .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
   await esperarHidratacion(page, "form.frm");
   await expect(vendo(page)).toHaveValue("cloro, escobas");
@@ -576,7 +576,7 @@ test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad"
 }) => {
   await page.goto("/oportunidades?modalidad=compra-directa&q=medicamentos");
   await page
-    .getByRole("link", { name: "Recibir estos concursos por correo" })
+    .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
   await esperarHidratacion(page, "form.frm");
   await expect(vendo(page)).toHaveValue("medicamentos");
