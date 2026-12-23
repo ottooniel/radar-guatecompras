@@ -22,7 +22,7 @@ import type { CSSProperties } from "react";
 import { Pendiente } from "./Pendiente";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { quien } from "./FilaCompra";
+import { quien } from "@/lib/compras";
 import { Icono } from "./iconos";
 import {
   AVISO_CERCANAS,

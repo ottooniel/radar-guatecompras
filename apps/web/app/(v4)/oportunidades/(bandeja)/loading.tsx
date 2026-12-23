@@ -1,3 +1,3 @@
-import { EsqueletoBandeja } from "@/components/v4/Esqueletos";
+import { EsqueletoBandeja } from "@/components/v4/esqueletos/Bandeja";
 
 export default EsqueletoBandeja;

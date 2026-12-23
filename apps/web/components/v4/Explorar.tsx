@@ -1,3 +1,4 @@
+import { textoRango, redondo } from "@/lib/compras";
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
@@ -26,7 +27,6 @@ import {
 import {
   formatoEntero,
   formatoMonto,
-  formatoMontoRedondeado,
   UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
 import {
@@ -117,7 +117,6 @@ function EntidadDe({
   return <span className="t-sm mut ent">{nombre}</span>;
 }
 
-const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
 
@@ -888,22 +887,6 @@ function SeccionHistograma({
       )}
     </section>
   );
-}
-
-/** «Q2,940 a Q12,600», «Una oferta», «todas por Q10,000». */
-export function textoRango(fila: ProcesoFila): string {
-  const { ofertaMinGtq: min, ofertaMaxGtq: max, ofertasGtq } = fila;
-  if (min === null || max === null || ofertasGtq === 0) {
-    return "Sin ofertas en quetzales";
-  }
-  if (ofertasGtq === 1) {
-    // v4.2: el monto de esa única oferta ya está en «Adjudicado» o en la ficha.
-    return "Una oferta";
-  }
-  if (redondo(min) === redondo(max)) {
-    return `todas por ${redondo(min)}`;
-  }
-  return `${redondo(min)} a ${redondo(max)}`;
 }
 
 export function TablaProcesos({

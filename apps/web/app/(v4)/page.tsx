@@ -3,11 +3,8 @@ import Link from "next/link";
 import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import type { CompraAbierta } from "@radar-guatecompras/core/oportunidades";
 import { aTitulo } from "@radar-guatecompras/core/titulo";
-import {
-  modalidadDe,
-  MontoTipico,
-  quienEnDos,
-} from "@/components/v4/FilaCompra";
+import { modalidadDe, quienEnDos } from "@/lib/compras";
+import { MontoTipico } from "@/components/v4/FilaCompra";
 import { EnlaceAlerta } from "@/components/v4/EnlaceAlerta";
 import { Icono } from "@/components/v4/iconos";
 import { MarcoV4 } from "@/components/v4/MarcoV4";

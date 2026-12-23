@@ -1,3 +1,4 @@
+import { textoRango } from "@/lib/compras";
 import type { FiltrosAnalisis } from "@radar-guatecompras/core/analisis";
 import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,7 +13,7 @@ const {
   notasCsv,
   TablaCercanas,
   TablaProcesos,
-  textoRango,
+
   tituloDeBusqueda,
 } = await import("./Explorar");
 const { Histograma, Pregunta } = await import("./ExplorarCliente");
