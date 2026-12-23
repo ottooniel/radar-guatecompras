@@ -85,6 +85,10 @@
   margin-top: 6px;
   max-width: 64ch;
 }
+.esp .pocas {
+  margin-top: 12px;
+  max-width: 64ch;
+}
 .trio {
   display: grid;
   gap: 28px;
