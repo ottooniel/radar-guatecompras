@@ -8,7 +8,7 @@ import { urlBase } from "./entorno";
  * parecidas con el dato: monto, ofertas y días con gráfica.
  */
 const NOG = "31947042";
-const JADE = "#0B7560";
+const JADE = "#0B5D4D";
 
 async function conGraficas(page: Page) {
   await page.goto(`/oportunidades/${NOG}`);

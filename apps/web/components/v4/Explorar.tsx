@@ -767,16 +767,16 @@ function Circuito() {
       viewBox="0 0 520 84"
       aria-hidden="true"
       fill="none"
-      stroke="#DCE3F0"
+      stroke="var(--line)"
       strokeWidth="1.5"
     >
       <path d="M0 64h150l24-24h120l20-20h206" />
       <path d="M170 84l30-30h130l18 18h172" />
       <path d="M300 0v14l16 16h110l22-22h72" />
-      <circle cx="150" cy="64" r="3" fill="#DCE3F0" />
-      <circle cx="294" cy="40" r="3" fill="#DCE3F0" />
-      <circle cx="348" cy="72" r="3" fill="#DCE3F0" />
-      <circle cx="426" cy="30" r="3" fill="#DCE3F0" />
+      <circle cx="150" cy="64" r="3" fill="var(--line)" />
+      <circle cx="294" cy="40" r="3" fill="var(--line)" />
+      <circle cx="348" cy="72" r="3" fill="var(--line)" />
+      <circle cx="426" cy="30" r="3" fill="var(--line)" />
     </svg>
   );
 }

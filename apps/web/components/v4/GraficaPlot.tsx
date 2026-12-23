@@ -17,13 +17,6 @@ import {
 
 type Plot = typeof import("@observablehq/plot");
 
-/** Contorno de los puntos y barras neutras: 3.9:1 sobre blanco. */
-const CONTORNO = "#76819A";
-/** Maíz oscuro del límite: 3.7:1 sobre blanco (el mismo de la v6.2). */
-const LIMITE = "#b07a12";
-/** Texto del límite: 5.75:1 sobre blanco, 5.04:1 sobre --jade-soft. */
-const LIMITE_TEXTO = "#8A5D07";
-
 /**
  * Gráfica de Observable Plot. El servidor pinta la caja con el alto
  * reservado y el nombre accesible; Plot se carga aquí, después de hidratar,
@@ -91,22 +84,29 @@ export function GraficaPlot({
 interface Colores {
   tinta: string;
   tinta2: string;
+  contorno: string;
+  limite: string;
+  linea: string;
   jade: string;
   jadeSuave: string;
+  papel: string;
   superficie: string;
   texto: string;
 }
 
 function colores(el: HTMLElement): Colores {
   const css = getComputedStyle(el);
-  const v = (nombre: string, otro: string) =>
-    css.getPropertyValue(nombre).trim() || otro;
+  const v = (nombre: string) => css.getPropertyValue(nombre).trim();
   return {
-    tinta: v("--ink", "#0F1A3D"),
-    tinta2: v("--ink-2", "#45506B"),
-    jade: v("--jade", "#0B7560"),
-    jadeSuave: v("--jade-soft", "#E5F3EF"),
-    superficie: v("--surface", "#F3F5F9"),
+    tinta: v("--ink"),
+    contorno: v("--field"),
+    limite: v("--limite"),
+    linea: v("--line-2"),
+    tinta2: v("--ink-2"),
+    jade: v("--jade"),
+    jadeSuave: v("--jade-soft"),
+    papel: v("--papel"),
+    superficie: v("--surface"),
     texto: css.fontFamily,
   };
 }
@@ -215,8 +215,8 @@ function graficar(
         y: (d: (typeof lista)[number]) => Math.max(d.compras, piso),
         insetLeft: 0.5,
         insetRight: 0.5,
-        fill: "#fff",
-        stroke: CONTORNO,
+        fill: c.papel,
+        stroke: c.contorno,
         strokeWidth: 1.5,
         title: (d: (typeof lista)[number]) =>
           d.minimo === d.maximo
@@ -239,9 +239,9 @@ function graficar(
           // El enjambre va centrado (dodge no usa insets): 2 px arriba
           // deja al menos 4 px sobre el eje (medidasPuntos suma ese margen).
           dy: -2,
-          fill: (d: (typeof datos)[number]) => (d.reciente ? c.jade : "#fff"),
+          fill: (d: (typeof datos)[number]) => (d.reciente ? c.jade : c.papel),
           stroke: (d: (typeof datos)[number]) =>
-            d.reciente ? c.jade : CONTORNO,
+            d.reciente ? c.jade : c.contorno,
           strokeWidth: 1.5,
           title: (d: (typeof datos)[number]) =>
             `${valor(d.v)}${d.reciente ? "\nDe las 5 más recientes" : ""}`,
@@ -263,7 +263,7 @@ function graficar(
   if (dominio.limite !== null) {
     marcas_.push(
       Plot.ruleX([dominio.limite], {
-        stroke: LIMITE,
+        stroke: c.limite,
         strokeWidth: 2,
         strokeDasharray: "4,3",
         pointerEvents: "none",
@@ -297,7 +297,7 @@ function graficar(
             : x + 4 + medida <= ancho
               ? { textAnchor: "start" as const, dx: 4 }
               : { textAnchor: ancla(x, medida, ancho), dx: 0 };
-      marcas_.push(etiqueta(dominio.limite, texto, 1, LIMITE_TEXTO, lugar));
+      marcas_.push(etiqueta(dominio.limite, texto, 1, c.limite, lugar));
     }
   }
   const lista = !eje
@@ -345,7 +345,7 @@ function graficar(
     marks: [
       Plot.frame({
         anchor: "bottom",
-        stroke: "#C9D0DC",
+        stroke: c.linea,
         // Bandeja: la fila con escala propia lleva la línea base punteada.
         strokeDasharray:
           spec.tipo === "regla" && spec.propia ? "3,3" : undefined,
@@ -434,7 +434,7 @@ function barras(
         x: "compras",
         y: "fila",
         fill: (d: Fila) => (d.comun ? c.jade : c.superficie),
-        stroke: (d: Fila) => (d.comun ? c.jade : CONTORNO),
+        stroke: (d: Fila) => (d.comun ? c.jade : c.contorno),
         strokeWidth: 1,
         title: (d: Fila) => `${d.fila}: ${d.texto}`,
         tip: { fontSize: 13, fontFamily: c.texto },

@@ -177,12 +177,12 @@ function resumirGrupo(grupo: readonly CompraDeCorreo[]) {
   return { titulo, nombres };
 }
 
-const TINTA = "#0B1B3B";
-const TINTA_2 = "#44506A";
-const TINTA_3 = "#5B6882";
-const LINEA = "#E3E7EF";
-const AZUL = "#1D5FD6";
-const JADE = "#0E7C66";
+const TINTA = "#161B22";
+const TINTA_2 = "#4A5565";
+const TINTA_3 = "#5B6573";
+const LINEA = "#E2E4E0";
+const ENLACE = "#0B5D4D";
+const JADE = "#0B5D4D";
 const FUENTE =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
@@ -191,7 +191,7 @@ const parrafo = (estilo: string, contenido: string) =>
 
 /** Enlace de 44 px de alto. */
 const enlace = (url: string, texto: string, extra = "") =>
-  `<a href="${escapar(url)}" style="display:inline-block;line-height:44px;min-width:44px;text-align:center;color:${AZUL};text-decoration:underline;font-size:14px;${extra}">${texto}</a>`;
+  `<a href="${escapar(url)}" style="display:inline-block;line-height:44px;min-width:44px;text-align:center;color:${ENLACE};text-decoration:underline;font-size:14px;${extra}">${texto}</a>`;
 
 const fila = (celdas: string[]) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${celdas
@@ -340,7 +340,7 @@ ${c.lista === null ? "" : `${parrafo("", c.lista.map((e) => enlace(e.url, escapa
     .join("\n");
 
   const boton = verTodas
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;"><tr><td height="44" bgcolor="${JADE}" style="background:${JADE};border-radius:8px;">
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0;"><tr><td height="44" bgcolor="${TINTA}" style="background:${TINTA};border-radius:8px;">
 <a href="${escapar(verTodas.url)}" style="display:inline-block;line-height:44px;padding:0 20px;color:#FFFFFF;font-weight:bold;text-decoration:none;font-size:15px;">${verTodas.texto}</a>
 </td></tr></table>`
     : "";

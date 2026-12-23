@@ -1,23 +1,20 @@
-/* Radar Guatecompras · tokens y componentes compartidos.
-   Base: diseno-v4/fuente/src/tokens.css (v4.1). Desde la v6.2 (aprobada el 17 dic 2026) los colores,
-   las fuentes (Archivo para títulos y cifras, Atkinson Hyperlegible Next para texto, de next/font en
-   app/layout.tsx) y la tinta vienen del lienzo v6.1/v6.2; v4.css trae el resto de la v6.
-   Sin la regla de body: el fondo blanco lo pone .rg. */
+/* Radar Guatecompras · v7. Fuentes de next/font en app/layout.tsx. */
 :root{
-  --ink:#0F1A3D;--ink-2:#45506B;--ink-3:#5A6680;
-  --line:#DCE1EA;--line-2:#C9D0DC;--field:#76819A;--surface:#F3F5F9;--hover:#F8F9FB;
-  --blue:#1A56C4;--blue-ink:#14449C;
-  --jade:#0B7560;--jade-ink:#075846;--jade-soft:#E5F3EF;
-  --anil:#2F3C96;--anil-ink:#232E78;--anil-bar:#7A84C4;--anil-soft:#ECEEF8;
+  --ink:#161B22;--ink-2:#4A5565;--ink-3:#5B6573;
+  --line:#E2E4E0;--line-2:#C9CDC8;--field:#767F8A;--surface:#F6F6F4;--hover:#FAFAF8;
+  --enlace:var(--jade);--enlace-ink:var(--jade-ink);
+  --jade:#0B5D4D;--jade-ink:#08483C;--jade-soft:#E9F3F0;
+  --accion:#161B22;--accion-ink:#0F141A;--banda:#161B22;--sobre-banda:#C9CED6;
+  --barra:#7C8A86;--limite:#855800;--papel:#FFFFFF;
   --cochinilla:#B0306A;
   --maiz:#F2B53A;--maiz-soft:#FDF0D2;
-  --dot-neutral:#76819A;
+  --dot-neutral:#767F8A;
   --f-title:var(--fuente-titulo),system-ui,sans-serif;
   --f-text:var(--fuente-texto),system-ui,sans-serif;
 }
 .rg{font-family:var(--f-text);color:var(--ink);background:#FFFFFF;font-size:16px;line-height:1.55;container-type:inline-size;min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 [data-mod=op]{--accent:var(--jade);--accent-ink:var(--jade-ink);--accent-soft:var(--jade-soft)}
-[data-mod=an]{--accent:var(--anil);--accent-ink:var(--anil-ink);--accent-soft:var(--anil-soft)}
+[data-mod=an]{--accent:var(--jade);--accent-ink:var(--jade-ink);--accent-soft:var(--jade-soft)}
 .rg *,.rg *::before,.rg *::after{box-sizing:border-box}
 .rg h1,.rg h2{font-family:var(--f-title);margin:0;letter-spacing:-.01em;color:var(--ink);font-weight:700;font-stretch:106%;text-wrap:balance}
 .rg h1{font-stretch:112%;line-height:1.1}
@@ -26,12 +23,12 @@
 :where(.rg) :where(p,ul,ol,dl,dd,figure){margin:0}
 :where(.rg) :where(ul,ol){padding:0;list-style:none}
 .rg table,.rg .num{font-variant-numeric:tabular-nums}
-.rg a{color:var(--blue);text-underline-offset:3px;text-decoration-thickness:1px}
+.rg a{color:var(--enlace);text-underline-offset:3px;text-decoration-thickness:1px}
 .rg a:hover{text-decoration-thickness:2px}
-.rg a:hover{color:var(--blue-ink)}
+.rg a:hover{color:var(--enlace-ink)}
 .rg button,.rg input,.rg select,.rg textarea{font:inherit;color:inherit}
 .rg button{cursor:pointer}
-.rg :focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
+.rg :focus-visible{outline:3px solid var(--enlace);outline-offset:2px;border-radius:4px}
 .rg svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* Área táctil de 44 px para enlaces sueltos sin cambiar el diseño */
 .rg .hit{position:relative}
@@ -81,8 +78,8 @@
 
 /* Botones */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid transparent;background:none;font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;white-space:nowrap}
-.rg .btn-pri{background:var(--accent);color:#FFFFFF}
-.rg .btn-pri:hover{background:var(--accent-ink);color:#FFFFFF}
+.rg .btn-pri{background:var(--accion);color:#FFFFFF}
+.rg .btn-pri:hover{background:var(--accion-ink);color:#FFFFFF}
 .rg .btn-sec{background:#FFFFFF;border-color:var(--line-2);color:var(--ink)}
 .rg .btn-sec:hover{border-color:var(--field);color:var(--ink)}
 .rg .btn-gh{color:var(--ink-2);padding:0 12px}
@@ -90,14 +87,14 @@
 .btn:active{transform:translateY(1px)}
 .rg .btn[disabled]{background:var(--line);border-color:transparent;color:var(--ink-3);cursor:not-allowed;transform:none}
 .btn[aria-pressed=true] .i-mark{fill:var(--maiz);stroke:var(--ink)}
-.lnk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;color:var(--blue);font-weight:500;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}
-.lnk:hover{color:var(--blue-ink)}
+.lnk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;color:var(--enlace);font-weight:500;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}
+.lnk:hover{color:var(--enlace-ink)}
 
 /* Estado = punto + texto */
 .st{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:500;color:var(--ink)}
 .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,var(--dot-neutral));flex:none}
 .st-open{--dot:var(--jade)}
-.st-saved::before{background:var(--maiz);box-shadow:inset 0 0 0 1px rgba(11,27,59,.45)}
+.st-saved::before{background:var(--maiz);box-shadow:inset 0 0 0 1px rgba(22, 27, 34, .45)}
 
 /* Pestañas */
 /* La primera pestaña alinea su texto con el contenido: la tira se corre 12 px y la línea empieza donde empieza el texto */
@@ -118,7 +115,7 @@
 
 /* Formularios */
 .in{display:block;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--field);border-radius:6px;background:#FFFFFF;color:var(--ink);font-size:16px;line-height:1.4}
-.in:focus-visible{outline:3px solid var(--blue);outline-offset:1px;border-radius:6px}
+.in:focus-visible{outline:3px solid var(--enlace);outline-offset:1px;border-radius:6px}
 textarea.in{min-height:92px;resize:vertical;line-height:1.5}
 select.in{appearance:auto}
 .fl{display:block;font-weight:600;font-size:14px;color:var(--ink)}

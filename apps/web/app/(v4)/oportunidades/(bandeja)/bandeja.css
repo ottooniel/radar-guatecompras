@@ -187,7 +187,7 @@
   height: 36px;
   padding: 0 6px;
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--papel);
   border: 1px solid var(--line-2);
   font-weight: 700;
   font-size: 14px;
@@ -525,7 +525,7 @@ a.al-b:not([aria-current="page"])::before {
   height: 18px;
   border-radius: 50%;
   background: var(--ink);
-  color: #ffffff;
+  color: var(--papel);
   font-size: 12px;
   font-weight: 700;
   margin-top: 2px;

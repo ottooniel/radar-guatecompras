@@ -117,7 +117,7 @@
   font-weight: 600;
 }
 .tbl .w a {
-  color: var(--blue);
+  color: var(--enlace);
 }
 .tbl .w .xs {
   display: block;
@@ -225,7 +225,7 @@
   gap: 8px;
   margin: 24px -16px 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: #ffffff;
+  background: var(--papel);
   border-top: 1px solid var(--line);
 }
 .bar .btn-pri {

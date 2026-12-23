@@ -234,19 +234,19 @@ export function correoDeConfirmacion({
       `Qué hacemos con tu correo: ${privacidad}`,
     ].join("\n\n"),
     html: `<!doctype html>
-<html lang="es"><body style="margin:0;background:#F6F7F9;">
+<html lang="es"><body style="margin:0;background:#F6F6F4;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E3E7EF;">
-<tr><td style="font-family:Arial,sans-serif;color:#0B1B3B;padding:24px;font-size:15px;line-height:1.55;">
-<p style="margin:0 0 16px;font-size:13px;color:#5B6882;">Radar Guatecompras</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E2E4E0;">
+<tr><td style="font-family:Arial,sans-serif;color:#161B22;padding:24px;font-size:15px;line-height:1.55;">
+<p style="margin:0 0 16px;font-size:13px;color:#5B6573;">Radar Guatecompras</p>
 <h1 style="margin:0 0 12px;font-size:22px;">Confirma tu alerta</h1>
 <p style="margin:0 0 20px;">Alerta: <strong>${escapar(resumen)}</strong></p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#0E7C66;border-radius:8px;">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#161B22;border-radius:8px;">
 <a href="${escapar(enlace)}" style="display:inline-block;padding:13px 20px;color:#FFFFFF;font-weight:bold;text-decoration:none;">Confirmar mi correo</a>
 </td></tr></table>
 <p style="margin:20px 0 0;">${promesa}</p>
-<p style="margin:12px 0 0;font-size:13px;color:#5B6882;">${vence} ${ignora}</p>
-<p style="margin:12px 0 0;font-size:13px;color:#5B6882;"><a href="${escapar(privacidad)}" style="color:#5B6882;">Qué hacemos con tu correo</a></p>
+<p style="margin:12px 0 0;font-size:13px;color:#5B6573;">${vence} ${ignora}</p>
+<p style="margin:12px 0 0;font-size:13px;color:#5B6573;"><a href="${escapar(privacidad)}" style="color:#5B6573;">Qué hacemos con tu correo</a></p>
 </td></tr></table>
 </td></tr></table>
 </body></html>`,
