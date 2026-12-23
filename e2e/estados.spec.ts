@@ -1,5 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function sinDesborde(page: Page, ancho: number) {
+  const medida = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    inner: window.innerWidth,
+  }));
+  expect(medida.scroll).toBeLessThanOrEqual(ancho);
+  expect(medida.scroll).toBeLessThanOrEqual(medida.inner);
+}
+
 for (const [nombre, ruta, volver] of [
   ["detalle", "/oportunidades/12345678", "/oportunidades"],
   ["proceso", "/analisis/proceso/12345678", "/analisis"],
@@ -28,6 +38,7 @@ for (const [nombre, ruta, volver] of [
       page.getByRole("link", { name: "Volver", exact: true }),
     ).toHaveAttribute("href", volver);
     await expect(page.locator(".rg .top")).toHaveCount(1);
+    await sinDesborde(page, info.project.use.viewport!.width);
     const { violations } = await new AxeBuilder({ page })
       .exclude("nextjs-portal")
       .analyze();
@@ -39,6 +50,56 @@ for (const [nombre, ruta, volver] of [
     });
   });
 }
+
+for (const ruta of [
+  "/no-existe",
+  "/oportunidades/abc",
+  "/analisis/no-existe",
+] as const) {
+  test(`404 general ${ruta}: no encontramos esta página`, async ({
+    page,
+  }, info) => {
+    const respuesta = await page.goto(ruta);
+    expect(respuesta?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "No encontramos esta página" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Ir a Oportunidades" }),
+    ).toHaveAttribute("href", "/oportunidades");
+    await expect(
+      page.getByRole("link", { name: "Volver al Inicio" }),
+    ).toHaveAttribute("href", "/");
+    await expect(page.locator(".rg .top")).toHaveCount(1);
+    await sinDesborde(page, info.project.use.viewport!.width);
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+    await page.screenshot({
+      path: `e2e/resultados/capturas/no-encontrada-${ruta.replaceAll("/", "-")}-${info.project.name}.png`,
+      fullPage: true,
+      style: "nextjs-portal { display: none }",
+    });
+  });
+}
+
+test("estados: sin desborde a 320, 768, 1000 y 1440", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "recorre los anchos desde 390");
+  for (const ruta of [
+    "/no-existe",
+    "/oportunidades/12345678",
+    "/analisis/proceso/12345678",
+  ] as const) {
+    await page.goto(ruta);
+    for (const ancho of [320, 768, 1000, 1440]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await sinDesborde(page, ancho);
+    }
+  }
+});
 
 for (const [ruta, detalle] of [
   ["/oportunidades?vista=foo", "La pestaña “foo” no existe."],
@@ -83,7 +144,7 @@ test.describe("sin JavaScript", () => {
     const respuesta = await page.goto("/no-existe");
     expect(respuesta?.status()).toBe(404);
     await expect(
-      page.getByRole("heading", { name: "Página no encontrada" }),
+      page.getByRole("heading", { name: "No encontramos esta página" }),
     ).toBeVisible();
   });
   test("Inicio no muestra el aviso", async ({ page }) => {
