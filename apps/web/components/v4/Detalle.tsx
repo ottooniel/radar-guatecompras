@@ -186,32 +186,7 @@ export function Detalle({
                 La entidad no publicó los productos en los datos abiertos.
               </p>
             ) : (
-              <table className="tbl prod">
-                <caption className="sr">Productos de este concurso</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col" className="r">
-                      Cantidad
-                    </th>
-                    <th scope="col">Unidad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ficha.items.map((item, i) => (
-                    <tr key={item.id ?? i}>
-                      <td>
-                        {aTitulo(item.descripcion) ||
-                          "Descripción no publicada"}
-                      </td>
-                      <td className="r num">
-                        {formatoCantidad(item.cantidad)}
-                      </td>
-                      <td>{item.unidad ?? "No publicada"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Productos items={ficha.items} />
             )}
             <p className="t-sm mut">
               Especificaciones y bases: en Guatecompras.
@@ -609,4 +584,63 @@ function reparto(
   return estimacion.desde === estimacion.hasta
     ? `Por lo general, ${dias(estimacion.desde)}`
     : `Por lo general, entre ${estimacion.desde} y ${estimacion.hasta}`;
+}
+
+const PRODUCTOS_VISIBLES = 5;
+
+function Productos({ items }: { items: Ficha["items"] }) {
+  const restantes = items.length - PRODUCTOS_VISIBLES;
+  return (
+    <>
+      <TablaProductos
+        items={items.slice(0, PRODUCTOS_VISIBLES)}
+        titulo="Productos de este concurso"
+      />
+      {restantes > 0 && (
+        <details className="otros-productos">
+          <summary>
+            {restantes === 1
+              ? "Ver el otro producto"
+              : `Ver los otros ${formatoEntero(restantes)} productos`}
+          </summary>
+          <TablaProductos
+            items={items.slice(PRODUCTOS_VISIBLES)}
+            titulo="Otros productos de este concurso"
+          />
+        </details>
+      )}
+    </>
+  );
+}
+
+function TablaProductos({
+  items,
+  titulo,
+}: {
+  items: Ficha["items"];
+  titulo: string;
+}) {
+  return (
+    <table className="tbl prod">
+      <caption className="sr">{titulo}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Producto</th>
+          <th scope="col" className="r">
+            Cantidad
+          </th>
+          <th scope="col">Unidad</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, i) => (
+          <tr key={item.id ?? i}>
+            <td>{aTitulo(item.descripcion) || "Descripción no publicada"}</td>
+            <td className="r num">{formatoCantidad(item.cantidad)}</td>
+            <td>{item.unidad ?? "No publicada"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }

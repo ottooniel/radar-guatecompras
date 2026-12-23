@@ -343,6 +343,11 @@
     }
   }
   @container (min-width: 1000px) {
+    /* Con el lateral en otra columna, deja espacio para cambiar a un
+       panel más corto sin que el final de la página desplace la fila. */
+    .detalle-paneles > .tabs {
+      scroll-margin-top: 20svh;
+    }
     .dg {
       grid-template-columns: minmax(0, 1fr) 28%;
       gap: 48px;
@@ -356,7 +361,15 @@
     width: 46%;
   }
 
-  :is(a, button, [tabindex]) {
+  .otros-productos summary {
+    min-height: 44px;
+    padding-block: 10px;
+    cursor: pointer;
+    color: var(--enlace);
+    text-decoration: underline;
+  }
+
+  :is(a, button, summary, [tabindex]) {
     scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 

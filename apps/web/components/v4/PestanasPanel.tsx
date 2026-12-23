@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface Destino {
   id: string;
@@ -17,6 +17,13 @@ export function panelDeAncla(
     if (indice !== -1) return indice;
   }
   return anterior ?? 0;
+}
+
+export function alinearAncla(
+  inicial: boolean,
+  tipo: NavigationTimingType | undefined,
+) {
+  return inicial && tipo === "navigate";
 }
 
 export function siguiente(tecla: string, i: number, n: number) {
@@ -60,12 +67,23 @@ export function PestanasPanel({
     return () => window.removeEventListener("hashchange", sincronizar);
   }, [hash, paneles]);
 
+  const fila = useRef<HTMLDivElement>(null);
+  const inicial = useRef(true);
   const idActivo = activo === null ? undefined : paneles[activo]?.id;
   useEffect(() => {
     if (!hash || !idActivo) return;
     const panel = document.getElementById(idActivo);
     const destino = document.getElementById(window.location.hash.slice(1));
-    if (destino && destino !== panel && panel?.contains(destino)) {
+    // El navegador ubicó el fragmento cuando aún se veían todos los paneles.
+    // Respeta la posición de historial y los cambios de pestaña por teclado o clic.
+    const primera = inicial.current;
+    inicial.current = false;
+    if (destino && destino === panel) {
+      const entrada = performance.getEntriesByType("navigation")[0] as
+        PerformanceNavigationTiming | undefined;
+      if (alinearAncla(primera, entrada?.type))
+        fila.current?.scrollIntoView({ block: "start" });
+    } else if (destino && panel?.contains(destino)) {
       destino.scrollIntoView();
     }
   }, [hash, idActivo]);
@@ -82,7 +100,12 @@ export function PestanasPanel({
   return (
     <>
       {listo && (
-        <div role="tablist" aria-label={nombre} className={"tabs " + aspecto}>
+        <div
+          ref={fila}
+          role="tablist"
+          aria-label={nombre}
+          className={"tabs " + aspecto}
+        >
           {paneles.map(({ id, rotulo }, i) => (
             <button
               key={id}

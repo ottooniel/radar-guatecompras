@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { it, expect } from "vitest";
-import { panelDeAncla, PestanasPanel, siguiente } from "./PestanasPanel";
+import {
+  alinearAncla,
+  panelDeAncla,
+  PestanasPanel,
+  siguiente,
+} from "./PestanasPanel";
 it("sin JavaScript muestra todos los paneles con título", () => {
   const html = renderToStaticMarkup(
     <PestanasPanel
@@ -46,4 +51,11 @@ it("abre la primera pestaña al entrar por un ancla ajena", () => {
   expect(panelDeAncla(paneles, { id: "calc", parentElement: null }, null)).toBe(
     0,
   );
+});
+
+it("solo alinea el ancla al entrar, sin desplazar al cambiar de panel o restaurar la página", () => {
+  expect(alinearAncla(true, "navigate")).toBe(true);
+  expect(alinearAncla(false, "navigate")).toBe(false);
+  expect(alinearAncla(true, "reload")).toBe(false);
+  expect(alinearAncla(true, "back_forward")).toBe(false);
 });
