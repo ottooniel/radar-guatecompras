@@ -3,21 +3,20 @@ import { leerAlerta, leerDestinatario } from "@radar-guatecompras/core/alertas";
 import { verificar } from "@radar-guatecompras/core/tokens";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { Hecho } from "@/components/v4/alerta/AccionDeCorreo";
 import { Confirmar } from "@/components/v4/alerta/Confirmar";
+import { Resumen } from "@/components/v4/alerta/Resumen";
 import { configDeCorreo } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
-import "../../oportunidades/alerta/alerta.css";
+import { unidadesDe } from "../unidades";
 import { ENLACE_VENCIDO, YA_CONFIRMADO } from "./mensajes";
 
 export const metadata: Metadata = {
   title: "Confirma tu alerta",
   robots: { index: false },
 };
-
-const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
 
 /** Solo muestra: abrir el enlace no confirma (los antivirus los abren). */
 export default async function PaginaConfirmar({
@@ -40,62 +39,44 @@ export default async function PaginaConfirmar({
     destinatario === null ? null : await leerAlerta(db, destinatario.alertaId);
   if (destinatario?.estado === "confirmado") {
     return (
-      <div className="ok">
-        <h1 className="t-page">{YA_CONFIRMADO}</h1>
-        <p>
-          <Link className="lnk" href="/oportunidades">
-            Ir a la bandeja
-          </Link>
-        </p>
-      </div>
+      <Hecho
+        vista={{
+          titulo: YA_CONFIRMADO,
+          cuerpo: "No tienes que hacer nada más.",
+          enlace: { texto: "Ver concursos abiertos", href: "/oportunidades" },
+        }}
+      />
     );
   }
   if (destinatario === null || alerta === null) {
     return (
-      <div className="ok" role="alert">
-        <h1 className="t-page">No pudimos abrir este enlace</h1>
-        <p>{correo.ok ? ENLACE_VENCIDO : correo.mensaje}</p>
-        <p>
-          <Link className="lnk" href="/oportunidades/alerta">
-            Crear una alerta
-          </Link>
+      <>
+        <div role="alert">
+          <Hecho
+            vista={{
+              titulo: "No pudimos abrir este enlace",
+              cuerpo: correo.ok ? ENLACE_VENCIDO : correo.mensaje,
+              enlace: {
+                texto: "Crear una alerta nueva",
+                href: "/oportunidades/alerta",
+              },
+            }}
+          />
+        </div>
+        <p className="nota">
+          Si ya tienes una alerta activa, cada correo trae sus propios enlaces
+          para pausarla o darte de baja.
         </p>
-      </div>
+      </>
     );
   }
   return (
-    <div className="ok">
-      <h1 className="t-page">Confirma tu correo</h1>
-      <p>
-        Alerta para <b className="strong">{enmascarar(destinatario.email)}</b>
+    <Confirmar token={token}>
+      <h1>Confirma tu correo</h1>
+      <p className="lead">
+        Alerta para <b>{enmascarar(destinatario.email)}</b>
       </p>
-      <dl className="kv">
-        <dt>Vendes</dt>
-        <dd>{alerta.palabras.join(", ")}</dd>
-        <dt>Entregas en</dt>
-        <dd>
-          {alerta.departamentos.length === 0
-            ? "Todo el país"
-            : LISTA.format(alerta.departamentos)}
-        </dd>
-        {alerta.excluir.length > 0 && (
-          <>
-            <dt>No te avisamos de</dt>
-            <dd>{alerta.excluir.join(", ")}</dd>
-          </>
-        )}
-        {alerta.rubros.length > 0 && (
-          <>
-            <dt>Rubro aproximado</dt>
-            <dd>{alerta.rubros.join(", ")}</dd>
-          </>
-        )}
-        <dt>Cada cuánto</dt>
-        <dd>
-          {alerta.frecuencia === "diaria" ? "Diario" : "Semanal, los lunes"}
-        </dd>
-      </dl>
-      <Confirmar token={token} />
-    </div>
+      <Resumen alerta={alerta} unidades={await unidadesDe(alerta)} />
+    </Confirmar>
   );
 }

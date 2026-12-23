@@ -1,1 +1,1 @@
-export { default } from "../../oportunidades/layout";
+export { default } from "../MarcoCorreo";
