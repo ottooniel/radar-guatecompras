@@ -63,7 +63,7 @@ test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
   for (const [ruta, titulo] of [
     ["/analisis", "Analiza compras públicas"],
-    ["/oportunidades", "Compras abiertas para tu negocio"],
+    ["/oportunidades", "Concursos abiertos"],
     ["/oportunidades/25454005", "Detalle de la compra"],
     ["/analisis/proceso/29921414", "Ficha del proceso"],
   ] as const) {

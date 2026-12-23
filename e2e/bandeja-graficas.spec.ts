@@ -12,7 +12,7 @@ test("sin errores en consola al cargar /oportunidades", async ({ page }) => {
   expect(errores).toEqual([]);
 });
 
-test.describe("reglas de la bandeja", () => {
+test.describe("montos de la bandeja", () => {
   // La base de e2e no tiene una compra abierta con 5 o más parecidas:
   // 31947042 (6 parecidas) se reabre solo aquí. workers: 1, así que ninguna
   // otra prueba la ve abierta.
@@ -40,22 +40,11 @@ test.describe("reglas de la bandeja", () => {
     await estado(antes);
   });
 
-  test("ninguna regla deja más de 8 px vacíos a cada lado", async ({
-    page,
-  }) => {
-    await page.goto("/oportunidades?vista=todas");
-    const reglas = page.locator(".cifra.chico .plot");
-    await expect(reglas.locator("svg").first()).toBeVisible();
-    for (const regla of await reglas.all()) {
-      const vacio = await regla.evaluate((caja) => {
-        const borde = caja.getBoundingClientRect();
-        const base = caja
-          .querySelector('[aria-label="frame"]')!
-          .getBoundingClientRect();
-        return [base.left - borde.left, borde.right - base.right];
-      });
-      expect(vacio[0]).toBeLessThanOrEqual(8);
-      expect(vacio[1]).toBeLessThanOrEqual(8);
-    }
+  test("la fila explica el monto sin gráfica", async ({ page }) => {
+    await page.goto("/oportunidades?vista=todas&por=50");
+    const monto = page.locator("#compra-31947042 .it-dat");
+    await expect(monto).toContainText("La mitad de 6 compras");
+    await expect(monto).toContainText("Mediana");
+    await expect(monto.locator(".plot")).toHaveCount(0);
   });
 });

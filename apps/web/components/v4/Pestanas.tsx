@@ -49,7 +49,7 @@ export function Pestanas({
 
   return (
     // Cada pestaña es otra URL: navegación con aria-current, no tablist.
-    <nav className="tabs" aria-label="Qué concursos ver">
+    <nav className="tabs segmentado" aria-label="Qué concursos ver">
       {pestanas.map(({ vista, href, n }) => {
         const { texto, extra } = TEXTOS[vista];
         const cuenta = n ?? guardadas?.length;

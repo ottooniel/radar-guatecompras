@@ -57,6 +57,7 @@ export default async function PaginaOportunidades({
   }
   const busqueda =
     alerta === null ? leido.busqueda : conAlerta(leido.busqueda, alerta);
+  if (!search.has("orden") && !busqueda.q) busqueda.orden = "cierre";
   const por = leerTamanoUi(search.get("por"));
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";
@@ -72,6 +73,7 @@ export default async function PaginaOportunidades({
             modalidades: patronesDe(busqueda.modalidades),
           }
         : consultaDeAlerta(alerta)),
+      contarModalidades: alerta === null && !enGuardadas,
       soloNuevas: busqueda.vista === "nuevas",
       // v4.2: las compras casi iguales van en una fila; «Ver las N» las abre.
       agrupar: !enGuardadas,
@@ -111,6 +113,7 @@ export default async function PaginaOportunidades({
     ).compras.length > 0;
   return (
     <Bandeja
+      ordenExplicito={search.has("orden")}
       grupoAbierto={grupoAbierto}
       busqueda={busqueda}
       pagina={pagina}
