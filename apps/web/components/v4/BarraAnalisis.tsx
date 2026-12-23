@@ -85,7 +85,7 @@ export function BarraAnalisis() {
                       className="it"
                       href={
                         b.consulta === ""
-                          ? "/analisis"
+                          ? "/analisis?pestana=procesos"
                           : `/analisis?${b.consulta}`
                       }
                       onClick={() => setAbierto(false)}

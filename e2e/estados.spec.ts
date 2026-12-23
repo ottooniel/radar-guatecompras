@@ -133,8 +133,21 @@ test.describe("sin JavaScript", () => {
       "Esta página necesita JavaScript.",
     );
   });
+  test("/analisis muestra el buscador y el aviso sin JavaScript", async ({
+    page,
+  }) => {
+    await page.goto("/analisis");
+    await expect(
+      page.getByRole("heading", { name: "Análisis de compras públicas" }),
+    ).toBeVisible();
+    await expect(page.locator(".tablero textarea")).toBeVisible();
+    await expect(page.locator(".tablero noscript .aviso-js")).toHaveText(
+      "Esta página necesita JavaScript.",
+    );
+    await expect(page.locator(".tablero noscript .aviso-js")).toBeVisible();
+    await expect(page.getByRole("status")).toHaveCount(0);
+  });
   for (const [ruta, titulo] of [
-    ["/analisis", "Analiza compras públicas"],
     ["/oportunidades", "Concursos abiertos"],
     ["/analisis/proceso/29921414", "Ficha del proceso"],
   ] as const) {

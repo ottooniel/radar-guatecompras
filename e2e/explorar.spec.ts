@@ -21,7 +21,7 @@ const IGSS =
   "/analisis?entidad=2342855&modalidad=Compra+Directa+con+Oferta+Electr%C3%B3nica+%28Art.+43+LCE+Inciso+b%29&rubro=Salud+e+insumos+hospitalarios";
 
 for (const [nombre, ruta] of [
-  ["sin-filtros", "/analisis"],
+  ["sin-filtros", "/analisis?pestana=procesos"],
   ["igss", IGSS],
   ["unidad", "/analisis?pestana=unidad"],
   ["pocos", "/analisis?unidad=281-2"],
@@ -45,7 +45,7 @@ for (const [nombre, ruta] of [
 }
 
 for (const [nombre, ruta] of [
-  ["procesos", "/analisis"],
+  ["procesos", "/analisis?pestana=procesos"],
   ["cercanas", "/analisis?pestana=cercanas"],
 ] as const) {
   test(`${nombre}: tarjetas a 768 y 1000, tabla a 1440, nada fuera de vista`, async ({
@@ -72,7 +72,7 @@ for (const [nombre, ruta] of [
 }
 
 test("las cinco pestañas muestran su conteo", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await expect(pestanas(page)).toHaveCount(5);
   for (const pestana of await pestanas(page).all()) {
     await expect(pestana).toBeVisible();
@@ -90,7 +90,7 @@ test("las cinco pestañas muestran su conteo", async ({ page }) => {
 test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await esperarHidratacion(page, ".tabs");
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("tabpanel")).toHaveCount(0);
@@ -100,7 +100,7 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await actual.focus();
   // Las flechas ya no navegan.
   await page.keyboard.press("ArrowRight");
-  await expect(page).not.toHaveURL(/pestana=/);
+  await expect(page).toHaveURL(/pestana=procesos$/);
   await page.keyboard.press("Tab");
   await expect(pestanas(page).nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -120,7 +120,9 @@ for (const [pestana, nombre] of [
     page,
   }) => {
     await page.goto(
-      pestana === "" ? "/analisis" : `/analisis?pestana=${pestana}`,
+      pestana === ""
+        ? "/analisis?pestana=procesos"
+        : `/analisis?pestana=${pestana}`,
     );
     const tabla = page.getByRole("table", { name: nombre });
     await expect(tabla).toBeAttached();
@@ -156,12 +158,12 @@ test("quitar una ficha cambia la URL y los resultados", async ({ page }) => {
   const procesos = pestanas(page).first().locator(".n");
   await expect(procesos).toHaveText("6");
   await page.getByRole("link", { name: "Quitar filtro Unidad" }).click();
-  await expect(page).toHaveURL(/\/analisis$/);
+  await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/);
   await expect(procesos).not.toHaveText("6");
 });
 
 test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.getByRole("button", { name: "Filtro" }).click();
   await page.getByLabel("Filtrar por").click();
   await page.getByRole("option", { name: "Unidad" }).click();
@@ -173,11 +175,11 @@ test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
   await expect(error).toContainText("Elige una unidad");
   const id = await error.getAttribute("id");
   await expect(valor).toHaveAttribute("aria-describedby", id ?? "");
-  await expect(page).toHaveURL(/\/analisis$/);
+  await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/);
 });
 
 test("una sugerencia de la base agrega el filtro", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.getByRole("button", { name: "Filtro" }).click();
   await page.getByLabel("Filtrar por").click();
   await page.getByRole("option", { name: "Entidad" }).click();
@@ -194,7 +196,7 @@ test("una sugerencia de la base agrega el filtro", async ({ page }) => {
 test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.getByRole("button", { name: "Filtro" }).click();
   await page.getByLabel("Filtrar por").click();
   await page.getByRole("option", { name: "Entidad" }).click();
@@ -208,7 +210,7 @@ test("«IGSS» con una sola sugerencia se acepta; el panel sigue abierto", async
 test("«hospital» con varias unidades: el error dice cuántas", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.getByRole("button", { name: "Filtro" }).click();
   await page.getByLabel("Filtrar por").click();
   await page.getByRole("option", { name: "Unidad" }).click();
@@ -217,7 +219,7 @@ test("«hospital» con varias unidades: el error dice cuántas", async ({
   await expect(page.locator(".addf .err")).toHaveText(
     /^Hay (\d|8 o más) unidades con «hospital»/,
   );
-  await expect(page).toHaveURL(/\/analisis$/);
+  await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/);
 });
 
 test("sin resultados con varias palabras: ofrece la que sí da", async ({
@@ -237,7 +239,7 @@ test("sin resultados con varias palabras: ofrece la que sí da", async ({
 });
 
 for (const ruta of [
-  "/analisis",
+  "/analisis?pestana=procesos",
   "/analisis?pestana=unidad",
   "/analisis?pestana=cercanas",
 ]) {
@@ -260,7 +262,7 @@ for (const ruta of [
 }
 
 test("tocar una barra filtra la tabla", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const barra = page.getByRole("button", { name: /8–14 días/ });
   await barra.click();
   await expect(page).toHaveURL(/dias=8-14/);
@@ -423,7 +425,7 @@ test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const boton = page
     .getByRole("button", { name: /Búsquedas guardadas|Más opciones/ })
     .filter({ visible: true });
@@ -439,7 +441,7 @@ test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", as
 test("el menú de descarga funciona con teclado y no desborda", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const menu = page.locator("summary", { hasText: "Descargar CSV" });
   // Visible antes de enfocar: el contenido transmitido se mueve tras «load».
   await expect(menu).toBeVisible();
@@ -475,7 +477,7 @@ test("el menú de descarga funciona con teclado y no desborda", async ({
 });
 
 test("al tocar una opción del CSV avisa que se prepara", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const menu = page.locator("summary", { hasText: "Descargar CSV" });
   await expect(menu).toBeVisible();
   await esperarHidratacion(page, ".dl");
@@ -496,7 +498,7 @@ for (const ancho of [360, 390, 412] as const) {
   test(`el modo de palabras no desborda a ${ancho}`, async ({ page }, info) => {
     test.skip(info.project.name !== "390", "mide anchos de celular");
     await page.setViewportSize({ width: ancho, height: 844 });
-    await page.goto("/analisis");
+    await page.goto("/analisis?pestana=procesos");
     await page.evaluate(() => document.fonts.ready);
     const botones = page.locator(".modo-q .btn");
     await expect(botones).toHaveCount(2);
@@ -544,7 +546,7 @@ const GRUPO_CAMIP = "U52-154-P735442-C10578-20261118";
 test("compras cercanas: conteo, lista por suma y aviso siempre visible", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const pestana = pestanas(page).filter({
     hasText: /Cercanas|Compras cercanas/,
   });
@@ -557,6 +559,9 @@ test("compras cercanas: conteo, lista por suma y aviso siempre visible", async (
   );
   const filas = panel.locator("tbody > tr:first-child");
   await expect(filas).toHaveCount(3);
+  await expect(panel.locator(".cc-n li .mut").first()).toHaveText(
+    "· 18 nov 2026",
+  );
   await expect(filas.first()).toContainText("Código IGSS 10578");
   await expect(filas.first()).toContainText("6 compras el 18 nov 2026");
   await expect(filas.first()).toContainText("cada una por Q88,972.80");
@@ -653,7 +658,7 @@ test("ficha de 32132468: bloque de compras cercanas; 31219187 sin él", async ({
 test("el menú de descarga flota: no mueve ni estira los otros botones", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await esperarHidratacion(page, "details.dl");
   const guardar = page.getByRole("button", { name: "Guardar búsqueda" });
   const kpis = page.getByRole("region", { name: "Cifras principales" });
@@ -680,7 +685,7 @@ test("el menú de descarga flota: no mueve ni estira los otros botones", async (
 test("Análisis no ofrece un buscador que solo filtra la página", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await expect(page.locator(".exp .recs tbody tr").first()).toBeVisible();
   await expect(page.getByLabel("Buscar en esta tabla")).toHaveCount(0);
 });
@@ -689,7 +694,7 @@ test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", asy
   page,
 }, info) => {
   test.skip(info.project.name !== "390", "mide el tooltip a 390");
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   const boton = page.getByRole("button", { name: "¿Cómo buscar?" });
   await boton.click();
   const pop = page.locator(".pop-q");
@@ -709,7 +714,7 @@ test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", asy
 test("Analizar no escribe OR en el textarea y marca resultados ocupados", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.getByLabel("Qué buscas").fill("guantes, mascarillas");
   await page
     .getByRole("button", { name: "Cualquiera de estas palabras" })
@@ -731,7 +736,7 @@ test("Analizar no escribe OR en el textarea y marca resultados ocupados", async 
 });
 
 test("Por página marca la zona ocupada", async ({ page }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await page.route("**/analisis?**", async (ruta) => {
     await new Promise((listo) => setTimeout(listo, 800));
     await ruta.continue();

@@ -1,0 +1,178 @@
+.tablero .tablero-carga {
+  min-height: 85vh;
+}
+.exp.tablero {
+  gap: 44px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tablero p,
+.tablero small,
+.tablero dt {
+  color: var(--ink-2);
+  margin: 8px 0 16px;
+}
+.tablero .cabecera-tablero,
+.tablero .entrada,
+.tablero .cabecera-tablero form,
+.tablero .fila-reparto,
+.tablero .unidad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tablero .cabecera-tablero,
+.tablero .entrada {
+  flex-wrap: wrap;
+}
+.tablero .cabecera-tablero form {
+  width: min(100%, 360px);
+}
+.tablero select,
+.tablero .entrada .ask {
+  min-width: 0;
+}
+.tablero .entrada .ask {
+  flex: 1 1 560px;
+}
+.tablero .indicadores,
+.tablero .unidad dl,
+.tablero .repartos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tablero .indicadores {
+  border-block: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.tablero .indicadores > div {
+  padding: 20px;
+  border-inline-start: 1px solid var(--line);
+}
+.tablero .indicadores strong {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(24px, 4cqi, 40px);
+  margin: 8px 0;
+}
+.tablero .mensual {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+  overflow-x: auto;
+  gap: 12px;
+  margin: 24px 0;
+  text-align: center;
+  font-size: 14px;
+}
+.tablero .mensual > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.tablero .mensual span {
+  background: var(--jade);
+  border-radius: 4px 4px 0 0;
+  width: min(80%, 110px);
+}
+.tablero .mensual span[data-parcial="true"] {
+  background: var(--barra);
+}
+.tablero .mensual span + div {
+  border-top: 1px solid var(--line-2);
+  width: 100%;
+  min-height: 68px;
+}
+.tablero .mensual small {
+  display: block;
+  margin: 0;
+}
+.tablero .repartos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+}
+.tablero .fila-reparto {
+  min-height: 44px;
+  background: linear-gradient(var(--jade-soft), var(--jade-soft)) no-repeat;
+  padding-inline: 8px;
+  margin-block: 4px;
+  border-radius: 4px;
+}
+.tablero .fila-reparto b {
+  flex: none;
+}
+.tablero .repartos h3 {
+  font-size: 16px;
+  margin: 18px 0 8px;
+}
+.tablero .fila-reparto a,
+.tablero .unidad a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.tablero .unidad,
+.tablero #calc {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+.tablero #calc {
+  max-width: 740px;
+}
+.tablero .unidad dl {
+  margin: 0;
+  flex: none;
+  width: 50%;
+  text-align: right;
+}
+.tablero .unidad dt {
+  margin: 0;
+  font-size: 14px;
+}
+.tablero .unidad dd {
+  margin: 0;
+}
+@container (max-width:850px) {
+  .tablero .repartos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tablero .indicadores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tablero .indicadores > div {
+    padding: 12px 8px;
+  }
+  .tablero .unidad {
+    display: block;
+  }
+  .tablero .unidad dl {
+    width: 100%;
+    text-align: left;
+    grid-template-columns: 1fr 1.4fr 1fr 1fr;
+    font-size: 14px;
+  }
+  .tablero .mensual {
+    gap: 2px;
+    font-size: clamp(11px, 3.3cqi, 14px);
+  }
+  .exp.tablero {
+    gap: 28px;
+  }
+}
+
+.tablero .mensual b {
+  white-space: nowrap;
+}
+.tablero .mensual small {
+  font-size: inherit;
+}
+.tablero .mensual span + div {
+  min-height: 44px;
+}
+.tablero .entrada {
+  margin-top: -16px;
+}
