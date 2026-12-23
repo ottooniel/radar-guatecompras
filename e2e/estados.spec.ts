@@ -122,10 +122,20 @@ for (const [ruta, detalle] of [
 
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+  test("el detalle muestra el título y los tres paneles sin aviso", async ({
+    page,
+  }) => {
+    await page.goto("/oportunidades/25454005");
+    await expect(page.locator("h1")).toBeVisible();
+    for (const id of ["compras", "ofertas", "datos"])
+      await expect(page.locator("#" + id)).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(
+      "Esta página necesita JavaScript.",
+    );
+  });
   for (const [ruta, titulo] of [
     ["/analisis", "Analiza compras públicas"],
     ["/oportunidades", "Concursos abiertos"],
-    ["/oportunidades/25454005", "Detalle de la compra"],
     ["/analisis/proceso/29921414", "Ficha del proceso"],
   ] as const) {
     test(`${ruta} avisa que necesita JavaScript`, async ({ page }) => {

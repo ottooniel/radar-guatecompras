@@ -28,11 +28,7 @@ import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";
 import { TituloColapsable } from "./TituloColapsable";
 
-/**
- * Detalle de un concurso (Detalle62.dc.html). A la izquierda, qué es, qué
- * esperar según las compras parecidas y qué se compra; a la derecha, los
- * datos del concurso. En celular, las acciones van en una barra fija abajo.
- */
+import { Migas } from "./Migas";
 export function Detalle({
   detalle,
   volver,
@@ -96,90 +92,93 @@ export function Detalle({
     comprador.departamento,
   );
   return (
-    <>
-      <Link className="back" href={volver.href}>
-        <Icono nombre="left" />
-        {volver.texto}
-      </Link>
+    <div className="concurso">
+      <Migas vista="concurso" actual={numero + " " + ficha.nog} />
+      {volver.href !== "/oportunidades" && (
+        <Link className="back" href={volver.href}>
+          <Icono nombre="left" />
+          {volver.texto}
+        </Link>
+      )}
 
-      <div className="dg">
-        <div className="dg-main">
-          <div className="hd">
-            <p className={abierta ? "st st-open" : "st"}>
-              {abierta
-                ? "Abierto, recibe ofertas"
-                : cerrada
-                  ? cierre
-                  : textoEstado(ficha.estado)}
-            </p>
-            {cerrada ? (
-              <p className="t-sm">
-                Según los datos cargados{" "}
-                {actualizacion === null
-                  ? "en Radar."
-                  : `el ${fechaHoraCorta(actualizacion)}`}{" "}
-                Revisa en Guatecompras si hubo prórroga.
-              </p>
-            ) : (
-              (abierta || ficha.cierrePublicado !== null) && (
-                <p className="strong">{cierre}</p>
-              )
-            )}
-            {detalle.vigenteVieja && (
-              <p className="t-sm strong">
-                Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma
-                en Guatecompras si todavía recibe ofertas.
-              </p>
-            )}
+      <header className="hd">
+        <div className="portada">
+          <div className="identidad">
             <TituloColapsable titulo={titulo} />
             <p className="who">
               <span className="strong">{arriba}</span>
               {abajo !== null && (
                 <>
-                  <br />
+                  {" · "}
                   <span className="mut">{abajo}</span>
                 </>
               )}
             </p>
-            <div className="nog">
-              <span className="t-sm mut">{numero}</span>{" "}
-              <span className="num strong">{ficha.nog}</span>
-              <CopiarNog nog={ficha.nog} tipo={numero} corto />
-            </div>
-            <div className="hd-acts">
-              {abierta && ofertar !== null && (
-                <a
-                  className="btn btn-pri"
-                  href={ofertar}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Icono nombre="external" />
-                  Ofertar en Guatecompras
-                </a>
-              )}
-              <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
+          </div>
+          <div className="hd-acts">
+            {ofertar !== null && (
               <a
-                className="btn btn-gh"
-                href={whatsapp}
+                className="btn btn-pri"
+                href={ofertar}
                 target="_blank"
                 rel="noopener"
               >
-                <Icono nombre="chat" />
-                Compartir por WhatsApp
+                <Icono nombre="external" />
+                Ver en Guatecompras
               </a>
-            </div>
+            )}
+            <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
+            <a
+              className="btn btn-gh"
+              href={whatsapp}
+              target="_blank"
+              rel="noopener"
+            >
+              <Icono nombre="chat" />
+              Compartir por WhatsApp
+            </a>
           </div>
-
-          <Parecidas
-            parecidas={detalle.parecidas}
-            meses={detalle.meses}
-            analisis={analisis}
-            producto={unico}
-            variosProductos={ficha.items.length > 1}
-            pocasOfertas={detalle.pocasOfertas}
-          />
-
+        </div>
+        <div className="linea">
+          <p
+            className={
+              abierta ? "st etiqueta-estado st-open" : "st etiqueta-estado"
+            }
+          >
+            {abierta
+              ? "Abierto, recibe ofertas"
+              : cerrada
+                ? cierre
+                : textoEstado(ficha.estado)}
+          </p>
+          {cerrada ? (
+            <p className="t-sm">
+              Según los datos cargados{" "}
+              {actualizacion === null
+                ? "en Radar."
+                : `el ${fechaHoraCorta(actualizacion)}`}{" "}
+              Revisa en Guatecompras si hubo prórroga.
+            </p>
+          ) : (
+            (abierta || ficha.cierrePublicado !== null) && (
+              <p className="strong">{cierre}</p>
+            )
+          )}
+          {detalle.vigenteVieja && (
+            <p className="t-sm strong">
+              Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma en
+              Guatecompras si todavía recibe ofertas.
+            </p>
+          )}
+          <div className="nog">
+            <span className="t-sm mut">{numero}</span>{" "}
+            <span className="num strong">{ficha.nog}</span>
+            <CopiarNog nog={ficha.nog} tipo={numero} corto />
+          </div>
+        </div>
+      </header>
+      <div className="dg">
+        <div className="dg-main">
           <section className="sec" aria-labelledby="h-que">
             <h2 id="h-que">Qué se compra</h2>
             {ficha.items.length === 0 ? (
@@ -187,70 +186,67 @@ export function Detalle({
                 La entidad no publicó los productos en los datos abiertos.
               </p>
             ) : (
-              <table className="tbl prod">
-                <caption className="sr">Productos de este concurso</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col" className="r">
-                      Cantidad
-                    </th>
-                    <th scope="col">Unidad</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ficha.items.map((item, i) => (
-                    <tr key={item.id ?? i}>
-                      <td>
-                        {aTitulo(item.descripcion) ||
-                          "Descripción no publicada"}
-                      </td>
-                      <td className="r num">
-                        {formatoCantidad(item.cantidad)}
-                      </td>
-                      <td>{item.unidad ?? "No publicada"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Productos items={ficha.items} />
             )}
             <p className="t-sm mut">
               Especificaciones y bases: en Guatecompras.
             </p>
           </section>
 
-          {abierta && ofertar !== null && (
-            <section className="sec antes" aria-labelledby="h-antes">
-              <h2 id="h-antes">Antes de ofertar</h2>
-              <ul>
-                <li>
-                  Lee las bases y los anexos en Guatecompras. Radar no los lee.
-                </li>
-                <li>Confirma la fecha y la hora de cierre.</li>
-                <li>
-                  Revisa que puedas ofertar en Guatecompras: usuario activo y,
-                  si la compra lo pide, inscripción vigente en el RGAE.
-                </li>
-              </ul>
-              <p className="t-sm mut">
-                Es una guía de Radar, no un requisito oficial.{" "}
-                <a
-                  className="hit"
-                  href={ofertar}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Ver el concurso en Guatecompras
-                </a>
-              </p>
-            </section>
-          )}
+          <Parecidas
+            plazo={
+              <dl className="pares">
+                <dt>Tiempo para ofertar en esta unidad</dt>
+                <dd>
+                  <Plazo detalle={detalle} />
+                </dd>
+              </dl>
+            }
+            datos={
+              <>
+                <dl className="pares">
+                  <dt>Entidad</dt>
+                  <dd>{aNombre(comprador.nombre) || "No publicada"}</dd>
+                  <dt>Unidad compradora</dt>
+                  <dd>{aNombre(comprador.unidadNombre) || "No publicada"}</dd>
+                  <dt>Rubro</dt>
+                  <dd>
+                    {ficha.categoriaAprox ?? "Sin datos suficientes"}
+                    <span className="sub">
+                      Estimado por Radar. No es la categoría oficial.
+                    </span>
+                  </dd>
+                  <dt>Modalidad</dt>
+                  <dd>{modalidadConArticulo(ficha.modalidad)}</dd>
+                </dl>
+                <Link className="hit" href={`/analisis/proceso/${ficha.nog}`}>
+                  Ver ficha en Análisis
+                </Link>
+              </>
+            }
+            parecidas={detalle.parecidas}
+            meses={detalle.meses}
+            analisis={analisis}
+            producto={unico}
+            variosProductos={ficha.items.length > 1}
+            pocasOfertas={detalle.pocasOfertas}
+          />
         </div>
 
         <aside className="side" aria-labelledby="h-datos">
-          <section className="panel">
-            <h2 id="h-datos">Datos del concurso</h2>
+          <section className="propiedades">
+            <h2 id="h-datos">Propiedades</h2>
             <dl>
+              <div>
+                <dt>Estado</dt>
+                <dd>
+                  {abierta
+                    ? "Abierto"
+                    : cerrada
+                      ? "Cerrado"
+                      : textoEstado(ficha.estado)}
+                </dd>
+              </div>
               <div>
                 <dt>Cierre de ofertas</dt>
                 <dd>
@@ -275,12 +271,6 @@ export function Detalle({
                 <dd>{modalidadConArticulo(ficha.modalidad)}</dd>
               </div>
               <div>
-                <dt>Tiempo para ofertar en esta unidad</dt>
-                <dd>
-                  <Plazo detalle={detalle} />
-                </dd>
-              </div>
-              <div>
                 <dt>Departamento</dt>
                 <dd>
                   {aDepartamento(comprador.departamento)}
@@ -289,12 +279,43 @@ export function Detalle({
                   )}
                 </dd>
               </div>
+              <div>
+                <dt>{numero}</dt>
+                <dd>{ficha.nog}</dd>
+              </div>
             </dl>
             <p className="xs mut">
               Datos publicados por la entidad. Radar no muestra nombres de
               funcionarios.
             </p>
           </section>
+          {abierta && ofertar !== null && (
+            <section className="sec antes tarjeta" aria-labelledby="h-antes">
+              <h2 id="h-antes">Antes de ofertar</h2>
+              <ul>
+                <li>
+                  Lee las bases y los anexos en Guatecompras. Radar no los lee.
+                </li>
+                <li>Confirma la fecha y la hora de cierre.</li>
+                <li>
+                  Revisa que puedas ofertar en Guatecompras: usuario activo e
+                  inscripción vigente en el RGAE.
+                </li>
+              </ul>
+              <p className="t-sm mut">
+                Es una guía de Radar. Los requisitos completos están en las
+                bases.{" "}
+                <a
+                  className="hit"
+                  href={ofertar}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Ver el concurso en Guatecompras
+                </a>
+              </p>
+            </section>
+          )}
           {comoEste !== null && (
             <p className="como">
               <Link href={comoEste}>
@@ -334,7 +355,7 @@ export function Detalle({
           </a>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -563,4 +584,63 @@ function reparto(
   return estimacion.desde === estimacion.hasta
     ? `Por lo general, ${dias(estimacion.desde)}`
     : `Por lo general, entre ${estimacion.desde} y ${estimacion.hasta}`;
+}
+
+const PRODUCTOS_VISIBLES = 5;
+
+function Productos({ items }: { items: Ficha["items"] }) {
+  const restantes = items.length - PRODUCTOS_VISIBLES;
+  return (
+    <>
+      <TablaProductos
+        items={items.slice(0, PRODUCTOS_VISIBLES)}
+        titulo="Productos de este concurso"
+      />
+      {restantes > 0 && (
+        <details className="otros-productos">
+          <summary>
+            {restantes === 1
+              ? "Ver el otro producto"
+              : `Ver los otros ${formatoEntero(restantes)} productos`}
+          </summary>
+          <TablaProductos
+            items={items.slice(PRODUCTOS_VISIBLES)}
+            titulo="Otros productos de este concurso"
+          />
+        </details>
+      )}
+    </>
+  );
+}
+
+function TablaProductos({
+  items,
+  titulo,
+}: {
+  items: Ficha["items"];
+  titulo: string;
+}) {
+  return (
+    <table className="tbl prod">
+      <caption className="sr">{titulo}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Producto</th>
+          <th scope="col" className="r">
+            Cantidad
+          </th>
+          <th scope="col">Unidad</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, i) => (
+          <tr key={item.id ?? i}>
+            <td>{aTitulo(item.descripcion) || "Descripción no publicada"}</td>
+            <td className="r num">{formatoCantidad(item.cantidad)}</td>
+            <td>{item.unidad ?? "No publicada"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }

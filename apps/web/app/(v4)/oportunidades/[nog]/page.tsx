@@ -4,7 +4,8 @@ import { aTitulo } from "@radar-guatecompras/core/titulo";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { EsqueletoDetalle } from "@/components/v4/esqueletos/Detalle";
+import { cache, Suspense } from "react";
 import { Detalle } from "@/components/v4/Detalle";
 import { leerActualizacionSegura } from "@/lib/actualizacion";
 import { leerAhora } from "@/lib/ahora";
@@ -36,7 +37,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PaginaDetalle({ params, searchParams }: Props) {
+// En una carga directa, React necesita JavaScript para sustituir el
+// esqueleto de Suspense. Entregamos el documento completo y reservamos
+// la transmisión progresiva para la navegación interna de Next.
+export default async function PaginaDetalle(props: Props) {
+  const contenido = <Contenido {...props} />;
+  return (await headers()).get("sec-fetch-dest") === "empty" ? (
+    <Suspense fallback={<EsqueletoDetalle />}>{contenido}</Suspense>
+  ) : (
+    contenido
+  );
+}
+
+async function Contenido({ params, searchParams }: Props) {
   const leido = leerNog((await params).nog);
   if (!leido.ok) {
     notFound();
