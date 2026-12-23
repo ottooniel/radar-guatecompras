@@ -100,7 +100,7 @@ export function FilaCompra({
       </div>
       <div className="cierre">
         <span className="rotulo">Cierre de ofertas</span>
-        <strong>{cierre}</strong>
+        <strong>{horaUnida(cierre)}</strong>
       </div>
       <div className="it-sv">
         <Guardar
@@ -111,6 +111,12 @@ export function FilaCompra({
         />
       </div>
     </li>
+  );
+}
+
+function horaUnida(texto: string) {
+  return texto.replace(/\d{1,2}:\d{2}\s+[ap]\.\s*m\./gu, (hora) =>
+    hora.replace(/\s+/gu, "\u00a0"),
   );
 }
 
@@ -254,7 +260,9 @@ export function FilaGrupo({
                 ? "Varias modalidades"
                 : modalidadDe(compra)}
             </span>
-            <span className="strong">{cierreDeGrupo(compra, ahora)}</span>
+            <span className="strong">
+              {horaUnida(cierreDeGrupo(compra, ahora))}
+            </span>
           </p>
         </div>
       </div>

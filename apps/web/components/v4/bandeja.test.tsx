@@ -185,6 +185,7 @@ describe("cierre en la lista", () => {
         ahora={AHORA}
       />,
     );
+    expect(html).toContain("8:00\u00a0a.\u00a0m.");
     expect(plano(html)).toContain(
       "|Cierre de ofertas|Cierra mañana, 8:00 a. m.|",
     );
@@ -260,6 +261,22 @@ describe("bandeja", () => {
       />,
     );
   }
+
+  it.each(["todas", "nuevas", "guardadas"])(
+    "encabezado en %s: solo cuenta los abiertos de la búsqueda",
+    (vista) => {
+      const html = pintar(
+        "vista=" + vista,
+        { total: 31, nuevas: 4 },
+        vista === "guardadas" ? { ...PAGINA, total: 0 } : null,
+      );
+      const encabezado = html.match(/<header>.*?<\/header>/u)?.[0];
+      expect(encabezado).toContain("Datos al 24 nov");
+      if (vista === "guardadas")
+        expect(encabezado).not.toMatch(/\d+ concursos? abiertos?/u);
+      else expect(encabezado).toContain("31 concursos abiertos");
+    },
+  );
 
   it("con las alertas apagadas no ofrece ni menciona alertas ni correos", () => {
     for (const consulta of ["", "q=cloro&departamento=Guatemala"]) {
@@ -396,7 +413,7 @@ describe("bandeja", () => {
     );
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
-    expect(html).toContain("Producto, servicio, entidad o NOG");
+    expect(html).toContain("Producto, servicio o NOG");
     expect(html).toContain("Departamento");
     expect(html).toMatch(
       /href="\/oportunidades\/alerta">.*Crear alerta por correo/,

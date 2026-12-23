@@ -82,9 +82,9 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
     "aria-current",
     "page",
   );
-  await expect(
-    page.getByLabel("Producto, servicio, entidad o NOG"),
-  ).toHaveValue("mejoramiento vitamina supervision");
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "mejoramiento vitamina supervision",
+  );
   await expect(page.locator(".cuenta")).toContainText("en todo el país");
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
   await expect(page.locator(".stamp").first()).toContainText("Datos al 24 nov");
@@ -254,6 +254,33 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
   expect(errores).toEqual([]);
 });
 
+test("Más filtros mantiene su posición y no desborda", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "recorre los cinco anchos");
+  for (const width of [320, 390, 768, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await abrir(page, "/oportunidades");
+    await page.evaluate(() => document.fonts.ready);
+    if (width < 960) await page.locator(".boton-filtros").click();
+    const boton = page.locator(".mas summary");
+    const antes = await boton.boundingBox();
+    const ancho = () =>
+      page.evaluate(() => document.documentElement.scrollWidth);
+    expect(await ancho()).toBeLessThanOrEqual(width);
+    await boton.click();
+    const panel = page.locator(".bsq-mas");
+    await expect(panel).toBeVisible();
+    expect(await ancho()).toBeLessThanOrEqual(width);
+    if (width >= 960) {
+      expect((await boton.boundingBox())?.y).toBe(antes?.y);
+      expect((await panel.boundingBox())?.width).toBe(
+        (await page.locator("form.bsq").boundingBox())?.width,
+      );
+    }
+  }
+});
+
 // El fixture real no tiene compras abiertas de «escritorios»: se busca un
 // producto que sí está (2 abiertas de Guanagazapa, Escuintla).
 test("buscar con teclado: producto, departamento y Buscar, con el formulario cargado", async ({
@@ -266,7 +293,7 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(ancho);
-    const que = page.getByLabel("Producto, servicio, entidad o NOG");
+    const que = page.getByLabel("Producto, servicio o NOG");
     // Con loading.tsx el contenido llega en un div oculto y React lo mueve a
     // su lugar después de «load»: enfocarlo antes pierde el foco al moverlo.
     await expect(que).toBeVisible();
@@ -291,9 +318,9 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
       /\/oportunidades\?q=mejoramiento&departamento=Escuintla/,
     );
     await expect(titulos(page)).toHaveCount(2);
-    await expect(
-      page.getByLabel("Producto, servicio, entidad o NOG"),
-    ).toHaveValue("mejoramiento");
+    await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+      "mejoramiento",
+    );
     await expect(page.getByLabel("Departamento")).toContainText("Escuintla");
     for (const campo of await page
       .locator(".bsq .in:visible, .bsq .btn:visible")
@@ -425,9 +452,7 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
     new RegExp(`^${n} concursos? abiertos? de cotización con «mejoramiento»`),
   );
 
-  await page
-    .getByLabel("Producto, servicio, entidad o NOG")
-    .fill("supervision");
+  await page.getByLabel("Producto, servicio o NOG").fill("supervision");
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await expect(page).toHaveURL(/q=supervision.*modalidad=cotizacion/);
   await esperarHidratacion(page, "form.ord");
@@ -714,7 +739,7 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
       await page.waitForLoadState();
       await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
       await expect(page.locator("noscript h1")).toHaveText(
-        "Compras abiertas para tu negocio",
+        "Concursos abiertos",
       );
       const suya = page.locator("form.sirve", {
         has: page.locator(`input[value="${nog}"]`),

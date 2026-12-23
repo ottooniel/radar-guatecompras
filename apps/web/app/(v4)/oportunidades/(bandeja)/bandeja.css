@@ -452,6 +452,17 @@
   .cuenta {
     margin: 8px 0;
   }
+  @container (min-width: 960px) {
+    /* El resumen sigue en la fila y el contenido ocupa la siguiente. */
+    .mas {
+      display: contents;
+    }
+    .mas::details-content,
+    .bsq-mas {
+      flex: 0 0 100%;
+      min-width: 0;
+    }
+  }
   @container (max-width: 959px) {
     .fmod {
       flex-basis: 100%;

@@ -158,7 +158,7 @@ export function Bandeja({
     <div className="oportunidades">
       <Titulo
         actualizacion={actualizacion}
-        total={total}
+        total={vista === "guardadas" ? undefined : pagina.total}
         accion={alertas && !alerta && <Recibir busqueda={busqueda} />}
       />
       {alerta ? (
@@ -565,7 +565,7 @@ function FormBusqueda({
       <div className="bsq-q">
         <Icono nombre="search" />
         <label className="sr" htmlFor={`${id}-q`}>
-          Producto, servicio, entidad o NOG
+          Producto, servicio o NOG
         </label>
         <input
           className="in"
@@ -575,7 +575,7 @@ function FormBusqueda({
           maxLength={200}
           autoComplete="off"
           enterKeyHint="search"
-          placeholder="Producto, servicio, entidad o NOG"
+          placeholder="Producto, servicio o NOG"
           defaultValue={busqueda.q ?? ""}
         />
         <button className="btn btn-pri" type="submit">
