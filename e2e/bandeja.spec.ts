@@ -138,7 +138,7 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   for (const [propiedad, valor] of [
     ["outline-style", "solid"],
     ["outline-width", "3px"],
-    ["outline-color", "rgb(26, 86, 196)"],
+    ["outline-color", "rgb(11, 93, 77)"],
   ] as const) {
     await expect(todas).toHaveCSS(propiedad, valor);
   }

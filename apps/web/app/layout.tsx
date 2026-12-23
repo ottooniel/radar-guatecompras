@@ -1,3 +1,5 @@
+import { alertasAbiertas } from "@/lib/env";
+import { DisponibilidadAlertas } from "@/components/v4/AlertasPie";
 import type { Metadata } from "next";
 import { Archivo, Atkinson_Hyperlegible_Next } from "next/font/google";
 import type { ReactNode } from "react";
@@ -37,7 +39,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es" className={`${titulo.variable} ${texto.variable}`}>
-      <body>{children}</body>
+      <body>
+        <DisponibilidadAlertas abiertas={alertasAbiertas()}>
+          {children}
+        </DisponibilidadAlertas>
+      </body>
     </html>
   );
 }

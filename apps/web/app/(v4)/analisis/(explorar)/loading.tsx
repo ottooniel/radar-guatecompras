@@ -1,3 +1,3 @@
-import { EsqueletoExplorar } from "@/components/v4/Esqueletos";
+import { EsqueletoExplorar } from "@/components/v4/esqueletos/Explorar";
 
 export default EsqueletoExplorar;

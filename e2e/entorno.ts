@@ -12,7 +12,13 @@ export function urlServidor(): string {
       "e2e borra y siembra su base: DATABASE_URL debe ser un Postgres local",
     );
   }
-  return cadena;
+  const puerto = process.env.RADAR_PG_PUERTO;
+  if (!puerto) return cadena;
+  if (!/^\d+$/.test(puerto) || Number(puerto) < 1 || Number(puerto) > 65535)
+    throw new Error("RADAR_PG_PUERTO debe ser un entero de 1 a 65535");
+  const local = new URL(cadena);
+  local.port = puerto;
+  return local.toString();
 }
 
 export function urlBase(): string {

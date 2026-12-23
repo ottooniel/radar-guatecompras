@@ -21,12 +21,40 @@
 
 ## Diseño
 
-- Referencia congelada: docs/diseno-v4 (fuente/src/\*.dc.html, fuente/src/tokens.css, capturas/v4.1 a 390/768/1000/1440). No se rediseña: se implementa. No se formatea ni se edita. Es una copia local que no está en el repo: si falta, pídesela a Otto.
-- v4.2 (aprobada por Otto, dic 2026): Inicio, Bandeja, Detalle, Explorar y Proceso siguen `Inicio-v42`, `O1-Bandeja-v42`, `O2-Detalle-v42`, `A1-Explorar-v42` y `A2-Proceso-v42.dc.html` (en docs/diseno-v4/fuente/src junto a los de la v4.1). Las demás pantallas siguen en v4.1.
-- tokens.css ya está en apps/web/app/tokens.css (misma hoja, con las fuentes de next/font y sin la regla de body). Rutas v4 en apps/web/app/(v4). Marco: apps/web/components/v4/MarcoV4.tsx.
-- v6.2 (aprobada por Otto, 17 dic 2026; lienzo «Radar Guatecompras v6.1 · propuesta», página «v6.2»): Inicio, Bandeja y Detalle siguen la v6.2; el resto de pantallas toma solo los tokens v6. Tokens v6 en apps/web/app/tokens.css: tinta #0F1A3D, Archivo en títulos y Atkinson Hyperlegible Next en texto, cifras en tinta (sin maíz ni cochinilla en cifras). Estilos v6.2 de encabezado y regla en apps/web/app/v4.css; regla de montos en components/v4/Regla.tsx (banda p25–p75, mediana y línea punteada del límite de compra directa, Q90,000).
-- v6.2, contenido: cada fila de la bandeja lleva solo lo que la distingue; la nota de cómo se calcula el monto va una vez, al final. Entidades y unidades con aNombre (packages/core/src/titulo.ts). Bandeja por relevancia (palabra en el título primero; las demás aparte, con la razón) y pestaña «Abiertos» por defecto (la API sigue abriendo en «nuevas» con búsqueda y ordena por fecha).
-- Jade = Oportunidades, añil = Análisis (solo primario y pestaña activa). Azul solo enlaces y foco. Estado = punto + texto. Íconos de 1.8 px junto a texto. Objetivos de 44 px, foco de 3 px, sin scroll horizontal a 390 px.
+Otto aprobó el rediseño v7 el 22 dic 2026. Tiene prioridad sobre v4.2 y v6.2. Consulta `docs/rediseno-v7/prototipo.html` y `docs/rediseno-v7/capturas/` en tu copia local. Si faltan, detente y pídeselos a Otto. No edites, formatees ni subas esa carpeta.
+
+- Usa Archivo para títulos con espaciado de −0.03 em, Atkinson Hyperlegible Next para texto y la monoespaciada del sistema para código. Contenido de hasta 1200 px, botones de 48 px, radios de 8 px en controles y 12 px en tarjetas. Mantén objetivos táctiles de al menos 44 px, foco de 3 px y navegación sin desplazamiento horizontal a 320 px.
+- Grafito `#161B22` en texto, títulos, cifras y acciones principales. Jade `#0B5D4D` en enlaces, foco, estado abierto, casillas y gráficas de ambos módulos. En las pestañas activas y la opción actual del menú, usa grafito para el texto y jade solo para el subrayado. Subraya enlaces dentro del texto. Usa `--barra` en barras normales de Análisis y conserva la etiqueta de la destacada. Indica estados con punto y texto.
+- Reserva `--limite` para referencias como la línea y la etiqueta del límite de compra directa de Q90,000. Conserva `--maiz` para guardado, `--cochinilla` y el azul del logo. En fondos oscuros usa blanco o `--sobre-banda` y foco blanco.
+- Mantén el contenido de v6.2 mientras corresponda. Cada fila de la bandeja lleva solo lo que la distingue. La nota de cálculo del monto va una vez al final. Usa `aNombre` para entidades y unidades. Ordena por relevancia, primero la palabra en el título y después las demás con la razón. La bandeja abre en «Abiertos» y la API sigue en «nuevas» con búsqueda y orden por fecha.
+
+### Piezas compartidas
+
+Las siete tareas por vista consumen estas piezas sin modificar su implementación. Las rutas de la tabla parten de `apps/web/`.
+
+| Ruta                                                                              | Cómo se usa                                                                                                                                                                         |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/tokens.css`                                                                  | Usa las variables, `.t-page`, `.t-sec`, `.btn.btn-pri`, `.btn.btn-sec`, `.in` y `.st`. Conserva `data-mod` y `--accent*`.                                                           |
+| `app/v4.css`                                                                      | Usa `.tarjeta` para el contenedor, `.st.etiqueta-estado` con texto y `.st-open` si está abierto, `dl.pares` con pares `dt` y `dd`, y `.banda` para secciones oscuras.               |
+| `components/v4/MarcoV4.tsx`                                                       | Pasa `modulo`, `actualizacion` y `atrasada`. Usa `undefined` para páginas fijas, `null` si falta fecha y `anchoCompleto` si la vista controla sus márgenes.                         |
+| `components/v4/Encabezado.tsx`, `components/v4/AlertasPie.tsx` y `app/layout.tsx` | El marco ya incluye la marca, el menú y el pie. El layout evalúa la disponibilidad de alertas en el servidor. Conserva los destinos `#mcp` y `#calc`.                               |
+| `components/v4/Migas.tsx`                                                         | Pasa `vista="concurso"` o `vista="proceso"` y el nombre de la página en `actual`.                                                                                                   |
+| `components/v4/PestanasPanel.tsx`                                                 | Pasa `nombre` y `paneles` con `id` único, `rotulo` y `contenido`. Elige `aspecto="subrayado"` o `"segmentado"`. Activa `hash` para enlazar cada panel. Sin JavaScript se ven todos. |
+| `lib/compras.ts`                                                                  | Importa `modalidadDe`, `quien`, `quienEnDos` y `textoRango` para presentar compras.                                                                                                 |
+| `lib/parecidas.ts`, `components/v4/GraficaPlot.tsx` y `lib/graficas.ts`           | Usa `enPeriodo` para el texto y `puntos` o `barras` para preparar la gráfica y su lectura. Conserva el texto accesible y la referencia de la regla.                                 |
+| `components/v4/esqueletos/Base.tsx`                                               | Reutiliza `Barra`, `Carga` y `Filas` en el archivo de tu vista dentro de esa carpeta, `Bandeja.tsx`, `Detalle.tsx`, `Explorar.tsx` o `Proceso.tsx`.                                 |
+
+No importes el componente principal de otra vista. Temporalmente Inicio importa `MontoTipico` de `FilaCompra`. Mantén las pruebas de cada vista en su propia suite. El marco se verifica en `e2e/marco.spec.ts`.
+
+### Carriles
+
+Usa un worktree y un Postgres local independiente por agente. Reserva los puertos 5432 y 3100 para el uso normal sin carril. Cada carril usa su propia base `radar_e2e`. Consulta [las variables de cada carril](docs/referencia.md#carriles-locales). T3 ejecuta `scripts/preparar-worktree.mjs` al crear el worktree.
+
+| Carril | `RADAR_PG_PUERTO` | `next dev` | `E2E_PUERTO` | `COMPOSE_PROJECT_NAME` |
+| ------ | ----------------- | ---------- | ------------ | ---------------------- |
+| 1      | 5433              | 3001       | 3101         | radar1                 |
+| 2      | 5434              | 3002       | 3102         | radar2                 |
+| 3      | 5435              | 3003       | 3103         | radar3                 |
 
 ## Contenido
 

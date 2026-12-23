@@ -22,3 +22,6 @@ data/
 
 # Lo crea `next build`/`next dev`; no se versiona.
 apps/web/AGENTS.md
+
+docs/rediseno-v7/
+.t3-worktrees/

@@ -88,7 +88,9 @@ test("WhatsApp lleva el NOG y la URL de la página", async ({ page }) => {
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);
   const mensaje = new URL(href).searchParams.get("text") ?? "";
   expect(mensaje).toContain(`NOG ${ABIERTA}`);
-  expect(mensaje).toContain(`http://localhost:3100/oportunidades/${ABIERTA}`);
+  expect(mensaje).toContain(
+    `${new URL(page.url()).origin}/oportunidades/${ABIERTA}`,
+  );
 });
 
 test("una compra que no es oportunidad: su estado, sin ofertar", async ({
@@ -171,9 +173,12 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
     return;
   }
   await expect(barra).toBeVisible();
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  );
+  // La barra deja de flotar al terminar el contenido, justo antes del pie.
+  await page
+    .locator("footer.pie")
+    .evaluate((pie) =>
+      window.scrollBy(0, pie.getBoundingClientRect().top - window.innerHeight),
+    );
   const ultimo = page.locator(".side .panel > p").last();
   await expect(ultimo).toBeInViewport({ ratio: 1 });
   const [caja, tapa] = await Promise.all([
@@ -336,35 +341,6 @@ for (const ancho of [380, 420, 460, 600, 620, 640, 768]) {
     expect(etiqueta!.x + etiqueta!.width).toBeLessThanOrEqual(
       franja!.x + franja!.width + 0.5,
     );
-  });
-}
-
-// Por debajo de 360 la marca queda solo con el logo; el enlace conserva el
-// mismo nombre que a 390 (por debajo de 720, tokens.css muestra «Radar»).
-for (const ancho of [344, 359]) {
-  test(`marca solo con logo y con nombre a ${ancho}`, async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "390", "mide por debajo de 390");
-    await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/analisis");
-    const marca = page.locator(".rg .brand");
-    await expect(marca).toHaveAccessibleName("Radar");
-    const texto = await marca.locator(":scope > span").boundingBox();
-    expect(texto!.width).toBeLessThanOrEqual(1);
-  });
-}
-
-// «Guatecompras» solo se ve desde 720 (tokens.css); el nombre sigue al texto.
-for (const [ancho, nombre] of [
-  [719, "Radar"],
-  [720, "Radar Guatecompras"],
-] as const) {
-  test(`marca a ${ancho}: «${nombre}»`, async ({ page }, info) => {
-    test.skip(info.project.name !== "390", "mide alrededor de 720");
-    await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/analisis");
-    await expect(page.locator(".rg .brand")).toHaveAccessibleName(nombre);
   });
 }
 

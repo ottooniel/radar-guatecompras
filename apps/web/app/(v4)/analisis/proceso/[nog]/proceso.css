@@ -119,10 +119,10 @@
   height: 100%;
 }
 .proc .a {
-  --sw: #c9d1e0;
+  --sw: var(--barra);
 }
 .proc .b {
-  --sw: var(--anil);
+  --sw: var(--jade);
 }
 .proc .tl i {
   background: var(--sw);
@@ -203,7 +203,7 @@
   margin-left: -6px;
   border-radius: 50%;
   background: var(--cochinilla);
-  box-shadow: 0 0 0 2px #ffffff;
+  box-shadow: 0 0 0 2px var(--papel);
 }
 .proc .puntos .pt.win {
   width: 16px;

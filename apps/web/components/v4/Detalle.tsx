@@ -22,7 +22,7 @@ import {
 import Link from "next/link";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { quienEnDos } from "./FilaCompra";
+import { quienEnDos } from "@/lib/compras";
 import { Guardar } from "./Guardar";
 import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";

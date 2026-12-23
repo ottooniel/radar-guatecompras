@@ -1,7 +1,10 @@
 import { defineConfig } from "@playwright/test";
 import { AHORA, SECRETO, urlBase } from "./e2e/entorno";
 
-const PUERTO = 3100;
+const puerto = process.env.E2E_PUERTO ?? "3100";
+const PUERTO = Number(puerto);
+if (!/^\d+$/.test(puerto) || PUERTO < 1 || PUERTO > 65535)
+  throw new Error("E2E_PUERTO debe ser un entero de 1 a 65535");
 const ANCHOS = [390, 768, 1000, 1440];
 
 export default defineConfig({
@@ -17,7 +20,9 @@ export default defineConfig({
     use: { viewport: { width: ancho, height: 900 } },
     // ponytail: el diseño solo trae captura a 1000 de Explorar; las demás
     // vistas se suman a 1000 cuando tengan referencia.
-    ...(ancho === 1000 ? { testMatch: "explorar.spec.ts" } : {}),
+    ...(ancho === 1000
+      ? { testMatch: /explorar(?:-[^/\\]+)?\.spec\.ts$/ }
+      : {}),
   })),
   webServer: {
     // Desarrollo y no `next start`: en producción se ignora RADAR_AHORA.

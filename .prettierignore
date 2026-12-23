@@ -12,3 +12,6 @@ packages/etl/migrations/0001_inicial.sql
 apps/web/app/tokens.css
 docs/diseno-v4
 skills-lock.json
+
+docs/rediseno-v7/
+.t3-worktrees/

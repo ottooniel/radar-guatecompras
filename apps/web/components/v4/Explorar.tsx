@@ -1,3 +1,4 @@
+import { textoRango, redondo } from "@/lib/compras";
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
@@ -26,7 +27,6 @@ import {
 import {
   formatoEntero,
   formatoMonto,
-  formatoMontoRedondeado,
   UMBRAL_MIN_GTQ,
 } from "@radar-guatecompras/core/formato";
 import {
@@ -49,6 +49,7 @@ import {
   PestanasAnalisis,
 } from "./ExplorarCliente";
 import { Icono } from "./iconos";
+import { IrAlAncla } from "./IrAlAncla";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
@@ -117,7 +118,6 @@ function EntidadDe({
   return <span className="t-sm mut ent">{nombre}</span>;
 }
 
-const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
 
@@ -558,6 +558,7 @@ export function Explorar({
       )}
 
       <section className="calc" id="calc" aria-labelledby="h-calc">
+        <IrAlAncla id="calc" />
         <h2 className="t-sec" id="h-calc">
           Cómo se calcula
         </h2>
@@ -767,16 +768,16 @@ function Circuito() {
       viewBox="0 0 520 84"
       aria-hidden="true"
       fill="none"
-      stroke="#DCE3F0"
+      stroke="var(--line)"
       strokeWidth="1.5"
     >
       <path d="M0 64h150l24-24h120l20-20h206" />
       <path d="M170 84l30-30h130l18 18h172" />
       <path d="M300 0v14l16 16h110l22-22h72" />
-      <circle cx="150" cy="64" r="3" fill="#DCE3F0" />
-      <circle cx="294" cy="40" r="3" fill="#DCE3F0" />
-      <circle cx="348" cy="72" r="3" fill="#DCE3F0" />
-      <circle cx="426" cy="30" r="3" fill="#DCE3F0" />
+      <circle cx="150" cy="64" r="3" fill="var(--line)" />
+      <circle cx="294" cy="40" r="3" fill="var(--line)" />
+      <circle cx="348" cy="72" r="3" fill="var(--line)" />
+      <circle cx="426" cy="30" r="3" fill="var(--line)" />
     </svg>
   );
 }
@@ -888,22 +889,6 @@ function SeccionHistograma({
       )}
     </section>
   );
-}
-
-/** «Q2,940 a Q12,600», «Una oferta», «todas por Q10,000». */
-export function textoRango(fila: ProcesoFila): string {
-  const { ofertaMinGtq: min, ofertaMaxGtq: max, ofertasGtq } = fila;
-  if (min === null || max === null || ofertasGtq === 0) {
-    return "Sin ofertas en quetzales";
-  }
-  if (ofertasGtq === 1) {
-    // v4.2: el monto de esa única oferta ya está en «Adjudicado» o en la ficha.
-    return "Una oferta";
-  }
-  if (redondo(min) === redondo(max)) {
-    return `todas por ${redondo(min)}`;
-  }
-  return `${redondo(min)} a ${redondo(max)}`;
 }
 
 export function TablaProcesos({
