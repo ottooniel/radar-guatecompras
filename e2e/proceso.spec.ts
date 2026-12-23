@@ -37,13 +37,19 @@ for (const [nombre, nog] of PROCESOS) {
 }
 
 test("vuelve al análisis con los filtros con que llegó", async ({ page }) => {
+  const volver = page.getByRole("link", { name: "Volver a tu búsqueda" });
   await page.goto("/analisis/proceso/29921414?rubro=salud&modalidad=cd");
-  await expect(
-    page.getByRole("link", { name: "Volver al análisis" }),
-  ).toHaveAttribute("href", "/analisis?rubro=salud&modalidad=cd");
+  await expect(volver).toHaveAttribute(
+    "href",
+    "/analisis?rubro=salud&modalidad=cd",
+  );
   await page.goto("/analisis/proceso/29921414");
+  await expect(page.locator("h1")).toBeVisible();
+  await expect(volver).toHaveCount(0);
   await expect(
-    page.getByRole("link", { name: "Volver al análisis" }),
+    page
+      .getByRole("navigation", { name: "Ruta de navegación" })
+      .getByRole("link", { name: "Análisis" }),
   ).toHaveAttribute("href", "/analisis");
 });
 

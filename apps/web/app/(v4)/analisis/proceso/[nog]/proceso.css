@@ -1,44 +1,68 @@
-/* Proceso en Análisis v4.1: estilos de A2-Proceso.dc.html bajo .proc */
+/* Proceso en Análisis v7 (docs/rediseno-v7, #proceso-32016263). Todo bajo
+   .proc: las hojas de otras rutas siguen cargadas al navegar. */
+.proc .ruta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+.proc .migas li {
+  display: inline-flex;
+  align-items: center;
+}
+.proc .migas li + li::before {
+  content: "/";
+}
+.proc .migas a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
 .proc .back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
-  font-size: 14.5px;
-  font-weight: 500;
-  margin: -8px 0 4px;
 }
-.rg .proc a.back {
-  color: var(--ink-2);
-}
-.rg .proc a.back:hover {
+.rg .proc .back {
   color: var(--ink);
+}
+.proc .back:hover {
+  text-decoration: underline;
 }
 .proc .hd {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 20px;
+  gap: 10px;
+  margin-top: 8px;
 }
 .proc .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  font-size: 14px;
+  gap: 6px 12px;
+  font-size: 15px;
   color: var(--ink-2);
 }
 .proc .st-adj {
   --dot: var(--ink);
 }
 .proc .hd h1 {
-  max-width: 40ch;
+  max-width: 28ch;
+  overflow-wrap: anywhere;
+}
+.proc .hd .who {
+  font-size: 17px;
 }
 .proc .hd .who b {
   color: var(--ink);
   font-weight: 600;
+  white-space: nowrap;
 }
 .proc .acts {
   display: flex;
@@ -46,47 +70,111 @@
   gap: 8px;
   margin-top: 8px;
 }
+.proc .acts .btn {
+  flex: 1 1 auto;
+}
+.proc .acts .btn-pri {
+  flex-basis: 100%;
+}
+.proc .acts .btn-gh {
+  padding: 0 18px;
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+/* Cifras. Cada una es un contenedor: su letra depende de su propio ancho. */
 .proc .kpis {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 16px;
-  border-top: 2px solid var(--ink);
-  padding-top: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 28px;
+  border-block: 1px solid var(--line);
 }
 .proc .kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  container-type: inline-size;
   min-width: 0;
+  padding: 18px 0;
 }
+.proc .kpi + .kpi {
+  border-top: 1px solid var(--line);
+}
+.proc .kpi dt {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.proc .kpi .t-fig,
+.proc .kpi .sin {
+  min-height: 44px;
+  align-content: center;
+  margin-top: 4px;
+}
+/* 0.6 em por carácter: más que un dígito de Archivo o de la fuente de
+   respaldo. A 16 px el rango baja a dos líneas, un monto en cada una. */
 .proc .kpi .t-fig {
-  font-size: 26px;
-  /* Último recurso para montos de millones: cortar antes que desbordar. */
-  overflow-wrap: anywhere;
+  font-size: clamp(16px, calc(100cqi / (var(--n) * 0.6)), 40px);
 }
-/* Por debajo de 360 (WCAG 1.4.10) el monto no cabe en media columna con la
-   fuente de respaldo: una cifra por fila. */
-@container (max-width: 359px) {
-  .proc .kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-.proc .kpi .t-fig.rng {
-  font-size: 20px;
-  line-height: 1.25;
+.proc .junto {
+  white-space: nowrap;
 }
 /* Lo que falta, con palabras y sin cifra grande. */
 .proc .kpi .sin {
   font-weight: 600;
-  font-size: 15px;
   line-height: 1.35;
-  padding: 4px 0;
+}
+.proc .kpi .nota {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 .proc .cmp {
+  margin-top: 12px;
   font-size: 14px;
   color: var(--ink-2);
-  margin-top: 14px;
-  max-width: 80ch;
+}
+@container (min-width: 360px) {
+  .proc .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .proc .kpi:nth-child(even) {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+  .proc .kpi:nth-child(odd) {
+    padding-right: 16px;
+  }
+  .proc .kpi:nth-child(2) {
+    border-top: 0;
+  }
+}
+@container (min-width: 720px) {
+  .proc .meta > span + span::before {
+    content: "·";
+    margin-right: 12px;
+  }
+  .proc .acts .btn,
+  .proc .acts .btn-pri {
+    flex: none;
+  }
+}
+/* El rango lleva dos montos: su columna es la más ancha. */
+@container (min-width: 900px) {
+  .proc .kpis {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr)
+      minmax(0, 1.2fr);
+  }
+  .proc .kpis .kpi {
+    padding: 20px 24px;
+    border-top: 0;
+  }
+  .proc .kpis .kpi:first-child {
+    padding-left: 0;
+  }
+  .proc .kpis .kpi:last-child {
+    padding-right: 0;
+  }
+  .proc .kpis .kpi + .kpi {
+    border-left: 1px solid var(--line);
+  }
 }
 .proc .grid {
   display: grid;
@@ -316,24 +404,6 @@
   max-width: 90ch;
 }
 @container (min-width:620px) {
-  .proc .kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-  }
-  .proc .kpi {
-    padding: 0 20px;
-    border-left: 1px solid var(--line);
-  }
-  .proc .kpi:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .proc .kpi .t-fig {
-    font-size: 30px;
-  }
-  .proc .kpi .t-fig.rng {
-    font-size: 22px;
-  }
   .proc .ev li {
     grid-template-columns: 200px minmax(0, 1fr);
     gap: 16px;

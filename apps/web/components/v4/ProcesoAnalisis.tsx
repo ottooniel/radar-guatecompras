@@ -18,7 +18,8 @@ import {
   modalidadSinArticulo,
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
+import { Migas } from "./Migas";
 import { Pendiente } from "./Pendiente";
 import { fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
@@ -43,7 +44,7 @@ function periodo(meses: number): string {
     : `los últimos ${meses} meses cargados`;
 }
 
-/** Ficha de proceso en Análisis (A2-Proceso-v42.dc.html). */
+/** Ficha de proceso en Análisis (docs/rediseno-v7, #proceso-32016263). */
 export function ProcesoAnalisis({
   proceso,
   volver,
@@ -67,6 +68,7 @@ export function ProcesoAnalisis({
       ? 0
       : mismoProducto.total - mismoProducto.lista.length;
   const { comprador } = ficha;
+  const numero = numeroDe(ficha.tipoNumero);
   const titulo = aTitulo(ficha.titulo) || "Título no publicado";
   const adjudicado = proceso.adjudicaciones.length > 0;
   const enGtq = ofertas.filter(
@@ -80,14 +82,22 @@ export function ProcesoAnalisis({
   ).size;
   return (
     <div className="proc">
-      <Link className="back" href={volver}>
-        <Icono nombre="back" />
-        Volver al análisis
-      </Link>
+      <div className="ruta">
+        <Migas vista="proceso" actual={`${numero} ${ficha.nog}`} />
+        {/* Sin filtros, «Análisis» de la ruta ya es el regreso. */}
+        {volver !== "/analisis" && (
+          <Link className="back" href={volver}>
+            <Icono nombre="back" />
+            Volver a tu búsqueda
+          </Link>
+        )}
+      </div>
 
       <div className="hd">
         <div className="meta">
-          <span className={ficha.estado === "Adjudicado" ? "st st-adj" : "st"}>
+          <span
+            className={`st etiqueta-estado${abierta ? " st-open" : ficha.estado === "Adjudicado" ? " st-adj" : ""}`}
+          >
             {ficha.estado ?? "Estado no publicado"}
           </span>
           <span>{modalidadSinArticulo(ficha.modalidad)}</span>
@@ -109,19 +119,19 @@ export function ProcesoAnalisis({
           })}{" "}
           ·{" "}
           <b className="num">
-            {numeroDe(ficha.tipoNumero)}&nbsp;{ficha.nog}
+            {numero}&nbsp;{ficha.nog}
           </b>
         </p>
         <div className="acts">
           {/* No hay forma conocida de enlazar un NPG en Guatecompras. */}
-          {numeroDe(ficha.tipoNumero) === "NOG" && (
+          {numero === "NOG" && (
             <a
               className="btn btn-pri"
               href={urlGuatecompras(ficha.nog)}
               target="_blank"
               rel="noopener"
             >
-              Ver ficha en Guatecompras
+              Ver en Guatecompras
               <Icono nombre="external" />
             </a>
           )}
@@ -144,78 +154,77 @@ export function ProcesoAnalisis({
               <Pendiente />
             </Link>
           )}
-          <CopiarNog nog={ficha.nog} tipo={numeroDe(ficha.tipoNumero)} />
+          <CopiarNog nog={ficha.nog} tipo={numero} />
         </div>
       </div>
 
       <section aria-label="Indicadores del proceso">
-        <div className="kpis">
+        <dl className="kpis">
           <div className="kpi">
-            <span className="t-lbl">Días en evaluación</span>
+            <dt>Días en evaluación</dt>
             {ficha.diasEvaluacion === null ? (
-              <span className="sin">
+              <dd className="sin">
                 {sinEvaluacion(
                   ficha.cierre,
                   adjudicado,
                   ficha.cierrePublicado,
                   ahora,
                 )}
-              </span>
+              </dd>
             ) : (
-              <span className="t-fig c-dias">
-                {ficha.diasEvaluacion === 0
-                  ? "Mismo día"
-                  : ficha.diasEvaluacion}
-              </span>
+              <Cifra
+                partes={[
+                  ficha.diasEvaluacion === 0
+                    ? "Mismo día"
+                    : formatoEntero(ficha.diasEvaluacion),
+                ]}
+              />
             )}
-            <span className="t-sm mut">
-              {comparar(parecidos?.medianaDiasEvaluacion)}
-            </span>
+            <dd className="nota">
+              {comparar(parecidos?.medianaDiasEvaluacion, (n) =>
+                n === 0 ? "mismo día" : formatoEntero(n),
+              )}
+            </dd>
           </div>
           <div className="kpi">
-            <span className="t-lbl">Ofertas recibidas</span>
+            <dt>Ofertas recibidas</dt>
             {ficha.nOfertas === null || ficha.nOfertas === 0 ? (
-              <span className="sin">No publicadas</span>
+              <dd className="sin">No publicadas</dd>
             ) : (
-              <span className="t-fig c-ofertas">{ficha.nOfertas}</span>
+              <Cifra partes={[formatoEntero(ficha.nOfertas)]} />
             )}
-            <span className="t-sm mut">
-              {comparar(parecidos?.medianaOfertas)}
-            </span>
+            <dd className="nota">
+              {comparar(parecidos?.medianaOfertas, formatoEntero)}
+            </dd>
           </div>
           <div className="kpi">
-            <span className="t-lbl">Rango de ofertas</span>
+            <dt>Rango de ofertas</dt>
             <Rango ofertas={enGtq} />
           </div>
           <div className="kpi">
-            <span className="t-lbl">Monto adjudicado</span>
+            <dt>Monto adjudicado</dt>
             {proceso.montoAdjudicadoGtq === null ? (
-              <span className="sin">
+              <dd className="sin">
                 {adjudicado ? "Monto no publicado" : "Sin adjudicación"}
-              </span>
+              </dd>
             ) : (
-              <>
-                <span className="t-fig m-monto">
-                  {redondo(proceso.montoAdjudicadoGtq)}
-                </span>
-                <span className="t-sm mut">
-                  Publicado en Guatecompras; no confirma pago.
-                </span>
-              </>
+              <Cifra partes={[redondo(proceso.montoAdjudicadoGtq)]} />
             )}
             {adjudicado && (
-              <span className="t-sm mut">
+              <dd className="nota">
                 {lotes
                   ? `Este proceso tiene ${new Set(proceso.adjudicaciones.map((a, i) => a.id ?? i)).size} adjudicaciones; la posición por precio no aplica.`
                   : ganadora?.posicion != null
-                    ? `${ganadora.posicion}.ª de ${enGtq.length} ${enGtq.length === 1 ? "oferta" : "ofertas"} por precio`
+                    ? `${ganadora.posicion}.ª de ${enGtq.length} ${enGtq.length === 1 ? "oferta" : "ofertas"} por precio.`
                     : adjudicadaEnOtraMoneda(ofertas)
                       ? "La adjudicada está en otra moneda, fuera del rango en quetzales."
                       : "El adjudicatario no aparece entre las ofertas publicadas."}
-              </span>
+                {proceso.montoAdjudicadoGtq !== null &&
+                  " Publicado en Guatecompras; no confirma pago."}
+              </dd>
             )}
           </div>
-        </div>
+        </dl>
         <p className="cmp">
           {parecidos === null
             ? "Sin procesos parecidos: este no trae entidad, modalidad o rubro."
@@ -538,40 +547,57 @@ function Rango({
   const primera = ofertas[0]?.montoGtq;
   const ultima = ofertas.at(-1)?.montoGtq;
   if (primera === undefined || ultima === undefined) {
-    return <span className="sin">Sin ofertas en quetzales</span>;
+    return <dd className="sin">Sin ofertas en quetzales</dd>;
   }
-  if (ofertas.length === 1) {
+  const [min, max] = [redondo(primera), redondo(ultima)];
+  if (min === max) {
     return (
       <>
-        <span className="t-fig rng">{redondo(primera)}</span>
-        <span className="t-sm mut">una sola oferta en quetzales</span>
-      </>
-    );
-  }
-  if (redondo(primera) === redondo(ultima)) {
-    return (
-      <>
-        <span className="t-fig rng">{redondo(primera)}</span>
-        <span className="t-sm mut">
-          todas por {redondo(primera)} ({ofertas.length} ofertas en quetzales)
-        </span>
+        <Cifra partes={[min]} />
+        <dd className="nota">
+          {ofertas.length === 1
+            ? "Una sola oferta en quetzales"
+            : `Todas por ${min} (${ofertas.length} ofertas en quetzales)`}
+        </dd>
       </>
     );
   }
   return (
     <>
-      <span className="t-fig rng">
-        {redondo(primera)} a {redondo(ultima)}
-      </span>
-      <span className="t-sm mut">de la más baja a la más alta</span>
+      <Cifra partes={[`${min} a`, max]} />
+      <dd className="nota">De la más baja a la más alta</dd>
     </>
   );
 }
 
-function comparar(mediana: number | null | undefined): string {
+/**
+ * Cifra que nunca sale de su columna: `--n` son sus caracteres y el CSS baja
+ * la letra hasta que quepa en una línea. En el mínimo, el salto solo puede ir
+ * entre las partes (los dos montos del rango), nunca dentro de un monto.
+ */
+function Cifra({ partes }: { partes: string[] }) {
+  return (
+    <dd
+      className="t-fig"
+      style={{ "--n": partes.join(" ").length } as CSSProperties}
+    >
+      {partes.map((parte, i) => (
+        <Fragment key={i}>
+          {i > 0 && " "}
+          <span className="junto">{parte}</span>
+        </Fragment>
+      ))}
+    </dd>
+  );
+}
+
+function comparar(
+  mediana: number | null | undefined,
+  texto: (n: number) => string,
+): string {
   return mediana === null || mediana === undefined
-    ? "Sin datos suficientes"
-    : `Mediana de procesos parecidos: ${Math.round(mediana)}`;
+    ? "Sin datos suficientes para comparar"
+    : `Mediana de procesos parecidos: ${texto(Math.round(mediana))}`;
 }
 
 function sinEvaluacion(

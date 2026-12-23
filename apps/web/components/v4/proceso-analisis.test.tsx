@@ -142,7 +142,7 @@ describe("ficha de proceso en análisis", () => {
       ficha: { ...FICHA, diasAbierta: 0, diasEvaluacion: 0 },
     });
     expect(html).toContain("Abierta a ofertas: <b>mismo día</b>");
-    expect(html).toContain('<span class="t-fig c-dias">Mismo día</span>');
+    expect(html).toContain('<span class="junto">Mismo día</span>');
     expect(html).toContain('href="/analisis#calc"');
     expect(html).toContain(
       "Una oferta más baja puede quedar fuera por requisitos. El criterio está en el acta de Guatecompras.",
@@ -247,7 +247,7 @@ describe("ficha de proceso en análisis", () => {
           ? null
           : new Date(AHORA.getTime() + desfase).toISOString(),
     });
-    const indicador = /Días en evaluación<\/span><span class="sin">([^<]*)</;
+    const indicador = /Días en evaluación<\/dt><dd class="sin">([^<]*)</;
     expect(indicador.exec(html)?.[1]).toBe(dice);
   });
 
@@ -317,16 +317,16 @@ describe("ficha de proceso en análisis", () => {
     const una = pintar({
       ofertas: [oferta(1, "84000.00", "Adjudicada")],
     });
-    expect(una).toContain("una sola oferta en quetzales");
+    expect(una).toContain("Una sola oferta en quetzales");
     const iguales = pintar({
       ofertas: [
         oferta(1, "10000.00", "No adjudicada"),
         oferta(1, "10000.40", "Adjudicada"),
       ],
     });
-    expect(iguales).toContain("todas por Q10,000");
+    expect(iguales).toContain("Todas por Q10,000 (2 ofertas en quetzales)");
     expect(iguales).not.toContain("Q10,000 a Q10,000");
-    expect(iguales).not.toContain("una sola oferta");
+    expect(iguales).not.toContain("Una sola oferta");
     expect(iguales).toContain("2 ofertas en quetzales, todas por Q10,000.");
   });
 
@@ -349,6 +349,41 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("no aparece");
   });
 
+  it("rango: cada monto entero y el ancho en caracteres para la letra", () => {
+    expect(pintar({})).toContain(
+      '<dd class="t-fig" style="--n:17"><span class="junto">Q13,200 a</span> <span class="junto">Q84,000</span></dd>',
+    );
+  });
+
+  it("migas al NOG; el regreso con filtros solo si llegó con filtros", () => {
+    const html = pintar({});
+    expect(html).toContain('<li aria-current="page">NOG 29921414</li>');
+    expect(html).not.toContain("Volver a tu búsqueda");
+    const conFiltros = renderToStaticMarkup(
+      <ProcesoAnalisis
+        proceso={BASE}
+        volver="/analisis?rubro=salud"
+        ahora={AHORA}
+      />,
+    );
+    expect(conFiltros).toMatch(
+      /href="\/analisis\?rubro=salud"[^>]*>.*?Volver a tu búsqueda/,
+    );
+  });
+
+  it("mediana de 0 días es «mismo día»; sin mediana lo dice", () => {
+    const html = pintar({
+      parecidos: {
+        n: 12,
+        medianaDiasEvaluacion: 0,
+        medianaOfertas: null,
+        grupo: { entidad: "IGSS", modalidad: "Cotización", rubro: "Salud" },
+      },
+    });
+    expect(html).toContain("Mediana de procesos parecidos: mismo día");
+    expect(html).toContain("Sin datos suficientes para comparar");
+  });
+
   it("rotula NOG o NPG según el número", () => {
     expect(pintar({})).toMatch(/<b class="num">NOG.29921414<\/b>/);
     expect(pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } })).toMatch(
@@ -362,7 +397,7 @@ describe("ficha de proceso en análisis", () => {
     expect(nog).toContain("Copiar NOG 29921414");
     const npg = pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } });
     expect(npg).not.toContain("consultaConcurso.aspx");
-    expect(npg).not.toContain("Ver ficha en Guatecompras");
+    expect(npg).not.toContain("Ver en Guatecompras");
     expect(npg).toContain("Copiar NPG 29921414");
   });
 
