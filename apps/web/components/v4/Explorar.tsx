@@ -49,6 +49,7 @@ import {
   PestanasAnalisis,
 } from "./ExplorarCliente";
 import { Icono } from "./iconos";
+import { IrAlAncla } from "./IrAlAncla";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
@@ -557,6 +558,7 @@ export function Explorar({
       )}
 
       <section className="calc" id="calc" aria-labelledby="h-calc">
+        <IrAlAncla id="calc" />
         <h2 className="t-sec" id="h-calc">
           Cómo se calcula
         </h2>

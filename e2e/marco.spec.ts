@@ -28,6 +28,26 @@ test("fuente, enlaces y pie", async ({ page }) => {
     )
     .toBeGreaterThanOrEqual(64);
 });
+
+test("Metodología desde Privacidad deja la sección debajo del encabezado", async ({
+  page,
+}) => {
+  await page.goto("/privacidad");
+  const encabezado = page.getByRole("banner");
+  if (page.viewportSize()!.width < 900) {
+    await encabezado.locator("summary").click();
+  }
+  await encabezado.getByRole("link", { name: "Metodología" }).click();
+  await expect(page).toHaveURL(/\/analisis#calc$/);
+  await expect(async () => {
+    const borde = await page
+      .locator("#calc")
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(borde).toBeGreaterThanOrEqual(64);
+    expect(borde).toBeLessThanOrEqual(200);
+  }).toPass({ timeout: 15000 });
+});
+
 test("Escape vuelve al menú a 320", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/");

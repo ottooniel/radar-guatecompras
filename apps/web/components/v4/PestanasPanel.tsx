@@ -60,6 +60,16 @@ export function PestanasPanel({
     return () => window.removeEventListener("hashchange", sincronizar);
   }, [hash, paneles]);
 
+  const idActivo = activo === null ? undefined : paneles[activo]?.id;
+  useEffect(() => {
+    if (!hash || !idActivo) return;
+    const panel = document.getElementById(idActivo);
+    const destino = document.getElementById(window.location.hash.slice(1));
+    if (destino && destino !== panel && panel?.contains(destino)) {
+      destino.scrollIntoView();
+    }
+  }, [hash, idActivo]);
+
   function activar(i: number) {
     const panel = paneles[i];
     if (!panel) return;
@@ -67,7 +77,7 @@ export function PestanasPanel({
       history.pushState(history.state, "", "#" + panel.id);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     } else elegir(i);
-    document.getElementById("tab-" + panel.id)?.focus();
+    document.getElementById("tab-" + panel.id)?.focus({ preventScroll: true });
   }
   return (
     <>
