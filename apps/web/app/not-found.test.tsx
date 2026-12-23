@@ -29,7 +29,7 @@ import PaginaPrivacidad from "./(v4)/privacidad/page";
 describe("páginas que no consultan la base", () => {
   it("la 404 no trae la fecha de los datos", () => {
     const html = renderToStaticMarkup(<PaginaNoEncontrada />);
-    expect(html).toContain("Página no encontrada");
+    expect(html).toContain("No encontramos esta página");
     expect(html).not.toContain("Datos al");
     expect(html).not.toContain("Sin fecha de actualización");
   });
