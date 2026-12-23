@@ -2,6 +2,7 @@ import Link from "next/link";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import "./tokens.css";
 import "./v4.css";
+import "./(v4)/estados.css";
 
 /**
  * Next incluye esta 404 en los datos de cada visita, para poder mostrarla
@@ -11,14 +12,17 @@ import "./v4.css";
 export default function PaginaNoEncontrada() {
   return (
     <MarcoV4 actualizacion={undefined} atrasada={false}>
-      <div className="esqueleto">
-        <h1 className="t-page">Página no encontrada</h1>
-        <p className="mut">Esa dirección no existe.</p>
-        <p>
-          <Link className="lnk" href="/">
-            Volver al inicio
+      <div className="estado">
+        <p className="estado-etq">Error 404</p>
+        <h1 className="t-page">No encontramos esta página</h1>
+        <p>Si escribiste la dirección a mano, revisa que esté bien.</p>
+        <p>Si entraste desde un enlace, puede que ya no exista.</p>
+        <div className="estado-acts">
+          <Link className="btn btn-pri" href="/oportunidades">
+            Ir a Oportunidades
           </Link>
-        </p>
+          <Link href="/">Volver al Inicio</Link>
+        </div>
       </div>
     </MarcoV4>
   );
