@@ -5,9 +5,11 @@ import { claveProductoSql, descripcionSirveSql } from "./clave-producto";
 import { obtenerFicha, type Ficha } from "./consultas";
 import {
   MINIMO_PARA_MEDIANA,
+  siPocasOfertas,
   type BaseParecidas,
   type Parecidas,
   type Plazo,
+  type PocasOfertas,
 } from "./estimacion";
 import type { OrdenBandeja } from "./parametros";
 import {
@@ -84,6 +86,8 @@ export interface CompraAbierta {
   plazo: Plazo | null;
   /** `null` si la compra no trae unidad o rubro: no hay con qué comparar. */
   parecidas: Parecidas | null;
+  /** Solo con `porProducto` y si llega a los umbrales de estimacion.ts. */
+  pocasOfertas: PocasOfertas | null;
   /**
    * Con `agrupar`: cuántas compras casi iguales representa esta fila (ella
    * incluida), desde UMBRAL_CASI_IGUALES; 0 si va sola.
@@ -280,6 +284,31 @@ const PRODUCTO_DE = `
     AND ${PRODUCTO_UNICO}
 `;
 
+/**
+ * Cuántas compras terminadas con la misma clave y modalidad que `t` hubo, y
+ * cuántas con una oferta o ninguna. Aparte de PARECIDAS_PRODUCTO porque los
+ * desiertos no tienen adjudicación. 0 ofertas en una adjudicada no es un dato:
+ * no se publicó. La propia no cuenta: solo se pide para abiertas, que están
+ * en «Vigente».
+ */
+const OFERTAS_DE_TERMINADAS = `
+  SELECT
+    count(*)::int AS terminadas,
+    (count(*) FILTER (
+      WHERE o.status_detail = 'Desierto' OR o.n_ofertas <= 1
+    ))::int AS con_una_o_ninguna
+  FROM items AS i
+  JOIN tenders AS o ON o.nog = i.nog
+  WHERE ${claveProductoSql("i.description")} = t.clave
+    AND o.method_detail = t.method_detail
+    AND (
+      o.status_detail = 'Desierto'
+      OR (o.status_detail = 'No adjudicado' AND o.n_ofertas IS NOT NULL)
+      OR (o.status_detail = 'Adjudicado' AND o.n_ofertas > 0)
+    )
+    AND ${PRODUCTO_UNICO}
+`;
+
 /** Plazo habitual (publicación → cierre) de la unidad y modalidad de `t`. */
 export const JOIN_PLAZO = `
 LEFT JOIN plazos_habituales AS ph
@@ -342,8 +371,23 @@ resumen_producto AS MATERIALIZED (
     AND m.nog <> p.nog
   GROUP BY p.nog
   HAVING count(*) >= ${MINIMO_PARA_MEDIANA}
+),
+ofertas_producto AS MATERIALIZED (
+  SELECT t.clave, t.method_detail, o.terminadas, o.con_una_o_ninguna
+  FROM (SELECT DISTINCT clave, method_detail FROM producto) AS t
+  CROSS JOIN LATERAL (${OFERTAS_DE_TERMINADAS}) AS o
+),
+pocas_ofertas AS (
+  SELECT p.nog, o.terminadas, o.con_una_o_ninguna
+  FROM producto AS p
+  JOIN ofertas_producto AS o USING (clave, method_detail)
 ),`
-    : `resumen_producto AS (
+    : `pocas_ofertas AS (
+  SELECT NULL::bigint AS nog, NULL::int AS terminadas,
+    NULL::int AS con_una_o_ninguna
+  WHERE false
+),
+resumen_producto AS (
   SELECT NULL::bigint AS nog, NULL::int AS n, NULL::text AS mediana,
     NULL::text AS p25, NULL::text AS p75, NULL::text AS minimo,
     NULL::text AS maximo
@@ -483,6 +527,8 @@ SELECT
   coalesce(prod.p75, par.p75) AS par_p75,
   coalesce(prod.minimo, par.minimo) AS par_minimo,
   coalesce(prod.maximo, par.maximo) AS par_maximo,
+  po.terminadas,
+  po.con_una_o_ninguna,
   t.casi_iguales,
   t.cierre_publicado,
   t.cierres_distintos,
@@ -495,6 +541,7 @@ LEFT JOIN resumen AS par
   AND par.categoria_aprox = c.categoria_aprox
   AND par.propia IS NOT DISTINCT FROM c.propia
 LEFT JOIN resumen_producto AS prod ON prod.nog = t.nog
+LEFT JOIN pocas_ofertas AS po ON po.nog = t.nog
 ORDER BY ${ordenDe("t")}
 `;
 
@@ -606,6 +653,7 @@ function mapear(fila: FilaAbierta): CompraAbierta {
           maximo: fila.par_maximo,
         }
       : null,
+    pocasOfertas: pocasOfertasDe(fila),
     casiIguales: fila.casi_iguales,
     cierrePublicado: fila.cierre_publicado?.toISOString() ?? null,
     cierresDistintos: fila.cierres_distintos,
@@ -613,7 +661,20 @@ function mapear(fila: FilaAbierta): CompraAbierta {
   };
 }
 
-interface FilaAbierta extends QueryResultRow {
+/** Las dos columnas son null a la vez (LEFT JOIN). */
+interface FilaPocasOfertas {
+  terminadas: number | null;
+  con_una_o_ninguna: number | null;
+}
+
+function pocasOfertasDe(fila: FilaPocasOfertas): PocasOfertas | null {
+  return siPocasOfertas({
+    terminadas: fila.terminadas ?? 0,
+    conUnaONinguna: fila.con_una_o_ninguna ?? 0,
+  });
+}
+
+interface FilaAbierta extends QueryResultRow, FilaPocasOfertas {
   nog: string;
   title: string | null;
   buyer_name: string | null;
@@ -715,6 +776,8 @@ export interface DetalleOportunidad {
   meses: number;
   /** `null` si la compra no trae unidad o rubro: no hay con qué comparar. */
   parecidas: ResumenParecidas | null;
+  /** Solo en una compra abierta, con `porProducto` y sobre los umbrales. */
+  pocasOfertas: PocasOfertas | null;
 }
 
 export const MAX_PARECIDAS = 10;
@@ -853,10 +916,21 @@ SELECT
       WHERE n_ofertas IS NOT NULL
       GROUP BY n_ofertas
     ) AS c
-  ), '[]'::json) AS conteo_ofertas
+  ), '[]'::json) AS conteo_ofertas,
+  ${porProducto ? "po.terminadas, po.con_una_o_ninguna" : "NULL::int AS terminadas, NULL::int AS con_una_o_ninguna"}
 FROM t
-${JOIN_PLAZO}
-`;
+${JOIN_PLAZO}${
+  porProducto
+    ? `LEFT JOIN LATERAL (
+  SELECT o.*
+  FROM (
+    SELECT t.method_detail, u.clave FROM (${PRODUCTO_DE}) AS u
+  ) AS t
+  CROSS JOIN LATERAL (${OFERTAS_DE_TERMINADAS}) AS o
+) AS po ON true
+`
+    : ""
+}`;
 
 /**
  * Detalle de una compra para decidir si se oferta: la ficha (con el cierre por
@@ -878,10 +952,11 @@ export async function obtenerDetalleOportunidad(
     return null;
   }
   const vigente = ficha.estado === "Vigente";
+  const abierta = esCompraAbierta(ficha, opciones.ahora);
   const reciente = publicadaReciente(ficha.fechaPublicacion, opciones.ahora);
   return {
     ficha,
-    abierta: esCompraAbierta(ficha, opciones.ahora),
+    abierta,
     cerrada: yaCerro(ficha.cierrePublicado, opciones.ahora),
     // Solo un NOG de modalidad abierta puede haber recibido ofertas.
     vigenteVieja:
@@ -921,10 +996,11 @@ export async function obtenerDetalleOportunidad(
           conteoOfertas: fila.conteo_ofertas,
         }
       : null,
+    pocasOfertas: abierta ? pocasOfertasDe(fila) : null,
   };
 }
 
-interface FilaDetalle extends QueryResultRow {
+interface FilaDetalle extends QueryResultRow, FilaPocasOfertas {
   por_producto: boolean;
   comparable: boolean;
   meses: number;

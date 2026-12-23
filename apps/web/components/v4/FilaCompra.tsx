@@ -93,6 +93,9 @@ export function FilaCompra({
             {compra.nueva ? "Nuevo, " : ""}
             {publicado(compra.fechaPublicacion, ahora, compra.nueva)}
           </span>
+          {compra.pocasOfertas !== null && (
+            <span>Suele recibir pocas ofertas</span>
+          )}
         </p>
         {pie}
       </div>

@@ -134,7 +134,7 @@ describe("bloque de parecidas (v6.2)", () => {
       conteoOfertas: [],
     });
     expect(texto(html)).toContain(
-      "No hay suficientes compras con la misma descripción para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
+      "No hay suficientes compras adjudicadas con la misma descripción para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
     expect(html).not.toContain('class="cifra');
@@ -151,7 +151,7 @@ describe("bloque de parecidas (v6.2)", () => {
     const t = texto(html);
     expect(html).toContain('<p class="aviso');
     expect(t).toContain(
-      "No hay suficientes compras con la misma descripción para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
+      "No hay suficientes compras adjudicadas con la misma descripción para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
     );
     expect(t.indexOf("Describen")).toBeLessThan(t.indexOf("Monto adjudicado"));
   });
@@ -417,6 +417,7 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
         plazo: { n: 31, mediana: 6, p25: 5, p75: 8, minimo: 2, maximo: 12 },
         meses: 5,
         parecidas: pocas(2),
+        pocasOfertas: null,
         ...cambios,
       }}
       volver={{
@@ -431,6 +432,37 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
 }
 
 describe("detalle", () => {
+  it("pocas ofertas sin adjudicadas para comparar: las dos frases no se contradicen", () => {
+    // Como «Dexrazoxano» (NOG 33109001): 20 terminadas y 0 adjudicadas.
+    const t = texto(
+      detalle({
+        parecidas: pocas(2),
+        pocasOfertas: { terminadas: 20, conUnaONinguna: 20 },
+      }),
+    );
+    expect(t).toContain(
+      "No hay suficientes compras adjudicadas con la misma descripción para comparar. Compras de esta unidad y del mismo rubro",
+    );
+    expect(t).toContain(
+      "En 20 de 20 compras terminadas con esta misma descripción, adjudicadas o no, hubo una oferta o ninguna.",
+    );
+  });
+
+  it("pocas ofertas: el conteo y que no se sabe la causa, con cualquier base", () => {
+    const conteo = { terminadas: 1020, conUnaONinguna: 917 };
+    for (const parecidas of [
+      { ...muchas(), base: "producto" as const },
+      pocas(2),
+      null,
+    ]) {
+      const t = texto(detalle({ parecidas, pocasOfertas: conteo }));
+      expect(t).toContain(
+        "En 917 de 1,020 compras terminadas con esta misma descripción, adjudicadas o no, hubo una oferta o ninguna. Radar no sabe la causa. Lee las bases antes de decidir.",
+      );
+      expect(texto(detalle({ parecidas }))).not.toContain("terminadas");
+    }
+  });
+
   it("con varios productos, el respaldo dice por qué no compara por descripción", () => {
     const item = {
       id: "1",
@@ -444,7 +476,7 @@ describe("detalle", () => {
     const VARIOS =
       "Este concurso pide varios productos, por eso no se compara por descripción.";
     const POCAS =
-      "No hay suficientes compras con la misma descripción para comparar.";
+      "No hay suficientes compras adjudicadas con la misma descripción para comparar.";
     const ninguna = {
       ...pocas(0),
       montos: VACIA,

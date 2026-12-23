@@ -1,4 +1,7 @@
-import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
+import {
+  MINIMO_PARA_MEDIANA,
+  type PocasOfertas,
+} from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
   formatoMontoRedondeado,
@@ -51,7 +54,7 @@ const EN_TABLA = 5;
 const porQueRespaldo = (variosProductos: boolean) =>
   variosProductos
     ? "Este concurso pide varios productos, por eso no se compara por descripción."
-    : "No hay suficientes compras con la misma descripción para comparar.";
+    : "No hay suficientes compras adjudicadas con la misma descripción para comparar.";
 
 /** «120 (Dispositivo prellenado - 3 Mililitro(ml))», como se publica. */
 function cantidadDe(
@@ -75,6 +78,7 @@ export function Parecidas({
   analisis,
   producto,
   variosProductos = false,
+  pocasOfertas = null,
 }: {
   parecidas: ResumenParecidas | null;
   meses: number;
@@ -87,6 +91,8 @@ export function Parecidas({
   producto?: { cantidad: string | null; unidad: string | null };
   /** El concurso pide más de uno: no se buscó por descripción. */
   variosProductos?: boolean;
+  /** `null` si no llega a los umbrales: no se dice nada. */
+  pocasOfertas?: PocasOfertas | null;
 }) {
   const periodo = enPeriodo(meses);
   if (parecidas === null || parecidas.n === 0) {
@@ -98,6 +104,7 @@ export function Parecidas({
             ? "Sin compras para comparar: el concurso no publica su unidad o su rubro."
             : `${porQueRespaldo(variosProductos)} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
         </p>
+        <AvisoPocasOfertas conteo={pocasOfertas} />
         {analisis !== null && (
           <p>
             <Link className="hit" href={analisis} prefetch={false}>
@@ -142,7 +149,7 @@ export function Parecidas({
             )}
           </p>
         )}
-        <Trio parecidas={parecidas} />
+        <Trio parecidas={parecidas} pocasOfertas={pocasOfertas} />
       </section>
       <section className="par" aria-labelledby="h-par">
         <h2 id="h-par">
@@ -165,6 +172,22 @@ export function Parecidas({
         )}
       </section>
     </>
+  );
+}
+
+/** Un conteo de lo que pasó, sin decir por qué: Radar no lee las bases. */
+function AvisoPocasOfertas({ conteo }: { conteo: PocasOfertas | null }) {
+  return conteo === null ? null : (
+    <div className="pocas">
+      <p>
+        En {entero(conteo.conUnaONinguna)} de {entero(conteo.terminadas)}{" "}
+        compras terminadas con esta misma descripción, adjudicadas o no, hubo
+        una oferta o ninguna.
+      </p>
+      <p className="t-sm mut">
+        Radar no sabe la causa. Lee las bases antes de decidir.
+      </p>
+    </div>
   );
 }
 
@@ -215,7 +238,13 @@ interface Medida {
  * Las tres cifras (monto, ofertas y días) y una sola leyenda para todas. Con
  * 5 o más compras con el dato, la gráfica de Plot; con menos, en palabras.
  */
-function Trio({ parecidas }: { parecidas: ResumenParecidas }) {
+function Trio({
+  parecidas,
+  pocasOfertas,
+}: {
+  parecidas: ResumenParecidas;
+  pocasOfertas: PocasOfertas | null;
+}) {
   const total = parecidas.n;
   const monto: Medida = {
     etiqueta: "Monto adjudicado",
@@ -291,10 +320,13 @@ function Trio({ parecidas }: { parecidas: ResumenParecidas }) {
       )}
       <div className="trio">
         <Cifra medida={monto} grafica={graficaMonto} />
-        <Cifra
-          medida={ofertas}
-          grafica={barras(ofertas, parecidas.conteoOfertas)}
-        />
+        <div>
+          <Cifra
+            medida={ofertas}
+            grafica={barras(ofertas, parecidas.conteoOfertas)}
+          />
+          <AvisoPocasOfertas conteo={pocasOfertas} />
+        </div>
         <Cifra medida={dias} grafica={graficaDias} />
       </div>
     </>

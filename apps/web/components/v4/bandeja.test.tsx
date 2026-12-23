@@ -40,6 +40,7 @@ const COMPRA: CompraAbierta = {
   enTitulo: true,
   plazo: PLAZO,
   parecidas: null,
+  pocasOfertas: null,
   casiIguales: 0,
   cierrePublicado: null,
   cierresDistintos: false,
@@ -70,6 +71,28 @@ function parecidas(
         maximo: "18400.50",
       };
 }
+
+const POCAS = { terminadas: 20, conUnaONinguna: 17 };
+
+it("«Suele recibir pocas ofertas» solo con la señal, y no en un grupo", () => {
+  const ETIQUETA = "Suele recibir pocas ofertas";
+  const con = { ...COMPRA, pocasOfertas: POCAS };
+  const fila = (compra: CompraAbierta) =>
+    renderToStaticMarkup(
+      <FilaCompra compra={compra} meses={5} ahora={AHORA} />,
+    );
+  expect(fila(con)).toContain(`<span>${ETIQUETA}</span>`);
+  expect(fila(COMPRA)).not.toContain(ETIQUETA);
+  expect(
+    renderToStaticMarkup(
+      <FilaGrupo
+        compra={{ ...con, casiIguales: 3 }}
+        ahora={AHORA}
+        href="/oportunidades"
+      />,
+    ),
+  ).not.toContain(ETIQUETA);
+});
 
 /** El texto visible, con «|» donde había etiquetas. */
 function texto(html: string): string {

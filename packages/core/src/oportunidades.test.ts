@@ -937,6 +937,151 @@ describe.skipIf(databaseUrl === undefined)(
       });
     });
 
+    describe("pocas ofertas", () => {
+      const ABIERTA = "32132468";
+      type Terminada = [estado: string, ofertas: number | null];
+      const veces = (n: number, t: Terminada) =>
+        Array.from({ length: n }, () => t);
+      const UNA: Terminada = ["Adjudicado", 1];
+      const TRES: Terminada = ["Adjudicado", 3];
+
+      /**
+       * ABIERTA (Liraglutide, real) se reabre y las `terminadas` son compras
+       * reales del fixture con su descripción, y el estado y las ofertas del
+       * caso. Las otras Liraglutide pasan a otro producto. `ajuste` recibe en
+       * $1 el NOG de la primera.
+       */
+      async function conteo(
+        terminadas: Terminada[],
+        prueba: (db: Pool) => Promise<void>,
+        ajuste?: string,
+      ) {
+        await cambiando(
+          `UPDATE tenders SET status_detail = 'Vigente', tender_end = NULL, n_ofertas = 0
+           WHERE nog = ${ABIERTA}`,
+          [],
+          async (db) => {
+            await db.query(
+              `UPDATE items SET description = 'Otro producto'
+               WHERE nog <> ${ABIERTA} AND ${claveProductoSql("description")} = (
+                 SELECT ${claveProductoSql("description")} FROM items WHERE nog = ${ABIERTA}
+               )`,
+            );
+            const { rows } = await db.query<{ nog: string }>(
+              `SELECT t.nog::text AS nog FROM tenders AS t
+               WHERE t.nog <> ${ABIERTA} AND t.method_detail = $1
+                 AND (SELECT count(*) FROM items AS i WHERE i.nog = t.nog) = 1
+               ORDER BY t.nog LIMIT $2`,
+              [CD, terminadas.length],
+            );
+            expect(rows).toHaveLength(terminadas.length);
+            const nogs = rows.map((r) => r.nog);
+            await db.query(
+              `UPDATE tenders AS t SET status_detail = v.estado, n_ofertas = v.ofertas
+               FROM unnest($1::bigint[], $2::text[], $3::int[]) AS v(nog, estado, ofertas)
+               WHERE t.nog = v.nog`,
+              [nogs, terminadas.map((t) => t[0]), terminadas.map((t) => t[1])],
+            );
+            await db.query(
+              `UPDATE items SET description = (
+                 SELECT upper(description) || '.' FROM items WHERE nog = ${ABIERTA}
+               ) WHERE nog = ANY ($1::bigint[])`,
+              [nogs],
+            );
+            if (ajuste !== undefined) {
+              await db.query(ajuste, [nogs[0]]);
+            }
+            await prueba(db);
+          },
+        );
+      }
+
+      /** Lo mismo en la bandeja y en el detalle. */
+      async function pocas(db: Pool, porProducto = true) {
+        const { compras } = await buscar({ nogs: [ABIERTA], porProducto }, db);
+        const detalle = await obtenerDetalleOportunidad(db, ABIERTA, {
+          ahora: AHORA,
+          porProducto,
+        });
+        expect(compras).toHaveLength(1);
+        expect(detalle?.pocasOfertas).toEqual(compras[0]?.pocasOfertas);
+        return compras[0]?.pocasOfertas;
+      }
+
+      const si = (terminadas: number, conUnaONinguna: number) => ({
+        terminadas,
+        conUnaONinguna,
+      });
+      const OCHO_DE_DIEZ = [...veces(8, UNA), ...veces(2, TRES)];
+
+      it.each<[string, Terminada[], ReturnType<typeof si> | null]>([
+        ["9 terminadas no alcanzan", veces(9, UNA), null],
+        ["10 con 8", OCHO_DE_DIEZ, si(10, 8)],
+        ["10 con 7", [...veces(7, UNA), ...veces(3, TRES)], null],
+        [
+          "los desiertos cuentan",
+          [...veces(8, ["Desierto", 0]), ...veces(2, TRES)],
+          si(10, 8),
+        ],
+        [
+          "un adjudicado con 0 ofertas o sin el dato no cuenta en ninguno",
+          [...OCHO_DE_DIEZ, ["Adjudicado", 0], ["Adjudicado", null]],
+          si(10, 8),
+        ],
+        ["ni completa las 10", [...veces(9, UNA), ["Adjudicado", 0]], null],
+        [
+          "un no adjudicado cuenta solo si publica las ofertas",
+          [...veces(9, UNA), ["No adjudicado", 2], ["No adjudicado", null]],
+          si(10, 9),
+        ],
+        [
+          "en Evaluación, Prescindido o Vigente no terminó",
+          [
+            ...veces(9, UNA),
+            ["Evaluación", 1],
+            ["Prescindido", 1],
+            ["Vigente", 0],
+          ],
+          null,
+        ],
+      ])("%s", async (_, terminadas, esperado) => {
+        await conteo(terminadas, async (db) => {
+          expect(await pocas(db)).toEqual(esperado);
+        });
+      });
+
+      it.each([
+        [
+          "de otra modalidad",
+          "UPDATE tenders SET method_detail = 'Cotización (Art. 38 LCE)' WHERE nog = $1",
+        ],
+        [
+          "con varios productos",
+          "INSERT INTO items (nog, description) VALUES ($1, 'Jeringa')",
+        ],
+      ])("una %s no cuenta: quedan 9", async (_, ajuste) => {
+        await conteo(
+          veces(10, UNA),
+          async (db) => expect(await pocas(db)).toBeNull(),
+          ajuste,
+        );
+      });
+
+      it("solo si se pide por producto y la compra sigue abierta", async () => {
+        await conteo(OCHO_DE_DIEZ, async (db) => {
+          expect(await pocas(db, false)).toBeNull();
+          await db.query(
+            `UPDATE tenders SET status_detail = 'Adjudicado', n_ofertas = 1 WHERE nog = ${ABIERTA}`,
+          );
+          const detalle = await obtenerDetalleOportunidad(db, ABIERTA, {
+            ahora: AHORA,
+            porProducto: true,
+          });
+          expect(detalle).toMatchObject({ abierta: false, pocasOfertas: null });
+        });
+      });
+    });
+
     describe("compras casi iguales (v4.2)", () => {
       // Caso real del fixture: la Unidad Ejecutora de Conservación Vial
       // publicó el 16 nov 20 cotizaciones «S-0NN-2026 SUPERVISIÓN DE

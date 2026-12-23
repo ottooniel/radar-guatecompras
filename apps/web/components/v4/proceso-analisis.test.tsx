@@ -265,7 +265,7 @@ describe("ficha de proceso en análisis", () => {
   it("mismo producto: con más de las que se listan dice «y N más»", () => {
     const fila = (i: number) => ({
       nog: String(32000000 + i),
-      unidad: `HOSPITAL ${i}`,
+      unidad: `DMP GUANAGAZAPA ${i}`,
       ofertas: 2,
       montoGtq: "1000.00",
     });
@@ -277,6 +277,7 @@ describe("ficha de proceso en análisis", () => {
       },
     });
     expect(html).toContain("y 2 más · </span>");
+    expect(html).toContain("DMP Guanagazapa 1");
     // Tabla con caption solo para lectores y encabezados con scope.
     expect(html).toContain(
       '<caption class="sr">Mismo producto en otras unidades</caption>',

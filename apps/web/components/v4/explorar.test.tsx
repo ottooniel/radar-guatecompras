@@ -93,6 +93,11 @@ describe("Compras cercanas en Explorar", () => {
     expect(html).not.toMatch(/<th(?=[ >])(?![^>]*scope="col")/);
   });
 
+  it("la unidad se escribe como en el detalle: «DMP Guanagazapa»", () => {
+    const html = pintar([grupo("g1", "DMP GUANAGAZAPA")]);
+    expect(html).toContain("DMP Guanagazapa");
+  });
+
   it("la entidad va bajo la unidad solo si la unidad no la repite", () => {
     const sin = pintar([grupo("G1", "HOSPITAL GENERAL")]);
     expect(sin).toContain('class="t-sm mut ent"');
