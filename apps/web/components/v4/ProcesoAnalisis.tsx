@@ -705,6 +705,7 @@ function LineaDeTiempo({
   const fechaCierre =
     cierre.tipo === "deducido" ? cierre.fecha : cierrePublicado;
   const cierreDeducido = cierre.tipo === "deducido" ? cierre.fecha : null;
+  const adjudicado = proceso.adjudicaciones.length > 0;
   const tramos = [
     diasAbierta === null
       ? null
@@ -718,13 +719,13 @@ function LineaDeTiempo({
       ? null
       : {
           clase: "evalua",
-          texto: "En evaluación hasta adjudicar",
+          // Los prescindidos y no adjudicados también traen estos días.
+          texto: adjudicado ? "En evaluación hasta adjudicar" : "En evaluación",
           n: diasEvaluacion,
           fechas: rangoDias(cierreDeducido, ficha.fechaAdjudicacion),
         },
   ].filter((t) => t !== null);
   const cerro = cierre.tipo === "deducido" || yaCerro(cierrePublicado, ahora);
-  const adjudicado = proceso.adjudicaciones.length > 0;
   return (
     <section className="sec" aria-labelledby="h-tl">
       <h2 className="t-sec" id="h-tl">

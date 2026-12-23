@@ -141,6 +141,29 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("recibe ofertas");
   });
 
+  it("prescindido con días en evaluación: el tramo no dice «hasta adjudicar»", () => {
+    const html = pintar({
+      ficha: { ...FICHA, estado: "Prescindido", diasEvaluacion: 114 },
+      adjudicaciones: [],
+      montoAdjudicadoGtq: null,
+      ofertas: [],
+    });
+    expect(html).toContain("<b>En evaluación: 114 días</b>");
+    expect(html).toContain(
+      'aria-label="Abierta a ofertas: 2 días, En evaluación: 114 días"',
+    );
+    expect(html).toContain("Sin adjudicación");
+    expect(html).not.toContain("hasta adjudicar");
+  });
+
+  it("adjudicado: el tramo y su aria-label dicen «hasta adjudicar»", () => {
+    const html = pintar({});
+    expect(html).toContain("<b>En evaluación hasta adjudicar: 5 días</b>");
+    expect(html).toContain(
+      'aria-label="Abierta a ofertas: 2 días, En evaluación hasta adjudicar: 5 días"',
+    );
+  });
+
   it("v4.2: 0 días es «mismo día» y el aviso enlaza a /analisis#calc", () => {
     const html = pintar({
       ficha: { ...FICHA, diasAbierta: 0, diasEvaluacion: 0 },
