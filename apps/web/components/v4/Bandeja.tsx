@@ -779,9 +779,12 @@ function NotaLista({ meses }: { meses: number }) {
     <>
       Solo concursos donde todavía puedes ofertar: los que no han llegado a su
       fecha de cierre y, si no la publican, los de los últimos{" "}
-      {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado por la
-      misma unidad en el mismo rubro {enUltimosMeses(meses)}; el rubro lo
-      deducimos de los productos y no es la categoría oficial. Con{" "}
+      {DIAS_PUBLICACION_ABIERTA} días. El monto típico es lo adjudicado en
+      compras con la misma descripción en todo el país {enUltimosMeses(meses)};
+      si hay menos de {MINIMO_PARA_MEDIANA} o el concurso pide varios productos,
+      en compras de la misma unidad y el mismo rubro. Son montos totales, no
+      precios por unidad. La dosis, el modelo o el tamaño pueden ser otros. El
+      rubro lo deducimos de los productos y no es la categoría oficial. Con{" "}
       {MINIMO_PARA_MEDIANA} compras o más damos la mediana y dónde quedó la
       mitad; la línea punteada es el límite de compra directa, Q90,000. «Sin
       datos para comparar»: el concurso no publica su unidad o su rubro. La

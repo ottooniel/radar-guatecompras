@@ -181,6 +181,7 @@ export function MontoTipico({
       </p>
     );
   }
+  const porProducto = parecidas.base === "producto";
   const mitad =
     q(parecidas.p25) === q(parecidas.p75)
       ? q(parecidas.p25)
@@ -197,10 +198,10 @@ export function MontoTipico({
       <div className="cab">
         <span className="et">
           {ejemplo
-            ? `Monto típico, ${formatoEntero(parecidas.n)} compras parecidas`
-            : escala === undefined
-              ? "Mediana · escala propia"
-              : "Mediana"}
+            ? `Monto típico, ${formatoEntero(parecidas.n)} compras ${porProducto ? "con la misma descripción" : "de la unidad y el rubro"}`
+            : porProducto
+              ? "Mediana · misma descripción"
+              : "Mediana · unidad y rubro"}
         </span>
         <span className="val num">{q(parecidas.mediana)}</span>
       </div>
@@ -212,7 +213,7 @@ export function MontoTipico({
           eje: ejemplo,
           propia: escala === undefined && !ejemplo,
         }}
-        etiqueta={`Monto típico de compras parecidas: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
+        etiqueta={`Monto típico de compras ${porProducto ? "con la misma descripción" : "de la misma unidad y rubro"}: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
         alto={altoRegla(ejemplo)}
       />
       <p className="lee">

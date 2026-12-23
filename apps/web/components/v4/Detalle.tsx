@@ -4,6 +4,7 @@ import {
   textoCierre,
 } from "@radar-guatecompras/core/cierre";
 import type { Ficha } from "@radar-guatecompras/core/consultas";
+import { DATO_PERSONAL_OCULTO } from "@radar-guatecompras/core/datos-personales";
 import { estimarPlazo, textoPlazo } from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
@@ -66,15 +67,20 @@ export function Detalle({
     unidad: comprador.unidadNombre,
     departamento: comprador.departamento,
   });
-  const analisis =
-    detalle.parecidas === null ||
-    comprador.unidadGcuc === null ||
-    ficha.categoriaAprox === null
+  const porProducto = detalle.parecidas?.base === "producto";
+  const analisis = porProducto
+    ? `/analisis?${new URLSearchParams({
+        q: paraBuscar(ficha.items[0]?.descripcion ?? ""),
+      }).toString()}`
+    : detalle.parecidas === null ||
+        comprador.unidadGcuc === null ||
+        ficha.categoriaAprox === null
       ? null
       : `/analisis?${new URLSearchParams({
           unidad: comprador.unidadGcuc,
           rubro: ficha.categoriaAprox,
         }).toString()}`;
+  const unico = porProducto ? ficha.items[0] : undefined;
   const comoEste =
     alertas && comprador.unidadGcuc !== null
       ? `/oportunidades/alerta?${new URLSearchParams([
@@ -169,6 +175,8 @@ export function Detalle({
             parecidas={detalle.parecidas}
             meses={detalle.meses}
             analisis={analisis}
+            producto={unico}
+            variosProductos={ficha.items.length > 1}
           />
 
           <section className="sec" aria-labelledby="h-que">
@@ -327,6 +335,20 @@ export function Detalle({
       </div>
     </>
   );
+}
+
+/**
+ * La descripción como búsqueda de Análisis, que admite 200 caracteres y donde
+ * las comillas y el guion al inicio de una palabra son operadores.
+ */
+function paraBuscar(descripcion: string): string {
+  return descripcion
+    .replaceAll(DATO_PERSONAL_OCULTO, " ")
+    .replace(/"|(?<![\p{L}\p{N}])-+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .replace(/^(.{0,200})(?:\s.*)?$/u, "$1")
+    .slice(0, 200);
 }
 
 function planoLugar(texto: string): string {

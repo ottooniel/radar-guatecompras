@@ -40,7 +40,7 @@ test("qué esperar: aviso como línea de texto, cifras y tabla", async ({
   await page.goto(`/oportunidades/${ABIERTA}`);
   const esp = page.locator("section.esp");
   await expect(esp.locator("h2")).toHaveText(
-    "Qué esperar, según 2 compras parecidas",
+    "Qué esperar, según 2 compras de esta unidad y del mismo rubro",
   );
   // v6.2: el aviso previo a las cifras es texto, sin caja ni ícono.
   await expect(esp.locator("p.aviso")).toContainText(

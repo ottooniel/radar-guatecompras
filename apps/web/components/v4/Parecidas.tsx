@@ -1,10 +1,17 @@
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
-import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
+import {
+  formatoCantidad,
+  formatoMontoRedondeado,
+} from "@radar-guatecompras/core/formato";
 import type {
   Cifra as CifraParecidas,
   ResumenParecidas,
 } from "@radar-guatecompras/core/oportunidades";
-import { aProveedorNombre, aTitulo } from "@radar-guatecompras/core/titulo";
+import {
+  aNombre,
+  aProveedorNombre,
+  aTitulo,
+} from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import { GraficaPlot } from "./GraficaPlot";
 import { Pendiente } from "./Pendiente";
@@ -40,9 +47,25 @@ export function enPeriodo(meses: number): string {
 /** Cuántas parecidas van en la tabla del detalle (la lista trae hasta 10). */
 const EN_TABLA = 5;
 
+/** Por qué la comparación es por unidad y rubro. */
+const porQueRespaldo = (variosProductos: boolean) =>
+  variosProductos
+    ? "Este concurso pide varios productos, por eso no se compara por descripción."
+    : "No hay suficientes compras con la misma descripción para comparar.";
+
+/** «120 (Dispositivo prellenado - 3 Mililitro(ml))», como se publica. */
+function cantidadDe(
+  cantidad: string | null | undefined,
+  medida: string | null | undefined,
+): string {
+  const texto = formatoCantidad(cantidad ?? null);
+  return medida ? `${texto} (${medida})` : texto;
+}
+
 /**
- * «Qué esperar, según N compras parecidas» (Detalle62.dc.html): el aviso en
- * una línea de texto, las tres reglas (monto, ofertas y días hasta adjudicar)
+ * «Qué esperar, según N compras…» (Detalle62.dc.html), con la base en el
+ * título: la misma descripción en todo el país o, si no hay suficientes, esta
+ * unidad y el mismo rubro. El aviso en una línea de texto, las tres reglas (monto, ofertas y días hasta adjudicar)
  * y las más recientes. Con menos de 5 compras con el dato, cada cifra va en
  * palabras con los valores observados.
  */
@@ -50,11 +73,20 @@ export function Parecidas({
   parecidas,
   meses,
   analisis,
+  producto,
+  variosProductos = false,
 }: {
   parecidas: ResumenParecidas | null;
   meses: number;
-  /** Enlace a Análisis con la unidad y el rubro; `null` sin con qué comparar. */
+  /**
+   * Enlace a Análisis: busca el producto o, en el respaldo, la unidad y el
+   * rubro. `null` sin con qué comparar.
+   */
   analisis: string | null;
+  /** El producto de esta compra, para ver su cantidad junto a las demás. */
+  producto?: { cantidad: string | null; unidad: string | null };
+  /** El concurso pide más de uno: no se buscó por descripción. */
+  variosProductos?: boolean;
 }) {
   const periodo = enPeriodo(meses);
   if (parecidas === null || parecidas.n === 0) {
@@ -64,7 +96,7 @@ export function Parecidas({
         <p className="aviso">
           {parecidas === null
             ? "Sin compras para comparar: el concurso no publica su unidad o su rubro."
-            : `Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
+            : `${porQueRespaldo(variosProductos)} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
         </p>
         {analisis !== null && (
           <p>
@@ -78,18 +110,38 @@ export function Parecidas({
     );
   }
   const { n } = parecidas;
+  const porProducto = parecidas.base === "producto";
+  const compras = n === 1 ? "1 compra" : `${entero(n)} compras`;
   const lista = parecidas.lista.slice(0, EN_TABLA);
   return (
     <>
       <section className="esp" aria-labelledby="h-esp">
         <h2 id="h-esp">
           Qué esperar, según{" "}
-          {n === 1 ? "1 compra parecida" : `${entero(n)} compras parecidas`}
+          {porProducto
+            ? `${compras} con esta misma descripción en todo el país`
+            : `${compras} de esta unidad y del mismo rubro`}
         </h2>
         <p className="aviso">
-          Compras de esta unidad y del mismo rubro, adjudicadas {periodo}.
+          {porProducto
+            ? `Compras de un solo producto y de la misma modalidad, adjudicadas ${periodo}. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una.`
+            : `${porQueRespaldo(variosProductos)} Compras de esta unidad y del mismo rubro, adjudicadas ${periodo}.`}{" "}
           Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.
         </p>
+        {porProducto && (
+          <p className="aviso">
+            Son montos totales de cada compra, no precios por unidad. Cambian
+            con la cantidad.
+            {producto !== undefined && (
+              <>
+                {" "}
+                <span className="strong">
+                  Esta compra: {cantidadDe(producto.cantidad, producto.unidad)}.
+                </span>
+              </>
+            )}
+          </p>
+        )}
         <Trio parecidas={parecidas} />
       </section>
       <section className="par" aria-labelledby="h-par">
@@ -98,13 +150,15 @@ export function Parecidas({
             ? "La más reciente"
             : `Las ${lista.length} más recientes`}
         </h2>
-        <Tabla lista={lista} />
+        <Tabla lista={lista} porProducto={porProducto} />
         {analisis !== null && (
           <p>
             <Link className="hit" href={analisis} prefetch={false}>
-              {n > lista.length
-                ? `Ver las ${entero(n)} en Análisis`
-                : "Ver en Análisis"}
+              {porProducto
+                ? "Buscar este producto en Análisis"
+                : n > lista.length
+                  ? `Ver las ${entero(n)} en Análisis`
+                  : "Ver en Análisis"}
               <Pendiente />
             </Link>
           </p>
@@ -426,7 +480,14 @@ function Cifra({
   );
 }
 
-function Tabla({ lista }: { lista: ResumenParecidas["lista"] }) {
+function Tabla({
+  lista,
+  porProducto,
+}: {
+  lista: ResumenParecidas["lista"];
+  /** Son de todo el país: con la entidad y la cantidad de cada una. */
+  porProducto: boolean;
+}) {
   return (
     <TablaDesplazable etiqueta="Compras parecidas adjudicadas">
       <table className="tbl rec6">
@@ -434,6 +495,7 @@ function Tabla({ lista }: { lista: ResumenParecidas["lista"] }) {
         <thead>
           <tr>
             <th scope="col">Qué se compró</th>
+            {porProducto && <th scope="col">Cantidad</th>}
             <th scope="col">Proveedor</th>
             <th scope="col" className="r">
               Días en evaluación
@@ -457,6 +519,11 @@ function Tabla({ lista }: { lista: ResumenParecidas["lista"] }) {
                 >
                   {aTitulo(compra.titulo) || "Título no publicado"}
                 </Link>
+                {porProducto && (
+                  <span className="xs">
+                    {aNombre(compra.entidad) || "Entidad no publicada"}
+                  </span>
+                )}
                 <span className="xs mut num">
                   NOG {compra.nog},{" "}
                   {compra.adjudicada === null
@@ -464,6 +531,11 @@ function Tabla({ lista }: { lista: ResumenParecidas["lista"] }) {
                     : `adjudicada el ${fechaCorta(compra.adjudicada)}`}
                 </span>
               </td>
+              {porProducto && (
+                <td className="w num" data-l="Cantidad">
+                  {cantidadDe(compra.cantidad, compra.unidadMedida)}
+                </td>
+              )}
               <td className="w prov" data-l="Proveedor">
                 {compra.proveedores.length === 0
                   ? "No publicado"

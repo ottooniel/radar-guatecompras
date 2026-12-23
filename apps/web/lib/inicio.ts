@@ -62,6 +62,7 @@ const cifrasEnCache = unstable_cache(
       buscarAbiertas(pool, {
         pagina: 1,
         limit: 40,
+        porProducto: true,
         agrupar: true,
         orden: "recientes",
         ahora,

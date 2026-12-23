@@ -82,8 +82,15 @@ export function textoPlazo(estimacion: Estimacion): {
   }
 }
 
+/**
+ * Con qué se comparó: el mismo producto en todo el país o, si no hay
+ * suficientes, la misma unidad y el mismo rubro.
+ */
+export type BaseParecidas = "producto" | "unidad_rubro";
+
 /** Compras parecidas: cuántas y sus montos adjudicados en quetzales. */
 export interface Parecidas {
+  base: BaseParecidas;
   n: number;
   mediana: string | null;
   p25: string | null;

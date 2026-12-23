@@ -54,6 +54,7 @@ function pocas(n: number): ResumenParecidas {
     observados: valores,
   });
   return {
+    base: "unidad_rubro",
     n,
     montos: cifra(lista.map((c) => c.montoGtq)),
     ofertas: cifra(lista.map((c) => c.ofertas ?? 0)),
@@ -79,6 +80,7 @@ function pintar(parecidas: ResumenParecidas | null, meses = 5) {
 
 function muchas(): ResumenParecidas {
   return {
+    base: "unidad_rubro",
     n: 31,
     montos: {
       n: 31,
@@ -122,6 +124,7 @@ function muchas(): ResumenParecidas {
 describe("bloque de parecidas (v6.2)", () => {
   it("0: lo dice con palabras, sin cifras ni tabla", () => {
     const html = pintar({
+      base: "unidad_rubro",
       n: 0,
       montos: VACIA,
       ofertas: VACIA,
@@ -131,7 +134,7 @@ describe("bloque de parecidas (v6.2)", () => {
       conteoOfertas: [],
     });
     expect(texto(html)).toContain(
-      "Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
+      "No hay suficientes compras con la misma descripción para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
     );
     expect(html).not.toContain("<table");
     expect(html).not.toContain('class="cifra');
@@ -148,7 +151,7 @@ describe("bloque de parecidas (v6.2)", () => {
     const t = texto(html);
     expect(html).toContain('<p class="aviso');
     expect(t).toContain(
-      "Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
+      "No hay suficientes compras con la misma descripción para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
     );
     expect(t.indexOf("Describen")).toBeLessThan(t.indexOf("Monto adjudicado"));
   });
@@ -156,7 +159,9 @@ describe("bloque de parecidas (v6.2)", () => {
   it("1: pocas compras para estimar, el valor observado y la tabla", () => {
     const html = pintar(pocas(1), 1);
     const t = texto(html);
-    expect(t).toContain("Qué esperar, según 1 compra parecida");
+    expect(t).toContain(
+      "Qué esperar, según 1 compra de esta unidad y del mismo rubro",
+    );
     expect(t).toContain("adjudicadas en el último mes");
     expect(t).toContain(
       "Monto adjudicado Pocas compras para estimar 1 compra con el dato: Q5,901.",
@@ -184,10 +189,49 @@ describe("bloque de parecidas (v6.2)", () => {
     expect(html.match(/<tr>/g)).toHaveLength(5);
   });
 
+  it("por producto: base, cantidades, entidad y nota de montos totales", () => {
+    const base = muchas();
+    const html = renderToStaticMarkup(
+      <Parecidas
+        parecidas={{
+          ...base,
+          base: "producto",
+          lista: base.lista.map((c) => ({
+            ...c,
+            entidad: "MUNICIPALIDAD DE MIXCO",
+            cantidad: "1200.0000",
+            unidadMedida: "Unidad - 1 Unidad",
+          })),
+        }}
+        meses={5}
+        analisis="/analisis?q=cloro"
+        producto={{ cantidad: "50.0000", unidad: "Galón" }}
+      />,
+    );
+    const t = texto(html);
+    expect(t).toContain(
+      "Qué esperar, según 31 compras con esta misma descripción en todo el país",
+    );
+    expect(t).toContain(
+      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón).",
+    );
+    expect(t).toContain(
+      "Compras de un solo producto y de la misma modalidad, adjudicadas en los últimos 5 meses. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
+    );
+    expect(t).not.toContain("mismo producto");
+    expect(t).toContain("Municipalidad de Mixco NOG 32000000");
+    expect(html.match(/1,200 \(Unidad - 1 Unidad\)/g)).toHaveLength(5);
+    expect(t).toContain("Buscar este producto en Análisis");
+    expect(t).not.toContain("Ver las 31");
+    expect(t).not.toContain("No hay suficientes compras");
+  });
+
   it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
     const html = pintar(muchas());
     const t = texto(html);
-    expect(t).toContain("Qué esperar, según 31 compras parecidas");
+    expect(t).toContain(
+      "Qué esperar, según 31 compras de esta unidad y del mismo rubro",
+    );
     expect(t).not.toContain("Pocas compras para estimar");
     expect(html.match(/class="cifra"/g)).toHaveLength(3);
     expect(html.match(/role="img"/g)).toHaveLength(3);
@@ -235,6 +279,7 @@ describe("bloque de parecidas (v6.2)", () => {
     });
     const t = texto(
       pintar({
+        base: "unidad_rubro",
         n: 6,
         montos: igual("88972.80"),
         ofertas: igual(1),
@@ -386,6 +431,78 @@ function detalle(cambios: Partial<DetalleOportunidad> = {}) {
 }
 
 describe("detalle", () => {
+  it("con varios productos, el respaldo dice por qué no compara por descripción", () => {
+    const item = {
+      id: "1",
+      descripcion: "Cloro",
+      unspsc: null,
+      cantidad: "5",
+      unidad: null,
+    };
+    const pinta = (items: Ficha["items"], parecidas: ResumenParecidas) =>
+      texto(detalle({ ficha: { ...FICHA, items }, parecidas }));
+    const VARIOS =
+      "Este concurso pide varios productos, por eso no se compara por descripción.";
+    const POCAS =
+      "No hay suficientes compras con la misma descripción para comparar.";
+    const ninguna = {
+      ...pocas(0),
+      montos: VACIA,
+      ofertas: VACIA,
+      diasEvaluacion: VACIA,
+    };
+    const dos = [item, { ...item, id: "2" }];
+    expect(pinta(dos, pocas(2))).toContain(`${VARIOS} Compras de esta unidad`);
+    expect(pinta(dos, ninguna)).toContain(`${VARIOS} Ninguna compra`);
+    expect(pinta(dos, pocas(2))).not.toContain(POCAS);
+    expect(pinta([item], pocas(2))).toContain(POCAS);
+    expect(pinta([item], pocas(2))).not.toContain(VARIOS);
+  });
+
+  it("sin medida publicada, solo la cantidad", () => {
+    const t = texto(
+      detalle({
+        ficha: {
+          ...FICHA,
+          items: [
+            {
+              id: "1",
+              descripcion: "Cloro",
+              unspsc: null,
+              cantidad: "300.0000",
+              unidad: null,
+            },
+          ],
+        },
+        parecidas: { ...muchas(), base: "producto" },
+      }),
+    );
+    expect(t).toContain("Esta compra: 300.");
+  });
+
+  it("por producto, el enlace a Análisis busca la descripción sin operadores ni datos ocultos", () => {
+    const html = detalle({
+      ficha: {
+        ...FICHA,
+        items: [
+          {
+            id: "1",
+            descripcion: `Guante "nitrilo" -talla M 10 mg/ml paciente [dato personal oculto] ${"largo ".repeat(60)}`,
+            unspsc: null,
+            cantidad: "5",
+            unidad: "Caja",
+          },
+        ],
+      },
+      parecidas: { ...muchas(), base: "producto" },
+    });
+    const href = /href="(\/analisis\?q=[^"]+)"/.exec(html)?.[1] ?? "";
+    const q = new URL(href, "https://radar.example").searchParams.get("q")!;
+    expect(q).toMatch(/^Guante nitrilo talla M 10 mg\/ml paciente largo /);
+    expect(q.length).toBeLessThanOrEqual(200);
+    expect(q).toMatch(/ largo$/);
+  });
+
   it("las tablas tienen caption para lectores y th con scope", () => {
     const html = detalle();
     expect(html).toContain(

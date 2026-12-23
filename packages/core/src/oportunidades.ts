@@ -1,8 +1,14 @@
 import type { Pool, QueryResultRow } from "pg";
 import { CIERRE_PUBLICADO, SIN_CERRAR } from "./cierre";
 import { ocultarEnTitulo } from "./datos-personales";
+import { claveProductoSql, descripcionSirveSql } from "./clave-producto";
 import { obtenerFicha, type Ficha } from "./consultas";
-import { MINIMO_PARA_MEDIANA, type Parecidas, type Plazo } from "./estimacion";
+import {
+  MINIMO_PARA_MEDIANA,
+  type BaseParecidas,
+  type Parecidas,
+  type Plazo,
+} from "./estimacion";
 import type { OrdenBandeja } from "./parametros";
 import {
   DIAS_PUBLICACION_ABIERTA,
@@ -47,6 +53,11 @@ export interface OpcionesAbiertas {
    * publican cuándo.
    */
   orden?: OrdenBandeja;
+  /**
+   * Compara primero con compras del mismo producto (ver PARECIDAS_PRODUCTO).
+   * Lo pide la web; sin esto (API y MCP), siempre por unidad y rubro.
+   */
+  porProducto?: boolean;
   pagina: number;
   limit: number;
   /** Se inyecta para que «nueva» se pueda probar. */
@@ -220,12 +231,12 @@ FROM abiertas
 `;
 
 /**
- * Parecidas de la unidad y el rubro (categoria_aprox) de `t`: sus compras con
- * adjudicación vigente. Quien la usa quita la propia. Una fila
- * por compra; monto = suma adjudicada, sin las adjudicaciones canceladas
- * («Inhabilitado»). Única definición: la usan la bandeja y el detalle.
+ * Compras con adjudicación vigente que cumplen `condicion` (`o` = tenders).
+ * Quien la usa quita la propia. Una fila por compra; monto = suma adjudicada,
+ * sin las adjudicaciones canceladas («Inhabilitado»). Única definición: la
+ * usan la bandeja y el detalle.
  */
-const PARECIDAS = `
+const parecidasSql = (condicion: string, join = "") => `
   SELECT
     o.nog,
     sum(a.amount_gtq) AS monto,
@@ -233,12 +244,40 @@ const PARECIDAS = `
     array_agg(DISTINCT a.supplier_name)
       FILTER (WHERE a.supplier_name IS NOT NULL) AS proveedores
   FROM tenders AS o
-  JOIN awards AS a ON a.nog = o.nog
-  WHERE o.unit_gcuc = t.unit_gcuc
-    AND o.categoria_aprox = t.categoria_aprox
+  JOIN awards AS a ON a.nog = o.nog${join}
+  WHERE ${condicion}
     AND a.status_detail IS DISTINCT FROM 'Inhabilitado'
   GROUP BY o.nog
   HAVING sum(a.amount_gtq) IS NOT NULL
+`;
+
+/** De la unidad y el rubro (categoria_aprox) de `t`. */
+const PARECIDAS = parecidasSql(`o.unit_gcuc = t.unit_gcuc
+    AND o.categoria_aprox = t.categoria_aprox`);
+
+/** `i` es el único producto de su compra: con varios, el monto es de todos. */
+const PRODUCTO_UNICO = `NOT EXISTS (
+      SELECT 1 FROM items AS otro WHERE otro.nog = i.nog AND otro.id <> i.id
+    )`;
+
+/**
+ * De todo el país, con un solo producto, la misma descripción normalizada
+ * (`t.clave`, de PRODUCTO_DE) y la misma modalidad que `t`.
+ */
+const PARECIDAS_PRODUCTO = parecidasSql(
+  `${claveProductoSql("i.description")} = t.clave
+    AND o.method_detail = t.method_detail
+    AND ${PRODUCTO_UNICO}`,
+  "\n  JOIN items AS i ON i.nog = o.nog",
+);
+
+/** La clave de la compra `t`; sin filas si trae varios productos o no sirve. */
+const PRODUCTO_DE = `
+  SELECT ${claveProductoSql("i.description")} AS clave
+  FROM items AS i
+  WHERE i.nog = t.nog
+    AND ${descripcionSirveSql("i.description")}
+    AND ${PRODUCTO_UNICO}
 `;
 
 /** Plazo habitual (publicación → cierre) de la unidad y modalidad de `t`. */
@@ -269,12 +308,54 @@ const ordenDe = (f: string) => `
       ${f}.date_published DESC NULLS LAST,
       ${f}.nog DESC`;
 
+/** Mediana, percentiles y extremos de `m.monto`. */
+const RESUMEN_MONTOS = `
+    count(*)::int AS n,
+    round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
+    round(percentile_cont(0.25) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p25,
+    round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
+    min(m.monto)::text AS minimo,
+    max(m.monto)::text AS maximo`;
+
+/**
+ * Resumen por producto de las filas de `pagina`, solo donde alcanza
+ * MINIMO_PARA_MEDIANA. Sin `porProducto` queda vacío y no lee items.
+ */
+const resumenProducto = (porProducto: boolean) =>
+  porProducto
+    ? `producto AS MATERIALIZED (
+  SELECT t.nog, t.method_detail, u.clave
+  FROM pagina AS t
+  CROSS JOIN LATERAL (${PRODUCTO_DE}) AS u
+),
+montos_producto AS MATERIALIZED (
+  SELECT t.clave, t.method_detail, m.nog, m.monto
+  FROM (SELECT DISTINCT clave, method_detail FROM producto) AS t
+  CROSS JOIN LATERAL (${PARECIDAS_PRODUCTO}) AS m
+),
+resumen_producto AS MATERIALIZED (
+  SELECT p.nog, ${RESUMEN_MONTOS}
+  FROM producto AS p
+  JOIN montos_producto AS m
+    ON m.clave = p.clave
+    AND m.method_detail = p.method_detail
+    AND m.nog <> p.nog
+  GROUP BY p.nog
+  HAVING count(*) >= ${MINIMO_PARA_MEDIANA}
+),`
+    : `resumen_producto AS (
+  SELECT NULL::bigint AS nog, NULL::int AS n, NULL::text AS mediana,
+    NULL::text AS p25, NULL::text AS p75, NULL::text AS minimo,
+    NULL::text AS maximo
+  WHERE false
+),`;
+
 /**
  * $1 a $8 de baseDeCompras; $9 solo nuevas, $10 límite, $11 desplazamiento,
  * $12 agrupar, $13 grupo, $14 orden. La ventana de casi iguales ordena columnas angostas
  * (tenders trae el embedding); el resto se lee solo para la página.
  */
-export const SQL_ABIERTAS = `
+export const sqlAbiertas = (porProducto: boolean) => `
 ${BASE},
 filtradas AS (
   SELECT
@@ -341,9 +422,13 @@ pagina AS (
   ) AS v
   JOIN tenders AS d ON d.nog = v.nog
 ),
+${resumenProducto(porProducto)}
 montos AS MATERIALIZED (
   SELECT t.unit_gcuc, t.categoria_aprox, m.nog, m.monto
-  FROM (SELECT DISTINCT unit_gcuc, categoria_aprox FROM pagina) AS t
+  FROM (
+    SELECT DISTINCT unit_gcuc, categoria_aprox FROM pagina
+    WHERE nog NOT IN (SELECT nog FROM resumen_producto)
+  ) AS t
   CROSS JOIN LATERAL (${PARECIDAS}) AS m
 ),
 -- \`propia\`: la compra ya tiene adjudicaciones y hay que quitarla de su cifra.
@@ -356,13 +441,7 @@ resumen AS (
   SELECT
     c.unit_gcuc,
     c.categoria_aprox,
-    c.propia,
-    count(*)::int AS n,
-    round(percentile_cont(0.5) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS mediana,
-    round(percentile_cont(0.25) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p25,
-    round(percentile_cont(0.75) WITHIN GROUP (ORDER BY m.monto)::numeric, 2)::text AS p75,
-    min(m.monto)::text AS minimo,
-    max(m.monto)::text AS maximo
+    c.propia,${RESUMEN_MONTOS}
   FROM (
     SELECT DISTINCT unit_gcuc, categoria_aprox, propia FROM comparadas
   ) AS c
@@ -394,13 +473,16 @@ SELECT
   ph.p75::float8 AS plazo_p75,
   ph.minimo AS plazo_minimo,
   ph.maximo AS plazo_maximo,
-  t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL AS comparable,
-  coalesce(par.n, 0) AS par_n,
-  par.mediana AS par_mediana,
-  par.p25 AS par_p25,
-  par.p75 AS par_p75,
-  par.minimo AS par_minimo,
-  par.maximo AS par_maximo,
+  prod.nog IS NOT NULL AS por_producto,
+  prod.nog IS NOT NULL
+    OR (t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL) AS comparable,
+  -- Las cifras de prod nunca son null a medias: no se mezclan las dos bases.
+  coalesce(prod.n, par.n, 0) AS par_n,
+  coalesce(prod.mediana, par.mediana) AS par_mediana,
+  coalesce(prod.p25, par.p25) AS par_p25,
+  coalesce(prod.p75, par.p75) AS par_p75,
+  coalesce(prod.minimo, par.minimo) AS par_minimo,
+  coalesce(prod.maximo, par.maximo) AS par_maximo,
   t.casi_iguales,
   t.cierre_publicado,
   t.cierres_distintos,
@@ -412,6 +494,7 @@ LEFT JOIN resumen AS par
   ON par.unit_gcuc = c.unit_gcuc
   AND par.categoria_aprox = c.categoria_aprox
   AND par.propia IS NOT DISTINCT FROM c.propia
+LEFT JOIN resumen_producto AS prod ON prod.nog = t.nog
 ORDER BY ${ordenDe("t")}
 `;
 
@@ -439,7 +522,7 @@ export async function buscarAbiertas(
 ): Promise<PaginaAbiertas> {
   const filtro = parametrosDeBase(opciones);
   const [filas, conteos] = await Promise.all([
-    db.query<FilaAbierta>(SQL_ABIERTAS, [
+    db.query<FilaAbierta>(sqlAbiertas(opciones.porProducto === true), [
       ...filtro,
       opciones.soloNuevas === true,
       opciones.limit,
@@ -514,6 +597,7 @@ function mapear(fila: FilaAbierta): CompraAbierta {
           },
     parecidas: fila.comparable
       ? {
+          base: fila.por_producto ? "producto" : "unidad_rubro",
           n: fila.par_n,
           mediana: fila.par_mediana,
           p25: fila.par_p25,
@@ -548,6 +632,7 @@ interface FilaAbierta extends QueryResultRow {
   plazo_p75: number;
   plazo_minimo: number;
   plazo_maximo: number;
+  por_producto: boolean;
   comparable: boolean;
   par_n: number;
   par_mediana: string | null;
@@ -588,9 +673,15 @@ export interface CompraParecida {
   ofertas: number | null;
   /** Suma adjudicada exacta, con centavos. */
   montoGtq: string;
+  /** Solo con base «producto»: el monto cambia con la cantidad. */
+  entidad?: string | null;
+  cantidad?: string | null;
+  unidadMedida?: string | null;
 }
 
 export interface ResumenParecidas {
+  /** Con qué se comparó: cifras, gráficas y lista usan siempre la misma. */
+  base: BaseParecidas;
   n: number;
   /** Montos en quetzales, como texto para no perder centavos. */
   montos: Cifra<string>;
@@ -658,20 +749,56 @@ function cifra(col: string, valor: (expr: string) => string): string {
 const monto = (expr: string) => `round((${expr})::numeric, 2)::text`;
 const numero = (expr: string) => `(${expr})::float8`;
 
-export const SQL_DETALLE = `
+/**
+ * Las parecidas del detalle (`elegidas`) y con qué base: por producto si hay
+ * MINIMO_PARA_MEDIANA o más; si no, por unidad y rubro. Nunca las dos.
+ */
+const elegidas = (porProducto: boolean) =>
+  porProducto
+    ? `por_producto AS MATERIALIZED (
+  SELECT m.*
+  FROM (
+    SELECT t.nog AS propia, t.method_detail, u.clave
+    FROM t CROSS JOIN LATERAL (${PRODUCTO_DE}) AS u
+  ) AS t
+  CROSS JOIN LATERAL (${PARECIDAS_PRODUCTO}) AS m
+  WHERE m.nog <> t.propia
+),
+base AS MATERIALIZED (
+  SELECT count(*) >= ${MINIMO_PARA_MEDIANA} AS producto FROM por_producto
+),
+elegidas AS (
+  SELECT * FROM por_producto WHERE (SELECT producto FROM base)
+  UNION ALL
+  SELECT m.*
+  FROM t
+  CROSS JOIN LATERAL (${PARECIDAS}) AS m
+  WHERE m.nog <> t.nog AND NOT (SELECT producto FROM base)
+),`
+    : `base AS (SELECT false AS producto),
+elegidas AS (
+  SELECT m.*
+  FROM t
+  CROSS JOIN LATERAL (${PARECIDAS}) AS m
+  WHERE m.nog <> t.nog
+),`;
+
+export const sqlDetalle = (porProducto: boolean) => `
 WITH t AS (
   SELECT * FROM tenders WHERE nog = $1::bigint
 ),
+${elegidas(porProducto)}
 par AS (
   -- 0 ofertas en una compra adjudicada no es un dato: es que no se publicó.
-  SELECT m.*, o.title, o.dias_evaluacion, nullif(o.n_ofertas, 0) AS n_ofertas
-  FROM t
-  CROSS JOIN LATERAL (${PARECIDAS}) AS m
+  SELECT m.*, o.title, o.buyer_name, o.dias_evaluacion,
+    nullif(o.n_ofertas, 0) AS n_ofertas
+  FROM elegidas AS m
   JOIN tenders AS o ON o.nog = m.nog
-  WHERE m.nog <> t.nog
 )
 SELECT
-  t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL AS comparable,
+  (SELECT producto FROM base) AS por_producto,
+  (SELECT producto FROM base)
+    OR (t.unit_gcuc IS NOT NULL AND t.categoria_aprox IS NOT NULL) AS comparable,
   ${MESES_CARGADOS} AS meses,
   ph.n AS plazo_n,
   ph.mediana::float8 AS plazo_mediana,
@@ -693,7 +820,14 @@ SELECT
         coalesce(proveedores, '{}') AS proveedores,
         dias_evaluacion AS "diasEvaluacion",
         n_ofertas AS ofertas,
-        monto::text AS "montoGtq"
+        monto::text AS "montoGtq"${
+          porProducto
+            ? `,
+        buyer_name AS entidad,
+        (SELECT i.quantity::text FROM items AS i WHERE i.nog = par.nog LIMIT 1) AS cantidad,
+        (SELECT i.unit_name FROM items AS i WHERE i.nog = par.nog LIMIT 1) AS "unidadMedida"`
+            : ""
+        }
       FROM par
       ORDER BY adjudicada DESC NULLS LAST, nog DESC
       LIMIT ${MAX_PARECIDAS}
@@ -733,11 +867,11 @@ ${JOIN_PLAZO}
 export async function obtenerDetalleOportunidad(
   db: Pool,
   nog: string,
-  opciones: { ahora: Date },
+  opciones: { ahora: Date } & Pick<OpcionesAbiertas, "porProducto">,
 ): Promise<DetalleOportunidad | null> {
   const [ficha, extra] = await Promise.all([
     obtenerFicha(db, nog),
-    db.query<FilaDetalle>(SQL_DETALLE, [nog]),
+    db.query<FilaDetalle>(sqlDetalle(opciones.porProducto === true), [nog]),
   ]);
   const fila = extra.rows[0];
   if (ficha === null || fila === undefined) {
@@ -771,6 +905,7 @@ export async function obtenerDetalleOportunidad(
     meses: fila.meses,
     parecidas: fila.comparable
       ? {
+          base: fila.por_producto ? "producto" : "unidad_rubro",
           n: fila.n,
           montos: fila.montos,
           ofertas: fila.ofertas,
@@ -790,6 +925,7 @@ export async function obtenerDetalleOportunidad(
 }
 
 interface FilaDetalle extends QueryResultRow {
+  por_producto: boolean;
   comparable: boolean;
   meses: number;
   plazo_n: number | null;

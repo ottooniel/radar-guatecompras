@@ -2,6 +2,7 @@ import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { enSerie } from "../../../test/en-serie";
+import { claveProductoSql } from "./clave-producto";
 import { estimarPlazo } from "./estimacion";
 import {
   DIAS_PUBLICACION_ABIERTA,
@@ -264,7 +265,14 @@ describe.skipIf(databaseUrl === undefined)(
           const { compras } = await buscar({}, db);
           expect(compras).toHaveLength(200);
           expect(
-            Object.fromEntries(compras.map((c) => [c.nog, c.parecidas])),
+            Object.fromEntries(
+              compras.map((c) => {
+                if (c.parecidas === null) return [c.nog, null];
+                const { base, ...cifras } = c.parecidas;
+                expect(base).toBe("unidad_rubro");
+                return [c.nog, cifras];
+              }),
+            ),
           ).toEqual(antes);
           expect(
             compras.filter((c) => (c.parecidas?.n ?? 0) > 1).length,
@@ -675,6 +683,7 @@ describe.skipIf(databaseUrl === undefined)(
         const d = await detalle("25454005");
         expect(d?.ficha.estado).toBe("Vigente");
         expect(d?.parecidas).toEqual({
+          base: "unidad_rubro",
           n: 0,
           montos: VACIA,
           ofertas: VACIA,
@@ -755,6 +764,174 @@ describe.skipIf(databaseUrl === undefined)(
             const d = await detalle("25454005", db);
             expect(d?.ficha.estado).toBe("Vigente");
             expect(d?.abierta).toBe(false);
+          },
+        );
+      });
+    });
+
+    describe("comparación por producto", () => {
+      // Las 6 compras adjudicadas de Liraglutide de la 52-154 (reales): cada
+      // una tiene 5 del mismo producto. 31947042 (Canagliflozina, misma unidad
+      // y rubro) no tiene ninguna.
+      const LIRAGLUTIDE = [
+        "32132468",
+        "32132794",
+        "32132999",
+        "32190425",
+        "32190808",
+        "32191847",
+      ];
+      const [ABIERTA] = LIRAGLUTIDE as [string];
+      const CANAGLIFLOZINA = "31947042";
+      const REABRIR = `UPDATE tenders SET status_detail = 'Vigente', tender_end = NULL
+        WHERE nog IN (${ABIERTA}, ${CANAGLIFLOZINA})`;
+
+      /** Base y n, iguales en la bandeja y en el detalle. */
+      async function comparar(nog: string, db: Pool) {
+        const { compras } = await buscar(
+          { nogs: [nog], porProducto: true },
+          db,
+        );
+        const d = await obtenerDetalleOportunidad(db, nog, {
+          ahora: AHORA,
+          porProducto: true,
+        });
+        const [fila, detalle] = [compras[0]?.parecidas, d?.parecidas];
+        expect(fila).toEqual({
+          base: detalle?.base,
+          n: detalle?.n,
+          mediana: detalle?.montos.mediana,
+          p25: detalle?.montos.p25,
+          p75: detalle?.montos.p75,
+          minimo: detalle?.montos.minimo,
+          maximo: detalle?.montos.maximo,
+        });
+        expect(detalle?.lista).toHaveLength(Math.min(detalle?.n ?? 0, 10));
+        return { base: detalle?.base, n: detalle?.n, lista: detalle?.lista };
+      }
+
+      const mismaClave = async (a: string, b: string) => {
+        const { rows } = await pool.query<{ igual: boolean }>(
+          `SELECT ${claveProductoSql("$1::text")} = ${claveProductoSql("$2::text")} AS igual`,
+          [a, b],
+        );
+        return rows[0]?.igual;
+      };
+
+      // Descripciones publicadas en Guatecompras, julio a noviembre de 2026.
+      it.each([
+        ["Silla ejecutiva", "SILLA EJECUTIVA", true],
+        [
+          "CODIGO IGSS  433 - ATORVASTATINA. TABLETA 20 MG",
+          "CÓDIGO IGSS: 433 - ATORVASTATINA. TABLETA 20 MG.",
+          true,
+        ],
+        [
+          "Dexmedetomidina Clorhidrato 100 Mcg/Ml vial o Ampolla 2ml Solucion inyectable.",
+          "Dexmedetomidina Clorhidrato 100 Mcg/Ml vial o Ampolla 2ml Solución inyectable",
+          true,
+        ],
+        // Mismo UNSPSC (51111716), otro producto.
+        ["Bevacizumab", "Rituximab", false],
+      ])("«%s» y «%s»: %s", async (a, b, igual) => {
+        expect(await mismaClave(a, b)).toBe(igual);
+      });
+
+      it("con 5 usa el producto, con entidad y cantidad de cada una", async () => {
+        await cambiando(REABRIR, [], async (db) => {
+          const { base, n, lista } = await comparar(ABIERTA, db);
+          expect({ base, n }).toEqual({ base: "producto", n: 5 });
+          expect(lista?.map((c) => c.nog).sort()).toEqual(LIRAGLUTIDE.slice(1));
+          expect(lista?.[0]).toMatchObject({
+            entidad: "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+            cantidad: "120.0000",
+            unidadMedida: "Dispositivo prellenado - 3 Mililitro(ml)",
+          });
+        });
+      });
+
+      it("sin la opción sigue por unidad y rubro", async () => {
+        await cambiando(REABRIR, [], async (db) => {
+          const { compras } = await buscar({ nogs: [ABIERTA] }, db);
+          expect(compras[0]?.parecidas?.base).toBe("unidad_rubro");
+          const d = await obtenerDetalleOportunidad(db, ABIERTA, {
+            ahora: AHORA,
+          });
+          expect(d?.parecidas?.base).toBe("unidad_rubro");
+          expect(d?.parecidas?.lista[0]).not.toHaveProperty("cantidad");
+        });
+      });
+
+      it.each([
+        [
+          "una adjudicación inhabilitada",
+          "UPDATE awards SET status_detail = 'Inhabilitado' WHERE nog = 32191847",
+        ],
+        [
+          "una con varios productos",
+          "INSERT INTO items (nog, description) VALUES (32191847, 'Jeringa')",
+        ],
+        [
+          "una de otra modalidad",
+          "UPDATE tenders SET method_detail = 'Cotización (Art. 38 LCE)' WHERE nog = 32191847",
+        ],
+        [
+          "una de otro producto con el mismo UNSPSC",
+          "UPDATE items SET description = 'Rituximab' WHERE nog = 32191847",
+        ],
+        [
+          "la propia con varios productos",
+          `INSERT INTO items (nog, description) VALUES (${ABIERTA}, 'Jeringa')`,
+        ],
+      ])("%s no cuenta: quedan 4 y usa el respaldo", async (_, sql) => {
+        await cambiando(REABRIR, [], async (db) => {
+          await db.query(sql);
+          expect((await comparar(ABIERTA, db)).base).toBe("unidad_rubro");
+        });
+      });
+
+      it("una descripción de menos de 4 letras no compara", async () => {
+        await cambiando(REABRIR, [], async (db) => {
+          await db.query(
+            "UPDATE items SET description = ' .N/A. ' WHERE nog = ANY ($1::bigint[])",
+            [LIRAGLUTIDE],
+          );
+          expect((await comparar(ABIERTA, db)).base).toBe("unidad_rubro");
+        });
+      });
+
+      it("sin unidad ni rubro también compara por producto", async () => {
+        await cambiando(REABRIR, [], async (db) => {
+          await db.query(
+            `UPDATE tenders SET unit_gcuc = NULL WHERE nog = ${ABIERTA}`,
+          );
+          expect(await comparar(ABIERTA, db)).toMatchObject({
+            base: "producto",
+            n: 5,
+          });
+        });
+      });
+
+      it("un medicamento nunca se compara con otro como «mismo producto»", async () => {
+        // Las 200 del fixture, todas abiertas.
+        await cambiando(
+          "UPDATE tenders SET status_detail = 'Vigente', tender_end = NULL, tipo_numero = 'NOG', date_published = $1",
+          [AHORA],
+          async (db) => {
+            const { compras } = await buscar(
+              { porProducto: true, modalidades: ["%"] },
+              db,
+            );
+            expect(compras).toHaveLength(200);
+            const porProducto = compras.filter(
+              (c) => c.parecidas?.base === "producto",
+            );
+            expect(porProducto.map((c) => c.nog).sort()).toEqual(LIRAGLUTIDE);
+            // Canagliflozina tenía «6 parecidas»: todas de Liraglutide.
+            expect(await comparar(CANAGLIFLOZINA, db)).toMatchObject({
+              base: "unidad_rubro",
+              n: 6,
+            });
           },
         );
       });

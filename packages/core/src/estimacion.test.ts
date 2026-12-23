@@ -79,6 +79,7 @@ describe("comas de miles (v4.2)", () => {
     expect(
       textoParecidas(
         {
+          base: "unidad_rubro",
           n: 1234,
           mediana: "5900",
           p25: "3000",
