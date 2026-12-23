@@ -54,7 +54,7 @@ const EN_TABLA = 5;
 const porQueRespaldo = (variosProductos: boolean) =>
   variosProductos
     ? "Este concurso pide varios productos, por eso no se compara por descripción."
-    : "No hay suficientes compras con la misma descripción para comparar.";
+    : "No hay suficientes compras adjudicadas con la misma descripción para comparar.";
 
 /** «120 (Dispositivo prellenado - 3 Mililitro(ml))», como se publica. */
 function cantidadDe(
@@ -181,7 +181,8 @@ function AvisoPocasOfertas({ conteo }: { conteo: PocasOfertas | null }) {
     <div className="pocas">
       <p>
         En {entero(conteo.conUnaONinguna)} de {entero(conteo.terminadas)}{" "}
-        compras terminadas con esta misma descripción hubo una oferta o ninguna.
+        compras terminadas con esta misma descripción, adjudicadas o no, hubo
+        una oferta o ninguna.
       </p>
       <p className="t-sm mut">
         Radar no sabe la causa. Lee las bases antes de decidir.
