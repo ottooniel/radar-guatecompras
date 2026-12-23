@@ -129,20 +129,47 @@ describe("ficha de proceso en análisis", () => {
     const actas = filas(html).filter((fila) => fila.includes("Acta"));
     expect(actas).toHaveLength(1);
     expect(actas[0]).not.toContain("<time");
-    expect(html).toContain("Abierta a ofertas: <b>2 días</b>");
-    expect(html).toContain("En evaluación hasta adjudicar: <b>5 días</b>");
+    expect(html).toContain("<b>Abierta a ofertas: 2 días</b> · 10 al 12 nov");
+    expect(html).toContain(
+      "<b>En evaluación hasta adjudicar: 5 días</b> · 12 al 17 nov",
+    );
     expect(html).toContain("2.ª de 2 ofertas por precio");
     expect(html).toContain('class="pt win"');
     expect(html).toContain("Q84,000");
-    expect(html).not.toContain("datos de ejemplo");
+    expect(html).toContain("A Proveedor a, por Q84,000.");
+    // Adjudicada: ya no recibe ofertas.
+    expect(html).not.toContain("recibe ofertas");
+  });
+
+  it("prescindido con días en evaluación: el tramo no dice «hasta adjudicar»", () => {
+    const html = pintar({
+      ficha: { ...FICHA, estado: "Prescindido", diasEvaluacion: 114 },
+      adjudicaciones: [],
+      montoAdjudicadoGtq: null,
+      ofertas: [],
+    });
+    expect(html).toContain("<b>En evaluación: 114 días</b>");
+    expect(html).toContain(
+      'aria-label="Abierta a ofertas: 2 días, En evaluación: 114 días"',
+    );
+    expect(html).toContain("Sin adjudicación");
+    expect(html).not.toContain("hasta adjudicar");
+  });
+
+  it("adjudicado: el tramo y su aria-label dicen «hasta adjudicar»", () => {
+    const html = pintar({});
+    expect(html).toContain("<b>En evaluación hasta adjudicar: 5 días</b>");
+    expect(html).toContain(
+      'aria-label="Abierta a ofertas: 2 días, En evaluación hasta adjudicar: 5 días"',
+    );
   });
 
   it("v4.2: 0 días es «mismo día» y el aviso enlaza a /analisis#calc", () => {
     const html = pintar({
       ficha: { ...FICHA, diasAbierta: 0, diasEvaluacion: 0 },
     });
-    expect(html).toContain("Abierta a ofertas: <b>mismo día</b>");
-    expect(html).toContain('<span class="t-fig c-dias">Mismo día</span>');
+    expect(html).toContain("<b>Abierta a ofertas: mismo día</b>");
+    expect(html).toContain('<span class="junto">Mismo día</span>');
     expect(html).toContain('href="/analisis#calc"');
     expect(html).toContain(
       "Una oferta más baja puede quedar fuera por requisitos. El criterio está en el acta de Guatecompras.",
@@ -164,6 +191,8 @@ describe("ficha de proceso en análisis", () => {
     expect(html).toContain(
       "Este proceso tiene 2 adjudicaciones; la posición por precio no aplica.",
     );
+    expect(html).toContain("A 2 proveedores, por Q84,000.");
+    expect(html.match(/<tr class="w">/g)).toHaveLength(2);
     expect(html).not.toMatch(/\.ª de \d+ ofertas/);
     expect(html).not.toContain("pt win");
   });
@@ -247,7 +276,7 @@ describe("ficha de proceso en análisis", () => {
           ? null
           : new Date(AHORA.getTime() + desfase).toISOString(),
     });
-    const indicador = /Días en evaluación<\/span><span class="sin">([^<]*)</;
+    const indicador = /Días en evaluación<\/dt><dd class="sin">([^<]*)</;
     expect(indicador.exec(html)?.[1]).toBe(dice);
   });
 
@@ -260,6 +289,21 @@ describe("ficha de proceso en análisis", () => {
     ).not.toContain(OPORTUNIDAD);
     // Adjudicado: no es compra abierta.
     expect(pintar({})).not.toContain(OPORTUNIDAD);
+  });
+
+  it("contexto: descripción publicada, código UNSPSC y rubro no oficial", () => {
+    const item = {
+      id: "1",
+      descripcion: "FENOFIBRATO",
+      unspsc: "51121809",
+      cantidad: "42200.0000",
+      unidad: "Cápsula",
+    };
+    const html = pintar({ ficha: { ...FICHA, items: [item, item, item] } });
+    expect(html).toContain("UNSPSC 51121809 · Cantidad: 42,200 (Cápsula)");
+    expect(html).toContain("y 2 más en Guatecompras");
+    expect(html).toContain("no es la categoría oficial");
+    expect(pintar({})).toContain("<dt>Producto</dt><dd>No publicado</dd>");
   });
 
   it("mismo producto: con más de las que se listan dice «y N más»", () => {
@@ -317,16 +361,16 @@ describe("ficha de proceso en análisis", () => {
     const una = pintar({
       ofertas: [oferta(1, "84000.00", "Adjudicada")],
     });
-    expect(una).toContain("una sola oferta en quetzales");
+    expect(una).toContain("Una sola oferta en quetzales");
     const iguales = pintar({
       ofertas: [
         oferta(1, "10000.00", "No adjudicada"),
         oferta(1, "10000.40", "Adjudicada"),
       ],
     });
-    expect(iguales).toContain("todas por Q10,000");
+    expect(iguales).toContain("Todas por Q10,000 (2 ofertas en quetzales)");
     expect(iguales).not.toContain("Q10,000 a Q10,000");
-    expect(iguales).not.toContain("una sola oferta");
+    expect(iguales).not.toContain("Una sola oferta");
     expect(iguales).toContain("2 ofertas en quetzales, todas por Q10,000.");
   });
 
@@ -349,6 +393,61 @@ describe("ficha de proceso en análisis", () => {
     expect(html).not.toContain("no aparece");
   });
 
+  it("rango: cada monto entero y el ancho en caracteres para la letra", () => {
+    expect(pintar({})).toContain(
+      '<dd class="t-fig" style="--n:17"><span class="junto">Q13,200 a</span> <span class="junto">Q84,000</span></dd>',
+    );
+  });
+
+  it("migas al NOG; el regreso con filtros solo si llegó con filtros", () => {
+    const html = pintar({});
+    expect(html).toContain('<li aria-current="page">NOG 29921414</li>');
+    expect(html).not.toContain("Volver a tu búsqueda");
+    const conFiltros = renderToStaticMarkup(
+      <ProcesoAnalisis
+        proceso={BASE}
+        volver="/analisis?rubro=salud"
+        ahora={AHORA}
+      />,
+    );
+    expect(conFiltros).toMatch(
+      /href="\/analisis\?rubro=salud"[^>]*>.*?Volver a tu búsqueda/,
+    );
+  });
+
+  it("mediana de 0 días es «mismo día»; sin mediana lo dice", () => {
+    const html = pintar({
+      parecidos: {
+        n: 12,
+        medianaDiasEvaluacion: 0,
+        medianaOfertas: null,
+        grupo: { entidad: "IGSS", modalidad: "Cotización", rubro: "Salud" },
+      },
+    });
+    expect(html).toContain("Mediana de procesos parecidos: mismo día");
+    expect(html).toContain("Sin datos suficientes para comparar");
+    expect(html).toContain("Comparado con 12 procesos de IGSS, cotización,");
+  });
+
+  it("sin otros procesos parecidos: en palabras, nunca «0 procesos»", () => {
+    const html = pintar({
+      parecidos: {
+        n: 0,
+        medianaDiasEvaluacion: null,
+        medianaOfertas: null,
+        grupo: {
+          entidad: "IGSS",
+          modalidad: "Procedimientos regulados por el artículo 54 LCE",
+          rubro: "Salud",
+        },
+      },
+    });
+    expect(html).toContain(
+      "Sin otros procesos de IGSS, procedimientos regulados por el artículo 54 LCE, rubro «Salud», adjudicados en el último mes cargado.",
+    );
+    expect(html).not.toContain("0 procesos");
+  });
+
   it("rotula NOG o NPG según el número", () => {
     expect(pintar({})).toMatch(/<b class="num">NOG.29921414<\/b>/);
     expect(pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } })).toMatch(
@@ -362,7 +461,7 @@ describe("ficha de proceso en análisis", () => {
     expect(nog).toContain("Copiar NOG 29921414");
     const npg = pintar({ ficha: { ...FICHA, tipoNumero: "NPG" } });
     expect(npg).not.toContain("consultaConcurso.aspx");
-    expect(npg).not.toContain("Ver ficha en Guatecompras");
+    expect(npg).not.toContain("Ver en Guatecompras");
     expect(npg).toContain("Copiar NPG 29921414");
   });
 
@@ -423,6 +522,11 @@ describe("ficha de proceso en análisis", () => {
       const aviso = html.indexOf("Esto es un indicador, no una acusación");
       expect(aviso).toBeGreaterThan(html.indexOf("Compras cercanas"));
       expect(aviso).toBeLessThan(html.indexOf("29921422"));
+    });
+
+    it("cada NOG con su fecha, separados por «·»", () => {
+      const html = conCercanas([grupo("U6-1-P1-C0-20261117", "1", null)]);
+      expect(texto(html)).toMatch(/NOG.29921422 · 17 nov 2026Q80,700\.00/);
     });
 
     it("sin grupo, no hay bloque", () => {
