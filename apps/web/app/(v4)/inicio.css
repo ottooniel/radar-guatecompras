@@ -1,192 +1,758 @@
-/* Inicio v6.2 (Inicio62.dc.html), móvil primero. */
-.rg .bus {
-  padding-top: 8px;
-  max-width: 960px;
+/* Inicio v7 (docs/rediseno-v7), móvil primero. */
+.rg .pagina-completa:has(.inicio) > .strip {
+  width: auto;
+  margin: 20px var(--margen) 0;
 }
-.rg .bus h1 {
-  font-size: clamp(40px, 4.4vw, 60px);
-  line-height: 1.12;
+.rg .in-sec {
+  padding: 64px var(--margen);
 }
-.rg .bus .sub {
+.rg .inicio h2 {
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1.1;
+}
+.rg .inicio h3 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.rg .inicio h4 {
+  margin: 0;
+  font-family: var(--f-title);
   font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+.rg .in-baj {
+  margin-top: 14px;
+  max-width: 42em;
   color: var(--ink-2);
-  margin-top: 10px;
-  max-width: 62ch;
+  font-size: 17px;
 }
-.rg .qf {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-items: end;
-  margin-top: 24px;
+.rg .in-baj b {
+  color: var(--ink);
+  font-weight: 600;
 }
-.rg .qf .fl {
-  margin-bottom: 6px;
+.rg .banda .in-baj {
+  color: var(--sobre-banda);
 }
-.rg .qf .btn {
-  width: 100%;
-}
-.rg .ej {
-  margin-top: 12px;
-}
-/* Las sugerencias («cloro», «papelería») miden 44 × 44 px. */
-.rg .ej a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 4px;
-}
-.rg .avisame a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.rg .ej-p {
-  white-space: nowrap;
-}
-.rg .cols {
+
+/* Hero: con tarjeta, dos columnas; sin ejemplo, una. */
+.rg .in-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 48px;
-  margin-top: 40px;
   align-items: start;
+  padding-top: 40px;
 }
-.rg .hoy .cab2 {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 16px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line-2);
+.rg .in-bus {
+  max-width: 720px;
 }
-.rg .hoy li {
+.rg .in-hoy {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rg .in-bus h1 {
+  margin-top: 12px;
+  font-size: clamp(38px, 4.4vw, 60px);
+  font-weight: 800;
+  font-stretch: 100%;
+  line-height: 1.04;
+}
+.rg .in-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  padding: 16px 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 28px;
+  border: 1px solid var(--field);
+  border-radius: 12px;
+  background: var(--papel);
+  box-shadow: 0 8px 24px rgba(22, 27, 34, 0.08);
+}
+.rg .in-campo {
+  min-width: 0;
+  padding: 8px 6px 4px;
   border-bottom: 1px solid var(--line);
 }
-.rg .hoy li .mod,
-.rg .hoy li .hr {
-  font-size: 14px;
+.rg .in-campo .fl {
+  padding: 0 10px;
+  font-size: 13px;
   color: var(--ink-2);
 }
-.rg .hoy li .mod {
-  grid-column: 1;
-  grid-row: 2;
-}
-.rg .hoy li .hr {
-  grid-column: 2;
-  grid-row: 1;
-  text-align: right;
-  padding-top: 2px;
-  white-space: nowrap;
-}
-.rg .ttl {
+/* El borde es el del formulario; el foco sigue en cada campo. */
+.rg .in-campo .in {
+  border-color: transparent;
+  padding: 6px 10px;
   font-size: 17px;
-  line-height: 1.35;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
-.rg .ttl a {
+.rg .in-campo .in::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.rg .in-form .btn {
+  margin: 8px;
+}
+.rg .in-sug {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.rg .in-sug ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rg .in-sug a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
   color: var(--ink);
+  font-weight: 500;
   text-decoration: none;
 }
-.rg .ttl a:hover {
-  text-decoration: underline;
+.rg .in-sug a:hover {
+  border-color: var(--jade);
+  color: var(--jade);
 }
-.rg .clamp {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.rg .ent {
+.rg .in-avisame {
+  margin-top: 12px;
   font-size: 15px;
-  margin-top: 4px;
+  color: var(--ink-2);
 }
-.rg .todos {
-  margin-top: 16px;
-}
-.rg .todos a {
+.rg .in-avisame a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
 }
-.rg .vacio {
-  padding: 16px 0;
+
+/* Tarjeta del ejemplo. */
+.rg article.in-ej {
+  min-width: 0;
+  padding: 0;
+  box-shadow: 0 8px 24px rgba(22, 27, 34, 0.08);
 }
-.rg .lado .panel h2 {
-  font-family: var(--f-text);
-  font-stretch: 100%;
-  font-size: 15px;
-  font-weight: 600;
+.rg .in-ej-c {
+  padding: 20px 16px;
+}
+.rg .in-ej-e {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
   color: var(--ink-2);
-  letter-spacing: 0;
 }
-.rg .lado .panel .ttl {
-  margin-top: 12px;
-  /* Un título largo no estira la tarjeta de ejemplo: 3 líneas. */
+.rg .in-mod {
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.rg .in-ej h2 {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin: 14px 0 6px;
+  font-size: 20px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
-.rg .lado .cifra {
+.rg .in-ej .cifra .val {
+  font-size: clamp(34px, 3.2vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.rg .in-ej-p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+.rg .in-ej-p p {
+  flex: 1 1 260px;
+}
+.rg .in-lnk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* Pestañas (PestanasPanel). Antes de hidratar pinta todos los paneles con su
+   título: con JavaScript se deja el primero, con el lugar de las pestañas. */
+.rg .in-pan > .tabs {
+  margin-bottom: 32px;
+}
+.rg .in-pan.seg {
   margin-top: 20px;
 }
-.rg .mas {
-  margin-top: 28px;
-  display: grid;
-  gap: 20px;
+.rg .in-pan.seg > .tabs {
+  margin-bottom: 16px;
 }
-.rg .mas p {
+.rg .in-pan > section > h2:first-child {
+  margin: 24px 0 16px;
+  font-size: 22px;
+}
+@media (scripting: enabled) {
+  .rg .in-pan > section:not([role]) ~ section:not([role]) {
+    display: none;
+  }
+  .rg .in-pan > section:not([role]) > h2:first-child {
+    height: 44px;
+    margin: 0 0 32px;
+    visibility: hidden;
+  }
+  .rg .in-pan.seg > section:not([role]) > h2:first-child {
+    height: 52px;
+    margin-bottom: 16px;
+  }
+}
+
+/* Banda de cifras. */
+.rg .in-cifras {
+  padding: 64px var(--margen);
+}
+.rg .in-cifras h2 {
+  max-width: 16em;
+}
+.rg .in-cifras :is(.in-stats, .in-dist) {
+  --raya: 1px solid color-mix(in srgb, var(--sobre-banda) 28%, transparent);
+  border-top: var(--raya);
+}
+.rg .in-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 0;
+  margin-top: 40px;
+  padding-top: 24px;
+}
+.rg .in-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-right: 12px;
+}
+.rg .in-stats > div:nth-child(even) {
+  padding-left: 16px;
+  border-left: var(--raya);
+}
+.rg .in-stats dt {
   font-size: 15px;
+  line-height: 1.4;
+}
+.rg .in-stats dd {
+  color: var(--papel);
+  font-family: var(--f-title);
+  font-size: clamp(32px, 3.4vw, 46px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.rg .in-dist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 40px;
+  padding-top: 32px;
+}
+.rg .in-dist h3 {
+  font-size: 22px;
+}
+.rg .in-dist .in-baj {
+  margin-top: 10px;
+  font-size: 15px;
+}
+.rg .in-meds {
+  margin-top: 16px;
+}
+.rg .in-meds > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: var(--raya);
+  font-size: 15px;
+}
+.rg .in-meds dd {
+  color: var(--papel);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rg .in-hist {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  height: 190px;
+}
+.rg .in-hist > div {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+}
+.rg .in-hist i {
+  display: block;
+  height: calc(var(--v) * 100%);
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--barra);
+}
+.rg .in-hist .med i {
+  background: var(--papel);
+}
+.rg .in-hist small {
+  grid-row: 2;
+  justify-self: center;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rg .in-hist .med small {
+  color: var(--papel);
+  font-weight: 700;
+}
+.rg .in-dist figcaption {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.rg .in-fuente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-top: 32px;
+  font-size: 14px;
+}
+.rg .in-fuente a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Tres formas de usar Radar. */
+.rg .in-formas-c {
+  display: grid;
+  gap: 4px 56px;
+  margin-bottom: 36px;
+}
+.rg .in-forma {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.rg .in-lista {
+  counter-reset: forma;
+  margin: 24px 0;
+}
+.rg .in-lista li {
+  counter-increment: forma;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rg .in-lista li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.rg .in-lista li::before {
+  content: counter(forma);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.rg .in-col {
+  min-width: 0;
+  container-type: inline-size;
+}
+.rg .in-col > article {
+  display: grid;
+  gap: 16px;
+}
+.rg .in-cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.rg .in-col .plot {
+  margin-top: 0;
+}
+.rg .in-minis {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rg .in-minis > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 14px;
+}
+.rg .in-minis > div + div {
+  border-top: 1px solid var(--line);
+}
+.rg .in-minis dt {
+  flex: 1;
+  font-size: 13.5px;
+  line-height: 1.35;
   color: var(--ink-2);
 }
-.rg .mas p b {
+.rg .in-minis dd {
+  font-family: var(--f-title);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.rg .in-tit {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink);
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rg .in-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Angosta, cada compra es un bloque: los datos no caben en columnas. */
+.rg .in-tabla thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rg .in-tabla :is(tbody, tr, td) {
   display: block;
 }
-@container (min-width: 720px) {
-  .rg .bus {
-    padding-top: 16px;
-  }
-  .rg .bus h1 {
-    font-size: clamp(40px, 4.4vw, 60px);
-    line-height: 1.08;
-  }
-  .rg .bus .sub {
-    font-size: 17px;
-  }
-  .rg .qf {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
-  }
-  .rg .qf .btn {
-    width: auto;
+.rg .in-tabla tr {
+  padding: 8px 0 12px;
+  border-top: 1px solid var(--line);
+}
+.rg .in-tabla td {
+  padding: 0;
+  border: 0;
+}
+.rg .in-tabla td[data-l] {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.rg .in-tabla td[data-l]::before {
+  content: attr(data-l);
+  color: var(--ink-2);
+}
+.rg .in-grupos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.rg .in-grupos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.rg .in-herr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 24px;
+}
+.rg .in-herr code {
+  display: block;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13.5px;
+}
+.rg .in-codigo {
+  padding: 20px;
+  border-radius: 12px;
+  color: var(--papel);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.rg .in-codigo + p,
+.rg .in-conv figcaption {
+  margin-top: 8px;
+}
+.rg .in-inst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rg .in-inst pre {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+.rg .in-inst code {
+  font: inherit;
+}
+.rg .in-inst .btn {
+  font-family: var(--f-text);
+}
+.rg .in-conv {
+  margin-top: 24px;
+}
+.rg .in-conv .in-codigo {
+  display: grid;
+  gap: 12px;
+  color: var(--sobre-banda);
+}
+.rg .in-conv .in-codigo > p:first-child,
+.rg .in-conv b {
+  color: var(--papel);
+}
+.rg .in-conv .in-codigo ul {
+  display: grid;
+  gap: 4px;
+}
+.rg .in-enl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.rg .in-enl a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Cierre. */
+.rg .in-cierre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding-block: 48px;
+  border-top: 1px solid var(--line);
+}
+.rg .in-cierre h2 {
+  font-size: clamp(26px, 2.6vw, 34px);
+}
+.rg .in-cierre .in-baj {
+  margin-top: 8px;
+}
+
+/* Lugar de lo que llega con las cifras del día, medido con datos reales. */
+.rg .in-espera {
+  border-radius: 12px;
+  background: var(--surface);
+}
+.rg .in-espera.in-ej {
+  min-height: 830px;
+}
+.rg .in-espera.banda {
+  min-height: 1310px;
+  border-radius: 0;
+  background: var(--banda);
+}
+.rg .in-espera.ofertas {
+  min-height: 900px;
+}
+.rg .in-espera.cierres {
+  min-height: 1050px;
+}
+.rg .in-espera.conversacion {
+  min-height: 420px;
+  margin-top: 24px;
+}
+
+/* No caben las diez etiquetas: se saltan tres, nunca la de la mediana. */
+@container (max-width: 599px) {
+  .rg
+    .in-hist
+    > div:is(:nth-child(4), :nth-child(6), :nth-child(8)):not(.med)
+    small {
+    visibility: hidden;
   }
 }
-@container (min-width: 1000px) {
-  .rg .cols {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 64px;
-    margin-top: 64px;
+/* A 320 dos rótulos vecinos ya no caben: junto al de la mediana, ninguno. */
+@container (max-width: 359px) {
+  .rg
+    .in-hist
+    > div:is(
+      :nth-child(3),
+      :nth-child(9),
+      .med + div,
+      :nth-child(n + 2):has(+ .med)
+    ):not(.med)
+    small {
+    visibility: hidden;
   }
-  .rg .hoy li {
-    grid-template-columns: minmax(0, 1fr) 140px 72px;
-    gap: 20px;
+}
+@container (min-width: 440px) {
+  .rg .in-inst {
+    flex-wrap: nowrap;
   }
-  .rg .hoy li .mod {
-    grid-column: 2;
-    grid-row: 1;
-    padding-top: 2px;
+  .rg .in-minis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .rg .hoy li .hr {
-    grid-column: 3;
+  .rg .in-minis > div {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    padding: 12px 14px;
+  }
+  .rg .in-minis dt {
+    flex: none;
+  }
+  .rg .in-minis > div + div {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+@container (min-width: 520px) {
+  .rg .in-tabla thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .rg .in-tabla thead {
+    display: table-header-group;
+  }
+  .rg .in-tabla tbody {
+    display: table-row-group;
+  }
+  .rg .in-tabla tr {
+    display: table-row;
+  }
+  .rg .in-tabla :is(td, td[data-l]) {
+    display: table-cell;
+    padding: 8px 0 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rg .in-tabla td[data-l] {
+    padding-top: 19px;
+  }
+  .rg .in-tabla td:first-child {
+    padding-left: 0;
+  }
+  .rg .in-tabla th {
+    padding-left: 16px;
+  }
+  .rg .in-tabla th:first-child {
+    padding-left: 0;
+  }
+  .rg .in-tabla td[data-l]::before {
+    content: none;
+  }
+  .rg .in-tabla tr:last-child td {
+    border-bottom: 0;
+  }
+}
+@container (min-width: 600px) {
+  .rg .in-espera.in-ej {
+    min-height: 640px;
+  }
+  .rg .in-espera.banda {
+    min-height: 1085px;
+  }
+  .rg .in-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rg .in-campo:first-child {
+    grid-column: 1 / -1;
+  }
+  .rg .in-campo:nth-child(2) {
+    border-bottom: 0;
+  }
+  .rg .in-form .btn {
+    align-self: center;
+  }
+  .rg .in-ej-c {
+    padding: 24px;
+  }
+  .rg .in-ej-p {
+    padding-inline: 24px;
+  }
+}
+@container (min-width: 900px) {
+  .rg .in-sec,
+  .rg .in-cifras {
+    padding-block: 88px;
+  }
+  .rg .in-hero {
+    padding-top: 64px;
+  }
+  .rg .in-hero:has(.in-ej) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(40px, 5vw, 72px);
+  }
+  .rg .in-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rg .in-stats > div {
+    padding-right: 24px;
+  }
+  .rg .in-stats > div:nth-child(n + 2) {
+    padding-left: 24px;
+    border-left: var(--raya);
+  }
+  .rg .in-dist {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: clamp(24px, 4vw, 56px);
+    align-items: end;
+  }
+  .rg .in-hist {
+    gap: 6px;
+  }
+  .rg .in-formas-c {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .rg .in-forma {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(32px, 5vw, 72px);
+  }
+  .rg .in-cierre {
+    padding-block: 56px;
+  }
+  .rg .in-col > .seg {
+    margin-top: 0;
+  }
+  .rg .in-espera.in-ej {
+    min-height: 700px;
+  }
+  .rg .in-espera.banda {
+    min-height: 880px;
+  }
+  .rg .in-espera:is(.ofertas, .cierres) {
+    min-height: 750px;
+  }
+  .rg .in-espera.conversacion {
+    min-height: 300px;
   }
 }
