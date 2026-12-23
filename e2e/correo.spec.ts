@@ -46,19 +46,37 @@ async function revisar(page: Page) {
 }
 
 async function confirmarCon(page: Page, ruta: string, boton: string) {
+  const guardado = () =>
+    consultar(
+      `SELECT a.estado, a.pausada_hasta, d.estado AS quien, d.confirmado_en,
+         (SELECT count(*)::int FROM alerta_respuestas) AS respuestas
+       FROM alertas a JOIN alerta_destinatarios d ON d.alerta_id = a.id`,
+    );
+  const antes = await guardado();
   await page.goto(ruta);
   await esperarHidratacion(page, "form");
-  await revisar(page);
+  await expect(page.locator(".resumen")).toContainText("cloro");
+  for (const ancho of [320, page.viewportSize()!.width]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await revisar(page);
+  }
+  await foto(page, "antes");
+  // Abrir el enlace no cambia nada: los antivirus los abren.
+  expect(await guardado()).toEqual(antes);
   const control = page.getByRole("button", { name: boton });
   const caja = await control.boundingBox();
   expect(caja!.height).toBeGreaterThanOrEqual(44);
   await control.click();
-  await expect(control).toBeHidden();
-  await page.screenshot({
-    path: test.info().outputPath("pagina.png"),
-    fullPage: true,
-  });
+  await expect(page.locator(".alerta-correo form")).toHaveCount(0);
+  await foto(page, "despues");
 }
+
+const foto = (page: Page, cuando: string) =>
+  page.screenshot({
+    path: `e2e/resultados/capturas/correo-${test.info().title.replaceAll(" ", "-")}-${cuando}-${test.info().project.name}.png`,
+    fullPage: true,
+    style: "nextjs-portal { display: none }",
+  });
 
 const titulo = (page: Page) => page.getByRole("heading", { level: 1 });
 
@@ -111,6 +129,39 @@ test("dejar de recibir", async ({ page }) => {
   expect(await consultar("SELECT estado FROM alertas")).toEqual([
     { estado: "baja" },
   ]);
+});
+
+test("confirmar", async ({ page }) => {
+  await consultar(
+    "UPDATE alerta_destinatarios SET estado = 'pendiente'; UPDATE alertas SET estado = 'pendiente'",
+  );
+  const [{ id: otro }] = (await consultar<{ id: string }>(
+    `INSERT INTO alerta_destinatarios (alerta_id, email, estado, creado_en)
+     VALUES ('${alerta}', 'beto@example.com', 'pendiente', now() + interval '1 minute')
+     RETURNING id`,
+  )) as [{ id: string }];
+  // No es quien la creó: se queda en la página, sin enlace para editar.
+  await confirmarCon(
+    page,
+    `/alertas/confirmar?t=${token("confirmar", otro)}`,
+    "Confirmar mi correo",
+  );
+  await expect(titulo(page)).toHaveText("Correo confirmado");
+  await expect(titulo(page)).toBeFocused();
+  await revisar(page);
+  expect(
+    await consultar(
+      "SELECT estado FROM alerta_destinatarios WHERE email = 'beto@example.com'",
+    ),
+  ).toEqual([{ estado: "confirmado" }]);
+  await page.goto(`/alertas/confirmar?t=${token("confirmar", otro)}`);
+  await expect(titulo(page)).toHaveText("Este correo ya estaba confirmado.");
+  await page.goto("/alertas/confirmar?t=basura");
+  await expect(titulo(page)).toHaveText("No pudimos abrir este enlace");
+  await expect(
+    page.getByRole("link", { name: "Crear una alerta nueva" }),
+  ).toBeVisible();
+  await revisar(page);
 });
 
 test("un enlace que ya no sirve", async ({ page }) => {

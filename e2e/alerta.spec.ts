@@ -56,10 +56,12 @@ async function abrirFormulario(page: Page, ruta = "/oportunidades/alerta") {
 
 const vendo = (page: Page) => page.getByLabel("¿Qué vendes?");
 const guardar = (page: Page) =>
-  page.getByRole("button", { name: "Guardar alerta" });
+  page.getByRole("button", { name: /^(Crear alerta|Guardar cambios)$/ });
+const etiquetas = (page: Page) =>
+  page.getByRole("list", { name: "Palabras de lo que vendes" });
+const paso = (page: Page, nombre: string | RegExp) =>
+  page.getByRole("group", { name: nombre });
 const opciones = (page: Page) => page.locator("details.mas-op");
-const abrirOpciones = (page: Page) =>
-  opciones(page).locator(":scope > summary").click();
 const foto = (page: Page, nombre: string, proyecto: string) =>
   page.screenshot({
     path: `e2e/resultados/capturas/alerta-${nombre}-${proyecto}.png`,
@@ -77,10 +79,11 @@ test("con solo qué vendes y un correo: diaria, todo el país, directa y cotizac
 }, info) => {
   await abrirFormulario(page);
   await expect(opciones(page)).not.toHaveAttribute("open");
-  await expect(page.locator("form.frm .in:visible")).toHaveCount(2);
-  await expect(page.getByText("Compra directa y cotización")).toBeVisible();
+  await expect(casilla(page, /^Compra directa/)).toBeChecked();
+  await expect(casilla(page, "Cotización")).toBeChecked();
+  await expect(casilla(page, "Licitación pública")).not.toBeChecked();
   for (const control of await page
-    .locator("form.frm button:visible, form.frm summary:visible")
+    .locator("form.frm :is(button, summary, .radio, .opcion):visible")
     .all()) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
@@ -122,9 +125,13 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
     .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
   await esperarHidratacion(page, "form.frm");
-  await expect(vendo(page)).toHaveValue("cloro, escobas");
-  await expect(page.locator(".pv").getByText(/\d/).first()).toBeAttached();
-  await vendo(page).fill("cloro");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([
+    "cloro",
+    "escobas",
+  ]);
+  await expect(page.locator(".pv-n")).toContainText(/\d/);
+  await page.getByRole("button", { name: "Quitar escobas" }).click();
+  await expect(vendo(page)).toBeFocused();
   await page.getByLabel("Tu correo").fill("uno@example.com");
   await guardar(page).click();
   await expect(
@@ -139,7 +146,10 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
     page,
     "/oportunidades/alerta?q=mantenimiento%20de%20escritorios",
   );
-  await expect(vendo(page)).toHaveValue("mantenimiento, escritorios");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([
+    "mantenimiento",
+    "escritorios",
+  ]);
   await expect(page.locator(".pv li").first()).toBeAttached();
   await sinDesborde(page);
   await foto(page, "con-palabras", info.project.name);
@@ -245,31 +255,25 @@ for (const [escrito, motivo] of [
     await guardar(page).click();
     await expect(page.locator("#err-palabras")).toHaveText(motivo);
     await expect(vendo(page)).toBeFocused();
-    await expect(page.getByText(/Puedes guardar la alerta igual/)).toHaveCount(
-      0,
-    );
+    await expect(page.getByText(/Puedes crear la alerta igual/)).toHaveCount(0);
     await sinDesborde(page);
     expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
   });
 }
 
-test("un error en «Más opciones» la abre y lleva el foco ahí", async ({
+test("sin departamento o con un correo repetido, el foco va al que falla", async ({
   page,
 }, info) => {
   await abrirFormulario(page);
   await vendo(page).fill("escritorios");
   await page.getByLabel("Tu correo").fill("uno@example.com");
-  await abrirOpciones(page);
-  await page.getByRole("checkbox", { name: "Todo el país" }).uncheck();
-  await abrirOpciones(page);
-  await expect(opciones(page)).not.toHaveAttribute("open");
+  await page.getByRole("radio", { name: /^Elegir departamentos/ }).check();
   await guardar(page).click();
-  const deps = page.getByRole("group", { name: "O elige departamentos" });
-  await expect(opciones(page)).toHaveAttribute("open");
+  const deps = paso(page, "Dónde entregas");
   await expect(deps).toHaveAttribute("aria-invalid", "true");
   await expect(deps).toBeFocused();
   await sinDesborde(page);
-  await foto(page, "error-opciones", info.project.name);
+  await foto(page, "error", info.project.name);
   await axe(page);
   await page.getByRole("checkbox", { name: "Guatemala" }).check();
   await expect(deps).not.toHaveAttribute("aria-invalid");
@@ -277,10 +281,9 @@ test("un error en «Más opciones» la abre y lleva el foco ahí", async ({
     0,
   );
 
-  // Un correo repetido: falla el segundo, que también está adentro.
+  // Un correo repetido: falla el segundo.
   await page.getByRole("button", { name: "Agregar otro correo" }).click();
   await page.getByLabel("Correo 2", { exact: true }).fill("uno@example.com");
-  await abrirOpciones(page);
   await guardar(page).click();
   await expect(page.getByLabel("Correo 2", { exact: true })).toBeFocused();
   await expect(
@@ -300,13 +303,9 @@ test("sin modalidades: el error se quita al marcar una, sin guardar", async ({
   await abrirFormulario(page);
   await vendo(page).fill("escritorios");
   await page.getByLabel("Tu correo").fill("uno@example.com");
-  const cambiar = page.getByRole("button", { name: "Cambiar modalidades" });
-  await cambiar.click();
   await casilla(page, "Compra directa con oferta electrónica").uncheck();
   await casilla(page, "Cotización").uncheck();
-  await cambiar.click();
-  const grupo = page.getByRole("group", { name: "Modalidades incluidas" });
-  await expect(grupo).toBeHidden();
+  const grupo = paso(page, "Qué concursos");
   await guardar(page).click();
   await expect(grupo).toBeFocused();
   await expect(grupo).toHaveAttribute("aria-invalid", "true");
@@ -318,9 +317,7 @@ test("sin modalidades: el error se quita al marcar una, sin guardar", async ({
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
 });
 
-test("editar con departamentos y excluidas: abre todo y no pierde nada", async ({
-  page,
-}, info) => {
+test("editar no pierde nada", async ({ page }, info) => {
   await llenarAlerta(page);
   await guardar(page).click();
   await expect(
@@ -344,19 +341,22 @@ test("editar con departamentos y excluidas: abre todo y no pierde nada", async (
     alerta!.version,
   );
   await abrirFormulario(page, `/oportunidades/alerta/editar?t=${token}`);
-  await expect(opciones(page)).toHaveAttribute("open");
-  await expect(vendo(page)).toHaveValue("cloro, agua y jabón");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([
+    "cloro",
+    "agua y jabón",
+  ]);
   await expect(page.getByRole("checkbox", { name: "Petén" })).toBeChecked();
   await expect(
     page.getByRole("button", { name: "Quitar piscina" }),
   ).toBeVisible();
-  await expect(page.getByRole("radio", { name: /semanal/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Semanal/ })).toBeChecked();
   await sinDesborde(page);
+  await expect(page.locator(".pv-n")).toBeAttached();
   await foto(page, "editar", info.project.name);
   await axe(page);
   await guardar(page).click();
   await expect(
-    page.getByRole("heading", { name: "Alerta guardada" }),
+    page.getByRole("heading", { name: "Guardamos los cambios" }),
   ).toBeVisible();
   expect(await consultar(`SELECT ${campos} FROM alertas`)).toEqual(antes);
 });
@@ -365,19 +365,20 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await abrirFormulario(page);
 
   await tabHasta(page, "¿Qué vendes?", "textbox");
-  await page.keyboard.type("mantenimiento, escritorios");
-  await tabHasta(page, "Tu correo", "textbox");
-  await page.keyboard.type("Uno@example.com");
+  // Coma y Enter hacen una etiqueta; Retroceso quita la última.
+  await page.keyboard.type("mantenimiento, escobas");
+  await page.keyboard.press("Enter");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveCount(2);
+  await page.keyboard.press("Backspace");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.type("escritorios");
+  await tabHasta(page, "Todo el país", "radio");
+  await page.keyboard.press("ArrowDown");
+  await tabHasta(page, "Guatemala", "checkbox");
+  await page.keyboard.press("Space");
   await opciones(page).locator(":scope > summary").focus();
   await page.keyboard.press("Enter");
   await expect(opciones(page)).toHaveAttribute("open");
-  await tabHasta(page, "Todo el país", "checkbox");
-  await page.keyboard.press("Space");
-  await tabHasta(page, "Guatemala", "checkbox");
-  await page.keyboard.press("Space");
-  const resumen = page.locator("summary", { hasText: "Rubros:" });
-  await resumen.focus();
-  await page.keyboard.press("Enter");
   await tabHasta(page, "Otros tipos de bienes o servicios", "checkbox");
   await page.keyboard.press("Space");
 
@@ -394,24 +395,16 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await expect(sugerencia).toBeFocused();
   await page.keyboard.press("Enter");
 
+  await tabHasta(page, "Tu correo", "textbox");
+  await page.keyboard.type("Uno@example.com");
   await tabHasta(page, "Agregar otro correo", "button");
   await page.keyboard.press("Enter");
   await tabHasta(page, "Correo 2", "textbox");
   await page.keyboard.type("dos@example.com");
 
-  const ejemplos = page.getByRole("button", { name: "Ver ejemplos" });
-  // En angosto, la cifra va en la línea corta; en escritorio, en el título.
-  await expect(page.locator(".pv-s")).toBeAttached();
-  const angosto = await ejemplos.isVisible();
-  if (angosto) {
-    await ejemplos.click();
-  }
   await expect(
-    page
-      .locator(angosto ? ".pv-s" : ".pv-n")
-      .getByText(/\d+/)
-      .first(),
-  ).toBeVisible();
+    page.locator(".pv").getByText(/^Te habrían llegado/),
+  ).toContainText(/\d+ concursos? en 30 días/);
   await sinDesborde(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({
@@ -419,7 +412,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
     fullPage: true,
   });
 
-  await tabHasta(page, "Guardar alerta", "button");
+  await tabHasta(page, "Crear alerta", "button");
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo" }),
@@ -498,10 +491,8 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   await expect(page.getByText(/^Te avisamos por correo/)).toBeVisible();
 });
 
-const casilla = (page: Page, name: string) =>
-  page
-    .getByRole("group", { name: "Modalidades incluidas" })
-    .getByRole("checkbox", { name });
+const casilla = (page: Page, name: string | RegExp) =>
+  paso(page, "Qué concursos").getByRole("checkbox", { name });
 const DIARIO =
   "Las compras directas suelen cerrar en 2 o 3 días. Por eso este aviso es diario.";
 
@@ -510,16 +501,14 @@ test("con compra directa el aviso es diario; sin ella se puede semanal", async (
 }) => {
   await abrirFormulario(page);
   await vendo(page).fill("escritorios");
-  await page.getByRole("button", { name: "Cambiar modalidades" }).click();
   const directa = casilla(page, "Compra directa con oferta electrónica");
   await expect(directa).toBeChecked();
   await expect(casilla(page, "Cotización")).toBeChecked();
   await expect(casilla(page, "Licitación pública")).not.toBeChecked();
   await expect(casilla(page, "Subasta electrónica inversa")).not.toBeChecked();
-  await abrirOpciones(page);
-  const semanal = page.getByRole("radio", { name: /semanal/ });
+  const semanal = page.getByRole("radio", { name: /^Semanal/ });
   await expect(page.getByText(DIARIO)).toBeVisible();
-  await expect(semanal).toHaveCount(0);
+  await expect(semanal).toBeDisabled();
   await sinDesborde(page);
   await axe(page);
 
@@ -528,14 +517,14 @@ test("con compra directa el aviso es diario; sin ella se puede semanal", async (
   await semanal.check();
   await directa.check();
   await expect(page.getByText(DIARIO)).toBeVisible();
-  await expect(page.getByRole("radio", { name: /cada mañana/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Diario/ })).toBeChecked();
 });
 
 test("una guardada como «todas» se abre con las cuatro y se guarda igual", async ({
   page,
 }) => {
   await llenarAlerta(page);
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo" }),
   ).toBeVisible();
@@ -551,20 +540,14 @@ test("una guardada como «todas» se abre con las cuatro y se guarda igual", asy
     alerta!.version,
   );
   await abrirFormulario(page, `/oportunidades/alerta/editar?t=${token}`);
-  await expect(
-    page.getByText("Compra directa, cotización, licitación y subasta"),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Cambiar modalidades" }).click();
-  const casillas = page
-    .getByRole("group", { name: "Modalidades incluidas" })
-    .getByRole("checkbox");
+  const casillas = page.locator('[name="modalidad"]');
   await expect(casillas).toHaveCount(4);
   for (const una of await casillas.all()) {
     await expect(una).toBeChecked();
   }
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(
-    page.getByRole("heading", { name: "Alerta guardada" }),
+    page.getByRole("heading", { name: "Guardamos los cambios" }),
   ).toBeVisible();
   expect(
     await consultar("SELECT modalidades, frecuencia FROM alertas"),
@@ -579,17 +562,14 @@ test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad"
     .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
   await esperarHidratacion(page, "form.frm");
-  await expect(vendo(page)).toHaveValue("medicamentos");
-  await page.getByRole("button", { name: "Cambiar modalidades" }).click();
+  await expect(etiquetas(page)).toHaveText("medicamentos");
   await expect(
     casilla(page, "Compra directa con oferta electrónica"),
   ).toBeChecked();
   await expect(casilla(page, "Cotización")).not.toBeChecked();
 });
 
-test("desde un concurso, «Más opciones» llega abierta con la unidad a la vista", async ({
-  page,
-}) => {
+test("desde un concurso, la unidad llega a la vista", async ({ page }) => {
   await page.goto("/oportunidades/29956382");
   await page
     .getByRole("link", { name: "Recibir concursos como este por correo" })
@@ -609,15 +589,13 @@ test("desde un concurso, «Más opciones» llega abierta con la unidad a la vist
   ).toBeVisible();
   await sinDesborde(page);
 
-  // Con solo departamento sigue cerrada: el resumen ya dice cuál es.
-  await abrirFormulario(page, "/oportunidades/alerta?departamento=Escuintla");
+  // Con solo departamento sigue cerrada: ese se ve en el paso 3.
+  await abrirFormulario(page, "/oportunidades/alerta?departamento=Petén");
   await expect(opciones(page)).not.toHaveAttribute("open");
-  await expect(opciones(page).locator(":scope > summary")).toContainText(
-    "Escuintla",
-  );
+  await expect(page.getByRole("checkbox", { name: "Petén" })).toBeVisible();
 });
 
-test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
+test("sin conexión, «Crear alerta» avisa y no borra lo escrito", async ({
   page,
   context,
 }) => {
@@ -627,7 +605,7 @@ test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
   const correo = page.getByLabel("Tu correo");
   await correo.fill("uno@example.com");
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(page.locator("p.err[role=alert]")).toHaveText(
     "No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.",
   );
@@ -636,6 +614,158 @@ test("sin conexión, «Guardar alerta» avisa y no borra lo escrito", async ({
   await expect(texto).toHaveValue("escritorios");
   await context.setOffline(false);
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
+});
+
+test("vista previa: los mismos concursos que la bandeja, y abren su página", async ({
+  page,
+  context,
+}, info) => {
+  await page.goto("/oportunidades?q=mantenimiento&modalidad=cotizacion");
+  const nogs = await page
+    .locator("[id^='compra-']")
+    .evaluateAll((filas) => filas.map((f) => f.id.replace("compra-", "")));
+  expect(nogs.length).toBeGreaterThan(0);
+  const [{ abiertos }] = (await consultar<{ abiertos: number }>(
+    `SELECT count(*)::int AS abiertos FROM tenders
+     WHERE status_detail = 'Vigente' AND tipo_numero = 'NOG'
+       AND method_detail ILIKE 'Cotización%'
+       AND search @@ plainto_tsquery('spanish', 'mantenimiento')
+       AND date_published >= '2026-11-24T12:00:00-06:00'::timestamptz - interval '60 days'`,
+  )) as [{ abiertos: number }];
+
+  await abrirFormulario(
+    page,
+    "/oportunidades/alerta?q=mantenimiento&modalidad=cotizacion",
+  );
+  const enlaces = page.locator(".pv li a");
+  await expect(enlaces).toHaveCount(Math.min(nogs.length, 5));
+  expect(
+    await enlaces.evaluateAll((as) =>
+      as.map((a) => a.getAttribute("href")!.split("/").pop()),
+    ),
+  ).toEqual(nogs.slice(0, 5));
+  await expect(page.locator(".pv-n b")).toHaveText(String(abiertos));
+  for (const ancho of [320, 390, 768, 1000, 1440]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await sinDesborde(page);
+  }
+  await page.setViewportSize({
+    width: Number(info.project.name),
+    height: 900,
+  });
+  const [concurso] = await Promise.all([
+    context.waitForEvent("page"),
+    enlaces.first().click(),
+  ]);
+  await expect(concurso).toHaveURL(new RegExp(`/oportunidades/${nogs[0]}$`));
+  await expect(concurso.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("la vista previa anuncia una vez, sin mover el foco, y su fallo no impide crear", async ({
+  page,
+}) => {
+  await abrirFormulario(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { anuncios: string[] };
+    w.anuncios = [];
+    const region = document.querySelector('.pv [role="status"]')!;
+    new MutationObserver(() => w.anuncios.push(region.textContent!)).observe(
+      region,
+      { childList: true, characterData: true, subtree: true },
+    );
+  });
+  await vendo(page).pressSequentially("mantenimiento");
+  await expect(page.locator(".pv-n b")).toHaveText(/\d/);
+  await expect(vendo(page)).toBeFocused();
+  const anuncios = await page.evaluate(
+    () => (window as unknown as { anuncios: string[] }).anuncios,
+  );
+  expect(new Set(anuncios).size).toBe(1);
+  expect(anuncios[0]).toMatch(/hoy\. Te habrían llegado/);
+
+  await page.route("**/oportunidades/alerta/vista", (r) =>
+    r.fulfill({ status: 500, body: "{}" }),
+  );
+  await vendo(page).fill("escritorios");
+  await expect(
+    page.locator(".pv-vacia").getByText(/Puedes crear la alerta igual/),
+  ).toBeVisible();
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeFocused();
+  expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+    { palabras: ["escritorios"] },
+  ]);
+});
+
+test.describe("sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("crea con una palabra y un correo, y los errores no borran nada", async ({
+    page,
+  }) => {
+    await page.goto("/oportunidades/alerta");
+    await expect(page.getByRole("button", { name: /^Agregar/ })).toHaveCount(0);
+    await vendo(page).fill("cloro, escobas");
+    await page.getByRole("radio", { name: /^Elegir departamentos/ }).check();
+    await page.getByRole("checkbox", { name: "Escuintla" }).check();
+    await guardar(page).click();
+    await expect(page.getByText("Escribe tu correo.")).toBeVisible();
+    await expect(vendo(page)).toHaveValue("cloro, escobas");
+    await expect(
+      page.getByRole("checkbox", { name: "Escuintla" }),
+    ).toBeChecked();
+    await page.getByLabel("Tu correo").fill("uno@example.com");
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Revisa tu correo" }),
+    ).toBeVisible();
+    expect(
+      await consultar(
+        "SELECT palabras, departamentos, frecuencia, cardinality(modalidades) AS n FROM alertas",
+      ),
+    ).toEqual([
+      {
+        palabras: ["cloro", "escobas"],
+        departamentos: ["Escuintla"],
+        frecuencia: "diaria",
+        n: 2,
+      },
+    ]);
+  });
+
+  test("editar no pierde nada", async ({ page }) => {
+    const [alerta] = await consultar<{ id: string; version: number }>(
+      `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
+         unidades, modalidades, frecuencia, estado)
+       SELECT 'x', '{cloro,"agua y jabón"}', '{"piso y pared"}', '{Petén}',
+         '{Rubro que ya no está}', ARRAY[min(unit_gcuc)], '{Cotización%}',
+         'semanal', 'activa' FROM tenders
+       RETURNING id, enlaces_version AS version`,
+    );
+    await consultar(
+      `INSERT INTO alerta_destinatarios (alerta_id, email, estado)
+       VALUES ('${alerta!.id}', 'uno@example.com', 'confirmado')`,
+    );
+    const campos =
+      "palabras, excluir, departamentos, rubros, unidades, modalidades, frecuencia";
+    const antes = await consultar(`SELECT ${campos} FROM alertas`);
+    const token = firmar(
+      SECRETO,
+      "editar",
+      alerta!.id,
+      new Date(),
+      alerta!.version,
+    );
+    await page.goto(`/oportunidades/alerta/editar?t=${token}`);
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Guardamos los cambios" }),
+    ).toBeVisible();
+    expect(await consultar(`SELECT ${campos} FROM alertas`)).toEqual(antes);
+  });
 });
 
 const AVISO_TARDANZA =
@@ -666,7 +796,7 @@ async function llenarAlerta(page: Page) {
 test("si crear la alerta no responde, a los 15 s lo dice", async ({ page }) => {
   await llenarAlerta(page);
   await colgarAccion(page, "/oportunidades/alerta");
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "tardando" }),
   ).toHaveText(AVISO_TARDANZA_FORMULARIO, { timeout: 20_000 });
@@ -676,7 +806,7 @@ test("si reenviar el enlace no responde, a los 15 s lo dice", async ({
   page,
 }) => {
   await llenarAlerta(page);
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo" }),
   ).toBeVisible();
@@ -694,7 +824,7 @@ test("si cambiar los enlaces no responde, a los 15 s lo dice", async ({
   page,
 }) => {
   await llenarAlerta(page);
-  await page.getByRole("button", { name: "Guardar alerta" }).click();
+  await guardar(page).click();
   await expect(
     page.getByRole("heading", { name: "Revisa tu correo" }),
   ).toBeVisible();
