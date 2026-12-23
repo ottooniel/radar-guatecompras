@@ -239,6 +239,7 @@ test("«Consúltalo en Guatecompras» y los enlaces en línea miden 44 px", asyn
   page,
 }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
+  await expect(page.getByRole("tab").first()).toBeVisible();
   for (const enlace of await page.locator("main a.hit").all()) {
     if (await enlace.isVisible()) {
       expect((await enlace.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -463,5 +464,33 @@ for (const nog of [ABIERTA, EVALUACION]) {
       fullPage: true,
       style: "nextjs-portal {display:none} .concurso .bar {position:static}",
     });
+  });
+}
+
+for (const id of ["compras", "ofertas", "datos"]) {
+  test(`el enlace directo a #${id} deja las pestañas debajo del encabezado`, async ({
+    page,
+  }) => {
+    await page.goto(`/oportunidades/${EVALUACION}#${id}`);
+    const fila = page.getByRole("tablist", { name: "Detalle del concurso" });
+    const panel = page.locator("#" + id);
+    await expect(panel).toHaveAttribute("role", "tabpanel");
+    await expect(panel).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(fila).toBeInViewport({ ratio: 1 });
+    const cabecera = (await page.locator(".top").boundingBox())!;
+    const tabs = (await fila.boundingBox())!;
+    const inicio = (await panel.boundingBox())!.y;
+    expect(tabs.y).toBeGreaterThanOrEqual(cabecera.y + cabecera.height);
+    expect(inicio).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1);
+    expect(inicio).toBeLessThan(page.viewportSize()!.height);
+    const y = await page.evaluate(() => scrollY);
+    await fila
+      .getByRole("tab", {
+        name: id === "compras" ? "Ofertas y plazos" : "Compras parecidas",
+      })
+      .click();
+    await expect(panel).toBeHidden();
+    expect(await page.evaluate(() => scrollY)).toBe(y);
   });
 }

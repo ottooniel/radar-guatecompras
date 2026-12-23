@@ -793,3 +793,32 @@ describe("nota de departamento", () => {
     );
   });
 });
+
+it.each([5, 6, 190])(
+  "con %i productos deja hasta cinco visibles y conserva el orden",
+  (n) => {
+    const items = Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      descripcion: `Producto ${i + 1}`,
+      cantidad: "1",
+      unidad: null,
+      unspsc: null,
+    }));
+    const html = detalle({ ficha: { ...FICHA, items }, parecidas: null });
+    const tablas =
+      html.match(/<table class="tbl prod">[\s\S]*?<\/table>/g) ?? [];
+    expect(tablas).toHaveLength(n === 5 ? 1 : 2);
+    for (const tabla of tablas) expect(tabla).toContain('<caption class="sr">');
+    expect(tablas[0]?.match(/<td>Producto /g)).toHaveLength(5);
+    expect(tablas.join("").match(/Producto \d+/g)).toEqual(
+      items.map((item) => item.descripcion),
+    );
+    if (n === 5) expect(html).not.toContain("<details");
+    else {
+      expect(html).toContain('<details class="otros-productos"><summary>');
+      expect(html).toContain(
+        n === 6 ? "Ver el otro producto" : "Ver los otros 185 productos",
+      );
+    }
+  },
+);
