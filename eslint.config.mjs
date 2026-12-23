@@ -166,6 +166,8 @@ export default defineConfig([
     "e2e/resultados/**",
     "data/**",
     "docs/diseno-v4/**",
+    "docs/rediseno-v7/**",
+    ".t3-worktrees/**",
     "**/next-env.d.ts",
     "pnpm-lock.yaml",
   ]),

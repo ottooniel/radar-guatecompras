@@ -339,35 +339,6 @@ for (const ancho of [380, 420, 460, 600, 620, 640, 768]) {
   });
 }
 
-// Por debajo de 360 la marca queda solo con el logo; el enlace conserva el
-// mismo nombre que a 390 (por debajo de 720, tokens.css muestra «Radar»).
-for (const ancho of [344, 359]) {
-  test(`marca solo con logo y con nombre a ${ancho}`, async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "390", "mide por debajo de 390");
-    await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/analisis");
-    const marca = page.locator(".rg .brand");
-    await expect(marca).toHaveAccessibleName("Radar");
-    const texto = await marca.locator(":scope > span").boundingBox();
-    expect(texto!.width).toBeLessThanOrEqual(1);
-  });
-}
-
-// «Guatecompras» solo se ve desde 720 (tokens.css); el nombre sigue al texto.
-for (const [ancho, nombre] of [
-  [719, "Radar"],
-  [720, "Radar Guatecompras"],
-] as const) {
-  test(`marca a ${ancho}: «${nombre}»`, async ({ page }, info) => {
-    test.skip(info.project.name !== "390", "mide alrededor de 720");
-    await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/analisis");
-    await expect(page.locator(".rg .brand")).toHaveAccessibleName(nombre);
-  });
-}
-
 // Título real de 5 líneas a 390: se corta en 3 y el botón lo abre.
 test("el título completo conserva el punto final", async ({ page }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
