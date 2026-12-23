@@ -26,11 +26,13 @@ export async function Tablero({ modalidad }: { modalidad: string | null }) {
           <h1 className="t-page">Análisis de compras públicas</h1>
           {datos && (
             <p>
-              {datos.meses.length
-                ? mes(datos.meses[0]!.mes) +
-                  " a " +
-                  mes(datos.meses.at(-1)!.mes)
-                : "Sin meses publicados"}{" "}
+              {datos.meses.length === 1
+                ? mes(datos.meses[0]!.mes)
+                : datos.meses.length
+                  ? mes(datos.meses[0]!.mes) +
+                    " a " +
+                    mes(datos.meses.at(-1)!.mes)
+                  : "Sin meses publicados"}{" "}
               · Datos al {formatoFecha(datos.fecha)}
             </p>
           )}
@@ -107,6 +109,21 @@ function Bloques({ d }: { d: DatosTablero }) {
       [campo]: valor,
       ...(d.modalidad ? { modalidad: d.modalidad } : {}),
     });
+  const csv = (bloque: string) => (
+    <a
+      download
+      className="lnk"
+      href={
+        "/analisis/tablero/csv?" +
+        new URLSearchParams({
+          bloque,
+          ...(d.modalidad ? { tablero: d.modalidad } : {}),
+        })
+      }
+    >
+      CSV de {bloque}
+    </a>
+  );
   const cifras = [
     ["Concursos abiertos", d.abiertas, "Reciben ofertas"],
     ["Procesos adjudicados", r.n, "Con días en evaluación"],
@@ -182,6 +199,7 @@ function Bloques({ d }: { d: DatosTablero }) {
           En los primeros meses los días salen más cortos, porque Radar no tiene
           los procesos publicados antes.
         </p>
+        {csv("meses")}{" "}
       </section>
       <div className="repartos">
         <section>
@@ -189,7 +207,7 @@ function Bloques({ d }: { d: DatosTablero }) {
           <p>Procesos adjudicados por entidad compradora.</p>
           {d.entidades.map((e) => (
             <div
-              className="franja"
+              className="fila-reparto"
               key={e.clave}
               style={{
                 backgroundSize: (100 * e.n) / d.entidades[0]!.n + "% 100%",
@@ -201,6 +219,7 @@ function Bloques({ d }: { d: DatosTablero }) {
               <b>{numero(e.n)}</b>
             </div>
           ))}
+          {csv("entidades")}
         </section>
         <section>
           <h2 className="t-sec">Modalidades y ofertas</h2>
@@ -214,7 +233,7 @@ function Bloques({ d }: { d: DatosTablero }) {
                 const porcentaje = r.n ? (100 * n) / r.n : 0;
                 return (
                   <div
-                    className="franja"
+                    className="fila-reparto"
                     key={clave ?? ""}
                     style={{ backgroundSize: porcentaje + "% 100%" }}
                   >
@@ -233,6 +252,7 @@ function Bloques({ d }: { d: DatosTablero }) {
                   </div>
                 );
               })}
+              {csv(tipo)}{" "}
             </div>
           ))}
         </section>
@@ -265,6 +285,7 @@ function Bloques({ d }: { d: DatosTablero }) {
             </dl>
           </div>
         ))}
+        {csv("unidades")}{" "}
       </section>
     </>
   );
