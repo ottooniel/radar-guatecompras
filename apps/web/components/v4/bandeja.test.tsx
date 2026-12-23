@@ -108,7 +108,7 @@ function monto(par: Parecidas | null, meses = 5) {
 describe("monto típico en la fila (v6.2)", () => {
   it("dice con qué base se comparó", () => {
     expect(monto(parecidas(5, "producto"))).toContain(
-      "|Mediana · misma descripción|Q8,100|",
+      "|Mediana · misma descripción|",
     );
     expect(monto(parecidas(5))).toContain("|Mediana · unidad y rubro|");
     const ejemplo = renderToStaticMarkup(
@@ -124,55 +124,22 @@ describe("monto típico en la fila (v6.2)", () => {
 
   it.each([
     [0, "|Sin compras parecidas|Ninguna en los últimos 5 meses.|"],
-    [1, "|Pocas compras para estimar|1 compra parecida, por Q2,480.|"],
+    [1, "|Pocas compras|1 compra parecida, por Q2,480. Misma unidad y rubro.|"],
     [
       4,
-      "|Pocas compras para estimar|4 compras parecidas, de Q2,480 a Q18,401.|",
+      "|Pocas compras|4 compras parecidas, de Q2,480 a Q18,401. Misma unidad y rubro.|",
     ],
   ])("%i", (n, esperado) => {
     expect(monto(parecidas(n))).toContain(esperado);
   });
 
-  it("5 o más: la gráfica con la mediana y la mitad", () => {
-    const html = renderToStaticMarkup(
-      <MontoTipico parecidas={parecidas(5)} meses={5} />,
+  it("5 o más: mediana, mitad, cantidad y base en palabras", () => {
+    expect(monto(parecidas(5))).toContain(
+      "|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700.|Mediana · unidad y rubro|",
     );
-    expect(texto(html)).toContain(
-      "|Mediana · unidad y rubro|Q8,100|La mitad de 5 compras: Q5,900 a Q11,700. Escala propia: de Q0 a Q95k.|",
-    );
-    expect(html).toContain('role="img"');
-    expect(html).toContain(
-      'aria-label="Monto típico de compras de la misma unidad y rubro: mediana Q8,100; la mitad entre Q5,900 y Q11,700; la línea punteada es el límite de compra directa, Q90,000."',
-    );
-    // Sin escala común: la propia, con los extremos en palabras.
-    expect(texto(html)).toContain("Escala propia: de Q0 a Q95k.");
-    expect(html).toMatch(/class="plot" role="img"[^>]*style="height:22px"/);
-  });
-
-  it("con la escala común de la página no repite los extremos", () => {
-    const html = renderToStaticMarkup(
-      <MontoTipico
-        parecidas={parecidas(5)}
-        meses={5}
-        escala={{ desde: 0, hasta: 94_500, limite: 90_000 }}
-      />,
-    );
-    expect(html).not.toContain("Escala propia");
-  });
-
-  it("montos muy por encima del límite: sin la línea punteada", () => {
-    const html = renderToStaticMarkup(
-      <MontoTipico
-        parecidas={{
-          ...parecidas(5),
-          mediana: "1500000",
-          p25: "900000",
-          p75: "2100000",
-        }}
-        meses={5}
-      />,
-    );
-    expect(html).not.toContain("punteada");
+    expect(
+      renderToStaticMarkup(<MontoTipico parecidas={parecidas(5)} meses={5} />),
+    ).not.toContain('role="img"');
   });
 
   it("el periodo sale de los meses cargados", () => {
@@ -200,7 +167,7 @@ it("un concurso: título, unidad y entidad, modalidad corta, NOG y fecha", () =>
     "|Encargado de Compras|Municipalidad de Chisec, Alta Verapaz|",
   );
   expect(t).toContain(
-    "|Compra directa|Fecha de cierre: consúltala en Guatecompras|NOG |32146396|Nuevo, publicado ayer|",
+    "|NOG |32146396| ·| |Nuevo, publicado ayer|Compra directa|",
   );
   // v6.2: lo que se repite en todas las filas ya no va en cada una.
   expect(t).not.toMatch(/Coincide con|Plazo habitual|producto/);
@@ -218,13 +185,15 @@ describe("cierre en la lista", () => {
         ahora={AHORA}
       />,
     );
-    expect(plano(html)).toContain("|Compra directa|Cierra mañana, 8:00 a. m.|");
+    expect(plano(html)).toContain(
+      "|Cierre de ofertas|Cierra mañana, 8:00 a. m.|",
+    );
   });
 
   it.each([
     [false, CIERRE, "|Cierran mañana, 8:00 a. m.|"],
     [true, CIERRE, "|El primero cierra mañana, 8:00 a. m.|"],
-    [false, null, "|Fecha de cierre: consúltala en Guatecompras|"],
+    [false, null, "|Consúltalo en Guatecompras|"],
   ])("grupo, distintos %s y cierre %s", (cierresDistintos, cierre, dice) => {
     const html = renderToStaticMarkup(
       <FilaGrupo
@@ -253,8 +222,8 @@ it("un grupo dice su modalidad, o que junta varias", () => {
         />,
       ),
     );
-  expect(grupo(false)).toContain("|Compra directa|Fecha de cierre");
-  expect(grupo(true)).toContain("|Varias modalidades|Fecha de cierre");
+  expect(grupo(false)).toContain("|Compra directa|Consúltalo");
+  expect(grupo(true)).toContain("|Varias modalidades|Consúltalo");
 });
 
 describe("bandeja", () => {
@@ -329,7 +298,9 @@ describe("bandeja", () => {
       );
     };
     const presionados = (html: string) =>
-      [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+      [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) =>
+        m[1]?.trim(),
+      );
 
     it("sin respuesta: nada presionado y dice para qué sirve", () => {
       const html = sirve({});
@@ -425,14 +396,14 @@ describe("bandeja", () => {
     );
     expect(html).toMatch(/<form[^>]*action="\/oportunidades"[^>]*method="get"/);
     expect(html).toMatch(/<option value=""[^>]*>Todo el país<\/option>/);
-    expect(html).toContain("Producto o servicio");
-    expect(html).toContain("Dónde entregas");
+    expect(html).toContain("Producto, servicio, entidad o NOG");
+    expect(html).toContain("Departamento");
     expect(html).toMatch(
-      /href="\/oportunidades\/alerta">.*Recibir concursos por correo/,
+      /href="\/oportunidades\/alerta">.*Crear alerta por correo/,
     );
     expect(html).toContain("41 concursos abiertos en todo el país.");
     // La explicación del monto va una sola vez, al final.
-    expect(html.match(/límite de compra directa/g)).toHaveLength(1);
+    expect(html.match(/dónde quedó la mitad/g)).toHaveLength(1);
     expect(html).toContain(
       "La fecha de cierre es la publicada en los datos abiertos y puede cambiar",
     );
@@ -451,11 +422,9 @@ describe("bandeja", () => {
     expect(html).toContain('value="cloro"');
     expect(html).toMatch(/<option value="Guatemala" selected="">/);
     // «Más filtros» se abre con lo que se excluye cargado.
-    expect(html).toMatch(/<details class="bsq-todo" open="">/);
+    expect(html).toMatch(/<details class="bsq-todo mas" open="">/);
     expect(html).toContain('name="excluir" value="piscina"');
-    expect(html).toContain(
-      "Te escribimos cuando se publique una compra directa o una cotización con «cloro». Puedes agregar licitaciones.",
-    );
+
     expect(html).toContain(
       'href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina"',
     );
@@ -505,31 +474,25 @@ describe("bandeja", () => {
     expect(pintar("q=cloro&departamento=Guatemala")).not.toContain("También:");
   });
 
-  it.each([
-    [
-      "q=construcción",
-      "Recibir concursos por correo",
-      "Te escribimos cuando se publique una compra directa o una cotización con «construcción». Puedes agregar licitaciones.",
-    ],
-    [
-      "q=construcción&modalidad=licitacion",
-      "Recibir estos concursos por correo",
-      "Te escribimos cuando se publique uno nuevo con «construcción».",
-    ],
-    [
-      "",
-      "Recibir concursos por correo",
-      "Escribe qué vendes y te escribimos cuando se publique un concurso nuevo.",
-    ],
-  ])("«%s»: Recibir promete lo que trae la alerta", (consulta, boton, nota) => {
-    expect(texto(pintar(consulta, { compras: [COMPRA] }))).toContain(
-      `|${boton}|${nota}|`,
-    );
+  it("muestra los conteos de las modalidades", () => {
+    const html = pintar("", {
+      porModalidad: {
+        todas: 41,
+        "compra-directa": 12,
+        cotizacion: 20,
+        licitacion: 9,
+        subasta: 0,
+      },
+    });
+    expect(html).toContain("Todas <span>41</span>");
+    expect(html).toContain("Compra directa <span>12</span>");
   });
 
   describe("filtro de modalidad", () => {
     const elegidas = (html: string) =>
-      [...html.matchAll(/aria-current="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+      [...html.matchAll(/aria-current="true"[^>]*>([^<]+)</g)].map((m) =>
+        m[1]?.trim(),
+      );
 
     it("sin parámetro, «Todas»; la subasta no tiene botón", () => {
       const html = pintar("q=cloro", { compras: [COMPRA] });

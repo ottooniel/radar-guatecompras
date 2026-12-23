@@ -58,7 +58,7 @@ type Busqueda = BusquedaBandeja & {
 };
 
 /**
- * Bandeja de oportunidades (Bandeja62.dc.html): búsqueda arriba, pestañas y
+ * Bandeja de oportunidades: búsqueda arriba, pestañas y
  * orden, la lista con el monto típico y, aparte, las que solo coinciden en
  * los productos. La explicación del monto va una vez, al final.
  */
@@ -117,7 +117,7 @@ export function Bandeja({
     busqueda.departamentos.length === 0
       ? "todo el país"
       : LISTA.format(busqueda.departamentos);
-  // v6.2: con «Más relevantes» y una búsqueda, las que solo coinciden en los
+  // Con «Más relevantes» y una búsqueda, las que solo coinciden en los
   // productos van aparte, con la razón.
   const separar =
     guardadas === null &&
@@ -409,11 +409,7 @@ function FiltroModalidad({
   );
 }
 
-/**
- * La alerta precargada con la búsqueda. Dice «estos» solo con una modalidad
- * elegida: sin ella la alerta empieza con compra directa y cotización
- * (MODALIDADES_CHICAS), y la lista trae también licitaciones.
- */
+/** Precarga la alerta con los filtros actuales. */
 function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const search = new URLSearchParams();
   agregarFiltros(search, { ...busqueda });
@@ -815,11 +811,10 @@ function NotaLista({ meses }: { meses: number }) {
       mismo rubro. Son montos totales, no precios por unidad. La dosis, el
       modelo o el tamaño pueden ser otros. El rubro lo deducimos de los
       productos y no es la categoría oficial. Con {MINIMO_PARA_MEDIANA} compras
-      o más damos la mediana y dónde quedó la mitad; la línea punteada es el
-      límite de compra directa, Q90,000. «Sin datos para comparar»: el concurso
-      no publica su unidad o su rubro. La fecha de cierre es la publicada en los
-      datos abiertos y puede cambiar: confírmala en Guatecompras antes de
-      ofertar.{" "}
+      o más damos la mediana y dónde quedó la mitad. «Sin datos para comparar»:
+      el concurso no publica su unidad o su rubro. La fecha de cierre es la
+      publicada en los datos abiertos y puede cambiar: confírmala en
+      Guatecompras antes de ofertar.{" "}
       <Link href="/analisis#calc" prefetch={false}>
         Cómo calculamos las cifras
       </Link>
