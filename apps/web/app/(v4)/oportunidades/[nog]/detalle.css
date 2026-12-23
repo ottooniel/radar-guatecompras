@@ -21,7 +21,7 @@
   gap: 8px;
 }
 .hd h1 {
-  font-size: 24px;
+  font-size: clamp(28px, 3vw, 40px);
   line-height: 1.12;
   max-width: 28ch;
   /* Una palabra larga sin espacios no desborda a 360 px. */
@@ -247,7 +247,7 @@
 }
 @container (min-width: 720px) {
   .hd h1 {
-    font-size: 32px;
+    font-size: clamp(28px, 3vw, 40px);
     line-height: 1.1;
   }
   .hd-acts {

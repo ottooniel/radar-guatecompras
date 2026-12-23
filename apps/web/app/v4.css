@@ -44,7 +44,7 @@ body {
   margin-bottom: 20px;
   padding: 8px 12px;
   background: var(--surface);
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 14px;
 }
 
@@ -155,7 +155,7 @@ body {
 .rg .sk {
   display: block;
   height: 14px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   background-image: linear-gradient(
     90deg,
@@ -469,7 +469,7 @@ body {
 }
 .rg .panel {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 20px;
 }
 .rg .stamp {
@@ -541,7 +541,7 @@ body {
   align-items: center;
   min-height: 44px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
 }
 .rg .sel-l [role="option"].activa,
@@ -659,7 +659,7 @@ body {
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--line-2);
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--ink);
   text-decoration: none;
 }
@@ -695,4 +695,75 @@ body {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+
+.rg .pagina-completa {
+  width: 100%;
+  flex: 1;
+}
+.migas {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.migas li + li:before {
+  content: "/";
+  margin-right: 8px;
+}
+.rg .etiqueta-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 14px;
+}
+.rg .etiqueta-estado.st-open {
+  background: var(--jade-soft);
+  color: var(--jade-ink);
+}
+.tarjeta {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(16px, 3vw, 28px);
+  background: var(--papel);
+}
+.pares {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.pares dt {
+  color: var(--ink-2);
+}
+.pares dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tabs.segmentado {
+  margin: 0;
+  background: var(--surface);
+  padding: 4px;
+  border-radius: 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+.rg .tab[aria-selected="true"],
+.rg .tab[aria-current="page"] {
+  color: var(--jade);
+}
+.segmentado .tab {
+  border-radius: 8px;
+}
+.segmentado .tab[aria-selected="true"] {
+  background: var(--papel);
+  box-shadow: 0 1px 4px rgba(22, 27, 34, 0.12);
+}
+.segmentado .tab:after {
+  display: none;
 }

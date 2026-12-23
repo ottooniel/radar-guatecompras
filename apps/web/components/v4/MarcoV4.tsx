@@ -5,16 +5,14 @@ import { Encabezado } from "./Encabezado";
 
 export type Modulo = "op" | "an";
 
-/**
- * Marco de las vistas v4.1. `modulo` fija el color primario de la vista:
- * jade en Oportunidades, añil en Análisis (tokens.css, [data-mod]).
- */
 export function MarcoV4({
   children,
+  anchoCompleto = false,
   modulo,
   actualizacion,
   atrasada,
 }: {
+  anchoCompleto?: boolean;
   children: ReactNode;
   modulo?: Modulo;
   /** `undefined`: páginas fijas (Privacidad, Términos) que no hablan de datos. */
@@ -26,7 +24,11 @@ export function MarcoV4({
   return (
     <div className="rg" data-mod={modulo}>
       <Encabezado />
-      <main className="page" id="contenido" tabIndex={-1}>
+      <main
+        className={anchoCompleto ? "pagina-completa" : "page"}
+        id="contenido"
+        tabIndex={-1}
+      >
         {atrasada && fecha !== null && (
           <p className="strip">
             Datos al {fecha}. La actualización de hoy se atrasó; lo que ves
