@@ -28,11 +28,7 @@ import { Icono } from "./iconos";
 import { Parecidas } from "./Parecidas";
 import { TituloColapsable } from "./TituloColapsable";
 
-/**
- * Detalle de un concurso (Detalle62.dc.html). A la izquierda, qué es, qué
- * esperar según las compras parecidas y qué se compra; a la derecha, los
- * datos del concurso. En celular, las acciones van en una barra fija abajo.
- */
+import { Migas } from "./Migas";
 export function Detalle({
   detalle,
   volver,
@@ -96,90 +92,93 @@ export function Detalle({
     comprador.departamento,
   );
   return (
-    <>
-      <Link className="back" href={volver.href}>
-        <Icono nombre="left" />
-        {volver.texto}
-      </Link>
+    <div className="concurso">
+      <Migas vista="concurso" actual={numero + " " + ficha.nog} />
+      {volver.href !== "/oportunidades" && (
+        <Link className="back" href={volver.href}>
+          <Icono nombre="left" />
+          {volver.texto}
+        </Link>
+      )}
 
-      <div className="dg">
-        <div className="dg-main">
-          <div className="hd">
-            <p className={abierta ? "st st-open" : "st"}>
-              {abierta
-                ? "Abierto, recibe ofertas"
-                : cerrada
-                  ? cierre
-                  : textoEstado(ficha.estado)}
-            </p>
-            {cerrada ? (
-              <p className="t-sm">
-                Según los datos cargados{" "}
-                {actualizacion === null
-                  ? "en Radar."
-                  : `el ${fechaHoraCorta(actualizacion)}`}{" "}
-                Revisa en Guatecompras si hubo prórroga.
-              </p>
-            ) : (
-              (abierta || ficha.cierrePublicado !== null) && (
-                <p className="strong">{cierre}</p>
-              )
-            )}
-            {detalle.vigenteVieja && (
-              <p className="t-sm strong">
-                Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma
-                en Guatecompras si todavía recibe ofertas.
-              </p>
-            )}
+      <header className="hd">
+        <div className="portada">
+          <div className="identidad">
             <TituloColapsable titulo={titulo} />
             <p className="who">
               <span className="strong">{arriba}</span>
               {abajo !== null && (
                 <>
-                  <br />
+                  {" · "}
                   <span className="mut">{abajo}</span>
                 </>
               )}
             </p>
-            <div className="nog">
-              <span className="t-sm mut">{numero}</span>{" "}
-              <span className="num strong">{ficha.nog}</span>
-              <CopiarNog nog={ficha.nog} tipo={numero} corto />
-            </div>
-            <div className="hd-acts">
-              {abierta && ofertar !== null && (
-                <a
-                  className="btn btn-pri"
-                  href={ofertar}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  <Icono nombre="external" />
-                  Ofertar en Guatecompras
-                </a>
-              )}
-              <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
+          </div>
+          <div className="hd-acts">
+            {ofertar !== null && (
               <a
-                className="btn btn-gh"
-                href={whatsapp}
+                className="btn btn-pri"
+                href={ofertar}
                 target="_blank"
                 rel="noopener"
               >
-                <Icono nombre="chat" />
-                Compartir por WhatsApp
+                <Icono nombre="external" />
+                Ver en Guatecompras
               </a>
-            </div>
+            )}
+            <Guardar nog={ficha.nog} titulo={titulo} clase="btn btn-sec" />
+            <a
+              className="btn btn-gh"
+              href={whatsapp}
+              target="_blank"
+              rel="noopener"
+            >
+              <Icono nombre="chat" />
+              Compartir por WhatsApp
+            </a>
           </div>
-
-          <Parecidas
-            parecidas={detalle.parecidas}
-            meses={detalle.meses}
-            analisis={analisis}
-            producto={unico}
-            variosProductos={ficha.items.length > 1}
-            pocasOfertas={detalle.pocasOfertas}
-          />
-
+        </div>
+        <div className="linea">
+          <p
+            className={
+              abierta ? "st etiqueta-estado st-open" : "st etiqueta-estado"
+            }
+          >
+            {abierta
+              ? "Abierto, recibe ofertas"
+              : cerrada
+                ? cierre
+                : textoEstado(ficha.estado)}
+          </p>
+          {cerrada ? (
+            <p className="t-sm">
+              Según los datos cargados{" "}
+              {actualizacion === null
+                ? "en Radar."
+                : `el ${fechaHoraCorta(actualizacion)}`}{" "}
+              Revisa en Guatecompras si hubo prórroga.
+            </p>
+          ) : (
+            (abierta || ficha.cierrePublicado !== null) && (
+              <p className="strong">{cierre}</p>
+            )
+          )}
+          {detalle.vigenteVieja && (
+            <p className="t-sm strong">
+              Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma en
+              Guatecompras si todavía recibe ofertas.
+            </p>
+          )}
+          <div className="nog">
+            <span className="t-sm mut">{numero}</span>{" "}
+            <span className="num strong">{ficha.nog}</span>
+            <CopiarNog nog={ficha.nog} tipo={numero} corto />
+          </div>
+        </div>
+      </header>
+      <div className="dg">
+        <div className="dg-main">
           <section className="sec" aria-labelledby="h-que">
             <h2 id="h-que">Qué se compra</h2>
             {ficha.items.length === 0 ? (
@@ -218,6 +217,15 @@ export function Detalle({
               Especificaciones y bases: en Guatecompras.
             </p>
           </section>
+
+          <Parecidas
+            parecidas={detalle.parecidas}
+            meses={detalle.meses}
+            analisis={analisis}
+            producto={unico}
+            variosProductos={ficha.items.length > 1}
+            pocasOfertas={detalle.pocasOfertas}
+          />
 
           {abierta && ofertar !== null && (
             <section className="sec antes" aria-labelledby="h-antes">
@@ -334,7 +342,7 @@ export function Detalle({
           </a>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
