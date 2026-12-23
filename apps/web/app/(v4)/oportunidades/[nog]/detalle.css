@@ -110,10 +110,53 @@
     margin-top: 12px;
     max-width: 64ch;
   }
-  .trio {
-    display: grid;
-    gap: 28px;
-    margin-top: 24px;
+
+  .esp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+  }
+  .esp > :is(section, p, .pocas) {
+    width: 100%;
+    min-width: 0;
+  }
+  .esp h2 {
+    flex: 1 1 320px;
+  }
+  .esp .aviso {
+    margin: 0;
+    max-width: none;
+  }
+  .esp .pocas {
+    margin: 0 0 12px;
+    border-left: 3px solid var(--accent);
+    padding-left: 16px;
+  }
+  .cifra .cab {
+    justify-content: flex-start;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .cifra .val {
+    font-size: clamp(32px, 4cqw, 48px);
+    letter-spacing: -0.03em;
+  }
+  .mediana {
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--jade-soft);
+    color: var(--jade-ink);
+    padding: 4px 8px;
+    border-radius: 8px;
+  }
+  .ley {
+    margin-block: 12px 0;
+  }
+  .tab,
+  .prod th {
+    white-space: normal;
   }
   .dg-main > .par,
   .dg-main > .sec {
