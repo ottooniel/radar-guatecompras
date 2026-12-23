@@ -11,6 +11,27 @@ test("tablero, anchos, accesibilidad y entrada a Explorar", async ({
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   for (const width of [320, 390, 768, 1000, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    for (const cantidad of [5, 8]) {
+      const cabe = await page
+        .locator("#mes-n .mensual")
+        .evaluate((grafica, n) => {
+          const muestra = grafica.cloneNode(false) as HTMLElement;
+          const columna = grafica.firstElementChild!;
+          for (let i = 0; i < n; i++) muestra.append(columna.cloneNode(true));
+          grafica.after(muestra);
+          const resultado =
+            muestra.scrollWidth <= muestra.clientWidth &&
+            new Set(
+              Array.from(
+                muestra.children,
+                (c) => c.getBoundingClientRect().top,
+              ),
+            ).size === 1;
+          muestra.remove();
+          return resultado;
+        }, cantidad);
+      expect(cabe).toBe(true);
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
@@ -66,5 +87,18 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
     expect((await request.get("/analisis/tablero/csv?" + q)).status()).toBe(
       400,
     );
+  }
+});
+
+test("el enlace directo conserva el cálculo a la vista al llegar las cifras", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  for (let i = 0; i < 5; i++) {
+    await page.goto("/analisis#calc");
+    await expect(page.locator(".indicadores")).toBeVisible();
+    await esperarHidratacion(page);
+    await expect(page.locator("#calc h2")).toBeInViewport();
+    await page.goto("about:blank");
   }
 });

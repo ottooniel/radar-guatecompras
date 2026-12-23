@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { TableroAncla } from "./TableroAncla";
 import Link from "next/link";
 import {
   formatoEntero as numero,
@@ -21,16 +23,72 @@ const mes = (valor: string) =>
 const monto = (valor: number | string | null) =>
   valor === null ? "Sin dato" : "Q" + numero(Math.round(Number(valor)));
 
-export async function Tablero({ modalidad }: { modalidad: string | null }) {
+export function Tablero({ modalidad }: { modalidad: string | null }) {
+  return (
+    <div className="exp tablero">
+      <h1 className="t-page">Análisis de compras públicas</h1>
+      <div className="entrada">
+        <Pregunta
+          q=""
+          placeholder="Ej.: guantes"
+          ocultos={
+            modalidad ? [["modalidad", modalidad]] : [["pestana", "procesos"]]
+          }
+        />
+        <Link className="lnk" href="/analisis?pestana=procesos">
+          Ver todos los procesos
+        </Link>
+      </div>
+
+      <TableroAncla />
+      <Suspense
+        fallback={
+          <>
+            <noscript>
+              <style>{".tablero .tablero-carga{display:none}"}</style>
+              <p className="aviso-js">Esta página necesita JavaScript.</p>
+            </noscript>
+            <div className="tablero-carga" role="status">
+              Cargando cifras…
+            </div>
+          </>
+        }
+      >
+        <Contenido modalidad={modalidad} />
+      </Suspense>
+      <section id="calc">
+        <h2 className="t-sec">Cómo calculamos las cifras</h2>
+        <p>
+          Contamos procesos adjudicados con días en evaluación, desde el cierre
+          de ofertas hasta la adjudicación publicada. El monto adjudicado no
+          confirma un pago. Los concursos abiertos reciben ofertas al momento
+          del cálculo.
+        </p>
+        <p>
+          La mediana es el valor del medio al ordenar los datos. Por unidad la
+          mostramos con al menos cinco procesos que publican el dato. Cada
+          proveedor con adjudicación habilitada cuenta una vez.
+        </p>
+        <p>
+          Fuente: datos abiertos de Guatecompras (OCDS, licencia CC BY 4.0). Las
+          cifras describen los datos publicados y no califican a entidades ni
+          proveedores.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+async function Contenido({ modalidad }: { modalidad: string | null }) {
   const datos = await leerTablero(modalidad).catch((error) => {
     registrarErrorTablero("Tablero", error);
     return undefined;
   });
+
   return (
-    <div className="exp tablero">
-      <header>
+    <>
+      <div className="cabecera-tablero">
         <div>
-          <h1 className="t-page">Análisis de compras públicas</h1>
           {datos && (
             <p>
               {datos.meses.length === 1
@@ -60,20 +118,6 @@ export async function Tablero({ modalidad }: { modalidad: string | null }) {
             <button className="btn btn-sec">Aplicar</button>
           </form>
         )}
-      </header>
-      <div className="entrada">
-        <Pregunta
-          q=""
-          placeholder="Ej.: guantes"
-          ocultos={
-            datos?.modalidad
-              ? [["modalidad", datos.modalidad]]
-              : [["pestana", "procesos"]]
-          }
-        />
-        <Link className="lnk" href="/analisis?pestana=procesos">
-          Ver todos los procesos
-        </Link>
       </div>
       {datos ? (
         <Bloques d={datos} />
@@ -85,29 +129,9 @@ export async function Tablero({ modalidad }: { modalidad: string | null }) {
           <Link href="/analisis">Volver a intentar sin filtros</Link>
         </p>
       )}
-      <section id="calc">
-        <h2 className="t-sec">Cómo calculamos las cifras</h2>
-        <p>
-          Contamos procesos adjudicados con días en evaluación, desde el cierre
-          de ofertas hasta la adjudicación publicada. El monto adjudicado no
-          confirma un pago. Los concursos abiertos reciben ofertas al momento
-          del cálculo.
-        </p>
-        <p>
-          La mediana es el valor del medio al ordenar los datos. Por unidad la
-          mostramos con al menos cinco procesos que publican el dato. Cada
-          proveedor con adjudicación habilitada cuenta una vez.
-        </p>
-        <p>
-          Fuente: datos abiertos de Guatecompras (OCDS, licencia CC BY 4.0). Las
-          cifras describen los datos publicados y no califican a entidades ni
-          proveedores.
-        </p>
-      </section>
-    </div>
+    </>
   );
 }
-
 function Bloques({ d }: { d: DatosTablero }) {
   const { resumen: r, meses } = d;
   const filtrar = (campo: string, valor: string) =>
@@ -174,7 +198,12 @@ function Bloques({ d }: { d: DatosTablero }) {
               id: "mes-" + campo,
               rotulo,
               contenido: (
-                <div className="mensual">
+                <div
+                  className="mensual"
+                  role="region"
+                  aria-label={rotulo + " por mes"}
+                  tabIndex={meses.length > 8 ? 0 : undefined}
+                >
                   {meses.map((m, i) => {
                     const parcial = i === 0 || i === meses.length - 1;
                     return (
@@ -191,8 +220,9 @@ function Bloques({ d }: { d: DatosTablero }) {
                           style={{ height: (200 * (m[campo] ?? 0)) / max }}
                         />
                         <div>
-                          {mes(m.mes)}
-                          {parcial && <small>Incompleto</small>}
+                          {mes(m.mes).split(" ")[0]}
+                          {parcial ? "*" : ""}
+                          <small>{m.mes.slice(0, 4)}</small>
                         </div>
                       </div>
                     );
@@ -203,8 +233,9 @@ function Bloques({ d }: { d: DatosTablero }) {
           })}
         />
         <p>
-          En los primeros meses los días salen más cortos, porque Radar no tiene
-          los procesos publicados antes.
+          * El primer y el último mes están incompletos. En los primeros meses
+          los días salen más cortos, porque Radar no tiene los procesos
+          publicados antes.
         </p>
         {csv("meses")}{" "}
       </section>

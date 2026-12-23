@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { EsqueletoExplorar } from "@/components/v4/esqueletos/Explorar";
 import {
   agruparPor,
   entidadEnPalabras,
@@ -32,7 +34,6 @@ import { obtenerPool } from "@/lib/db";
 import { leerTamanoUi } from "@/lib/pagina-ui";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./explorar.css";
-import { Suspense } from "react";
 import { Tablero } from "@/components/v4/Tablero";
 import "./tablero.css";
 
@@ -49,18 +50,15 @@ export default async function PaginaAnalisis({
 }) {
   const search = await aSearchParams(searchParams);
   if (!search.size || (search.size === 1 && search.has("tablero"))) {
-    return (
-      <Suspense
-        fallback={
-          <div className="tablero-carga" role="status">
-            Cargando cifras…
-          </div>
-        }
-      >
-        <Tablero modalidad={search.get("tablero") || null} />
-      </Suspense>
-    );
+    return <Tablero modalidad={search.get("tablero") || null} />;
   }
+  return (
+    <Suspense fallback={<EsqueletoExplorar />}>
+      <Resultados search={search} />
+    </Suspense>
+  );
+}
+async function Resultados({ search }: { search: URLSearchParams }) {
   const leido = leerAnalisis(search);
   if (!leido.ok) {
     return <ExplorarInvalido error={leido.error} />;

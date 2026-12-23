@@ -1,4 +1,4 @@
-.tablero-carga {
+.tablero .tablero-carga {
   min-height: 85vh;
 }
 .exp.tablero {
@@ -12,9 +12,9 @@
   color: var(--ink-2);
   margin: 8px 0 16px;
 }
-.tablero header,
+.tablero .cabecera-tablero,
 .tablero .entrada,
-.tablero header form,
+.tablero .cabecera-tablero form,
 .tablero .fila-reparto,
 .tablero .unidad {
   display: flex;
@@ -22,11 +22,11 @@
   justify-content: space-between;
   gap: 16px;
 }
-.tablero header,
+.tablero .cabecera-tablero,
 .tablero .entrada {
   flex-wrap: wrap;
 }
-.tablero header form {
+.tablero .cabecera-tablero form {
   width: min(100%, 360px);
 }
 .tablero select,
@@ -59,7 +59,9 @@
 }
 .tablero .mensual {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(78px, 100%), 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow-x: auto;
   gap: 12px;
   margin: 24px 0;
   text-align: center;
@@ -154,10 +156,27 @@
     font-size: 14px;
   }
   .tablero .mensual {
-    gap: 6px;
-    font-size: 13px;
+    gap: 2px;
+    font-size: clamp(11px, 3.3cqi, 14px);
   }
   .exp.tablero {
     gap: 28px;
   }
+}
+
+.tablero .mensual[tabindex] {
+  grid-auto-columns: minmax(60px, 1fr);
+}
+.tablero .mensual b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tablero .mensual small {
+  font-size: inherit;
+}
+.tablero .mensual span + div {
+  min-height: 44px;
+}
+.tablero .entrada {
+  margin-top: -16px;
 }
