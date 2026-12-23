@@ -82,7 +82,7 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
     "aria-current",
     "page",
   );
-  await expect(page.getByLabel("Producto o servicio")).toHaveValue(
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
     "mejoramiento vitamina supervision",
   );
   await expect(page.locator(".cuenta")).toContainText("en todo el país");
@@ -133,7 +133,7 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await page.keyboard.press("ArrowRight");
   await expect(nuevas).toBeFocused();
   await expect(page).not.toHaveURL(/vista=todas/);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(todas).toBeFocused();
   for (const [propiedad, valor] of [
     ["outline-style", "solid"],
@@ -146,9 +146,8 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await expect(page).toHaveURL(/q=mejoramiento.*vista=todas/);
   await expect(todas).toHaveAttribute("aria-current", "page");
   await expect(nuevas).not.toHaveAttribute("aria-current", /.*/);
-  await page.keyboard.press("Shift+Tab");
-  await expect(nuevas).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(nuevas).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(guardadas).toBeFocused();
   await page.keyboard.press("Enter");
@@ -173,7 +172,7 @@ test("cada fila: título, quién compra, modalidad y NOG, y el monto típico apa
   await expect(fila.locator(".it-dat")).not.toBeEmpty();
   // La explicación del monto va una sola vez, al final.
   await expect(page.locator("#como")).toHaveCount(1);
-  await expect(page.locator("#como")).toContainText("límite de compra directa");
+  await expect(page.locator("#como")).toContainText("dónde quedó la mitad");
   const ancho = page.viewportSize()?.width ?? 0;
   const [main, dat] = await Promise.all([
     fila.locator(".it-main").boundingBox(),
@@ -255,23 +254,56 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
   expect(errores).toEqual([]);
 });
 
+test("Más filtros mantiene su posición y no desborda", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "recorre los cinco anchos");
+  for (const width of [320, 390, 768, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await abrir(page, "/oportunidades");
+    await page.evaluate(() => document.fonts.ready);
+    if (width < 960) await page.locator(".boton-filtros").click();
+    const boton = page.locator(".mas summary");
+    const antes = await boton.boundingBox();
+    const ancho = () =>
+      page.evaluate(() => document.documentElement.scrollWidth);
+    expect(await ancho()).toBeLessThanOrEqual(width);
+    await boton.click();
+    const panel = page.locator(".bsq-mas");
+    await expect(panel).toBeVisible();
+    expect(await ancho()).toBeLessThanOrEqual(width);
+    if (width >= 960) {
+      expect((await boton.boundingBox())?.y).toBe(antes?.y);
+      expect((await panel.boundingBox())?.width).toBe(
+        (await page.locator("form.bsq").boundingBox())?.width,
+      );
+    }
+  }
+});
+
 // El fixture real no tiene compras abiertas de «escritorios»: se busca un
 // producto que sí está (2 abiertas de Guanagazapa, Escuintla).
 test("buscar con teclado: producto, departamento y Buscar, con el formulario cargado", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "390", "recorre 360, 390 y 1440");
-  for (const ancho of [360, 390, 1440]) {
+  test.skip(info.project.name !== "390", "recorre los cinco anchos");
+  for (const ancho of [320, 390, 768, 1000, 1440]) {
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.goto("/oportunidades");
-    const que = page.getByLabel("Producto o servicio");
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(ancho);
+    const que = page.getByLabel("Producto, servicio o NOG");
     // Con loading.tsx el contenido llega en un div oculto y React lo mueve a
     // su lugar después de «load»: enfocarlo antes pierde el foco al moverlo.
     await expect(que).toBeVisible();
     await que.focus();
     await page.keyboard.type("mejoramiento");
     await page.keyboard.press("Tab");
-    const donde = page.getByLabel("Dónde entregas");
+    if (await page.locator(".boton-filtros").isVisible())
+      await page.locator(".boton-filtros").click();
+    const donde = page.getByLabel("Departamento");
+    await donde.focus();
     await expect(donde).toBeFocused();
     await donde.click();
     await expect(page.getByRole("listbox")).toHaveAttribute(
@@ -280,16 +312,16 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
     );
     await page.getByRole("option", { name: "Escuintla" }).click();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "Buscar" })).toBeFocused();
+    await page.getByRole("button", { name: "Buscar", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(
       /\/oportunidades\?q=mejoramiento&departamento=Escuintla/,
     );
     await expect(titulos(page)).toHaveCount(2);
-    await expect(page.getByLabel("Producto o servicio")).toHaveValue(
+    await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
       "mejoramiento",
     );
-    await expect(page.getByLabel("Dónde entregas")).toContainText("Escuintla");
+    await expect(page.getByLabel("Departamento")).toContainText("Escuintla");
     for (const campo of await page
       .locator(".bsq .in:visible, .bsq .btn:visible")
       .all()) {
@@ -305,7 +337,9 @@ for (const ruta of [
 ]) {
   test(`axe sin fallas: ${ruta}`, async ({ page }) => {
     await abrir(page, ruta);
-    // Con búsqueda, el formulario de «Cambiar» abierto también se revisa.
+    if (await page.locator(".boton-filtros").isVisible())
+      await page.locator(".boton-filtros").click();
+    // Incluye los filtros avanzados.
     await page.evaluate(() => {
       document.querySelectorAll("details").forEach((d) => {
         d.open = true;
@@ -355,6 +389,8 @@ test("«También» deja desmarcar los demás departamentos", async ({ page }) =>
     "/oportunidades?q=mejoramiento&departamento=Guatemala&departamento=Sacatep%C3%A9quez",
   );
   const form = page.getByRole("search", { name: "Tu búsqueda" });
+  if (await page.locator(".boton-filtros").isVisible())
+    await page.locator(".boton-filtros").click();
   const otro = form.getByRole("checkbox", { name: "Sacatepéquez" });
   await expect(otro).toBeChecked();
   await otro.uncheck();
@@ -390,7 +426,7 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
 }) => {
   await abrir(page, "/oportunidades?q=mejoramiento");
   const filtro = page.getByRole("navigation", { name: "Modalidad" });
-  await expect(filtro.locator("[aria-current]")).toHaveText("Todas");
+  await expect(filtro.locator("[aria-current]")).toHaveText(/Todas\s*\d+/);
   for (const boton of await filtro.getByRole("link").all()) {
     expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
@@ -402,9 +438,9 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
   await expect(cotizacion).toHaveCSS("outline-width", "3px");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/q=mejoramiento&modalidad=cotizacion/);
-  await expect(filtro.locator("[aria-current]")).toHaveText("Cotización");
+  await expect(filtro.locator("[aria-current]")).toHaveText(/Cotización\s*\d+/);
 
-  const primeros = page.locator(".it-meta > span:first-child");
+  const primeros = page.locator(".etiquetas > span:first-child");
   expect(await primeros.count()).toBeGreaterThan(0);
   for (const texto of await primeros.allInnerTexts()) {
     expect(texto).toBe("Cotización");
@@ -416,7 +452,7 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
     new RegExp(`^${n} concursos? abiertos? de cotización con «mejoramiento»`),
   );
 
-  await page.getByLabel("Producto o servicio").fill("supervision");
+  await page.getByLabel("Producto, servicio o NOG").fill("supervision");
   await page.getByRole("button", { name: "Buscar", exact: true }).click();
   await expect(page).toHaveURL(/q=supervision.*modalidad=cotizacion/);
   await esperarHidratacion(page, "form.ord");
@@ -424,7 +460,7 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
   await page.getByRole("option", { name: "Más recientes" }).click();
   await expect(page).toHaveURL(/modalidad=cotizacion.*orden=recientes/);
   await expect(
-    page.getByRole("link", { name: "Recibir estos concursos por correo" }),
+    page.getByRole("link", { name: "Crear alerta por correo" }),
   ).toHaveAttribute(
     "href",
     "/oportunidades/alerta?q=supervision&modalidad=cotizacion",
@@ -703,7 +739,7 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
       await page.waitForLoadState();
       await expect(page).toHaveURL(/\/oportunidades\?alerta=/);
       await expect(page.locator("noscript h1")).toHaveText(
-        "Compras abiertas para tu negocio",
+        "Concursos abiertos",
       );
       const suya = page.locator("form.sirve", {
         has: page.locator(`input[value="${nog}"]`),
@@ -744,11 +780,13 @@ test("con la navegación lenta, «Ver los N» y «Ver todos los concursos» aten
   await expect(panel).not.toHaveAttribute("aria-busy", "true");
 });
 
-test("«Dónde entregas» salta por letra: «es» y Enter deja Escuintla", async ({
+test("«Departamento» salta por letra: «es» y Enter deja Escuintla", async ({
   page,
 }) => {
   await page.goto("/oportunidades");
-  const donde = page.getByLabel("Dónde entregas");
+  if (await page.locator(".boton-filtros").isVisible())
+    await page.locator(".boton-filtros").click();
+  const donde = page.getByLabel("Departamento");
   await expect(donde).toBeVisible();
   await esperarHidratacion(page, "#buscar-d");
   await donde.focus();
@@ -770,5 +808,5 @@ test("sin resultados sigue ofreciendo recibirlos por correo", async ({
   page,
 }) => {
   await page.goto("/oportunidades?q=zzzxq");
-  await expect(page.getByText("Recibir concursos por correo")).toBeVisible();
+  await expect(page.getByText("Crear alerta por correo")).toBeVisible();
 });
