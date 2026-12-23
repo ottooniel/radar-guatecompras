@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type PocasOfertas } from "@radar-guatecompras/core/estimacion";
 import {
   formatoCantidad,
@@ -50,12 +51,16 @@ function cantidadDe(
 
 export function Parecidas({
   parecidas,
+  datos,
+  plazo,
   meses,
   analisis,
   producto,
   variosProductos = false,
   pocasOfertas = null,
 }: {
+  datos?: ReactNode;
+  plazo?: ReactNode;
   parecidas: ResumenParecidas | null;
   meses: number;
   /**
@@ -70,26 +75,60 @@ export function Parecidas({
   /** `null` si no llega a los umbrales: no se dice nada. */
   pocasOfertas?: PocasOfertas | null;
 }) {
+  const paneles = (compras: ReactNode) => (
+    <div className="detalle-paneles">
+      <PestanasPanel
+        hash
+        nombre="Detalle del concurso"
+        paneles={[
+          { id: "compras", rotulo: "Compras parecidas", contenido: compras },
+          {
+            id: "ofertas",
+            rotulo: "Ofertas y plazos",
+            contenido: (
+              <>
+                {parecidas && parecidas.n > 0 ? (
+                  <Ofertas parecidas={parecidas} />
+                ) : (
+                  <p>Sin datos suficientes para comparar ofertas.</p>
+                )}
+                {plazo}
+              </>
+            ),
+          },
+          { id: "datos", rotulo: "Datos del concurso", contenido: datos },
+        ]}
+      />
+    </div>
+  );
   const periodo = enPeriodo(meses);
   if (parecidas === null || parecidas.n === 0) {
     return (
-      <section className="esp" aria-labelledby="h-esp">
-        <h2 id="h-esp">Qué se adjudicó en compras parecidas</h2>
-        <p className="aviso">
-          {parecidas === null
-            ? "Sin compras para comparar: el concurso no publica su unidad o su rubro."
-            : `${porQueRespaldo(variosProductos)} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
-        </p>
-        <AvisoPocasOfertas conteo={pocasOfertas} />
-        {analisis !== null && (
-          <p>
-            <Link className="hit" href={analisis} prefetch={false}>
-              Ver las compras de esta unidad en Análisis
-              <Pendiente />
-            </Link>
+      <>
+        <section className="esp" aria-labelledby="h-esp">
+          <h2 id="h-esp">Qué se adjudicó en compras parecidas</h2>
+          <p className="aviso">
+            {parecidas === null
+              ? "Sin compras para comparar: el concurso no publica su unidad o su rubro."
+              : `${porQueRespaldo(variosProductos)} Ninguna compra de esta unidad y del mismo rubro adjudicada ${periodo}.`}
           </p>
-        )}
-      </section>
+          <AvisoPocasOfertas conteo={pocasOfertas} />
+        </section>
+        {paneles(
+          <>
+            {" "}
+            <p>Sin compras adjudicadas para mostrar.</p>
+            {analisis !== null && (
+              <p>
+                <Link className="hit" href={analisis} prefetch={false}>
+                  Ver las compras de esta unidad en Análisis
+                  <Pendiente />
+                </Link>
+              </p>
+            )}
+          </>,
+        )}{" "}
+      </>
     );
   }
   const { n } = parecidas;
@@ -128,28 +167,29 @@ export function Parecidas({
             )}
           </p>
         )}
-        <Ofertas parecidas={parecidas} />
       </section>
-      <section className="par" aria-labelledby="h-par">
-        <h2 id="h-par">
-          {lista.length === 1
-            ? "La más reciente"
-            : `Las ${lista.length} más recientes`}
-        </h2>
-        <Tabla lista={lista} porProducto={porProducto} />
-        {analisis !== null && (
-          <p>
-            <Link className="hit" href={analisis} prefetch={false}>
-              {porProducto
-                ? "Buscar este producto en Análisis"
-                : n > lista.length
-                  ? `Ver las ${entero(n)} en Análisis`
-                  : "Ver en Análisis"}
-              <Pendiente />
-            </Link>
-          </p>
-        )}
-      </section>
+      {paneles(
+        <section className="par" aria-labelledby="h-par">
+          <h2 id="h-par">
+            {lista.length === 1
+              ? "La más reciente"
+              : `Las ${lista.length} más recientes`}
+          </h2>
+          <Tabla lista={lista} porProducto={porProducto} />
+          {analisis !== null && (
+            <p>
+              <Link className="hit" href={analisis} prefetch={false}>
+                {porProducto
+                  ? "Buscar este producto en Análisis"
+                  : n > lista.length
+                    ? `Ver las ${entero(n)} en Análisis`
+                    : "Ver en Análisis"}
+                <Pendiente />
+              </Link>
+            </p>
+          )}
+        </section>,
+      )}
     </>
   );
 }

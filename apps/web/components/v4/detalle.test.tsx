@@ -691,11 +691,13 @@ describe("detalle", () => {
     expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");
   });
 
-  it("«Antes de ofertar» solo en una abierta, sin decir que el RGAE obliga", () => {
+  it("«Antes de ofertar» solo en una abierta, con inscripción vigente en el RGAE", () => {
     const html = detalle({ abierta: true, ficha: FICHA });
     expect(html).toContain("Antes de ofertar");
-    expect(html).toContain("si la compra lo pide, inscripción vigente");
-    expect(html).toContain("Es una guía de Radar, no un requisito oficial.");
+    expect(html).toContain("usuario activo e inscripción vigente en el RGAE.");
+    expect(html).toContain(
+      "Es una guía de Radar. Los requisitos completos están en las bases.",
+    );
     // La fecha de cierre va arriba, antes del bloque.
     expect(html.indexOf('class="hd"')).toBeLessThan(
       html.indexOf("Antes de ofertar"),

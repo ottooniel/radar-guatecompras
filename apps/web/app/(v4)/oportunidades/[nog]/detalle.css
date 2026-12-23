@@ -351,4 +351,42 @@
   :focus {
     scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
   }
+
+  .detalle-paneles {
+    margin-top: 40px;
+  }
+  .detalle-paneles > section {
+    padding: 22px 0;
+  }
+  .pares {
+    margin-block: 20px;
+  }
+  .side {
+    margin-top: 24px;
+  }
+  .side dl > div {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  .antes {
+    margin-top: 24px;
+    display: grid;
+    gap: 12px;
+  }
+  .hit {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+  }
+  @container (max-width:560px) {
+    .subrayado {
+      margin: 0;
+    }
+    .subrayado .tab {
+      flex: 1;
+      padding: 6px 3px;
+      font-size: 14px;
+    }
+  }
 }

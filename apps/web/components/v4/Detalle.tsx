@@ -219,6 +219,37 @@ export function Detalle({
           </section>
 
           <Parecidas
+            plazo={
+              <dl className="pares">
+                <dt>Tiempo para ofertar en esta unidad</dt>
+                <dd>
+                  <Plazo detalle={detalle} />
+                </dd>
+              </dl>
+            }
+            datos={
+              <>
+                <dl className="pares">
+                  <dt>Entidad</dt>
+                  <dd>{aNombre(comprador.nombre) || "No publicada"}</dd>
+                  <dt>Unidad compradora</dt>
+                  <dd>{aNombre(comprador.unidadNombre) || "No publicada"}</dd>
+                  <dt>Rubro</dt>
+                  <dd>
+                    {ficha.categoriaAprox ?? "Sin datos suficientes"}
+                    <span className="sub">
+                      Estimado por Radar. No es la categoría oficial.
+                    </span>
+                  </dd>
+                  <dt>Modalidad</dt>
+                  <dd>{modalidadConArticulo(ficha.modalidad)}</dd>
+                </dl>
+                <Link className="hit" href={`/analisis/proceso/${ficha.nog}`}>
+                  Ver ficha en Análisis
+                </Link>
+              </>
+            }
+
             parecidas={detalle.parecidas}
             meses={detalle.meses}
             analisis={analisis}
@@ -226,39 +257,22 @@ export function Detalle({
             variosProductos={ficha.items.length > 1}
             pocasOfertas={detalle.pocasOfertas}
           />
-
-          {abierta && ofertar !== null && (
-            <section className="sec antes" aria-labelledby="h-antes">
-              <h2 id="h-antes">Antes de ofertar</h2>
-              <ul>
-                <li>
-                  Lee las bases y los anexos en Guatecompras. Radar no los lee.
-                </li>
-                <li>Confirma la fecha y la hora de cierre.</li>
-                <li>
-                  Revisa que puedas ofertar en Guatecompras: usuario activo y,
-                  si la compra lo pide, inscripción vigente en el RGAE.
-                </li>
-              </ul>
-              <p className="t-sm mut">
-                Es una guía de Radar, no un requisito oficial.{" "}
-                <a
-                  className="hit"
-                  href={ofertar}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  Ver el concurso en Guatecompras
-                </a>
-              </p>
-            </section>
-          )}
         </div>
 
         <aside className="side" aria-labelledby="h-datos">
-          <section className="panel">
-            <h2 id="h-datos">Datos del concurso</h2>
+          <section className="propiedades">
+            <h2 id="h-datos">Propiedades</h2>
             <dl>
+              <div>
+                <dt>Estado</dt>
+                <dd>
+                  {abierta
+                    ? "Abierto"
+                    : cerrada
+                      ? "Cerrado"
+                      : textoEstado(ficha.estado)}
+                </dd>
+              </div>
               <div>
                 <dt>Cierre de ofertas</dt>
                 <dd>
@@ -283,12 +297,6 @@ export function Detalle({
                 <dd>{modalidadConArticulo(ficha.modalidad)}</dd>
               </div>
               <div>
-                <dt>Tiempo para ofertar en esta unidad</dt>
-                <dd>
-                  <Plazo detalle={detalle} />
-                </dd>
-              </div>
-              <div>
                 <dt>Departamento</dt>
                 <dd>
                   {aDepartamento(comprador.departamento)}
@@ -297,12 +305,43 @@ export function Detalle({
                   )}
                 </dd>
               </div>
+              <div>
+                <dt>{numero}</dt>
+                <dd>{ficha.nog}</dd>
+              </div>
             </dl>
             <p className="xs mut">
               Datos publicados por la entidad. Radar no muestra nombres de
               funcionarios.
             </p>
           </section>
+          {abierta && ofertar !== null && (
+            <section className="sec antes tarjeta" aria-labelledby="h-antes">
+              <h2 id="h-antes">Antes de ofertar</h2>
+              <ul>
+                <li>
+                  Lee las bases y los anexos en Guatecompras. Radar no los lee.
+                </li>
+                <li>Confirma la fecha y la hora de cierre.</li>
+                <li>
+                  Revisa que puedas ofertar en Guatecompras: usuario activo e
+                  inscripción vigente en el RGAE.
+                </li>
+              </ul>
+              <p className="t-sm mut">
+                Es una guía de Radar. Los requisitos completos están en las
+                bases.{" "}
+                <a
+                  className="hit"
+                  href={ofertar}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Ver el concurso en Guatecompras
+                </a>
+              </p>
+            </section>
+          )}
           {comoEste !== null && (
             <p className="como">
               <Link href={comoEste}>
