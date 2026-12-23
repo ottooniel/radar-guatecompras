@@ -18,6 +18,12 @@ La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y 
 
 «Qué esperar» y el monto típico de la bandeja comparan con compras adjudicadas con la misma descripción en todo el país: un solo producto, la misma descripción normalizada (`claveProductoSql`, indexada en la `0015`) y la misma modalidad. Con menos de 5, o si la compra trae varios productos, comparan por unidad y rubro. `base` dice cuál se usó; nunca se mezclan. La web lo pide con `porProducto: true`; la API y el MCP siguen por unidad y rubro.
 
+«Suele recibir pocas ofertas» es un conteo aparte (`pocasOfertas`), con la misma clave de producto y la misma modalidad en todo el país. Cuenta las compras de un solo producto ya terminadas: Adjudicado, No adjudicado y Desierto (este, siempre como ninguna oferta). No entran las que siguen en Evaluación, las prescindidas, las adjudicadas con 0 ofertas o sin el dato (0 ahí es que no se publicó) ni las no adjudicadas sin el dato.
+
+- Umbrales, en `estimacion.ts`: 10 o más terminadas (`MINIMO_TERMINADAS`) y 80 % o más con una oferta o ninguna (`PORCENTAJE_POCAS_OFERTAS`). Por debajo no se muestra nada.
+- Dónde: solo en compras abiertas, en el detalle (con el conteo) y en la fila de la bandeja (solo la etiqueta). Una fila de «casi iguales» no la lleva, porque junta varias compras. No va en la API, el MCP, el correo, los filtros ni el orden.
+- Límites: en compra directa, una oferta es lo normal. El conteo solo cubre los meses cargados, y la misma descripción puede ser otra dosis u otro modelo. No dice la causa (pueden ser pocos vendedores o lo que piden las bases, que Radar no lee) ni cuántas ofertas llegarán.
+
 ## Web
 
 La interfaz está en `apps/web` y llama al motor de `packages/core`. Next.js no lee el `.env` de la raíz: usa `apps/web/.env.local`.
