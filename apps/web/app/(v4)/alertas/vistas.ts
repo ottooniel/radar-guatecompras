@@ -8,12 +8,14 @@ export const FALLO = "No pudimos guardarlo. Inténtalo de nuevo.";
 export const RESPONDIDA: Vista = {
   titulo: "Gracias.",
   cuerpo: "Nos ayuda a mejorar tus avisos. No oculta ninguna compra.",
+  enlace: { texto: "Ver concursos abiertos", href: "/oportunidades" },
 };
 
 export const DE_BAJA: Vista = {
   estado: { texto: "Desactivada" },
   titulo: "Ya no te escribiremos sobre esta alerta.",
   cuerpo: "No tienes que hacer nada más.",
+  enlace: { texto: "Ver concursos abiertos", href: "/oportunidades" },
 };
 
 /** «5 de diciembre»: el último día sin correo, contando desde `fin`. */
