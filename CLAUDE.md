@@ -48,7 +48,13 @@ No importes el componente principal de otra vista. Temporalmente Inicio importa 
 
 ### Carriles
 
-Usa un worktree y un Postgres local independiente por agente. Los pares de puertos de Postgres y Playwright son 5432/3100, 5433/3101 y 5434/3102. Cada carril usa su propia base `radar_e2e`. Consulta [las variables de cada carril](docs/referencia.md#carriles-locales). T3 ejecuta `scripts/preparar-worktree.mjs` al crear el worktree.
+Usa un worktree y un Postgres local independiente por agente. Reserva los puertos 5432 y 3100 para el uso normal sin carril. Cada carril usa su propia base `radar_e2e`. Consulta [las variables de cada carril](docs/referencia.md#carriles-locales). T3 ejecuta `scripts/preparar-worktree.mjs` al crear el worktree.
+
+| Carril | `RADAR_PG_PUERTO` | `next dev` | `E2E_PUERTO` | `COMPOSE_PROJECT_NAME` |
+| ------ | ----------------- | ---------- | ------------ | ---------------------- |
+| 1      | 5433              | 3001       | 3101         | radar1                 |
+| 2      | 5434              | 3002       | 3102         | radar2                 |
+| 3      | 5435              | 3003       | 3103         | radar3                 |
 
 ## Contenido
 

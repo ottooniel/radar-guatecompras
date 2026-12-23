@@ -283,11 +283,11 @@ Los dos formatos:
 
 Configura las variables en la terminal del worktree antes de usar Compose o Playwright. Asigna un proyecto de Compose distinto a cada carril para separar los volúmenes. Si ya tienes Postgres en el puerto del carril, úsalo directamente.
 
-| Variable                         | Carril 1 | Carril 2 | Carril 3 |
-| -------------------------------- | -------- | -------- | -------- |
-| `RADAR_PG_PUERTO`                | 5432     | 5433     | 5434     |
-| `E2E_PUERTO`                     | 3100     | 3101     | 3102     |
-| `COMPOSE_PROJECT_NAME` (ejemplo) | radar1   | radar2   | radar3   |
+| Carril | `RADAR_PG_PUERTO` | `next dev` | `E2E_PUERTO` | `COMPOSE_PROJECT_NAME` |
+| ------ | ----------------- | ---------- | ------------ | ---------------------- |
+| 1      | 5433              | 3001       | 3101         | radar1                 |
+| 2      | 5434              | 3002       | 3102         | radar2                 |
+| 3      | 5435              | 3003       | 3103         | radar3                 |
 
 Sin variables de puerto, Compose publica 5432 y Playwright abre 3100. Usa enteros del 1 al 65535. Si defines `DATABASE_URL`, usa el Postgres local de tu carril. En e2e, `RADAR_PG_PUERTO` tiene prioridad sobre el puerto de esa URL y la base siempre se llama `radar_e2e`. No compartas un mismo servidor de Postgres entre dos ejecuciones de e2e porque cada ejecución vuelve a crear esa base.
 
