@@ -700,6 +700,55 @@ test("la vista previa anuncia una vez, sin mover el foco, y su fallo no impide c
   ]);
 });
 
+test("si la vista previa falla, «Reintentar» la recupera sin tocar lo escrito", async ({
+  page,
+}) => {
+  const pedidos: (string | null)[] = [];
+  await page.route("**/oportunidades/alerta/vista", (r) => {
+    pedidos.push(r.request().postData());
+    return pedidos.length === 1
+      ? r.fulfill({ status: 500, body: "{}" })
+      : r.continue();
+  });
+  await abrirFormulario(page);
+  await vendo(page).fill("escobas, mantenimiento");
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  const reintentar = page.getByRole("button", { name: "Reintentar" });
+  await expect(reintentar).toBeVisible();
+  expect((await reintentar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await sinDesborde(page);
+  await axe(page);
+  await reintentar.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".pv-n b")).toHaveText(/\d/);
+  await expect(reintentar).toHaveCount(0);
+  await expect(page.locator(".pv")).toBeFocused();
+  expect(pedidos).toHaveLength(2);
+  expect(pedidos[1]).toBe(pedidos[0]);
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText(["escobas"]);
+  await expect(vendo(page)).toHaveValue("mantenimiento");
+  await expect(page.getByLabel("Tu correo")).toHaveValue("uno@example.com");
+});
+
+test("Retroceso sostenido borra lo escrito y conserva las etiquetas", async ({
+  page,
+}) => {
+  await abrirFormulario(page);
+  await vendo(page).focus();
+  await page.keyboard.type("cloro, escobas, abc");
+  const lista = etiquetas(page).getByRole("listitem");
+  await expect(lista).toHaveCount(2);
+  // Cada «down» sin «up» llega como repetición, igual que la tecla sostenida.
+  for (let i = 0; i < 8; i += 1) {
+    await page.keyboard.down("Backspace");
+  }
+  await page.keyboard.up("Backspace");
+  await expect(vendo(page)).toHaveValue("");
+  await expect(lista).toHaveText(["cloro", "escobas"]);
+  await page.keyboard.press("Backspace");
+  await expect(lista).toHaveText(["cloro"]);
+});
+
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
