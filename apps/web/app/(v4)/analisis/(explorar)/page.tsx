@@ -49,7 +49,11 @@ export default async function PaginaAnalisis({
   searchParams: ParametrosPagina;
 }) {
   const search = await aSearchParams(searchParams);
-  if (!search.size || (search.size === 1 && search.has("tablero"))) {
+  const claves = [...search.keys()].filter(
+    (clave) =>
+      clave !== "fbclid" && clave !== "gclid" && !clave.startsWith("utm_"),
+  );
+  if (!claves.length || (claves.length === 1 && claves[0] === "tablero")) {
     return <Tablero modalidad={search.get("tablero") || null} />;
   }
   return (

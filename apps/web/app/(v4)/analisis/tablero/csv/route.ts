@@ -87,7 +87,7 @@ export async function GET(request: Request) {
   );
   return new Response(
     "\uFEFF# Radar Guatecompras. Datos al " +
-      formatoFecha(d.fecha) +
+      formatoFecha(d.fecha).replace(/\.$/, "") +
       ". " +
       (d.modalidad
         ? "Modalidad: " + d.modalidad.replace(/[\r\n]/g, " ")

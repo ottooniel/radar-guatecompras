@@ -9,37 +9,54 @@ test("tablero, anchos, accesibilidad y entrada a Explorar", async ({
   await expect(page.locator(".indicadores strong")).toHaveCount(4);
   await esperarHidratacion(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("tab", { name: "Monto" }).click();
+  await expect(page.locator("#mes-monto")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const grafica = page.locator("#mes-monto .mensual");
   for (const width of [320, 390, 768, 1000, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const cantidad of [5, 8]) {
-      const cabe = await page
-        .locator("#mes-n .mensual")
-        .evaluate((grafica, n) => {
-          const muestra = grafica.cloneNode(false) as HTMLElement;
-          const columna = grafica.firstElementChild!;
-          for (let i = 0; i < n; i++) muestra.append(columna.cloneNode(true));
-          grafica.after(muestra);
-          const resultado =
-            muestra.scrollWidth <= muestra.clientWidth &&
-            new Set(
-              Array.from(
-                muestra.children,
-                (c) => c.getBoundingClientRect().top,
-              ),
-            ).size === 1;
-          muestra.remove();
-          return resultado;
-        }, cantidad);
-      expect(cabe).toBe(true);
+      const medidas = await grafica.evaluate((caja, n) => {
+        const columna = caja.firstElementChild!;
+        caja.replaceChildren(
+          ...Array.from({ length: n }, () => {
+            const copia = columna.cloneNode(true) as HTMLElement;
+            copia.querySelector("b")!.textContent = "Q2,089,419";
+            return copia;
+          }),
+        );
+        const cifras = Array.from(caja.querySelectorAll("b"));
+        return {
+          lineas: cifras.map((cifra) => {
+            const rango = document.createRange();
+            rango.selectNodeContents(cifra);
+            return rango.getClientRects().length;
+          }),
+          filas: new Set(cifras.map((c) => c.getBoundingClientRect().top)).size,
+          ancho: document.documentElement.scrollWidth,
+          desplazable: caja.scrollWidth > caja.clientWidth,
+        };
+      }, cantidad);
+      expect(medidas.lineas).toEqual(Array(cantidad).fill(1));
+      expect(medidas.filas).toBe(1);
+      expect(medidas.ancho).toBeLessThanOrEqual(width);
+      if (width === 320 && cantidad === 8) {
+        expect(medidas.desplazable).toBe(true);
+        await grafica.focus();
+        await expect(grafica).toBeFocused();
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+          [],
+        );
+      }
     }
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
   }
-  await page.getByRole("tab", { name: "Monto" }).click();
-  await expect(page.locator("#mes-monto")).toBeVisible();
   await page.getByText("Ver todos los procesos", { exact: true }).click();
   await expect(page.locator("#panel-analisis")).toBeVisible();
+});
+
+test("los parámetros de campaña mantienen el tablero", async ({ page }) => {
+  await page.goto("/analisis?utm_source=x");
+  await expect(page.locator(".indicadores strong")).toHaveCount(4);
 });
 
 test("modalidad, descargas y enlaces conservan el filtro", async ({
@@ -78,6 +95,7 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
     const res = await request.get(url!);
     expect(res.status()).toBe(200);
     const texto = await res.text();
+    expect(texto).not.toContain(".. Modalidad:");
     expect(texto).toContain("CC BY 4.0");
     expect(texto).toContain("Modalidad: " + publicada);
     if (url?.includes("bloque=meses")) {
@@ -115,7 +133,9 @@ test("una modalidad sin fechas ofrece Explorar y el tablero completo", async ({
   const modalidad = "Adquisición Directa por Ausencia de Oferta";
   await page.goto("/analisis?" + new URLSearchParams({ tablero: modalidad }));
   await expect(
-    page.getByText(/Esta modalidad no publica las fechas/),
+    page.getByText(
+      "No hay procesos con días en evaluación para esta modalidad.",
+    ),
   ).toBeVisible();
   await expect(page.getByText("Explorar esta modalidad")).toHaveAttribute(
     "href",

@@ -88,8 +88,7 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
   if (datos === null && modalidad)
     return (
       <p>
-        Esta modalidad no publica las fechas para calcular los días en
-        evaluación.{" "}
+        No hay procesos con días en evaluación para esta modalidad.{" "}
         <Link href={"/analisis?" + new URLSearchParams({ modalidad })}>
           Explorar esta modalidad
         </Link>
@@ -135,9 +134,7 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
         <Bloques d={datos} />
       ) : (
         <p role="alert">
-          {datos === null
-            ? "No encontramos esa modalidad."
-            : "No pudimos cargar las cifras."}{" "}
+          No pudimos cargar las cifras.{" "}
           <Link href="/analisis">Volver a intentar sin filtros</Link>
         </p>
       )}
@@ -214,7 +211,7 @@ function Bloques({ d }: { d: DatosTablero }) {
                   className="mensual"
                   role="region"
                   aria-label={rotulo + " por mes"}
-                  tabIndex={meses.length > 8 ? 0 : undefined}
+                  tabIndex={0}
                 >
                   {meses.map((m, i) => {
                     const parcial = i === 0 || i === meses.length - 1;
