@@ -14,7 +14,7 @@ const mock = vi.hoisted(() => ({
   fecha: "2026-11-24",
   cifras: vi.fn(async () => {
     await mock.query();
-    return { entidades: [] };
+    return { entidades: [], modalidades: [{ clave: "Compra directa", n: 1 }] };
   }),
 }));
 vi.mock("./actualizacion", () => ({
@@ -36,7 +36,6 @@ vi.mock("@radar-guatecompras/core/oportunidades", () => ({
   },
 }));
 vi.mock("@radar-guatecompras/core/analisis", () => ({
-  SQL_OPCIONES: {},
   leerAnalisis: () => ({ ok: true, filtros: {} }),
   resumenAnalisis: mock.query,
   agruparPor: async () => {
@@ -47,12 +46,14 @@ vi.mock("@radar-guatecompras/core/analisis", () => ({
 vi.mock("next/cache", () => ({
   unstable_cache: (
     fn: (...args: unknown[]) => Promise<unknown>,
-    _key: string[],
+    keyParts: string[],
     options: { revalidate: number },
   ) => {
     const cache = new Map<string, unknown>();
     return async (...args: unknown[]) => {
-      expect(options.revalidate).toBe(86400);
+      expect(options.revalidate).toBe(
+        keyParts[0] === "abiertas-tablero" ? 600 : 86400,
+      );
       const key = JSON.stringify(args);
       if (!cache.has(key)) cache.set(key, await fn(...args));
       return cache.get(key);
@@ -71,5 +72,5 @@ it("reintenta al fallar y reutiliza solo la misma carga y modalidad", async () =
   await leerTablero("Compra directa");
   mock.fecha = "2026-11-25";
   await leerTablero("Compra directa");
-  expect(mock.cifras).toHaveBeenCalledTimes(4);
+  expect(mock.cifras).toHaveBeenCalledTimes(5);
 });

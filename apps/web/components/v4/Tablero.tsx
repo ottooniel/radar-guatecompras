@@ -85,6 +85,18 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
     return undefined;
   });
 
+  if (datos === null && modalidad)
+    return (
+      <p>
+        Esta modalidad no publica las fechas para calcular los días en
+        evaluación.{" "}
+        <Link href={"/analisis?" + new URLSearchParams({ modalidad })}>
+          Explorar esta modalidad
+        </Link>
+        {" · "}
+        <Link href="/analisis">Ver el tablero completo</Link>
+      </p>
+    );
   return (
     <>
       <div className="cabecera-tablero">
@@ -268,6 +280,7 @@ function Bloques({ d }: { d: DatosTablero }) {
                 {tipo === "modalidades" ? "Modalidad" : "Ofertas por proceso"}
               </h3>
               {d[tipo].map(({ clave, n }) => {
+                if (clave === null && n === 0) return null;
                 const porcentaje = r.n ? (100 * n) / r.n : 0;
                 return (
                   <div
@@ -281,11 +294,19 @@ function Bloques({ d }: { d: DatosTablero }) {
                         : tipo === "modalidades"
                           ? clave
                           : clave === "6"
-                            ? "6 o más"
-                            : clave}
+                            ? "6 o más ofertas"
+                            : clave === "1"
+                              ? "1 oferta"
+                              : clave + " ofertas"}
                     </span>
                     <b>
-                      {numero(n)} <small>{porcentaje.toFixed(1)} %</small>
+                      {numero(n)}{" "}
+                      <small>
+                        {porcentaje > 0 && porcentaje < 0.05
+                          ? "menos de 0.1"
+                          : porcentaje.toFixed(1)}{" "}
+                        %
+                      </small>
                     </b>
                   </div>
                 );
@@ -305,9 +326,12 @@ function Bloques({ d }: { d: DatosTablero }) {
         </p>
         {d.unidades.map((u) => (
           <div key={u.clave} className="unidad">
-            <Link prefetch={false} href={filtrar("unidad", u.clave)}>
-              {aNombre(u.nombre) || "GCUC " + u.clave}
-            </Link>
+            <div>
+              <Link prefetch={false} href={filtrar("unidad", u.clave)}>
+                {aNombre(u.nombre) || "GCUC " + u.clave}
+              </Link>
+              {u.entidad && <small>{aNombre(u.entidad)}</small>}
+            </div>
             <dl>
               {[
                 ["Procesos", numero(u.n)],

@@ -1292,7 +1292,7 @@ export function TablaCercanas({
                                 {formatoMonto(c.montoGtq) ?? c.montoGtq}
                               </span>
                               <span className="mut">
-                                {"? "}
+                                {"· "}
                                 {diaCorto(c.fecha)}
                               </span>
                               <span className="cc-t">

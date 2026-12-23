@@ -77,7 +77,13 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
     );
     const res = await request.get(url!);
     expect(res.status()).toBe(200);
-    expect(await res.text()).toContain("CC BY 4.0");
+    const texto = await res.text();
+    expect(texto).toContain("CC BY 4.0");
+    expect(texto).toContain("Modalidad: " + publicada);
+    if (url?.includes("bloque=meses")) {
+      expect(texto).toContain("incompleto");
+      expect(texto).toContain(",sí");
+    }
   }
   for (const q of [
     "bloque=otro",
@@ -101,4 +107,19 @@ test("el enlace directo conserva el cálculo a la vista al llegar las cifras", a
     await expect(page.locator("#calc h2")).toBeInViewport();
     await page.goto("about:blank");
   }
+});
+
+test("una modalidad sin fechas ofrece Explorar y el tablero completo", async ({
+  page,
+}) => {
+  const modalidad = "Adquisición Directa por Ausencia de Oferta";
+  await page.goto("/analisis?" + new URLSearchParams({ tablero: modalidad }));
+  await expect(
+    page.getByText(/Esta modalidad no publica las fechas/),
+  ).toBeVisible();
+  await expect(page.getByText("Explorar esta modalidad")).toHaveAttribute(
+    "href",
+    "/analisis?" + new URLSearchParams({ modalidad }),
+  );
+  await expect(page.locator(".indicadores")).toHaveCount(0);
 });

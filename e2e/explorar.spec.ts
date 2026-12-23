@@ -559,6 +559,9 @@ test("compras cercanas: conteo, lista por suma y aviso siempre visible", async (
   );
   const filas = panel.locator("tbody > tr:first-child");
   await expect(filas).toHaveCount(3);
+  await expect(panel.locator(".cc-n li .mut").first()).toHaveText(
+    "· 18 nov 2026",
+  );
   await expect(filas.first()).toContainText("Código IGSS 10578");
   await expect(filas.first()).toContainText("6 compras el 18 nov 2026");
   await expect(filas.first()).toContainText("cada una por Q88,972.80");

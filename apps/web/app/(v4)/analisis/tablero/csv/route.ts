@@ -1,3 +1,4 @@
+import { formatoFecha } from "@radar-guatecompras/core/formato";
 import { lineasCsv } from "@radar-guatecompras/core/analisis";
 import {
   registrarErrorTablero,
@@ -8,8 +9,14 @@ import {
 function filas(d: DatosTablero) {
   return {
     meses: [
-      ["mes", "procesos", "mediana_monto_gtq", "mediana_dias"],
-      ...d.meses.map((m) => [m.mes, m.n, m.monto, m.dias]),
+      ["mes", "procesos", "mediana_monto_gtq", "mediana_dias", "incompleto"],
+      ...d.meses.map((m, i) => [
+        m.mes,
+        m.n,
+        m.monto,
+        m.dias,
+        i === 0 || i === d.meses.length - 1 ? "sí" : "no",
+      ]),
     ],
     entidades: [
       ["nit", "entidad", "procesos"],
@@ -80,7 +87,11 @@ export async function GET(request: Request) {
   );
   return new Response(
     "\uFEFF# Radar Guatecompras. Datos al " +
-      d.fecha +
+      formatoFecha(d.fecha) +
+      ". " +
+      (d.modalidad
+        ? "Modalidad: " + d.modalidad.replace(/[\r\n]/g, " ")
+        : "Todas las modalidades") +
       ". Fuente: datos abiertos OCDS de Guatecompras. Licencia CC BY 4.0. Procesos adjudicados con días en evaluación. Adjudicado no confirma pago.\r\n" +
       contenido,
     {

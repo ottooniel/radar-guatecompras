@@ -4,7 +4,6 @@ import {
   agruparPor,
   leerAnalisis,
   resumenAnalisis,
-  SQL_OPCIONES,
   type Opcion,
 } from "@radar-guatecompras/core/analisis";
 import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
@@ -40,15 +39,20 @@ export function registrarErrorTablero(origen: string, error: unknown) {
 }
 
 const diario = { revalidate: 86400 };
-const opciones = unstable_cache(
-  async (fecha: string) => {
-    if (!fecha) throw new Error("Falta la fecha de carga");
+const contarAbiertas = unstable_cache(
+  async (modalidad: string | null) => {
     const db = obtenerPool();
-    const { rows } = await db.query<Opcion>(SQL_OPCIONES.modalidades);
-    return rows.map((r) => r.valor);
+    const abiertas = await buscarAbiertas(enSerie(db), {
+      pagina: 1,
+      limit: 0,
+      ahora: leerAhora(),
+      modalidades: modalidad ? [modalidad.replace(/[\\%_]/gu, "\\$&")] : [],
+    });
+
+    return abiertas.total;
   },
-  ["modalidades-tablero"],
-  diario,
+  ["abiertas-tablero"],
+  { revalidate: 600 },
 );
 
 const cargar = unstable_cache(
@@ -62,15 +66,16 @@ const cargar = unstable_cache(
     const cifras = await cifrasTablero(db, modalidad);
     const resumen = await resumenAnalisis(db, filtros);
     const unidades = await agruparPor(db, filtros, "unidad", 10);
-    const abiertas = await buscarAbiertas(enSerie(db), {
-      pagina: 1,
-      limit: 0,
-      ahora: leerAhora(),
-      modalidades: modalidad ? [modalidad.replace(/[\\%_]/gu, "\\$&")] : [],
-    });
     const nombres = await db.query<Opcion>(
       `SELECT valor, (SELECT buyer_name FROM tenders WHERE buyer_nit=valor AND buyer_name IS NOT NULL LIMIT 1) nombre FROM unnest($1::text[]) AS claves(valor)`,
       [cifras.entidades.map((e) => e.clave)],
+    );
+    const entidadesUnidad = await db.query<Opcion>(
+      `SELECT valor, (SELECT buyer_name FROM tenders WHERE unit_gcuc=valor AND buyer_name IS NOT NULL LIMIT 1) nombre FROM unnest($1::text[]) AS claves(valor)`,
+      [unidades.grupos.map((u) => u.clave)],
+    );
+    const porUnidad = new Map(
+      entidadesUnidad.rows.map((x) => [x.valor, x.nombre]),
     );
     const mapa = new Map(nombres.rows.map((x) => [x.valor, x.nombre]));
     return {
@@ -82,8 +87,10 @@ const cargar = unstable_cache(
       fecha,
       modalidad,
       resumen,
-      unidades: unidades.grupos,
-      abiertas: abiertas.total,
+      unidades: unidades.grupos.map((u) => ({
+        ...u,
+        entidad: porUnidad.get(u.clave) ?? null,
+      })),
     };
   },
   ["cifras-tablero"],
@@ -93,8 +100,13 @@ const cargar = unstable_cache(
 export async function leerTablero(modalidad: string | null) {
   const fecha = await leerActualizacionSegura();
   if (fecha === null) throw new Error("Falta la fecha de carga");
-  const lista = await opciones(fecha);
+  const completo = await cargar(fecha, null);
+  const lista = completo.modalidades.flatMap((m) =>
+    m.clave && m.n ? [m.clave] : [],
+  );
   if (modalidad !== null && !lista.includes(modalidad)) return null;
-  return { ...(await cargar(fecha, modalidad)), lista };
+  const datos = modalidad ? await cargar(fecha, modalidad) : completo;
+  const abiertas = await contarAbiertas(modalidad);
+  return { ...datos, lista, abiertas };
 }
 export type DatosTablero = NonNullable<Awaited<ReturnType<typeof leerTablero>>>;
