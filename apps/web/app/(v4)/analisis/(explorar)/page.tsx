@@ -32,6 +32,9 @@ import { obtenerPool } from "@/lib/db";
 import { leerTamanoUi } from "@/lib/pagina-ui";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./explorar.css";
+import { Suspense } from "react";
+import { Tablero } from "@/components/v4/Tablero";
+import "./tablero.css";
 
 export const metadata: Metadata = {
   title: "Análisis",
@@ -45,6 +48,19 @@ export default async function PaginaAnalisis({
   searchParams: ParametrosPagina;
 }) {
   const search = await aSearchParams(searchParams);
+  if (!search.size || (search.size === 1 && search.has("tablero"))) {
+    return (
+      <Suspense
+        fallback={
+          <div className="tablero-carga" role="status">
+            Cargando cifras…
+          </div>
+        }
+      >
+        <Tablero modalidad={search.get("tablero") || null} />
+      </Suspense>
+    );
+  }
   const leido = leerAnalisis(search);
   if (!leido.ok) {
     return <ExplorarInvalido error={leido.error} />;
