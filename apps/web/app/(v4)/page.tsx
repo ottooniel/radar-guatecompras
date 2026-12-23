@@ -7,6 +7,7 @@ import { EnlaceAlerta } from "@/components/v4/EnlaceAlerta";
 import { Icono } from "@/components/v4/iconos";
 import { BandaCifras } from "@/components/v4/inicio/Cifras";
 import { Espera, TarjetaEjemplo } from "@/components/v4/inicio/Ejemplo";
+import { Formas } from "@/components/v4/inicio/Formas";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { SelectCustom } from "@/components/v4/SelectCustom";
 import { leerAhora } from "@/lib/ahora";
@@ -152,6 +153,8 @@ export default async function PaginaInicio() {
             <BandaCifras cifras={cifras} abiertas={lectura.abiertas} />
           </Suspense>
         )}
+
+        <Formas cifras={cifras} alertas={alertas} />
 
         <section className="in-sec in-cierre" aria-labelledby="h-cierre">
           <div>
