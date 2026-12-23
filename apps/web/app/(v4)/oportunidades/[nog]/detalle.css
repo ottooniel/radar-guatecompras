@@ -98,7 +98,16 @@
 .dg-main > .sec {
   margin-top: 40px;
   display: grid;
+  /* Sin el 0, una descripción larga ensancha la tabla y la página. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+/* Con una descripción larga se desplaza la tabla, no la página. El margen
+   deja sitio al foco (como en Explorar). */
+.dg-main .par .scroll {
+  overflow-x: auto;
+  padding: 6px;
+  margin: -6px;
 }
 .dg-main .par .tbl {
   margin-top: 4px;
