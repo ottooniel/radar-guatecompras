@@ -279,6 +279,20 @@ Los dos formatos:
 
 `pnpm e2e` crea la base `radar_e2e` en el Postgres local, le carga el fixture real y corre Playwright a 390, 768 y 1440 px (Explorar también a 1000) contra `next dev` en el puerto 3100. «Hoy» se fija con `RADAR_AHORA`, que en producción se ignora. La primera vez: `pnpm exec playwright install chromium`. No corre en CI y no puede haber otro `next dev` de `apps/web` abierto.
 
+### Carriles locales
+
+Configura las variables en la terminal del worktree antes de usar Compose o Playwright. Asigna un proyecto de Compose distinto a cada carril para separar los volúmenes. Si ya tienes Postgres en el puerto del carril, úsalo directamente.
+
+| Variable                         | Carril 1 | Carril 2 | Carril 3 |
+| -------------------------------- | -------- | -------- | -------- |
+| `RADAR_PG_PUERTO`                | 5432     | 5433     | 5434     |
+| `E2E_PUERTO`                     | 3100     | 3101     | 3102     |
+| `COMPOSE_PROJECT_NAME` (ejemplo) | radar1   | radar2   | radar3   |
+
+Sin variables de puerto, Compose publica 5432 y Playwright abre 3100. Usa enteros del 1 al 65535. Si defines `DATABASE_URL`, usa el Postgres local de tu carril. En e2e, `RADAR_PG_PUERTO` tiene prioridad sobre el puerto de esa URL y la base siempre se llama `radar_e2e`. No compartas un mismo servidor de Postgres entre dos ejecuciones de e2e porque cada ejecución vuelve a crear esa base.
+
+T3 pasa `T3CODE_PROJECT_ROOT` y `T3CODE_WORKTREE_PATH` al script de preparación. Este copia la referencia local de v7 si existe y ejecuta `pnpm install --frozen-lockfile` en el destino. Los archivos de entorno quedan fuera.
+
 ## Postgres
 
 La base local es Postgres 16 con pgvector.
