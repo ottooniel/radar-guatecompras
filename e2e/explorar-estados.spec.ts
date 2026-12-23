@@ -17,13 +17,15 @@ test("explorar en red lenta: quitar un filtro marca los resultados al instante",
     "resultados",
   );
   expect(ms).toBeLessThan(200);
-  await expect(page).toHaveURL(/\/analisis$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/, {
+    timeout: 15_000,
+  });
 });
 
 test("explorar en red lenta: la pestaña marca los resultados al instante", async ({
   page,
 }) => {
-  await page.goto("/analisis");
+  await page.goto("/analisis?pestana=procesos");
   await expect(
     page
       .getByRole("navigation", { name: "Agrupar resultados" })
@@ -41,4 +43,4 @@ test("explorar en red lenta: la pestaña marca los resultados al instante", asyn
   expect(ms).toBeLessThan(200);
 });
 
-probarCarga("explorar", "/analisis");
+probarCarga("explorar", "/analisis?pestana=procesos");
