@@ -29,4 +29,12 @@ await client.query(
    ) AS v(n, f)
    WHERE t.nog = v.n`,
 );
+// Ninguna vigente del fixture tiene 5 parecidas, y sin ellas Inicio no trae
+// ejemplo: 32146396 (cierra el 25) pasa a la unidad y el rubro de las seis
+// adjudicadas de la 52-154.
+await client.query(
+  `UPDATE tenders SET unit_gcuc = '52-154',
+     categoria_aprox = 'Salud e insumos hospitalarios'
+   WHERE nog = 32146396`,
+);
 await client.end();

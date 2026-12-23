@@ -1,6 +1,20 @@
+import { readFileSync } from "node:fs";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { prerenderToNodeStream } from "react-dom/static";
+import { text } from "node:stream/consumers";
+import type {
+  CompraAbierta,
+  DetalleOportunidad,
+} from "@radar-guatecompras/core/oportunidades";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 
 /**
@@ -8,7 +22,7 @@ import { crearBaseConFixture } from "../../../test/base-fixture";
  * clave como unstable_cache (no guarda errores) y anota sus opciones.
  */
 const cache = vi.hoisted(() => ({
-  opciones: [] as unknown[],
+  opciones: new Map<string, unknown>(),
   guardado: new Map<string, Promise<unknown>>(),
 }));
 
@@ -20,7 +34,7 @@ vi.mock("next/cache", () => ({
       opciones: unknown,
     ) =>
     (...args: unknown[]) => {
-      cache.opciones.push(opciones);
+      cache.opciones.set(partes[0]!, opciones);
       const clave = JSON.stringify([partes, args]);
       const previo = cache.guardado.get(clave);
       if (previo !== undefined) {
@@ -53,13 +67,141 @@ vi.mock("next/link", () => ({
 }));
 
 import PaginaInicio from "@/app/(v4)/page";
+import { HERRAMIENTAS, INSTALACION } from "@/components/v4/inicio/Formas";
 import { cerrarPool, obtenerPool } from "./db";
+import { elegirEjemplo } from "./inicio";
+
+/** Con lo que llega después (Suspense), sin los comentarios de React. */
+async function pintar(): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(await PaginaInicio());
+  return (await text(prelude)).replaceAll(/<!--.*?-->/g, "");
+}
+
+describe("concurso de ejemplo", () => {
+  const AHORA = new Date("2026-11-24T12:00:00-06:00");
+
+  type Cambios = {
+    n?: number;
+    p25?: string;
+    p75?: string;
+    base?: "producto" | "unidad_rubro";
+  } & Partial<Omit<CompraAbierta, "parecidas">>;
+
+  const compra = (
+    nog: string,
+    {
+      n = 21,
+      p25 = "20000",
+      p75 = "60000",
+      base = "unidad_rubro",
+      ...resto
+    }: Cambios = {},
+  ) =>
+    ({
+      nog,
+      modalidad: "Compra Directa con Oferta Electrónica (Art. 43 LCE Inciso b)",
+      casiIguales: 0,
+      cierrePublicado: "2026-12-04T15:00:00.000Z",
+      parecidas: { n, p25, p75, base },
+      ...resto,
+    }) as CompraAbierta;
+
+  const detalle = (dias = 12, ofertas = 12) =>
+    ({
+      meses: 5,
+      parecidas: { diasEvaluacion: { n: dias }, ofertas: { n: ofertas } },
+    }) as DetalleOportunidad;
+
+  const elegir = async (
+    compras: CompraAbierta[],
+    detalles: Record<string, DetalleOportunidad | null> = {},
+  ) => {
+    const pedidos: string[] = [];
+    const ejemplo = await elegirEjemplo(compras, AHORA, async (nog) => {
+      pedidos.push(nog);
+      return nog in detalles ? detalles[nog]! : detalle();
+    });
+    return { nog: ejemplo?.compra.nog ?? null, pedidos };
+  };
+
+  it.each<[string, Cambios]>([
+    ["cierra en 2027", { cierrePublicado: "2027-07-28T15:00:00.000Z" }],
+    ["ya cerró", { cierrePublicado: "2026-11-24T17:00:00.000Z" }],
+    ["cierra en menos de 3 días", { cierrePublicado: "2026-11-26T15:00:00Z" }],
+    ["no publica el cierre", { cierrePublicado: null }],
+    ["es de un grupo de casi iguales", { casiIguales: 4 }],
+    ["montos casi idénticos", { p25: "50000", p75: "59999" }],
+    ["pocas parecidas", { n: 11 }],
+    ["demasiadas parecidas", { n: 81 }],
+    ["licitación", { modalidad: "Licitación Pública (Art. 17 LCE)" }],
+  ])("descarta: %s", async (_, cambios) => {
+    expect(await elegir([compra("1", cambios), compra("2")])).toEqual({
+      nog: "2",
+      pedidos: ["2"],
+    });
+  });
+
+  it("escoge la más reciente, primero entre las de la misma descripción", async () => {
+    expect((await elegir([compra("1"), compra("2")])).nog).toBe("1");
+    expect(
+      (await elegir([compra("1"), compra("2", { base: "producto" })])).nog,
+    ).toBe("2");
+  });
+
+  it("pide el detalle de a uno, hasta cinco, y exige días y ofertas", async () => {
+    const compras = ["1", "2", "3", "4", "5", "6"].map((nog) => compra(nog));
+    expect(
+      await elegir(compras, { 1: detalle(4), 2: detalle(12, 4), 3: null }),
+    ).toEqual({ nog: "4", pedidos: ["1", "2", "3", "4"] });
+    // Ninguno de los cinco sirve: el respaldo es el más reciente.
+    const malos = Object.fromEntries(
+      compras.map((c) => [c.nog, detalle(4)] as const),
+    );
+    expect(await elegir(compras, malos)).toEqual({
+      nog: "1",
+      pedidos: ["1", "2", "3", "4", "5", "1"],
+    });
+  });
+
+  it("usa el respaldo: cierre futuro y 5 parecidas o más", async () => {
+    expect(
+      (
+        await elegir([
+          compra("1", { n: 4 }),
+          compra("2", { n: 9, cierrePublicado: "2026-11-24T17:00:00.000Z" }),
+          compra("3", { n: 9, casiIguales: 3 }),
+          compra("4", { n: 5, cierrePublicado: "2027-07-28T15:00:00.000Z" }),
+        ])
+      ).nog,
+    ).toBe("4");
+  });
+
+  it("sin ninguna que sirva no hay ejemplo", async () => {
+    expect((await elegir([])).nog).toBeNull();
+    expect(
+      (
+        await elegir([
+          compra("1", { n: 4 }),
+          compra("2", { parecidas: null } as never),
+        ])
+      ).nog,
+    ).toBeNull();
+  });
+});
+
+it("la instalación y las herramientas son las del README del MCP", () => {
+  const readme = readFileSync(
+    new URL("../../../packages/mcp/README.md", import.meta.url),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  for (const { codigo } of INSTALACION) {
+    expect(readme).toContain(`\n${codigo}\n`);
+  }
+  const enReadme = [...readme.matchAll(/^\| `(\w+)`/gm)].map((m) => m[1]);
+  expect(HERRAMIENTAS).toEqual(enReadme);
+});
 
 const databaseUrl = process.env.DATABASE_URL;
-
-async function pintar(): Promise<string> {
-  return renderToStaticMarkup(await PaginaInicio());
-}
 
 describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
   beforeAll(async () => {
@@ -68,23 +210,56 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
       "radar_inicio_test",
     );
     process.env.RADAR_AHORA = "2026-11-24T12:00:00-06:00";
+    // Como en e2e/sembrar.ts: con las seis parecidas de la 52-154 hay ejemplo.
+    await obtenerPool().query(
+      `UPDATE tenders SET unit_gcuc = '52-154',
+         categoria_aprox = 'Salud e insumos hospitalarios',
+         tender_end = '2026-12-02T09:00:00-06:00'
+       WHERE nog = 29870968`,
+    );
   }, 120_000);
 
-  afterAll(async () => {
+  afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  afterAll(async () => {
     await cerrarPool();
     process.env.DATABASE_URL = databaseUrl;
     delete process.env.RADAR_AHORA;
   });
 
-  it("si la base falla, Inicio se ve con el texto sin número", async () => {
+  it("si la base falla, quedan el buscador, las pestañas y los enlaces", async () => {
     vi.spyOn(obtenerPool(), "query").mockRejectedValue(new Error("caída"));
     const html = await pintar();
-    expect(html).toContain("¿Qué le vendes al Estado?");
-    expect(html).toContain("No pudimos leer los concursos en este momento.");
-    expect(html).toContain("Ver todos los concursos abiertos");
-    expect(html).not.toMatch(/Ver los \d/);
-    vi.restoreAllMocks();
+    expect(html).toContain("Encuentra dónde venderle al Estado");
+    expect(html).toContain('action="/oportunidades"');
+    expect(html).not.toContain("concursos abiertos hoy");
+    expect(html).toContain("Ver los concursos abiertos");
+    for (const id of ["proveedores", "analistas", "mcp"]) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html).toContain('href="/analisis"');
+    // Ni la tarjeta, ni la banda, ni cifras a medias.
+    expect(html).not.toContain("Ver el concurso<");
+    expect(html).not.toContain("en cifras que puedes comparar");
+    expect(html).not.toContain("in-conv");
+    expect(html).not.toMatch(/undefined|NaN|null/);
+  });
+
+  it("si solo fallan las cifras del día, el conteo y el buscador siguen", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const pool = obtenerPool();
+    const consultar = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+    vi.spyOn(pool, "query").mockImplementation(((...a: unknown[]) =>
+      JSON.stringify(a[0]).includes("::float8 END")
+        ? Promise.reject(new Error("tardó"))
+        : consultar(...a)) as never);
+    const html = await pintar();
+    expect(html).toMatch(/\d+ concursos abiertos hoy/);
+    expect(html).not.toContain("en cifras que puedes comparar");
+    expect(html).not.toContain("Ver el concurso<");
   });
 
   it("dos renders seguidos consultan la base una sola vez", async () => {
@@ -92,19 +267,8 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     const primero = await pintar();
     const hechas = consultas.mock.calls.length;
     expect(hechas).toBeGreaterThan(0);
-    // v6.2: la búsqueda y la lista de ayer, sin héroe.
     expect(primero).toMatch(/Ver los \d+ concursos abiertos/);
-    expect(primero).toContain(
-      "Compras directas y cotizaciones desde ayer, 23 de noviembre",
-    );
-    const modalidades = [
-      ...primero.matchAll(/<span class="mod">([^<]+)</g),
-    ].map((m) => m[1]);
-    expect(modalidades.length).toBeGreaterThan(0);
-    for (const modalidad of modalidades) {
-      expect(["Compra directa", "Cotización"]).toContain(modalidad);
-    }
-    expect(primero.match(/<li/g)?.length ?? 0).toBeGreaterThan(0);
+    expect(primero).toContain("en cifras que puedes comparar");
     // «Qué buscas»: Enter del teclado virtual dice «buscar» y el campo no
     // cambia de tipo (type="search" cambia su aspecto en Safari y Chrome).
     const inicioQ = primero.lastIndexOf("<", primero.indexOf('id="q"'));
@@ -114,20 +278,38 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     expect(q).not.toContain("type=");
     expect(await pintar()).toBe(primero);
     expect(consultas.mock.calls.length).toBe(hechas);
-    expect(cache.opciones.at(-1)).toEqual({
+    expect(cache.opciones.get("inicio-cifras-v7")).toEqual({
       revalidate: 600,
+      tags: ["inicio"],
+    });
+    expect(cache.opciones.get("inicio-cifras-del-dia")).toEqual({
+      revalidate: 86_400,
       tags: ["inicio"],
     });
   });
 
+  it("el ejemplo es el mismo en la tarjeta, las ofertas y el asistente", async () => {
+    const html = await pintar();
+    expect(html).toContain('href="/oportunidades/29870968"');
+    expect(html).toContain("Mediana de 6 compras parecidas");
+    expect(
+      html.match(/6 compras de esta unidad y del mismo rubro/g),
+    ).toHaveLength(2);
+    expect(html).toContain("ver_oportunidad(nog: &quot;29870968&quot;)");
+    expect(html).toContain("consultaConcurso.aspx?nog=29870968");
+    expect(html).not.toContain("mismo producto");
+  });
+
   it("ofrece el aviso por correo solo con las alertas encendidas", async () => {
     vi.stubEnv("ALERTAS_ABIERTAS", undefined);
-    expect(await pintar()).not.toContain("¿Prefieres que te avisemos?");
+    const sin = await pintar();
+    expect(sin).not.toContain("¿Prefieres que te avisemos?");
+    expect(sin).not.toContain("Un correo cuando se publique");
     vi.stubEnv("ALERTAS_ABIERTAS", "1");
     const html = await pintar();
     expect(html).toContain("¿Prefieres que te avisemos?");
+    expect(html).toContain("Un correo cuando se publique");
     expect(html).toContain('href="/oportunidades/alerta"');
-    vi.unstubAllEnvs();
   });
 
   it("a los 10 minutos vuelve a contar: una compra cerrada no se queda", async () => {
@@ -142,5 +324,26 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     expect(await abiertas()).toBe(antes);
     process.env.RADAR_AHORA = "2026-11-24T12:10:00-06:00";
     expect(await abiertas()).toBe(antes - 1);
+  });
+
+  it("el ejemplo sale en cuanto cierra, sin volver a leer las cifras del día", async () => {
+    process.env.RADAR_AHORA = "2026-12-02T09:00:01-06:00";
+    const html = await pintar();
+    expect(html).toContain("en cifras que puedes comparar");
+    expect(html).not.toContain('href="/oportunidades/29870968"');
+    expect(html).not.toContain("in-conv");
+    process.env.RADAR_AHORA = "2026-11-24T12:00:00-06:00";
+  });
+
+  it("una carga nueva vuelve a leer las cifras del día", async () => {
+    const claves = () =>
+      [...cache.guardado.keys()].filter((k) => k.includes("del-dia")).length;
+    const antes = claves();
+    await obtenerPool().query(
+      "UPDATE etl_runs SET finished_at = finished_at + interval '1 day'",
+    );
+    process.env.RADAR_AHORA = "2026-11-24T12:20:00-06:00";
+    await pintar();
+    expect(claves()).toBe(antes + 1);
   });
 });
