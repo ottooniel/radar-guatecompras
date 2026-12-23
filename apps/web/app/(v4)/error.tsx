@@ -6,6 +6,7 @@ import { MarcoV4 } from "@/components/v4/MarcoV4";
 import { almacenSesion, marcarReintento, planReintento } from "@/lib/reintento";
 import "../tokens.css";
 import "../v4.css";
+import "./estados.css";
 
 /** Antes del reintento automático: el primer 500 suele ser un arranque en frío. */
 const ESPERA_MS = 2_000;
@@ -47,7 +48,7 @@ export default function ErrorConsulta({ retry }: { retry: () => void }) {
       atrasada={false}
     >
       <div className="estado">
-        <div role="alert">
+        <div className="estado-alerta" role="alert">
           <h1 className="t-page">Radar tardó en responder</h1>
           <p>
             {q === ""
@@ -55,17 +56,19 @@ export default function ErrorConsulta({ retry }: { retry: () => void }) {
               : `Vuelve a intentar; tu búsqueda «${q}» sigue aquí.`}
           </p>
         </div>
-        <p className="t-sm mut" aria-live="polite">
+        <p className="estado-reintento" aria-live="polite">
           {reintentando ? "Reintentando…" : ""}
         </p>
         {!reintentando && (
-          <button
-            type="button"
-            className="btn btn-pri"
-            onClick={() => empezar(() => retry())}
-          >
-            Reintentar
-          </button>
+          <div className="estado-acts">
+            <button
+              type="button"
+              className="btn btn-pri"
+              onClick={() => empezar(() => retry())}
+            >
+              Reintentar
+            </button>
+          </div>
         )}
       </div>
     </MarcoV4>

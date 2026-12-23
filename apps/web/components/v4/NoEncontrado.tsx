@@ -4,6 +4,7 @@ import { urlGuatecompras } from "@radar-guatecompras/core/formato";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icono } from "./iconos";
+import "@/app/(v4)/estados.css";
 
 const CON_NOG = /^\/(oportunidades|analisis\/proceso)\/([1-9]\d{0,17})\/?$/;
 
@@ -17,26 +18,30 @@ export function NoEncontrado({ meses }: { meses: number | null }) {
   if (coincidencia === null) {
     return (
       <div className="estado">
-        <h1 className="t-page">Página no encontrada</h1>
-        <p className="mut">Esa dirección no existe.</p>
-        <p>
-          <Link className="lnk" href="/">
-            Volver al inicio
+        <p className="estado-etq">Error 404</p>
+        <h1 className="t-page">No encontramos esta página</h1>
+        <p>Si escribiste la dirección a mano, revisa que esté bien.</p>
+        <p>Si entraste desde un enlace, puede que ya no exista.</p>
+        <div className="estado-acts">
+          <Link className="btn btn-pri" href="/oportunidades">
+            Ir a Oportunidades
           </Link>
-        </p>
+          <Link href="/">Volver al Inicio</Link>
+        </div>
       </div>
     );
   }
   const [, vista, nog] = coincidencia;
   return (
     <div className="estado">
-      <h1 className="t-page">El NOG {nog} no está en Radar</h1>
-      <p className="mut">
-        Radar guarda {guarda(meses)} y carga una vez al día.
-      </p>
-      <p>
+      <p className="estado-etq">NOG no encontrado</p>
+      <h1 className="t-page">
+        El NOG <span className="estado-nog">{nog}</span> no está en Radar
+      </h1>
+      <p>Radar guarda {guarda(meses)} y carga una vez al día.</p>
+      <div className="estado-acts">
         <a
-          className="lnk hit"
+          className="btn btn-pri"
           href={urlGuatecompras(nog ?? "")}
           target="_blank"
           rel="noopener"
@@ -45,15 +50,10 @@ export function NoEncontrado({ meses }: { meses: number | null }) {
           <Icono nombre="external" />
           <span className="sr"> (se abre en otra pestaña)</span>
         </a>
-      </p>
-      <p>
-        <Link
-          className="lnk hit"
-          href={vista === "oportunidades" ? "/oportunidades" : "/analisis"}
-        >
+        <Link href={vista === "oportunidades" ? "/oportunidades" : "/analisis"}>
           Volver
         </Link>
-      </p>
+      </div>
     </div>
   );
 }

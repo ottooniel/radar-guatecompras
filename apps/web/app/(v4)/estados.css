@@ -1,0 +1,105 @@
+/* 404 y error: todo cuelga de .estado. */
+.rg .page .estado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-width: 608px;
+  padding-top: 40px;
+  padding-bottom: 24px;
+  min-height: 380px;
+}
+
+.rg .page .estado .estado-etq {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.rg .page .estado h1 {
+  margin-top: 16px;
+  font-size: clamp(32px, 3.6vw, 44px);
+  line-height: 1.1;
+}
+
+.rg .page .estado .estado-nog {
+  font-variant-numeric: tabular-nums;
+}
+
+.rg .page .estado p {
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.rg .page .estado p + p {
+  margin-top: 8px;
+}
+
+.rg .page .estado .estado-alerta p {
+  margin-top: 16px;
+}
+
+.rg .page .estado .estado-acts {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.rg .page .estado .estado-acts .btn {
+  min-width: 200px;
+}
+
+.rg .page .estado .estado-acts a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 4px;
+}
+
+.rg .page .estado .estado-acts a:not(.btn):hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+
+.rg .page .estado .estado-reintento {
+  margin-top: 12px;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+@container (max-width: 599px) {
+  .rg .page .estado {
+    padding-top: 24px;
+  }
+
+  .rg .page .estado .estado-acts {
+    width: 100%;
+  }
+
+  .rg .page .estado .estado-acts .btn {
+    width: 100%;
+  }
+}
+
+@container (min-width: 720px) {
+  .rg .page .estado {
+    padding-top: 56px;
+  }
+}

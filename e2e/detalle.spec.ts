@@ -112,7 +112,7 @@ test("/oportunidades/abc: 404 de v4", async ({ page }) => {
   const respuesta = await page.goto("/oportunidades/abc");
   expect(respuesta?.status()).toBe(404);
   await expect(
-    page.getByRole("heading", { name: "Página no encontrada" }),
+    page.getByRole("heading", { name: "No encontramos esta página" }),
   ).toBeVisible();
   await expect(page.locator(".rg .top")).toHaveCount(1);
 });

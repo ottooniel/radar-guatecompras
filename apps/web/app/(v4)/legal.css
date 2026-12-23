@@ -1,0 +1,292 @@
+/* Privacidad y Términos: navegación y columna de lectura. Todo cuelga de .legal. */
+.rg .legal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  max-width: none;
+  padding-top: 8px;
+}
+
+.rg .legal .legal-nav {
+  display: none;
+}
+
+.rg .legal .legal-ojo {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.rg .legal .legal-nav ul,
+.rg .legal .legal-secs {
+  display: block;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rg .legal .legal-nav > ul {
+  margin-top: 8px;
+}
+
+.rg .legal .legal-nav > ul > li > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 12px;
+  margin-left: -14px;
+  border-left: 2px solid transparent;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.rg .legal .legal-nav > ul > li > a:hover {
+  color: var(--ink);
+}
+
+.rg .legal .legal-nav > ul > li > a[aria-current="page"] {
+  color: var(--ink);
+  border-left-color: var(--jade);
+}
+
+.rg .legal .legal-nav .legal-secs {
+  margin: 2px 0 10px;
+  padding-left: 12px;
+}
+
+.rg .legal .legal-secs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 0;
+  line-height: 1.3;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.rg .legal .legal-secs a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rg .legal .legal-read {
+  max-width: 68ch;
+}
+
+.rg .legal .legal-read h1 {
+  font-size: clamp(36px, 4vw, 52px);
+}
+
+.rg .legal .legal-upd {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rg .legal .legal-read > p:not(.legal-upd) {
+  margin-top: 28px;
+  font-size: 19px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.rg .legal .legal-read > p:not(.legal-upd) + p:not(.legal-upd) {
+  margin-top: 14px;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+
+.rg .legal .legal-read section {
+  margin-top: 52px;
+  scroll-margin-top: 96px;
+}
+
+.rg .legal .legal-read h2 {
+  margin-top: 0;
+  font-size: clamp(22px, 2.2vw, 26px);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.rg .legal .legal-read section p,
+.rg .legal .legal-read section li {
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.rg .legal .legal-read section p {
+  margin-top: 14px;
+}
+
+.rg .legal .legal-read section ul {
+  display: block;
+  gap: 0;
+  margin: 14px 0 0;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.rg .legal .legal-read section li + li {
+  margin-top: 8px;
+}
+
+.rg .legal .legal-read section li::marker {
+  color: var(--ink-2);
+}
+
+.rg .legal .legal-read a {
+  font-weight: 600;
+}
+
+.rg .legal .legal-mob {
+  display: block;
+  margin-bottom: 28px;
+}
+
+.rg .legal .legal-docs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.rg .legal .legal-docs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--ink-2);
+  text-align: center;
+  text-decoration: none;
+}
+
+.rg .legal .legal-docs a[aria-current="page"] {
+  background: var(--papel);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.rg .legal .legal-indice {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.rg .legal .legal-indice summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.rg .legal .legal-indice summary::-webkit-details-marker {
+  display: none;
+}
+
+.rg .legal .legal-chevron {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--ink-2);
+  border-bottom: 2px solid var(--ink-2);
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+  flex: none;
+}
+
+.rg .legal .legal-indice[open] .legal-chevron {
+  transform: rotate(225deg);
+}
+
+.rg .legal .legal-indice ol {
+  margin: 0;
+  padding: 4px 14px 10px 36px;
+  border-top: 1px solid var(--line-2);
+  list-style: decimal;
+}
+
+.rg .legal .legal-indice li a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rg .legal .legal-indice li::marker {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sección actual: el ancla de la URL, sin JavaScript. */
+.rg .legal:not(:has(section:target)) .legal-secs li:first-child a,
+.rg .legal:not(:has(section:target)) .legal-indice li:first-child a,
+.rg .legal:has(#pv-navegas:target) a[href="#pv-navegas"],
+.rg .legal:has(#pv-alerta:target) a[href="#pv-alerta"],
+.rg .legal:has(#pv-tiempo:target) a[href="#pv-tiempo"],
+.rg .legal:has(#pv-terceros:target) a[href="#pv-terceros"],
+.rg .legal:has(#pv-baja:target) a[href="#pv-baja"],
+.rg .legal:has(#pv-datos:target) a[href="#pv-datos"],
+.rg .legal:has(#pv-cambios:target) a[href="#pv-cambios"],
+.rg .legal:has(#tm-que:target) a[href="#tm-que"],
+.rg .legal:has(#tm-errores:target) a[href="#tm-errores"],
+.rg .legal:has(#tm-uso:target) a[href="#tm-uso"],
+.rg .legal:has(#tm-garantias:target) a[href="#tm-garantias"],
+.rg .legal:has(#tm-licencias:target) a[href="#tm-licencias"],
+.rg .legal:has(#tm-cambios:target) a[href="#tm-cambios"] {
+  color: var(--jade);
+  font-weight: 600;
+}
+
+@container (max-width: 899px) {
+  .rg .legal .legal-read > p:not(.legal-upd) {
+    font-size: 18px;
+  }
+
+  .rg .legal .legal-read section {
+    margin-top: 44px;
+    scroll-margin-top: 88px;
+  }
+}
+
+@container (min-width: 900px) {
+  .rg .legal {
+    grid-template-columns: 220px minmax(0, 68ch);
+    gap: 72px;
+    align-items: start;
+    padding-top: 24px;
+  }
+
+  .rg .legal .legal-nav {
+    display: block;
+    position: sticky;
+    top: 88px;
+    font-size: 15px;
+  }
+
+  .rg .legal .legal-mob {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rg .legal .legal-chevron {
+    transition: none;
+  }
+}
