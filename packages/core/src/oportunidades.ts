@@ -17,11 +17,14 @@ import {
   esCompraAbierta,
   esModalidadAbierta,
   MODALIDADES_ABIERTAS,
+  MODALIDADES,
+  type ValorModalidad,
   publicadaReciente,
   yaCerro,
 } from "./modalidades";
 
 export interface OpcionesAbiertas {
+  contarModalidades?: boolean;
   /** Basta con que el proceso contenga una de las palabras. */
   q?: string | null;
   /** Sin distinguir mayúsculas ni tildes. Vacío = todo el país. */
@@ -105,6 +108,7 @@ export interface CompraAbierta {
 }
 
 export interface PaginaAbiertas {
+  porModalidad?: Record<ValorModalidad | "todas", number>;
   /** Todas las abiertas que cumplen la búsqueda, nuevas o no. */
   total: number;
   nuevas: number;
@@ -221,6 +225,14 @@ const BASE = baseDeCompras(`t.status_detail = 'Vigente'
 
 /** Meses con carga correcta: el periodo que cubren las parecidas. */
 export const MESES_CARGADOS = `(SELECT count(DISTINCT month)::int FROM etl_runs WHERE status = 'ok')`;
+
+const SQL_MODALIDADES = `
+${BASE}
+SELECT count(*)::int AS todas,
+  ${MODALIDADES.map((m, i) => `count(*) FILTER (WHERE method_detail ILIKE ($5::text[])[${i + 1}])::int AS "${m.valor}"`).join(", ")}
+FROM abiertas
+WHERE NOT $9::boolean OR nueva
+`;
 
 const SQL_CONTEOS = `
 ${BASE}
@@ -568,7 +580,7 @@ export async function buscarAbiertas(
   opciones: OpcionesAbiertas,
 ): Promise<PaginaAbiertas> {
   const filtro = parametrosDeBase(opciones);
-  const [filas, conteos] = await Promise.all([
+  const [filas, conteos, modalidades] = await Promise.all([
     db.query<FilaAbierta>(sqlAbiertas(opciones.porProducto === true), [
       ...filtro,
       opciones.soloNuevas === true,
@@ -585,12 +597,22 @@ export async function buscarAbiertas(
       vacia: boolean;
       meses: number;
     }>(SQL_CONTEOS, filtro),
+    opciones.contarModalidades
+      ? db.query<NonNullable<PaginaAbiertas["porModalidad"]>>(SQL_MODALIDADES, [
+          ...parametrosDeBase({
+            ...opciones,
+            modalidades: MODALIDADES.map((m) => m.patron),
+          }),
+          opciones.soloNuevas === true,
+        ])
+      : null,
   ]);
   const conteo = conteos.rows[0];
   if (conteo === undefined) {
     throw new Error("No se pudieron contar las compras abiertas");
   }
   return {
+    ...(modalidades && { porModalidad: modalidades.rows[0]! }),
     total: conteo.total,
     nuevas: conteo.nuevas,
     nuevasDiaAnterior: conteo.dia_anterior,

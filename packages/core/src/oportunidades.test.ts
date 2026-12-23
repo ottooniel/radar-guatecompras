@@ -44,6 +44,38 @@ describe.skipIf(databaseUrl === undefined)(
       pool = new Pool({ connectionString: url });
     }, 120_000);
 
+    it("cuenta cada modalidad con los demás filtros y conserva la respuesta habitual", async () => {
+      for (const filtros of [
+        {},
+        { q: "guantes" },
+        { departamentos: ["Guatemala"] },
+        { excluir: "servicio" },
+        { soloNuevas: true },
+      ]) {
+        const base = { ahora: AHORA, pagina: 1, limit: 2, ...filtros };
+        const normal = await buscarAbiertas(pool, base);
+        expect(normal).not.toHaveProperty("porModalidad");
+        const { porModalidad, ...resto } = await buscarAbiertas(pool, {
+          ...base,
+          contarModalidades: true,
+        });
+        expect(resto).toStrictEqual(normal);
+        const nuevas = "soloNuevas" in filtros;
+        expect(porModalidad?.todas).toBe(nuevas ? normal.nuevas : normal.total);
+        for (const m of MODALIDADES) {
+          const lista = await buscarAbiertas(pool, {
+            ...base,
+            modalidades: [m.patron],
+            contarModalidades: true,
+          });
+          expect(lista.porModalidad).toEqual(porModalidad);
+          expect(porModalidad?.[m.valor]).toBe(
+            nuevas ? lista.nuevas : lista.total,
+          );
+        }
+      }
+    });
+
     afterAll(async () => {
       await pool?.end();
     });
