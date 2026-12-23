@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export const VISTAS = [
   { href: "/oportunidades", texto: "Oportunidades" },
@@ -26,6 +27,17 @@ export function Marca() {
   );
 }
 export function Encabezado() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function cerrarAfuera(evento: PointerEvent) {
+      const elemento = menu.current;
+      if (elemento?.open && !evento.composedPath().includes(elemento)) {
+        elemento.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", cerrarAfuera);
+    return () => document.removeEventListener("pointerdown", cerrarAfuera);
+  }, []);
   const ruta = usePathname();
   const enlaces = (
     <nav className="nav" aria-label="Vistas">
@@ -51,6 +63,7 @@ export function Encabezado() {
         Ver concursos
       </Link>
       <details
+        ref={menu}
         className="menu-v7"
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.open) {
@@ -59,7 +72,7 @@ export function Encabezado() {
           }
         }}
         onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget))
+          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
             e.currentTarget.open = false;
         }}
         onClick={(e) => {

@@ -1,12 +1,23 @@
 "use client";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-function escuchar(cambio: () => void) {
-  window.addEventListener("hashchange", cambio);
-  return () => window.removeEventListener("hashchange", cambio);
+interface Destino {
+  id: string;
+  parentElement: Destino | null;
 }
-const servidor = () => null;
-const fragmento = () => window.location.hash.slice(1);
+
+export function panelDeAncla(
+  paneles: readonly { id: string }[],
+  destino: Destino | null,
+  anterior: number | null,
+) {
+  for (let nodo = destino; nodo; nodo = nodo.parentElement) {
+    const { id } = nodo;
+    const indice = paneles.findIndex((panel) => panel.id === id);
+    if (indice !== -1) return indice;
+  }
+  return anterior ?? 0;
+}
 
 export function siguiente(tecla: string, i: number, n: number) {
   switch (tecla) {
@@ -35,15 +46,20 @@ export function PestanasPanel({
   aspecto?: "subrayado" | "segmentado";
   hash?: boolean;
 }) {
-  const [indice, elegir] = useState(0);
-  const ancla = useSyncExternalStore(escuchar, fragmento, servidor);
-  const listo = ancla !== null;
-  const activo = hash
-    ? Math.max(
-        0,
-        paneles.findIndex((p) => p.id === ancla),
-      )
-    : indice;
+  const [activo, elegir] = useState<number | null>(null);
+  const listo = activo !== null;
+  useEffect(() => {
+    function sincronizar() {
+      const id = window.location.hash.slice(1);
+      const destino = hash ? document.getElementById(id) : null;
+      elegir((anterior) => panelDeAncla(paneles, destino, anterior));
+    }
+    sincronizar();
+    if (!hash) return;
+    window.addEventListener("hashchange", sincronizar);
+    return () => window.removeEventListener("hashchange", sincronizar);
+  }, [hash, paneles]);
+
   function activar(i: number) {
     const panel = paneles[i];
     if (!panel) return;

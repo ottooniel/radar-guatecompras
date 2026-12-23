@@ -606,6 +606,16 @@ html {
 .rg .banda :is(a, h1, h2, h3) {
   color: var(--papel);
 }
+.rg .banda :is(.btn-sec, .btn-pri),
+.rg .banda :is(.btn-sec, .btn-pri):hover {
+  background: var(--papel);
+  color: var(--ink);
+}
+.rg .banda :is(.btn-gh, .lnk),
+.rg .banda :is(.btn-gh, .lnk):hover {
+  background: transparent;
+  color: var(--papel);
+}
 .rg .banda :focus-visible {
   outline-color: var(--papel);
 }
