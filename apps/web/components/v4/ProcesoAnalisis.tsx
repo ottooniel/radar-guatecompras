@@ -1,6 +1,7 @@
 import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import type { CierreOfertas } from "@radar-guatecompras/core/consultas";
 import {
+  formatoCantidad,
   formatoEntero,
   formatoMonto,
   formatoMontoRedondeado,
@@ -12,6 +13,7 @@ import type {
   ProcesoAnalisis as Proceso,
 } from "@radar-guatecompras/core/proceso-analisis";
 import {
+  aDepartamento,
   aNombre,
   aProveedorNombre,
   aTitulo,
@@ -21,12 +23,13 @@ import Link from "next/link";
 import { Fragment, type CSSProperties } from "react";
 import { Migas } from "./Migas";
 import { Pendiente } from "./Pendiente";
-import { fechaHoraCorta } from "@/lib/fechas";
+import { fechaCorta, fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
 import { quien } from "@/lib/compras";
 import { Icono } from "./iconos";
 import {
   AVISO_CERCANAS,
+  diaCorto,
   textoFechasGrupo,
   textoMontoTipico,
 } from "./textos-cercanas";
@@ -36,6 +39,10 @@ const dias = (n: number) =>
   n === 0 ? "mismo día" : n === 1 ? "1 día" : `${n} días`;
 const redondo = (monto: string) => formatoMontoRedondeado(monto) ?? monto;
 const exacto = (monto: string) => formatoMonto(monto) ?? monto;
+
+/** En medio de una frase, sin bajar siglas: «procedimientos … LCE». */
+const enMedio = (texto: string) =>
+  texto.charAt(0).toLocaleLowerCase("es") + texto.slice(1);
 
 /** «el último mes cargado», «los últimos 5 meses cargados». */
 function periodo(meses: number): string {
@@ -69,6 +76,8 @@ export function ProcesoAnalisis({
       : mismoProducto.total - mismoProducto.lista.length;
   const { comprador } = ficha;
   const numero = numeroDe(ficha.tipoNumero);
+  const departamento = aDepartamento(comprador.departamento);
+  const producto = ficha.items[0];
   const titulo = aTitulo(ficha.titulo) || "Título no publicado";
   const adjudicado = proceso.adjudicaciones.length > 0;
   const enGtq = ofertas.filter(
@@ -228,7 +237,11 @@ export function ProcesoAnalisis({
         <p className="cmp">
           {parecidos === null
             ? "Sin procesos parecidos: este no trae entidad, modalidad o rubro."
-            : `Comparado con ${parecidos.n === 1 ? "1 proceso" : `${formatoEntero(parecidos.n)} procesos`} de ${aTitulo(parecidos.grupo.entidad) || "la misma entidad"}, ${modalidadSinArticulo(parecidos.grupo.modalidad).toLocaleLowerCase("es")}, rubro «${parecidos.grupo.rubro}», adjudicados en ${periodo(proceso.meses)}.`}{" "}
+            : `${
+                parecidos.n === 0
+                  ? "Sin otros procesos"
+                  : `Comparado con ${parecidos.n === 1 ? "1 proceso" : `${formatoEntero(parecidos.n)} procesos`}`
+              } de ${aNombre(parecidos.grupo.entidad) || "la misma entidad"}, ${enMedio(modalidadSinArticulo(parecidos.grupo.modalidad))}, rubro «${parecidos.grupo.rubro}», ${parecidos.n === 1 ? "adjudicado" : "adjudicados"} en ${periodo(proceso.meses)}.`}{" "}
           <Link className="hit" href="/analisis#calc" prefetch={false}>
             Cómo se calcula
             <Pendiente />
@@ -330,31 +343,70 @@ export function ProcesoAnalisis({
           </section>
         </div>
 
-        <aside className="aside" aria-label="Contexto del proceso">
-          <section className="sec" aria-labelledby="h-q">
-            <h2 className="t-sec" id="h-q">
-              Quién compra
-            </h2>
-            <dl className="kv">
-              <dt>Entidad</dt>
-              <dd>{aTitulo(comprador.nombre) || "No publicada"}</dd>
-              <dt>Unidad</dt>
-              <dd>{aNombre(comprador.unidadNombre) || "No publicada"}</dd>
+        <aside className="aside" aria-labelledby="h-ctx">
+          <h2 id="h-ctx">Contexto del proceso</h2>
+          <section aria-labelledby="h-q">
+            <h3 id="h-q">Quién compra</h3>
+            <dl className="ctx">
+              <div>
+                <dt>Entidad</dt>
+                <dd>{aNombre(comprador.nombre) || "No publicada"}</dd>
+              </div>
+              <div>
+                <dt>Unidad</dt>
+                <dd>
+                  {aNombre(comprador.unidadNombre) || "No publicada"}
+                  <small>
+                    {departamento === "No publicado"
+                      ? "Departamento no publicado"
+                      : departamento}
+                  </small>
+                </dd>
+              </div>
               {/* El OCDS publica solo el código UNSPSC, sin nombre oficial: no
-                  se traduce a mano (CLAUDE.md). */}
-              <dt>Producto</dt>
-              <dd>
-                {ficha.items[0]?.unspsc
-                  ? `UNSPSC ${ficha.items[0].unspsc}`
-                  : "No publicado"}
-              </dd>
+                  se traduce a mano (CLAUDE.md). El nombre es la descripción
+                  que publicó la entidad. */}
+              <div>
+                <dt>{ficha.items.length > 1 ? "Productos" : "Producto"}</dt>
+                <dd>
+                  {producto === undefined
+                    ? "No publicado"
+                    : aTitulo(producto.descripcion) ||
+                      "Descripción no publicada"}
+                  {producto !== undefined && (
+                    <small>
+                      {producto.unspsc
+                        ? `UNSPSC ${producto.unspsc}`
+                        : "Código UNSPSC no publicado"}
+                      {producto.cantidad !== null &&
+                        ` · Cantidad: ${formatoCantidad(producto.cantidad)}${producto.unidad === null ? "" : ` (${producto.unidad})`}`}
+                    </small>
+                  )}
+                  {ficha.items.length > 1 && (
+                    <small>
+                      y {formatoEntero(ficha.items.length - 1)} más en
+                      Guatecompras
+                    </small>
+                  )}
+                </dd>
+              </div>
+              {ficha.categoriaAprox !== null && (
+                <div>
+                  <dt>Rubro aproximado</dt>
+                  <dd>
+                    {ficha.categoriaAprox}
+                    <small>
+                      Deducido de los códigos UNSPSC; no es la categoría
+                      oficial.
+                    </small>
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
           {proceso.codigoIgss !== null && mismoProducto !== null && (
-            <section className="sec" aria-labelledby="h-mp">
-              <h2 className="t-sec" id="h-mp">
-                Mismo producto en otras unidades
-              </h2>
+            <section aria-labelledby="h-mp">
+              <h3 id="h-mp">Mismo producto en otras unidades</h3>
               {mismoProducto.total === 0 ? (
                 <p className="t-sm mut">
                   Ninguna otra unidad tiene un proceso con el código IGSS{" "}
@@ -388,9 +440,7 @@ export function ProcesoAnalisis({
                               {aNombre(m.unidad) || `NOG ${m.nog}`}
                               <Pendiente />
                             </Link>
-                            <span className="t-sm mut num nog">
-                              NOG&nbsp;{m.nog}
-                            </span>
+                            <small className="num">NOG&nbsp;{m.nog}</small>
                           </td>
                           <td className="num">
                             {m.ofertas ?? "No publicadas"}
@@ -440,10 +490,8 @@ function ComprasCercanas({
   nog: string;
 }) {
   return (
-    <section className="sec cc" aria-labelledby="h-cc">
-      <h2 className="t-sec" id="h-cc">
-        Compras cercanas
-      </h2>
+    <section className="cc" aria-labelledby="h-cc">
+      <h2 id="h-cc">Compras cercanas</h2>
       <p className="note mut">{AVISO_CERCANAS}</p>
       {grupos.map((g) => (
         <GrupoDeFicha
@@ -484,7 +532,7 @@ function GrupoDeFicha({
   return (
     <div className="cc-g">
       {conProveedor && (
-        <h3 className="t-sm strong">
+        <h3>
           {aProveedorNombre(grupo.proveedor.nombre) || "Nombre no publicado"}{" "}
           (NIT {grupo.proveedor.nit})
         </h3>
@@ -495,21 +543,24 @@ function GrupoDeFicha({
           ? " sin código de producto"
           : " del mismo producto"}
         , de esta unidad al mismo proveedor, {fechas}, que suman{" "}
-        <span className="m-monto num">{exacto(grupo.sumaGtq)}</span>.{" "}
+        <b className="num">{exacto(grupo.sumaGtq)}</b>.{" "}
         {tipico.charAt(0).toLocaleUpperCase("es") + tipico.slice(1)}.
       </p>
       <ul className="cc-l">
         {otras.map((c) => (
           <li key={c.nog}>
-            <Link
-              className="hit num"
-              href={`/analisis/proceso/${c.nog}`}
-              prefetch={false}
-            >
-              {numeroDe(c.tipoNumero)}&nbsp;{c.nog}
-              <Pendiente />
-            </Link>
-            <span className="num">{exacto(c.montoGtq)}</span>
+            <span>
+              <Link
+                className="hit num"
+                href={`/analisis/proceso/${c.nog}`}
+                prefetch={false}
+              >
+                {numeroDe(c.tipoNumero)}&nbsp;{c.nog}
+                <Pendiente />
+              </Link>
+              <span className="fecha"> · {diaCorto(c.fecha)}</span>
+            </span>
+            <b className="num">{exacto(c.montoGtq)}</b>
           </li>
         ))}
       </ul>
@@ -624,7 +675,23 @@ function sinEvaluacion(
   }
 }
 
-export function LineaDeTiempo({
+/** «21 al 23 sep», «23 sep al 5 oct», con año solo si cambia. */
+function rangoDias(desde: string | null, hasta: string | null): string | null {
+  if (desde === null || hasta === null) {
+    return null;
+  }
+  const [d1, m1, a1] = fechaCorta(desde).split(" ");
+  const [d2, m2, a2] = fechaCorta(hasta).split(" ");
+  if (a1 !== a2) {
+    return `${d1} ${m1} ${a1} al ${d2} ${m2} ${a2}`;
+  }
+  if (m1 !== m2) {
+    return `${d1} ${m1} al ${d2} ${m2}`;
+  }
+  return d1 === d2 ? `${d1} ${m1}` : `${d1} al ${d2} ${m2}`;
+}
+
+function LineaDeTiempo({
   proceso,
   proveedores,
   ahora,
@@ -637,18 +704,26 @@ export function LineaDeTiempo({
   const { cierre, cierrePublicado, diasAbierta, diasEvaluacion } = ficha;
   const fechaCierre =
     cierre.tipo === "deducido" ? cierre.fecha : cierrePublicado;
+  const cierreDeducido = cierre.tipo === "deducido" ? cierre.fecha : null;
   const tramos = [
     diasAbierta === null
       ? null
-      : { clase: "a", texto: "Abierta a ofertas", n: diasAbierta },
+      : {
+          clase: "abierta",
+          texto: "Abierta a ofertas",
+          n: diasAbierta,
+          fechas: rangoDias(ficha.fechaPublicacion, cierreDeducido),
+        },
     diasEvaluacion === null
       ? null
       : {
-          clase: "b",
+          clase: "evalua",
           texto: "En evaluación hasta adjudicar",
           n: diasEvaluacion,
+          fechas: rangoDias(cierreDeducido, ficha.fechaAdjudicacion),
         },
   ].filter((t) => t !== null);
+  const cerro = cierre.tipo === "deducido" || yaCerro(cierrePublicado, ahora);
   const adjudicado = proceso.adjudicaciones.length > 0;
   return (
     <section className="sec" aria-labelledby="h-tl">
@@ -675,38 +750,43 @@ export function LineaDeTiempo({
           <p className="tl-k">
             {tramos.map((t) => (
               <span key={t.clase} className={t.clase}>
-                {t.texto}: <b>{dias(t.n)}</b>
+                <b>
+                  {t.texto}: {dias(t.n)}
+                </b>
+                {t.fechas !== null && ` · ${t.fechas}`}
               </span>
             ))}
           </p>
         </>
       )}
       <ol className="ev">
-        <li>
+        <li className="hecho">
           {ficha.fechaPublicacion === null ? (
-            <span className="sf">Fecha no publicada</span>
+            <span className="cuando">Fecha no publicada</span>
           ) : (
-            <time dateTime={ficha.fechaPublicacion}>
+            <time className="cuando" dateTime={ficha.fechaPublicacion}>
               {fechaHoraCorta(ficha.fechaPublicacion)}
             </time>
           )}
+          <h3>Publicación</h3>
           <p>
-            <b>Publicación.</b>
-            {cierre.tipo === "no_aplica"
-              ? ""
+            {cierre.tipo !== "vigente"
+              ? "Se publicó en Guatecompras."
               : yaCerro(cierrePublicado, ahora)
-                ? " Vigente en los datos cargados."
-                : " Vigente, recibe ofertas."}
+                ? "Vigente en los datos cargados."
+                : "Vigente, recibe ofertas."}
           </p>
         </li>
-        <li>
+        <li className={cerro ? "hecho" : undefined}>
           {fechaCierre !== null ? (
-            <time dateTime={fechaCierre}>{fechaHoraCorta(fechaCierre)}</time>
+            <time className="cuando" dateTime={fechaCierre}>
+              {fechaHoraCorta(fechaCierre)}
+            </time>
           ) : (
-            <span className="sf">Sin fecha</span>
+            <span className="cuando">Sin fecha</span>
           )}
+          <h3>Cierre de ofertas</h3>
           <p>
-            <b>Cierre de ofertas.</b>{" "}
             {cierre.tipo === "deducido"
               ? "Pasa a evaluación de forma automática. Fecha tomada del cambio de estado."
               : cierre.tipo === "vigente"
@@ -719,31 +799,31 @@ export function LineaDeTiempo({
           </p>
         </li>
         {cierre.tipo !== "vigente" && (
-          <li className="acta">
-            <span className="sf">En Guatecompras</span>
-            <p>
-              <b>Acta.</b> El acta y sus fechas están en Guatecompras; los datos
-              abiertos no las traen.
-            </p>
+          <li>
+            <span className="cuando">Sin fecha en los datos abiertos</span>
+            <h3>Acta</h3>
+            <p>El acta y sus fechas están en Guatecompras.</p>
           </li>
         )}
         {adjudicado && (
-          <li>
+          <li className="fin">
             {ficha.fechaAdjudicacion === null ? (
-              <span className="sf">Fecha no publicada</span>
+              <span className="cuando">Fecha no publicada</span>
             ) : (
-              <time dateTime={ficha.fechaAdjudicacion}>
+              <time className="cuando" dateTime={ficha.fechaAdjudicacion}>
                 {fechaHoraCorta(ficha.fechaAdjudicacion)}
               </time>
             )}
+            <h3>Adjudicación</h3>
             <p>
-              <b>Adjudicación.</b>{" "}
+              A{" "}
               {proveedores === 1
-                ? "Un proveedor"
+                ? aProveedorNombre(proceso.adjudicaciones[0]?.proveedor) ||
+                  "un proveedor sin nombre publicado"
                 : `${proveedores} proveedores`}
               {proceso.montoAdjudicadoGtq === null
                 ? ", monto no publicado."
-                : `, ${redondo(proceso.montoAdjudicadoGtq)}.`}
+                : `, por ${redondo(proceso.montoAdjudicadoGtq)}.`}
             </p>
           </li>
         )}
