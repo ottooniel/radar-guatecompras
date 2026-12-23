@@ -26,7 +26,7 @@ vi.mock("./db", () => ({
     query: mock.query,
   }),
 }));
-vi.mock("../../../packages/core/src/tablero-analisis", () => ({
+vi.mock("@radar-guatecompras/core/tablero-analisis", () => ({
   cifrasTablero: mock.cifras,
 }));
 vi.mock("@radar-guatecompras/core/oportunidades", () => ({

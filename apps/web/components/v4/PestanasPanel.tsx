@@ -11,12 +11,24 @@ export function panelDeAncla(
   destino: Destino | null,
   anterior: number | null,
 ) {
-  for (let nodo = destino; nodo; nodo = nodo.parentElement) {
+  if (!destino) return 0;
+  for (let nodo: Destino | null = destino; nodo; nodo = nodo.parentElement) {
     const { id } = nodo;
     const indice = paneles.findIndex((panel) => panel.id === id);
     if (indice !== -1) return indice;
   }
   return anterior ?? 0;
+}
+
+/** Desplaza solo la fila hasta mostrar la pestaña completa. */
+export function desplazarPestana(
+  fila: { scrollLeft: number; getBoundingClientRect: () => DOMRect },
+  pestana: { getBoundingClientRect: () => DOMRect },
+) {
+  const caja = fila.getBoundingClientRect();
+  const tab = pestana.getBoundingClientRect();
+  if (tab.left < caja.left) fila.scrollLeft -= caja.left - tab.left;
+  else if (tab.right > caja.right) fila.scrollLeft += tab.right - caja.right;
 }
 
 export function alinearAncla(
@@ -57,8 +69,12 @@ export function PestanasPanel({
   const listo = activo !== null;
   useEffect(() => {
     function sincronizar() {
+      if (!hash) {
+        elegir((anterior) => anterior ?? 0);
+        return;
+      }
       const id = window.location.hash.slice(1);
-      const destino = hash ? document.getElementById(id) : null;
+      const destino = id ? document.getElementById(id) : null;
       elegir((anterior) => panelDeAncla(paneles, destino, anterior));
     }
     sincronizar();
@@ -70,6 +86,11 @@ export function PestanasPanel({
   const fila = useRef<HTMLDivElement>(null);
   const inicial = useRef(true);
   const idActivo = activo === null ? undefined : paneles[activo]?.id;
+  useEffect(() => {
+    if (activo === null || !fila.current) return;
+    const tab = document.getElementById("tab-" + paneles[activo]?.id);
+    if (tab) desplazarPestana(fila.current, tab);
+  }, [activo, paneles]);
   useEffect(() => {
     if (!hash || !idActivo) return;
     const panel = document.getElementById(idActivo);

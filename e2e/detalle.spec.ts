@@ -494,3 +494,21 @@ for (const id of ["compras", "ofertas", "datos"]) {
     expect(await page.evaluate(() => scrollY)).toBe(y);
   });
 }
+
+test("regresar a la dirección sin ancla abre la primera pestaña", async ({
+  page,
+}) => {
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  const pestanas = page.getByRole("tablist", { name: "Detalle del concurso" });
+  await expect(
+    pestanas.getByRole("tab", { name: "Compras parecidas" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await pestanas.getByRole("tab", { name: "Ofertas y plazos" }).click();
+  await expect(page).toHaveURL(/#ofertas$/);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/oportunidades/${ABIERTA}$`));
+  await expect(
+    pestanas.getByRole("tab", { name: "Compras parecidas" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#compras")).toBeVisible();
+});

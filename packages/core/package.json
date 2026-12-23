@@ -27,6 +27,7 @@
     "./parametros": "./src/parametros.ts",
     "./proceso-analisis": "./src/proceso-analisis.ts",
     "./producto-igss": "./src/producto-igss.ts",
+    "./tablero-analisis": "./src/tablero-analisis.ts",
     "./titulo": "./src/titulo.ts"
   },
   "scripts": {

@@ -525,6 +525,11 @@ body {
   font-size: 14px;
   color: var(--ink-2);
 }
+.migas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .migas li + li:before {
   content: "/";
   margin-right: 8px;

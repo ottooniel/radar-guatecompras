@@ -25,8 +25,8 @@
 .rg a{color:var(--enlace);text-underline-offset:3px;text-decoration-thickness:1px}
 .rg a:hover{text-decoration-thickness:2px}
 .rg a:hover{color:var(--enlace-ink)}
-.rg button,.rg input,.rg select,.rg textarea{font:inherit;color:inherit}
-.rg button{cursor:pointer}
+.rg :where(button,input,select,textarea){font:inherit;color:inherit}
+.rg :where(button){cursor:pointer}
 .rg :focus-visible{outline:3px solid var(--enlace);outline-offset:2px;border-radius:4px}
 .rg svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* Área táctil de 44 px para enlaces sueltos sin cambiar el diseño */
