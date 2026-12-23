@@ -483,6 +483,9 @@
     font-size: 15px;
     color: var(--ink-2);
   }
+  .pv-vacia .btn {
+    margin-top: 12px;
+  }
   .pv-vacia b {
     font-weight: 600;
     color: var(--ink);

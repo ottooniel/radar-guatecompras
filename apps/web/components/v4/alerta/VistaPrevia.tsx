@@ -80,6 +80,8 @@ export interface EstadoDeVista {
   /** La última que llegó; mientras se calcula otra, sigue a la vista. */
   vista: VistaDeAlerta | null;
   estado: "calculando" | "lista" | "fallo";
+  /** Repite la misma consulta, después de un fallo. */
+  reintentar: () => void;
 }
 
 /** Una consulta por cambio, con pausa. */
@@ -90,6 +92,11 @@ export function useVista(formulario: Formulario): EstadoDeVista {
     cuerpo: string;
     vista: VistaDeAlerta | null;
   }>();
+  const [intento, setIntento] = useState(0);
+  const reintentar = () => {
+    setDato(undefined);
+    setIntento((n) => n + 1);
+  };
   useEffect(() => {
     if (cuerpo === null) {
       return;
@@ -114,7 +121,7 @@ export function useVista(formulario: Formulario): EstadoDeVista {
       clearTimeout(espera);
       corte.abort();
     };
-  }, [cuerpo]);
+  }, [cuerpo, intento]);
   if (cuerpo === null) {
     return {
       falta:
@@ -124,6 +131,7 @@ export function useVista(formulario: Formulario): EstadoDeVista {
           : "Elige al menos un departamento y una modalidad"),
       vista: null,
       estado: "lista",
+      reintentar,
     };
   }
   const alDia = dato?.cuerpo === cuerpo;
@@ -131,6 +139,7 @@ export function useVista(formulario: Formulario): EstadoDeVista {
     falta: null,
     vista: dato?.vista ?? null,
     estado: !alDia ? "calculando" : dato.vista === null ? "fallo" : "lista",
+    reintentar,
   };
 }
 
@@ -191,7 +200,7 @@ export function VistaPrevia({
   editando,
   ...datos
 }: EstadoDeVista & { formulario: Formulario; editando: boolean }) {
-  const { falta, vista, estado } = datos;
+  const { falta, vista, estado, reintentar } = datos;
   const igual = editando ? "guardar los cambios" : "crear la alerta";
   const fallo = `No pudimos calcular la vista previa. Puedes ${igual} igual.`;
   return (
@@ -232,7 +241,20 @@ export function VistaPrevia({
           <b>{falta}.</b> Así te mostramos los concursos que coinciden.
         </p>
       ) : estado === "fallo" ? (
-        <p className="pv-vacia">{fallo}</p>
+        <div className="pv-vacia">
+          <p>{fallo}</p>
+          <button
+            type="button"
+            className="btn btn-sec"
+            onClick={(e) => {
+              // El botón se va al reintentar: el foco se queda en el panel.
+              e.currentTarget.closest("aside")?.focus({ preventScroll: true });
+              reintentar();
+            }}
+          >
+            Reintentar
+          </button>
+        </div>
       ) : vista === null ? (
         <p className="pv-vacia">Calculando…</p>
       ) : (

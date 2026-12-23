@@ -19,33 +19,40 @@ export const runtime = "nodejs";
 
 const MAX_CONCURSOS = 5;
 
+/** Nadie la lee: quien pidió ya cambió el formulario. 499, como en nginx. */
+const cancelada = () => new Response(null, { status: 499 });
+
 /** Vista previa de una alerta sin guardar. POST por el tamaño de los filtros. */
 export async function POST(request: Request): Promise<Response> {
   if (!alertasAbiertas()) {
     return jsonError(404, AVISO_APAGADAS);
   }
-  const leido = esquemaFiltros.safeParse(
-    await request.json().catch(() => null),
-  );
+  const cuerpo: unknown = await request.json().catch(() => null);
+  if (request.signal.aborted) {
+    return cancelada();
+  }
+  const leido = esquemaFiltros.safeParse(cuerpo);
   if (!leido.success) {
     return jsonError(400, "Revisa los filtros de la alerta");
   }
   try {
     const db = obtenerPool();
     const ahora = leerAhora();
-    const [pasadas, abiertas] = await Promise.all([
-      vistaPrevia(db, leido.data, ahora),
-      // La misma consulta que hace la bandeja de la alerta ya guardada.
-      buscarAbiertas(db, {
-        ...consultaDeAlerta(filtrosGuardados(leido.data)),
-        // Y con las casi iguales en una fila, para que no llenen la lista.
-        agrupar: true,
-        orden: "relevancia",
-        pagina: 1,
-        limit: MAX_CONCURSOS,
-        ahora,
-      }),
-    ]);
+    // En serie: en producción el pool tiene una sola conexión.
+    // La misma consulta que hace la bandeja de la alerta ya guardada.
+    const abiertas = await buscarAbiertas(db, {
+      ...consultaDeAlerta(filtrosGuardados(leido.data)),
+      // Y con las casi iguales en una fila, para que no llenen la lista.
+      agrupar: true,
+      orden: "relevancia",
+      pagina: 1,
+      limit: MAX_CONCURSOS,
+      ahora,
+    });
+    if (request.signal.aborted) {
+      return cancelada();
+    }
+    const pasadas = await vistaPrevia(db, leido.data, ahora);
     return Response.json({
       total: pasadas.total,
       porSemana: pasadas.porSemana,
@@ -63,6 +70,9 @@ export async function POST(request: Request): Promise<Response> {
       })),
     } satisfies VistaDeAlerta);
   } catch (error) {
+    if (request.signal.aborted) {
+      return cancelada();
+    }
     registrarFallo("POST /oportunidades/alerta/vista", error);
     return jsonError(500, "No se pudo consultar la base");
   }
