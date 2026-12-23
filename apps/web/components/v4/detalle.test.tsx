@@ -146,25 +146,23 @@ describe("bloque de parecidas (v6.2)", () => {
     );
   });
 
-  it("el aviso va como línea de texto, antes de las cifras", () => {
+  it("el aviso va como línea de texto, después de las cifras", () => {
     const html = pintar(pocas(2));
     const t = texto(html);
     expect(html).toContain('<p class="aviso');
     expect(t).toContain(
       "No hay suficientes compras adjudicadas con la misma descripción para comparar. Compras de esta unidad y del mismo rubro, adjudicadas en los últimos 5 meses. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
     );
-    expect(t.indexOf("Describen")).toBeLessThan(t.indexOf("Monto adjudicado"));
+    expect(t.indexOf("Describen")).toBeGreaterThan(t.indexOf("Monto"));
   });
 
   it("1: pocas compras para estimar, el valor observado y la tabla", () => {
     const html = pintar(pocas(1), 1);
     const t = texto(html);
-    expect(t).toContain(
-      "Qué esperar, según 1 compra de esta unidad y del mismo rubro",
-    );
+    expect(t).toContain("Según 1 compra de esta unidad y del mismo rubro");
     expect(t).toContain("adjudicadas en el último mes");
     expect(t).toContain(
-      "Monto adjudicado Pocas compras para estimar 1 compra con el dato: Q5,901.",
+      "Monto adjudicado Sin datos suficientes 1 compra con el dato: Q5,901.",
     );
     expect(t).toContain("1 compra con el dato: 2 ofertas.");
     expect(t).toContain("1 compra con el dato: 10 días.");
@@ -210,7 +208,7 @@ describe("bloque de parecidas (v6.2)", () => {
     );
     const t = texto(html);
     expect(t).toContain(
-      "Qué esperar, según 31 compras con esta misma descripción en todo el país",
+      "Según 31 compras con esta misma descripción en todo el país",
     );
     expect(t).toContain(
       "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón).",
@@ -229,10 +227,8 @@ describe("bloque de parecidas (v6.2)", () => {
   it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
     const html = pintar(muchas());
     const t = texto(html);
-    expect(t).toContain(
-      "Qué esperar, según 31 compras de esta unidad y del mismo rubro",
-    );
-    expect(t).not.toContain("Pocas compras para estimar");
+    expect(t).toContain("Según 31 compras de esta unidad y del mismo rubro");
+    expect(t).not.toContain("Sin datos suficientes");
     expect(html.match(/class="cifra"/g)).toHaveLength(3);
     expect(html.match(/role="img"/g)).toHaveLength(3);
     expect(t).toContain("Q12,750");
@@ -257,8 +253,8 @@ describe("bloque de parecidas (v6.2)", () => {
     expect(html).toMatch(
       /aria-label="Días hasta adjudicar[^"]*mediana 19 días/,
     );
-    // Una sola leyenda para las tres.
-    expect(html.match(/class="ley"/g)).toHaveLength(1);
+    // Una leyenda por gráfica de puntos.
+    expect(html.match(/class="ley"/g)).toHaveLength(2);
     // Sin JS: la caja guarda el alto de la gráfica.
     expect(html).toMatch(
       /class="plot" role="img" aria-label="[^"]+" style="height:\d+px"/,
@@ -349,7 +345,7 @@ describe("bloque de parecidas (v6.2)", () => {
     };
     const t = texto(pintar(resumen));
     expect(t).toContain(
-      "Días hasta adjudicar, después del cierre Mismo día La mitad: del mismo día a 2 días. Todas, del mismo día a 5 días.",
+      "La mitad: del mismo día a 2 días. Todas, del mismo día a 5 días.",
     );
   });
 
@@ -551,7 +547,7 @@ describe("detalle", () => {
     const t = texto(html);
     expect(t).toContain("Abierto, recibe ofertas");
     expect(t).toContain(
-      "Hospital General de Enfermedades Instituto Guatemalteco de Seguridad Social, Guatemala",
+      "Hospital General de Enfermedades · Instituto Guatemalteco de Seguridad Social, Guatemala",
     );
     expect(html).toContain(
       'href="https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=25454005"',
@@ -687,15 +683,17 @@ describe("detalle", () => {
       /<h1 id="[^"]+" class="t-page ttl" data-full="false">/,
     );
     const side = html.slice(html.indexOf('class="side'));
-    expect(texto(side)).not.toContain("NOG");
+    expect(texto(side)).toContain("NOG 25454005");
     expect(texto(html)).toContain("Especificaciones y bases: en Guatecompras.");
   });
 
-  it("«Antes de ofertar» solo en una abierta, sin decir que el RGAE obliga", () => {
+  it("«Antes de ofertar» solo en una abierta, con inscripción vigente en el RGAE", () => {
     const html = detalle({ abierta: true, ficha: FICHA });
     expect(html).toContain("Antes de ofertar");
-    expect(html).toContain("si la compra lo pide, inscripción vigente");
-    expect(html).toContain("Es una guía de Radar, no un requisito oficial.");
+    expect(html).toContain("usuario activo e inscripción vigente en el RGAE.");
+    expect(html).toContain(
+      "Es una guía de Radar. Los requisitos completos están en las bases.",
+    );
     // La fecha de cierre va arriba, antes del bloque.
     expect(html.indexOf('class="hd"')).toBeLessThan(
       html.indexOf("Antes de ofertar"),
@@ -795,3 +793,32 @@ describe("nota de departamento", () => {
     );
   });
 });
+
+it.each([5, 6, 190])(
+  "con %i productos deja hasta cinco visibles y conserva el orden",
+  (n) => {
+    const items = Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      descripcion: `Producto ${i + 1}`,
+      cantidad: "1",
+      unidad: null,
+      unspsc: null,
+    }));
+    const html = detalle({ ficha: { ...FICHA, items }, parecidas: null });
+    const tablas =
+      html.match(/<table class="tbl prod">[\s\S]*?<\/table>/g) ?? [];
+    expect(tablas).toHaveLength(n === 5 ? 1 : 2);
+    for (const tabla of tablas) expect(tabla).toContain('<caption class="sr">');
+    expect(tablas[0]?.match(/<td>Producto /g)).toHaveLength(5);
+    expect(tablas.join("").match(/Producto \d+/g)).toEqual(
+      items.map((item) => item.descripcion),
+    );
+    if (n === 5) expect(html).not.toContain("<details");
+    else {
+      expect(html).toContain('<details class="otros-productos"><summary>');
+      expect(html).toContain(
+        n === 6 ? "Ver el otro producto" : "Ver los otros 185 productos",
+      );
+    }
+  },
+);
