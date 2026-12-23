@@ -76,7 +76,7 @@ export function Pregunta({
       search.append(nombre, valor);
     }
     const qs = search.toString();
-    return qs === "" ? "/analisis" : `/analisis?${qs}`;
+    return qs === "" ? "/analisis?pestana=procesos" : `/analisis?${qs}`;
   };
   const enviar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();

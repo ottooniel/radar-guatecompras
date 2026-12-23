@@ -285,7 +285,7 @@ export function Explorar({
       search.set("por", String(por));
     }
     const q = search.toString();
-    return q === "" ? "/analisis" : `/analisis?${q}`;
+    return q === "" ? "/analisis?pestana=procesos" : `/analisis?${q}`;
   };
   const meses = mesesEn(filtros, opciones.meses);
   const primerMes = opciones.meses[0];
@@ -305,7 +305,6 @@ export function Explorar({
       <section className="qh" aria-label="Pregunta">
         <div className="tw">
           <h1 className="t-page">Analiza compras públicas</h1>
-          <Circuito />
         </div>
         <Pregunta
           key={filtros.q ?? ""}
@@ -464,7 +463,7 @@ export function Explorar({
             </p>
           )}
 
-          <section className="kpis" aria-label="Cifras principales">
+          <section className="kpis tarjeta" aria-label="Cifras principales">
             <div className="kpi">
               <span className="t-lbl">Procesos</span>
               <span className="t-fig">{numero(resumen.n)}</span>
@@ -690,7 +689,7 @@ export function ExplorarInvalido({ error }: { error: string }) {
           <p className="strong">Ese enlace no es válido.</p>
           <p className="t-sm mut">{error}.</p>
           <p>
-            <Link className="lnk" href="/analisis">
+            <Link className="lnk" href="/analisis?pestana=procesos">
               Ver todos los procesos
             </Link>
           </p>
@@ -707,7 +706,7 @@ function hrefConPor(href: string, n: number): string {
   } else {
     url.searchParams.delete("por");
   }
-  return `${url.pathname}${url.search}`;
+  return `${url.pathname}${url.search || "?pestana=procesos"}`;
 }
 
 function PaginacionAnalisis({
@@ -757,27 +756,6 @@ function ChevronCalc() {
   return (
     <svg className="i calc-chev" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M6 9l6 6 6-6" />
-    </svg>
-  );
-}
-
-function Circuito() {
-  return (
-    <svg
-      className="circ"
-      viewBox="0 0 520 84"
-      aria-hidden="true"
-      fill="none"
-      stroke="var(--line)"
-      strokeWidth="1.5"
-    >
-      <path d="M0 64h150l24-24h120l20-20h206" />
-      <path d="M170 84l30-30h130l18 18h172" />
-      <path d="M300 0v14l16 16h110l22-22h72" />
-      <circle cx="150" cy="64" r="3" fill="var(--line)" />
-      <circle cx="294" cy="40" r="3" fill="var(--line)" />
-      <circle cx="348" cy="72" r="3" fill="var(--line)" />
-      <circle cx="426" cy="30" r="3" fill="var(--line)" />
     </svg>
   );
 }
@@ -1313,7 +1291,10 @@ export function TablaCercanas({
                               <span className="num">
                                 {formatoMonto(c.montoGtq) ?? c.montoGtq}
                               </span>
-                              <span className="mut">{diaCorto(c.fecha)}</span>
+                              <span className="mut">
+                                {"? "}
+                                {diaCorto(c.fecha)}
+                              </span>
                               <span className="cc-t">
                                 {aTitulo(c.titulo) || "Título no publicado"}
                               </span>
