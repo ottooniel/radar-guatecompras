@@ -99,7 +99,8 @@ export function CampoPalabras({
           if (e.key === "Enter") {
             e.preventDefault();
             sumar(texto);
-          } else if (e.key === "Backspace" && texto === "") {
+          } else if (e.key === "Backspace" && texto === "" && !e.repeat) {
+            // Sostenida solo borra lo escrito: cada etiqueta pide su pulsación.
             onCambio(palabras.slice(0, -1), "");
           }
         }}
