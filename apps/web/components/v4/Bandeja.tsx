@@ -9,7 +9,6 @@ import type {
   PaginaAbiertas,
 } from "@radar-guatecompras/core/oportunidades";
 import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
-import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
 import {
   type BusquedaBandeja,
   type VistaBandeja,
@@ -22,7 +21,6 @@ import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { textoDatosAl } from "@/lib/fechas";
-import { escalaComun, LIMITE, topeTexto } from "@/lib/graficas";
 import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
@@ -128,10 +126,6 @@ export function Bandeja({
     compras.some((c) => c.enTitulo);
   const titulo = separar ? compras.filter((c) => c.enTitulo) : compras;
   const productos = separar ? compras.filter((c) => !c.enTitulo) : [];
-  // v6.2: una escala común para los montos de la página, escrita una vez.
-  const montos = escalaComun(
-    compras.filter((c) => c.casiIguales === 0).map((c) => c.parecidas),
-  );
   const fila = (compra: CompraAbierta) =>
     compra.casiIguales > 0 ? (
       <FilaGrupo
@@ -147,13 +141,6 @@ export function Bandeja({
         meses={pagina.meses}
         ahora={ahora}
         volver={consulta(propia)}
-        escala={
-          montos.dominio !== null &&
-          compra.parecidas !== null &&
-          montos.cabe(compra.parecidas)
-            ? montos.dominio
-            : undefined
-        }
         pie={
           alertas &&
           alerta &&
@@ -256,19 +243,9 @@ export function Bandeja({
               {guardadas === null && (
                 <div className="colh" aria-hidden="true">
                   <span>Concurso</span>
-                  <span>Monto típico en compras parecidas</span>
-                  <span />
+                  <span>Monto típico</span>
+                  <span>Cierre de ofertas</span>
                 </div>
-              )}
-              {montos.dominio !== null && (
-                <p className="escala t-sm mut">
-                  Montos típicos en la misma escala, de Q0 a{" "}
-                  {topeTexto(montos.dominio.hasta)}
-                  {montos.dominio.limite === null
-                    ? ""
-                    : `; la línea punteada es el límite de compra directa, ${formatoMontoRedondeado(String(LIMITE))}`}
-                  .
-                </p>
               )}
               {guardadas !== null ? (
                 <FiltroLocal etiqueta="Buscar en guardados">

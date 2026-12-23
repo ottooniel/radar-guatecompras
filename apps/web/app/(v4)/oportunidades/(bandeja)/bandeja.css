@@ -1078,3 +1078,132 @@ a.al-b:not([aria-current="page"])::before {
     }
   }
 }
+
+.rg .oportunidades {
+  .colh,
+  .it {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .colh {
+    display: none;
+  }
+  .items > li.it {
+    padding: 18px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .it-main {
+    grid-row: 1;
+    grid-column: 1/-1;
+    padding-right: 44px;
+    min-height: 44px;
+  }
+  .it-t {
+    letter-spacing: normal;
+    font-size: 18px;
+  }
+  .it-t a,
+  .it-t a:hover {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .it-t a:hover {
+    text-decoration: underline;
+  }
+  .it-sv {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    z-index: 1;
+  }
+  .it-q,
+  .it-meta {
+    color: var(--ink-2);
+    font-size: 15px;
+    column-gap: 4px;
+  }
+  .nog {
+    white-space: nowrap;
+  }
+  .etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .etiquetas span {
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .etiquetas .proximo {
+    background: var(--jade-soft);
+    color: var(--jade-ink);
+    border-color: var(--jade-soft);
+  }
+  .it-dat,
+  .cierre,
+  .rotulo {
+    font-size: 14px;
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  .it-dat {
+    grid-column: 1;
+  }
+  .it-dat b,
+  .cierre strong,
+  .rotulo {
+    display: block;
+  }
+  .it-dat b,
+  .cierre strong {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cierre {
+    text-align: right;
+  }
+  @container (min-width: 760px) {
+    .colh,
+    .it {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 23% 18% 44px;
+      gap: 16px;
+      text-align: right;
+    }
+    .colh {
+      padding: 12px 8px;
+      color: var(--ink-2);
+      font-size: 14px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--line-2);
+    }
+    .colh span:first-child,
+    .it-main {
+      text-align: left;
+    }
+    .items > li.it {
+      padding: 18px 8px;
+    }
+    .it-main {
+      grid-column: 1;
+      padding: 0;
+    }
+    .it-sv {
+      grid-column: 4;
+    }
+    .it-dat {
+      grid-column: 2;
+    }
+    .rotulo {
+      display: none;
+    }
+  }
+}

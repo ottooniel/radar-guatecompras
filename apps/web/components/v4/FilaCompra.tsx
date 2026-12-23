@@ -18,7 +18,6 @@ import {
   dominioRegla,
   LIMITE,
   mitadDe,
-  topeTexto,
   type Dominio,
 } from "@/lib/graficas";
 import { GraficaPlot } from "./GraficaPlot";
@@ -37,13 +36,10 @@ export function FilaCompra({
   ahora,
   volver = "",
   pie,
-  escala,
 }: {
   compra: CompraAbierta;
   meses: number;
   ahora: Date;
-  /** Escala común de los montos de la página; sin ella, la propia. */
-  escala?: Dominio;
   /** Búsqueda de la bandeja, para que el detalle vuelva a ella. */
   volver?: string;
   /** Bajo la compra: «¿Te sirve?» en la bandeja de una alerta. */
@@ -52,6 +48,9 @@ export function FilaCompra({
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
   // El detalle consulta si el NOG existe antes del esqueleto: sin esto, en
   // arranque en frío el clic no mostraba nada.
+  const cierre = compra.cierrePublicado
+    ? textoCierre(compra.cierrePublicado, ahora)
+    : "Consúltalo en Guatecompras";
   const zona = `compra-${compra.nog}`;
   const { arriba, abajo } = quienEnDos(compra);
   return (
@@ -76,17 +75,19 @@ export function FilaCompra({
           )}
         </p>
         <p className="it-meta">
-          <span>{modalidadDe(compra)}</span>
-          <span className="strong">
-            {textoCierre(compra.cierrePublicado, ahora)}
-          </span>
-          <span>
-            NOG <span className="num">{compra.nog}</span>
-          </span>
+          <span className="nog">
+            NOG <span className="num">{compra.nog}</span> ·
+          </span>{" "}
           <span>
             {compra.nueva ? "Nuevo, " : ""}
             {publicado(compra.fechaPublicacion, ahora, compra.nueva)}
           </span>
+        </p>
+        <p className="etiquetas">
+          <span>{modalidadDe(compra)}</span>
+          {compra.cierrePublicado && /^Cierra (hoy|mañana),/u.test(cierre) && (
+            <span className="proximo">{cierre.split(",")[0]}</span>
+          )}
           {compra.pocasOfertas !== null && (
             <span>Suele recibir pocas ofertas</span>
           )}
@@ -94,11 +95,12 @@ export function FilaCompra({
         {pie}
       </div>
       <div className="it-dat">
-        <MontoTipico
-          parecidas={compra.parecidas}
-          meses={meses}
-          escala={escala}
-        />
+        <span className="rotulo">Monto típico</span>
+        <MontoTipico parecidas={compra.parecidas} meses={meses} />
+      </div>
+      <div className="cierre">
+        <span className="rotulo">Cierre de ofertas</span>
+        <strong>{cierre}</strong>
       </div>
       <div className="it-sv">
         <Guardar
@@ -124,12 +126,7 @@ function publicado(
     : texto;
 }
 
-/**
- * Monto típico de las compras parecidas en la fila: con 5 o más, la regla
- * chica de Plot (banda de la mitad, mediana y límite, sin puntos); con menos,
- * en palabras. La bandeja pasa la escala común de la página; sin ella (Inicio
- * o una fila que no cabe) la fila usa la suya.
- */
+/** Inicio conserva la gráfica grande. La bandeja expresa el rango en texto. */
 export function MontoTipico({
   parecidas,
   meses,
@@ -164,10 +161,11 @@ export function MontoTipico({
   if (parecidas.n < MINIMO_PARA_MEDIANA || datos === null) {
     return (
       <p className="falta">
-        <b>Pocas compras para estimar</b>
+        <b>Pocas compras</b>
         {parecidas.n === 1
           ? `1 compra parecida, por ${q(parecidas.minimo)}.`
-          : `${formatoEntero(parecidas.n)} compras parecidas, de ${q(parecidas.minimo)} a ${q(parecidas.maximo)}.`}
+          : `${formatoEntero(parecidas.n)} compras parecidas, de ${q(parecidas.minimo)} a ${q(parecidas.maximo)}.`}{" "}
+        Misma unidad y rubro.
       </p>
     );
   }
@@ -178,20 +176,21 @@ export function MontoTipico({
       : `${q(parecidas.p25)} a ${q(parecidas.p75)}`;
   const dominio = escala ?? dominioRegla([datos]);
   const limite = `la línea punteada es el límite de compra directa, ${q(String(LIMITE))}`;
-  // Sin la escala común (y sin eje, en la bandeja), los extremos en palabras.
-  const propia =
-    escala === undefined && !ejemplo
-      ? ` Escala propia: de Q0 a ${topeTexto(dominio.hasta)}.`
-      : "";
+  if (!ejemplo)
+    return (
+      <div className="monto">
+        <b>{q(parecidas.mediana)}</b>
+        <p>
+          La mitad de {formatoEntero(parecidas.n)} compras: {mitad}.
+        </p>
+        <p>Mediana · {porProducto ? "misma descripción" : "unidad y rubro"}</p>
+      </div>
+    );
   return (
-    <div className={ejemplo ? "cifra" : "cifra chico"}>
+    <div className="cifra">
       <div className="cab">
         <span className="et">
-          {ejemplo
-            ? `Monto típico, ${formatoEntero(parecidas.n)} compras ${porProducto ? "con la misma descripción" : "de la unidad y el rubro"}`
-            : porProducto
-              ? "Mediana · misma descripción"
-              : "Mediana · unidad y rubro"}
+          {`Monto típico, ${formatoEntero(parecidas.n)} compras ${porProducto ? "con la misma descripción" : "de la unidad y el rubro"}`}
         </span>
         <span className="val num">{q(parecidas.mediana)}</span>
       </div>
@@ -201,15 +200,13 @@ export function MontoTipico({
           dominio,
           mitad: datos,
           eje: ejemplo,
-          propia: escala === undefined && !ejemplo,
+          propia: false,
         }}
         etiqueta={`Monto típico de compras ${porProducto ? "con la misma descripción" : "de la misma unidad y rubro"}: mediana ${q(parecidas.mediana)}; la mitad entre ${q(parecidas.p25)} y ${q(parecidas.p75)}${dominio.limite === null ? "" : `; ${limite}`}.`}
         alto={altoRegla(ejemplo)}
       />
       <p className="lee">
-        {ejemplo
-          ? `La mitad quedó ${mitad.includes(" a ") ? `entre ${mitad.replace(" a ", " y ")}` : `en ${mitad}`}.${dominio.limite === null ? "" : ` ${limite.charAt(0).toLocaleUpperCase("es")}${limite.slice(1)}.`}`
-          : `La mitad de ${formatoEntero(parecidas.n)} compras: ${mitad}.${propia}`}
+        {`La mitad quedó ${mitad.includes(" a ") ? `entre ${mitad.replace(" a ", " y ")}` : `en ${mitad}`}.${dominio.limite === null ? "" : ` ${limite.charAt(0).toLocaleUpperCase("es")}${limite.slice(1)}.`}`}
       </p>
     </div>
   );
@@ -271,6 +268,7 @@ export function FilaGrupo({
 
 /** «Cierran mañana, 8:00 a. m.» o, si no es a la vez, «El primero cierra…». */
 function cierreDeGrupo(compra: CompraAbierta, ahora: Date): string {
+  if (!compra.cierrePublicado) return "Consúltalo en Guatecompras";
   return textoCierre(compra.cierrePublicado, ahora).replace(
     /^Cierra(?= )/u,
     compra.cierresDistintos ? "El primero cierra" : "Cierran",
