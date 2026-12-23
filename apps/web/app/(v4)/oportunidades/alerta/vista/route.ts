@@ -1,12 +1,23 @@
 import { esquemaFiltros } from "@radar-guatecompras/core/alerta-borrador";
-import { vistaPrevia } from "@radar-guatecompras/core/alertas";
+import {
+  consultaDeAlerta,
+  filtrosGuardados,
+  vistaPrevia,
+} from "@radar-guatecompras/core/alertas";
+import { textoCierre } from "@radar-guatecompras/core/cierre";
+import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
+import { aTitulo } from "@radar-guatecompras/core/titulo";
+import type { VistaDeAlerta } from "@/components/v4/alerta/VistaPrevia";
 import { leerAhora } from "@/lib/ahora";
+import { modalidadDe, quien } from "@/lib/compras";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas, AVISO_APAGADAS } from "@/lib/env";
 import { jsonError, registrarFallo } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const MAX_CONCURSOS = 5;
 
 /** Vista previa de una alerta sin guardar. POST por el tamaño de los filtros. */
 export async function POST(request: Request): Promise<Response> {
@@ -20,9 +31,37 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(400, "Revisa los filtros de la alerta");
   }
   try {
-    return Response.json(
-      await vistaPrevia(obtenerPool(), leido.data, leerAhora()),
-    );
+    const db = obtenerPool();
+    const ahora = leerAhora();
+    const [pasadas, abiertas] = await Promise.all([
+      vistaPrevia(db, leido.data, ahora),
+      // La misma consulta que hace la bandeja de la alerta ya guardada.
+      buscarAbiertas(db, {
+        ...consultaDeAlerta(filtrosGuardados(leido.data)),
+        // Y con las casi iguales en una fila, para que no llenen la lista.
+        agrupar: true,
+        orden: "relevancia",
+        pagina: 1,
+        limit: MAX_CONCURSOS,
+        ahora,
+      }),
+    ]);
+    return Response.json({
+      total: pasadas.total,
+      porSemana: pasadas.porSemana,
+      abiertos: abiertas.total,
+      concursos: abiertas.compras.map((c) => ({
+        nog: c.nog,
+        titulo: aTitulo(c.titulo) || "Título no publicado",
+        quien: quien(c),
+        modalidad: modalidadDe(c),
+        cierre: textoCierre(c.cierrePublicado, ahora)
+          .split(" · ")[0]!
+          .replace(/^C(?=ierra )/u, c.cierresDistintos ? "El primero c" : "C"),
+        iguales: Math.max(c.casiIguales - 1, 0),
+        enProductos: c.enTitulo ? [] : c.coincide,
+      })),
+    } satisfies VistaDeAlerta);
   } catch (error) {
     registrarFallo("POST /oportunidades/alerta/vista", error);
     return jsonError(500, "No se pudo consultar la base");

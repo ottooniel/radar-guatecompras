@@ -54,7 +54,7 @@ import {
   palabrasDe,
   type Valores,
 } from "./valores";
-import { Vista } from "./VistaPrevia";
+import { ResumenDeVista, useVista, VistaPrevia } from "./VistaPrevia";
 
 export interface Inicial {
   /** Lo que ya escribió, tal cual; sin él la caja lleva `palabras`. */
@@ -189,6 +189,8 @@ export function FormularioAlerta({
     quitar,
   );
 
+  const vista = useVista(formulario);
+
   // Sin ninguna marcada todavía no hay nada que explicar: falta elegir.
   const conDirecta =
     modalidades.length > 0 && incluyeCompraDirecta(modalidades);
@@ -207,6 +209,7 @@ export function FormularioAlerta({
   // servidor. Antes de pintar, para que el campo no parpadee.
   useLayoutEffect(() => {
     if (antes !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setValores(conEtiquetas(antes, inicial));
     }
     // `inicial` es nuevo en cada carga; esto va solo al hidratar.
@@ -381,6 +384,7 @@ export function FormularioAlerta({
             error={errores.palabras && "err-palabras"}
           />
           <Falla campo="palabras" errores={errores} />
+          <ResumenDeVista {...vista} />
         </Paso>
 
         <Paso n={2} titulo="No te avisamos de" opcional>
@@ -731,7 +735,7 @@ export function FormularioAlerta({
         </div>
       </form>
 
-      <Vista formulario={formulario} />
+      <VistaPrevia {...vista} formulario={formulario} editando={editando} />
     </div>
   );
 }
