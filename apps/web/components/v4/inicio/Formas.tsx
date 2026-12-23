@@ -30,7 +30,7 @@ export function Formas({
         <h2 id="h-formas">Una misma fuente, tres formas de usarla.</h2>
         <p className="in-baj">
           Si le vendes al Estado, si investigas cómo compra o si trabajas con un
-          asistente de IA, Radar te da las mismas cifras.
+          asistente de IA, Radar trabaja con los mismos datos abiertos.
         </p>
       </div>
       <AbrirPestana dentro="formas" />

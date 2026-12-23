@@ -10,6 +10,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -69,7 +70,7 @@ vi.mock("next/link", () => ({
 import PaginaInicio from "@/app/(v4)/page";
 import { HERRAMIENTAS, INSTALACION } from "@/components/v4/inicio/Formas";
 import { cerrarPool, obtenerPool } from "./db";
-import { elegirEjemplo } from "./inicio";
+import { elegirEjemplo, leerCifrasDelDia, leerCifrasInicio } from "./inicio";
 
 /** Con lo que llega después (Suspense), sin los comentarios de React. */
 async function pintar(): Promise<string> {
@@ -345,5 +346,83 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
     process.env.RADAR_AHORA = "2026-11-24T12:20:00-06:00";
     await pintar();
     expect(claves()).toBe(antes + 1);
+  });
+
+  // En Vercel el pool tiene una conexión: la que espera más de 10 s falla.
+  it("nunca hay dos consultas a la vez, ni en el conteo ni en las del día", async () => {
+    cache.guardado.clear();
+    const pool = obtenerPool();
+    const consultar = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+    let ahora = 0;
+    let maximo = 0;
+    const consultas = vi.spyOn(pool, "query").mockImplementation((async (
+      ...a: unknown[]
+    ) => {
+      maximo = Math.max(maximo, ++ahora);
+      try {
+        return await consultar(...a);
+      } finally {
+        ahora--;
+      }
+    }) as never);
+    expect(await leerCifrasInicio()).not.toBeNull();
+    const delConteo = consultas.mock.calls.length;
+    expect(delConteo).toBeGreaterThan(1);
+    expect(maximo).toBe(1);
+    expect((await leerCifrasDelDia("carga"))?.ejemplo).not.toBeNull();
+    expect(consultas.mock.calls.length).toBeGreaterThan(delConteo + 1);
+    expect(maximo).toBe(1);
+  });
+
+  describe("con un ejemplo por la misma descripción", () => {
+    const conversacion = (html: string) =>
+      /<figure class="in-conv">.*?<\/figure>/s.exec(html)?.[0];
+
+    beforeAll(async () => {
+      const pool = obtenerPool();
+      await pool.query(
+        "UPDATE tenders SET tender_end = NULL WHERE nog = 29870968",
+      );
+      await pool.query(
+        `UPDATE tenders SET unit_gcuc = '52-154',
+           categoria_aprox = 'Salud e insumos hospitalarios',
+           tender_end = '2026-11-25T08:00:00-06:00'
+         WHERE nog = 32146396`,
+      );
+      // Cinco compras directas de otras unidades, con un solo producto.
+      await pool.query(
+        `UPDATE items SET description =
+           (SELECT description FROM items WHERE nog = 32146396)
+         WHERE nog IN (31095348, 31098916, 31219187, 31932584, 31828140)`,
+      );
+    });
+
+    beforeEach(() => cache.guardado.clear());
+
+    it("la conversación da lo que contesta el MCP, por unidad y rubro", async () => {
+      const html = await pintar();
+      expect(html).toContain(
+        "Según 5 compras con esta misma descripción en todo el país",
+      );
+      expect(html).toContain("Q82,000");
+      const respuesta = conversacion(html);
+      expect(respuesta).toContain("ver_oportunidad(nog: &quot;32146396&quot;)");
+      expect(respuesta).toContain(
+        "Según 6 compras de esta unidad y del mismo rubro",
+      );
+      expect(respuesta).toContain("<b>Q88,973</b>");
+      expect(respuesta).toContain("<b>2 días</b>");
+      expect(respuesta).not.toContain("Q82,000");
+    });
+
+    it("con menos de 5 por unidad y rubro no hay conversación", async () => {
+      await obtenerPool().query(
+        "UPDATE tenders SET unit_gcuc = '6-1' WHERE nog = 32146396",
+      );
+      const html = await pintar();
+      expect(conversacion(html)).toBeUndefined();
+      expect(html).toContain("Según 5 compras con esta misma descripción");
+      expect(html).toContain("Ofertas que suelen llegar");
+    });
   });
 });

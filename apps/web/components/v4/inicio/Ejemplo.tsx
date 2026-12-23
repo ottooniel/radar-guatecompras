@@ -356,30 +356,28 @@ function mitad({ cifra, numero }: Medida): string {
   return desde === hasta ? desde : `${desde} a ${hasta}`;
 }
 
-/** Asistentes de IA: una respuesta con las cifras del mismo ejemplo. */
+/**
+ * Asistentes de IA: lo que contesta `ver_oportunidad` sobre el mismo ejemplo,
+ * que puede no ser lo de la tarjeta (el MCP no compara por descripción).
+ */
 export async function Conversacion({
   cifras,
 }: {
   cifras: Promise<CifrasDelDia | null>;
 }) {
-  const ejemplo = (await cifras)?.ejemplo ?? null;
-  if (ejemplo === null) {
+  const { ejemplo, parecidasMcp: parecidas } = (await cifras) ?? {};
+  if (!ejemplo || !parecidas || parecidas.n < MINIMO_PARA_MEDIANA) {
     return null;
   }
-  const { compra, parecidas, meses } = ejemplo;
   const { monto, dias } = medidasDe(parecidas);
-  const { nog } = compra;
+  const { nog } = ejemplo.compra;
   return (
     <figure className="in-conv">
       <div className="banda in-codigo">
         <p>¿Qué se adjudicó en compras parecidas al NOG {nog}?</p>
-        {/* El servidor MCP solo compara por unidad y rubro: con la otra base
-            no se dice que estas cifras las dio la herramienta. */}
-        {parecidas.base === "unidad_rubro" && (
-          <p>ver_oportunidad(nog: &quot;{nog}&quot;)</p>
-        )}
+        <p>ver_oportunidad(nog: &quot;{nog}&quot;)</p>
         <p>
-          Según {textoBase(parecidas)}, adjudicadas {enPeriodo(meses)}:
+          Según {textoBase(parecidas)}, adjudicadas {enPeriodo(ejemplo.meses)}:
         </p>
         <ul>
           <li>

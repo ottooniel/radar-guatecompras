@@ -30,7 +30,7 @@ import { MINIMO_PARA_MEDIANA } from "@radar-guatecompras/core/estimacion";
 import { unstable_cache } from "next/cache";
 import { leerAhora } from "./ahora";
 import { obtenerPool } from "./db";
-import { registrarErrorTablero } from "./tablero";
+import { enSerie, registrarErrorTablero } from "./tablero";
 
 /** Para `revalidateTag` cuando termine una carga. */
 export const ETIQUETA_INICIO = "inicio";
@@ -54,7 +54,7 @@ const cifrasEnCache = unstable_cache(
   // El turno solo cambia la clave de la caché.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async (_turno: number): Promise<CifrasInicio> => {
-    const pool = obtenerPool();
+    const pool = enSerie(obtenerPool());
     const [actualizacion, abiertas, meses] = await Promise.all([
       leerActualizacion(pool),
       contarAbiertas(pool, leerAhora()),
@@ -164,21 +164,26 @@ export interface CifrasDelDia {
   /** Los 5 cierres más recientes. */
   procesos: ProcesoFila[];
   ejemplo: EjemploInicio | null;
+  /**
+   * Las parecidas que da `ver_oportunidad` para el ejemplo: el MCP siempre
+   * compara por unidad y rubro.
+   */
+  parecidasMcp: ResumenParecidas | null;
 }
 
 const diaEnCache = unstable_cache(
   // La fecha de la carga solo cambia la clave de la caché.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async (_carga: string): Promise<CifrasDelDia> => {
-    const pool = obtenerPool();
+    // El pool de Vercel tiene una conexión, y una consulta que espera más de
+    // 10 s por ella falla: core pide varias a la vez y aquí van en serie.
+    const pool = enSerie(obtenerPool());
     const ahora = leerAhora();
     const lectura = leerAnalisis(new URLSearchParams());
     if (!lectura.ok) {
       throw new Error(lectura.error);
     }
     const { filtros } = lectura;
-    // En serie: el pool de Vercel tiene una conexión, y una consulta que
-    // espera más de 10 s por ella falla.
     const { compras } = await buscarAbiertas(pool, {
       pagina: 1,
       limit: PARA_EJEMPLO,
@@ -190,11 +195,17 @@ const diaEnCache = unstable_cache(
     const ejemplo = await elegirEjemplo(compras, ahora, (nog) =>
       obtenerDetalleOportunidad(pool, nog, { ahora, porProducto: true }),
     );
+    const parecidasMcp =
+      ejemplo?.parecidas.base === "producto"
+        ? ((
+            await obtenerDetalleOportunidad(pool, ejemplo.compra.nog, { ahora })
+          )?.parecidas ?? null)
+        : (ejemplo?.parecidas ?? null);
     const meses = await mesesCargados(pool);
     const resumen = await resumenAnalisis(pool, filtros);
     const histograma = await histogramaDias(pool, filtros);
     const { filas: procesos } = await procesosAnalisis(pool, filtros, 5);
-    return { meses, resumen, histograma, procesos, ejemplo };
+    return { meses, resumen, histograma, procesos, ejemplo, parecidasMcp };
   },
   ["inicio-cifras-del-dia"],
   { revalidate: DIA_S, tags: [ETIQUETA_INICIO] },

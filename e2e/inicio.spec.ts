@@ -71,6 +71,40 @@ test("Inicio: sin desplazamiento horizontal en ningún ancho", async ({
   }
 });
 
+test("ninguna barra del histograma es más ancha que su columna ni se enciman los rótulos", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "se mide en los anchos de celular");
+  await abrir(page);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const columnas = await page.locator(".in-hist > div").evaluateAll((divs) =>
+      divs.map((div) => ({
+        columna: div.getBoundingClientRect().width,
+        barra: div.querySelector("i")?.getBoundingClientRect().width ?? 0,
+      })),
+    );
+    expect(columnas).toHaveLength(10);
+    expect(Math.max(...columnas.map((c) => c.barra))).toBeGreaterThan(0);
+    for (const { columna, barra } of columnas) {
+      expect(barra, `a ${width}`).toBeLessThanOrEqual(columna + 0.5);
+    }
+    const rotulos = await page
+      .locator(".in-hist small:visible")
+      .evaluateAll((nodos) =>
+        nodos.map((n) => {
+          const { left, right } = n.getBoundingClientRect();
+          return { left, right };
+        }),
+      );
+    for (const [i, { left }] of rotulos.entries()) {
+      expect(left, `rótulo ${i} a ${width}`).toBeGreaterThan(
+        rotulos[i - 1]?.right ?? 0,
+      );
+    }
+  }
+});
+
 test("la banda dice lo mismo que Análisis sin filtros", async ({ page }) => {
   await abrir(page);
   const banda = await page.locator(".in-stats dd").allInnerTexts();

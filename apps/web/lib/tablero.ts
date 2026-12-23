@@ -14,7 +14,7 @@ import { leerActualizacionSegura } from "./actualizacion";
 
 // buscarAbiertas pide filas y conteo en paralelo, incluso con limit 0.
 // Serializa también esas llamadas sin alterar el pool compartido.
-function enSerie(db: Pool): Pool {
+export function enSerie(db: Pool): Pool {
   let turno = Promise.resolve();
   const consultas = Object.create(db) as Pool;
   consultas.query = ((...args: Parameters<Pool["query"]>) => {

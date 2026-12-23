@@ -299,7 +299,7 @@
 }
 .rg .in-hist > div {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   align-items: end;
   gap: 8px;
 }
@@ -315,8 +315,8 @@
 }
 .rg .in-hist small {
   grid-row: 2;
+  justify-self: center;
   font-size: 12px;
-  text-align: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -599,6 +599,20 @@
     visibility: hidden;
   }
 }
+/* A 320 dos rótulos vecinos ya no caben: junto al de la mediana, ninguno. */
+@container (max-width: 359px) {
+  .rg
+    .in-hist
+    > div:is(
+      :nth-child(3),
+      :nth-child(9),
+      .med + div,
+      :nth-child(n + 2):has(+ .med)
+    ):not(.med)
+    small {
+    visibility: hidden;
+  }
+}
 @container (min-width: 440px) {
   .rg .in-inst {
     flex-wrap: nowrap;
@@ -660,6 +674,12 @@
   }
 }
 @container (min-width: 600px) {
+  .rg .in-espera.in-ej {
+    min-height: 640px;
+  }
+  .rg .in-espera.banda {
+    min-height: 1085px;
+  }
   .rg .in-form {
     grid-template-columns: minmax(0, 1fr) auto;
   }
