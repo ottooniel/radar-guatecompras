@@ -4,7 +4,11 @@ import {
   formatoFecha,
 } from "@radar-guatecompras/core/formato";
 import { aNombre } from "@radar-guatecompras/core/titulo";
-import { leerTablero, type DatosTablero } from "@/lib/tablero";
+import {
+  registrarErrorTablero,
+  leerTablero,
+  type DatosTablero,
+} from "@/lib/tablero";
 import { Pregunta } from "./ExplorarCliente";
 import { PestanasPanel } from "./PestanasPanel";
 
@@ -18,7 +22,10 @@ const monto = (valor: number | string | null) =>
   valor === null ? "Sin dato" : "Q" + numero(Math.round(Number(valor)));
 
 export async function Tablero({ modalidad }: { modalidad: string | null }) {
-  const datos = await leerTablero(modalidad).catch(() => undefined);
+  const datos = await leerTablero(modalidad).catch((error) => {
+    registrarErrorTablero("Tablero", error);
+    return undefined;
+  });
   return (
     <div className="exp tablero">
       <header>

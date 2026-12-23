@@ -1,5 +1,9 @@
 import { lineasCsv } from "@radar-guatecompras/core/analisis";
-import { leerTablero, type DatosTablero } from "@/lib/tablero";
+import {
+  registrarErrorTablero,
+  leerTablero,
+  type DatosTablero,
+} from "@/lib/tablero";
 
 function filas(d: DatosTablero) {
   return {
@@ -59,7 +63,10 @@ export async function GET(request: Request) {
     (modalidad?.length ?? 0) > 200
   )
     return invalido();
-  const d = await leerTablero(modalidad).catch(() => undefined);
+  const d = await leerTablero(modalidad).catch((error) => {
+    registrarErrorTablero("CSV del tablero", error);
+    return undefined;
+  });
   if (d === undefined)
     return new Response("No pudimos cargar las cifras.", { status: 503 });
   if (!d) return invalido();

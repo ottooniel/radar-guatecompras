@@ -2,8 +2,20 @@ import { expect, it, vi } from "vitest";
 import { leerTablero } from "./tablero";
 
 const mock = vi.hoisted(() => ({
+  activas: 0,
+  maximo: 0,
+  async query() {
+    mock.activas++;
+    mock.maximo = Math.max(mock.maximo, mock.activas);
+    await Promise.resolve();
+    mock.activas--;
+    return { rows: [{ valor: "Compra directa" }] };
+  },
   fecha: "2026-11-24",
-  cifras: vi.fn(async () => ({ entidades: [] })),
+  cifras: vi.fn(async () => {
+    await mock.query();
+    return { entidades: [] };
+  }),
 }));
 vi.mock("./actualizacion", () => ({
   leerActualizacionSegura: () => mock.fecha,
@@ -11,20 +23,26 @@ vi.mock("./actualizacion", () => ({
 vi.mock("./ahora", () => ({ leerAhora: () => new Date() }));
 vi.mock("./db", () => ({
   obtenerPool: () => ({
-    query: async () => ({ rows: [{ valor: "Compra directa" }] }),
+    query: mock.query,
   }),
 }));
 vi.mock("../../../packages/core/src/tablero-analisis", () => ({
   cifrasTablero: mock.cifras,
 }));
 vi.mock("@radar-guatecompras/core/oportunidades", () => ({
-  buscarAbiertas: async () => ({ total: 3 }),
+  buscarAbiertas: async (db: typeof mock) => {
+    await Promise.all([db.query(), db.query()]);
+    return { total: 3 };
+  },
 }));
 vi.mock("@radar-guatecompras/core/analisis", () => ({
   SQL_OPCIONES: {},
   leerAnalisis: () => ({ ok: true, filtros: {} }),
-  resumenAnalisis: async () => ({}),
-  agruparPor: async () => ({ grupos: [] }),
+  resumenAnalisis: mock.query,
+  agruparPor: async () => {
+    await mock.query();
+    return { grupos: [] };
+  },
 }));
 vi.mock("next/cache", () => ({
   unstable_cache: (
@@ -47,6 +65,7 @@ it("reintenta al fallar y reutiliza solo la misma carga y modalidad", async () =
   await expect(leerTablero(null)).rejects.toThrow();
   await leerTablero(null);
   await leerTablero(null);
+  expect(mock.maximo).toBe(1);
   expect(mock.cifras).toHaveBeenCalledTimes(2);
   expect(await leerTablero("inexistente")).toBeNull();
   await leerTablero("Compra directa");
