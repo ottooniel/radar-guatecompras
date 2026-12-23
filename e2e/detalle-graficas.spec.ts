@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Gráficas de Plot en «Qué esperar». 31947042 (real, en Evaluación) tiene 6
+ * Gráficas de Plot en compras parecidas. 31947042 (real, en Evaluación) tiene 6
  * parecidas con el dato: monto, ofertas y días con gráfica.
  */
 const NOG = "31947042";
@@ -10,10 +10,9 @@ const JADE = "#0B5D4D";
 
 async function conGraficas(page: Page) {
   await page.goto(`/oportunidades/${NOG}`);
-  const graficas = page.locator("section.esp .trio .plot");
+  const graficas = page.locator(".concurso .plot");
   await expect(graficas).toHaveCount(3);
-  // Plot se carga después de hidratar: una gráfica = un svg.
-  await expect(graficas.locator("svg")).toHaveCount(3);
+  await expect(page.locator("#monto svg")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return graficas;
 }
@@ -22,11 +21,15 @@ test("tres gráficas con nombre accesible que dice la mediana", async ({
   page,
 }) => {
   const graficas = await conGraficas(page);
-  for (const grafica of await graficas.all()) {
+  for (const [i, grafica] of (await graficas.all()).entries()) {
+    await page.locator(["#tab-monto", "#tab-dias", "#tab-ofertas"][i]!).click();
+    await expect(grafica.locator("svg")).toBeVisible();
     await expect(grafica).toHaveAttribute("role", "img");
     await expect(grafica).toHaveAccessibleName(/mediana/);
     await expect(grafica.locator("svg")).toHaveAttribute("aria-hidden", "true");
   }
+  await page.locator("#tab-monto").click();
+  await expect(graficas.first().locator("svg")).toBeVisible();
   await expect(graficas.nth(0)).toHaveAccessibleName(
     "Monto adjudicado, 6 compras: mediana Q88,973; todas: Q88,973; la línea punteada es el límite de compra directa, Q90,000.",
   );
@@ -47,20 +50,24 @@ test("tres gráficas con nombre accesible que dice la mediana", async ({
     Math.abs(linea!.x + linea!.width / 2 - (punto!.x + punto!.width / 2)),
   ).toBeLessThan(2);
   // Una sola leyenda para la sección, con el límite.
-  await expect(page.locator("section.esp .ley")).toHaveCount(1);
-  await expect(page.locator("section.esp .ley")).toContainText(
+  await expect(page.locator("#monto .ley")).toHaveCount(1);
+  await expect(page.locator("#monto .ley")).toContainText(
     "Límite de compra directa, Q90,000",
   );
 });
 
-for (const ancho of [320, 390, 768, 1440]) {
+for (const ancho of [320, 390, 768, 1000, 1440]) {
   test(`gráficas y etiquetas dentro de su caja a ${ancho}`, async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "390", "recorre los cuatro anchos");
+    test.skip(info.project.name !== "390", "recorre los cinco anchos");
     await page.setViewportSize({ width: ancho, height: 900 });
     const graficas = await conGraficas(page);
-    for (const grafica of await graficas.all()) {
+    for (const [i, grafica] of (await graficas.all()).entries()) {
+      await page
+        .locator(["#tab-monto", "#tab-dias", "#tab-ofertas"][i]!)
+        .click();
+      await expect(grafica.locator("svg")).toBeVisible();
       // Medido contra la caja de la gráfica, no contra la página.
       const fuera = await grafica.evaluate((caja) => {
         const c = caja.getBoundingClientRect();
@@ -87,7 +94,9 @@ for (const ancho of [320, 390, 768, 1440]) {
 
 test("las etiquetas de una gráfica no se enciman", async ({ page }) => {
   const graficas = await conGraficas(page);
-  for (const grafica of await graficas.all()) {
+  for (const [i, grafica] of (await graficas.all()).entries()) {
+    await page.locator(["#tab-monto", "#tab-dias", "#tab-ofertas"][i]!).click();
+    await expect(grafica.locator("svg")).toBeVisible();
     const encimadas = await grafica.evaluate((caja) => {
       const cajas = [...Array.from(caja.querySelectorAll("svg text"))]
         .map((t) => ({ t: t.textContent, r: t.getBoundingClientRect() }))
@@ -137,9 +146,10 @@ test.describe("al tocar", () => {
     await expect(
       graficas.nth(0).locator('g[aria-label="tip"] text'),
     ).toContainText("Q88,973");
-    await graficas.nth(1).locator('g[aria-label="bar"] rect').first().tap();
+    await page.locator("#tab-ofertas").click();
+    await graficas.nth(2).locator('g[aria-label="bar"] rect').first().tap();
     await expect(
-      graficas.nth(1).locator('g[aria-label="tip"] text'),
+      graficas.nth(2).locator('g[aria-label="tip"] text'),
     ).toContainText("1 oferta: 6 de 6 compras (100 %)");
   });
 });
@@ -149,14 +159,14 @@ test.describe("sin JS", () => {
   test("cada cifra va en palabras en el HTML y la caja trae su alto", async ({
     page,
   }) => {
-    // Sin JS el detalle queda tras el esqueleto de loading.tsx (streaming,
-    // igual que en main): se revisa el HTML que llega, no lo visible.
     await page.goto(`/oportunidades/${NOG}`);
-    const trio = page.locator("section.esp .trio");
+    for (const id of ["compras", "ofertas", "datos", "dias", "monto"])
+      await expect(page.locator("#" + id)).toBeVisible();
+    const trio = page.locator(".concurso");
     await expect(trio.locator(".lee")).toHaveText([
       "Todas: Q88,973. Punteada: límite de compra directa, Q90,000.",
-      "Todas: 1 oferta (6 de 6).",
       "Todas: 2 días.",
+      "Todas: 1 oferta (6 de 6).",
     ]);
     await expect(trio.locator(".plot svg")).toHaveCount(0);
     for (const caja of await trio.locator(".plot").all()) {
@@ -187,7 +197,7 @@ for (const ruta of ["/", `/oportunidades/${NOG}`]) {
   test(`axe sin fallas con las gráficas: ${ruta}`, async ({ page }) => {
     await page.goto(ruta);
     if (ruta !== "/") {
-      await expect(page.locator(".trio .plot svg")).toHaveCount(3);
+      await expect(page.locator("#monto svg")).toBeVisible();
     }
     const { violations } = await new AxeBuilder({ page })
       .exclude("nextjs-portal")
@@ -260,7 +270,7 @@ test("a 390, el final del detalle queda arriba de la barra de ofertar", async ({
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
   const barra = (await page.locator(".bar").boundingBox())!;
-  for (const zona of ["section.esp .trio .cifra >> nth=-1", ".tbl.rec6"]) {
+  for (const zona of ["#monto .cifra", ".tbl.rec6"]) {
     const caja = (await page.locator(zona).boundingBox())!;
     expect(caja.y + caja.height, zona).toBeLessThanOrEqual(barra.y);
   }

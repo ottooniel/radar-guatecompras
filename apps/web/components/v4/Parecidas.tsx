@@ -116,7 +116,6 @@ export function Parecidas({
         </section>
         {paneles(
           <>
-            {" "}
             <p>Sin compras adjudicadas para mostrar.</p>
             {analisis !== null && (
               <p>
@@ -127,7 +126,7 @@ export function Parecidas({
               </p>
             )}
           </>,
-        )}{" "}
+        )}
       </>
     );
   }

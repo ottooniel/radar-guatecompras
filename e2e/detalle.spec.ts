@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { esperarHidratacion } from "./hidratacion";
 
 /** Vigente y abierta, con 2 parecidas (ver sembrar.ts). */
@@ -7,9 +7,6 @@ const ABIERTA = "25454005";
 /** En Evaluación, con 6 parecidas: no es oportunidad. */
 const EVALUACION = "31947042";
 const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
-
-const visible = (page: Page, nombre: RegExp) =>
-  page.getByRole("link", { name: nombre }).filter({ visible: true });
 
 for (const [nombre, nog] of [
   ["abierta", ABIERTA],
@@ -26,6 +23,9 @@ for (const [nombre, nog] of [
       cliente: document.documentElement.clientWidth,
     }));
     expect(scroll).toBeLessThanOrEqual(cliente);
+    await expect(page.locator("#tab-compras")).toBeVisible();
+    if (nog === EVALUACION)
+      await expect(page.locator("#monto svg")).toBeVisible();
     await page.screenshot({
       path: `e2e/resultados/capturas/detalle-${nombre}-${info.project.name}.png`,
       fullPage: true,
@@ -34,28 +34,30 @@ for (const [nombre, nog] of [
   });
 }
 
-test("qué esperar: aviso como línea de texto, cifras y tabla", async ({
+test("pocas compras: aviso como línea de texto, cifras y tabla", async ({
   page,
 }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
   const esp = page.locator("section.esp");
-  await expect(esp.locator("h2")).toHaveText(
-    "Qué esperar, según 2 compras de esta unidad y del mismo rubro",
+  await expect(esp.locator("#h-esp")).toHaveText(
+    "Qué se adjudicó en compras parecidas",
   );
-  // v6.2: el aviso previo a las cifras es texto, sin caja ni ícono.
+  await expect(esp.locator(".base")).toContainText(
+    "Según 2 compras de esta unidad y del mismo rubro",
+  );
   await expect(esp.locator("p.aviso")).toContainText(
     "Describen lo que pasó, no califican a nadie.",
   );
   await expect(esp.locator("p.aviso svg")).toHaveCount(0);
-  await expect(esp.locator(".trio .cifra")).toHaveCount(3);
-  await expect(esp.locator(".trio .falta").first()).toContainText(
+  await expect(esp.locator(".cifra")).toHaveCount(2);
+  await expect(esp.locator("#monto .falta").first()).toContainText(
     "2 compras con el dato: Q80,700 y Q84,000.",
   );
   await expect(page.locator("table.rec6")).toBeVisible();
   await expect(page.locator("table.rec6 tbody tr")).toHaveCount(2);
 });
 
-test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
+test("«Ver en Guatecompras» abre la ficha del NOG", async ({
   page,
   context,
 }) => {
@@ -64,7 +66,7 @@ test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
   );
   await page.goto(`/oportunidades/${ABIERTA}`);
   await expect(page.getByText("Abierto, recibe ofertas")).toBeVisible();
-  const ofertar = visible(page, /^Ofertar en Guatecompras/);
+  const ofertar = page.locator(".hd .btn-pri");
   await expect(ofertar).toHaveCount(1);
   // Al cargar las fuentes el título se vuelve a medir y mueve el botón: un clic
   // a media mudanza cae fuera.
@@ -82,7 +84,7 @@ test("«Ofertar en Guatecompras» abre la ficha del NOG", async ({
 
 test("WhatsApp lleva el NOG y la URL de la página", async ({ page }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
-  const enlace = visible(page, /WhatsApp/);
+  const enlace = page.locator(".hd a[href^='https://wa.me']");
   await expect(enlace).toHaveCount(1);
   const href = (await enlace.getAttribute("href")) ?? "";
   expect(href.startsWith("https://wa.me/?text=")).toBe(true);
@@ -100,9 +102,9 @@ test("una compra que no es oportunidad: su estado, sin ofertar", async ({
   await expect(page.locator(".hd .st")).toHaveText(
     "En evaluación · ya no recibe ofertas",
   );
-  await expect(page.getByText("recibe ofertas", { exact: false })).toHaveCount(
-    1,
-  );
+  await expect(
+    page.locator(".hd").getByText("recibe ofertas", { exact: false }),
+  ).toHaveCount(1);
   await expect(page.getByRole("link", { name: /^Ofertar/ })).toHaveCount(0);
   // v6.2: la tabla muestra las 5 más recientes y enlaza a Análisis.
   await expect(page.locator("table.rec6 tbody tr")).toHaveCount(5);
@@ -152,10 +154,8 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
 
 test("sin búsqueda, volver lleva a la bandeja", async ({ page }) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
-  await expect(page.locator("a.back")).toHaveText(
-    "Volver a concursos abiertos",
-  );
-  await expect(page.locator("a.back")).toHaveAttribute(
+  await expect(page.locator(".migas a").last()).toHaveText("Oportunidades");
+  await expect(page.locator(".migas a").last()).toHaveAttribute(
     "href",
     "/oportunidades",
   );
@@ -179,7 +179,7 @@ test("al final del scroll, la barra fija no tapa el último contenido", async ({
     .evaluate((pie) =>
       window.scrollBy(0, pie.getBoundingClientRect().top - window.innerHeight),
     );
-  const ultimo = page.locator(".side .panel > p").last();
+  const ultimo = page.locator(".side > :last-child").last();
   await expect(ultimo).toBeInViewport({ ratio: 1 });
   const [caja, tapa] = await Promise.all([
     ultimo.boundingBox(),
@@ -226,7 +226,9 @@ test("barra fija: ningún texto cortado a 320, 360 y 390", async ({
       expect(caja!.width).toBeGreaterThanOrEqual(44);
       expect(caja!.x + caja!.width).toBeLessThanOrEqual(ancho);
     }
-    const wa = page.getByRole("link", { name: "Compartir por WhatsApp" });
+    const wa = page
+      .locator(".bar")
+      .getByRole("link", { name: "Compartir por WhatsApp" });
     const caja = await wa.filter({ visible: true }).boundingBox();
     expect(caja?.width).toBeGreaterThanOrEqual(44);
     expect(caja?.height).toBeGreaterThanOrEqual(44);
@@ -390,7 +392,7 @@ test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
 }, info) => {
   await page.goto(`/oportunidades/${ABIERTA}`);
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".hd .strong").first()).toBeInViewport({
+  await expect(page.locator(".linea .strong").first()).toBeInViewport({
     ratio: 1,
   });
   const bloque = page.getByRole("region", { name: "Antes de ofertar" });
@@ -412,3 +414,54 @@ test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
   await expect(bloque).toHaveCount(0);
   await expect(page.getByText("RGAE")).toHaveCount(0);
 });
+
+test("el foco de teclado queda libre de la barra móvil", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "barra móvil");
+  await page.goto(`/oportunidades/${ABIERTA}`);
+  await expect(page.locator("#tab-compras")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".hd .btn-pri").focus();
+  for (let paso = 0; paso < 35; paso++) {
+    await page.keyboard.press("Tab");
+    const foco = page.locator(":focus");
+    if (await foco.evaluate((el) => !!el.closest(".bar"))) return;
+    const caja = await foco.boundingBox();
+    const barra = await page.locator(".bar").boundingBox();
+    expect(
+      caja!.y + Math.min(caja!.height, 44),
+      await foco.innerText(),
+    ).toBeLessThanOrEqual(barra!.y);
+  }
+  throw new Error("El foco no llegó a la barra de acciones");
+});
+
+for (const nog of [ABIERTA, EVALUACION]) {
+  test(`montos de la tabla sin cortes en el concurso ${nog}`, async ({
+    page,
+  }, info) => {
+    await page.goto(`/oportunidades/${nog}`);
+    await expect(page.locator("#tab-compras")).toBeVisible();
+    if (nog === EVALUACION)
+      await expect(page.locator("#monto svg")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const montos = page.locator(".rec6 td.fig");
+    await expect(montos.first()).toBeVisible();
+    for (const monto of await montos.all()) {
+      const lineas = await monto.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      });
+      expect(lineas).toBe(1);
+    }
+    // En una captura de página completa la barra debe quedar en su
+    // posición final, sin cubrir filas a mitad de la imagen.
+    await page.screenshot({
+      path: `e2e/resultados/capturas/concurso-${nog}-${info.project.name}.png`,
+      fullPage: true,
+      style: "nextjs-portal {display:none} .concurso .bar {position:static}",
+    });
+  });
+}

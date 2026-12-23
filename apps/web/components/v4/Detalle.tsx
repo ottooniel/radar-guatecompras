@@ -249,7 +249,6 @@ export function Detalle({
                 </Link>
               </>
             }
-
             parecidas={detalle.parecidas}
             meses={detalle.meses}
             analisis={analisis}

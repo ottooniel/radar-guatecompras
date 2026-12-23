@@ -1,6 +1,33 @@
 .concurso {
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
+  .num,
+  .linea,
+  .side dd,
+  .cifra .lee {
+    font-variant-numeric: tabular-nums;
+  }
+  #ofertas .plot {
+    padding-inline: 8px;
+  }
+  .migas a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .migas li {
+    align-self: center;
+  }
+  .identidad,
+  .portada,
+  .hd-acts {
+    min-width: 0;
+  }
+  .identidad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ttl-b {
+    justify-self: start;
+  }
   a.back {
     display: inline-flex;
     align-items: center;
@@ -70,9 +97,7 @@
       line-clamp: unset;
     }
   }
-  .ttl-b {
-    align-self: flex-start;
-  }
+
   .hd .st {
     font-size: 14px;
     font-weight: 600;
@@ -97,21 +122,13 @@
     font-size: 13.5px;
     margin-top: 2px;
   }
-  .esp {
-    margin-top: 36px;
-  }
+
   .esp .aviso {
     font-size: 15px;
     color: var(--ink-2);
-    margin-top: 6px;
-    max-width: 64ch;
   }
-  .esp .pocas {
-    margin-top: 12px;
-    max-width: 64ch;
-  }
-
   .esp {
+    margin-top: 36px;
     display: flex;
     flex-wrap: wrap;
     gap: 16px;
@@ -124,10 +141,7 @@
   .esp h2 {
     flex: 1 1 320px;
   }
-  .esp .aviso {
-    margin: 0;
-    max-width: none;
-  }
+
   .esp .pocas {
     margin: 0 0 12px;
     border-left: 3px solid var(--accent);
@@ -158,7 +172,6 @@
   .prod th {
     white-space: normal;
   }
-  .dg-main > .par,
   .dg-main > .sec {
     margin-top: 24px;
     display: grid;
@@ -177,6 +190,7 @@
     margin-top: 4px;
   }
   .tbl .fig {
+    white-space: nowrap;
     font-family: var(--f-title);
     font-weight: 600;
   }
@@ -187,8 +201,14 @@
     display: block;
     margin-top: 4px;
   }
-  .tbl td.prov {
-    min-width: 170px;
+  @container (min-width:720px) {
+    .rec6 th {
+      white-space: normal;
+      overflow-wrap: normal;
+    }
+    .rec6 td.prov {
+      min-width: 120px;
+    }
   }
   .prod td:nth-child(2) {
     text-align: right;
@@ -239,6 +259,7 @@
     min-height: 44px;
   }
   .clamp {
+    min-height: 44px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -283,6 +304,7 @@
   }
   /* Barra fija del celular: guardar, compartir y ofertar. */
   .bar {
+    z-index: 2;
     position: sticky;
     bottom: 0;
     display: flex;
@@ -316,28 +338,16 @@
     .esp {
       margin-top: 48px;
     }
-    .dg-main > .par,
     .dg-main > .sec {
       margin-top: 32px;
     }
   }
   @container (min-width: 1000px) {
     .dg {
-      grid-template-columns: minmax(0, 1fr) 340px;
-      gap: 64px;
-    }
-    .side {
-      padding-top: 40px;
+      grid-template-columns: minmax(0, 1fr) 28%;
+      gap: 48px;
     }
   }
-  /* Enlaces en línea: objetivo de 44 px sin mover el texto. */
-  .side a.hit,
-  .par a.hit,
-  .antes a.hit,
-  .esp a.hit {
-    padding-block: 14px;
-  }
-
   .prod {
     table-layout: fixed;
     width: 100%;
@@ -345,10 +355,8 @@
   .prod th:first-child {
     width: 46%;
   }
-  .bar {
-    z-index: 2;
-  }
-  :focus {
+
+  :is(a, button, [tabindex]) {
     scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 
