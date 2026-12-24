@@ -1,4 +1,3 @@
-import { DEPARTAMENTOS } from "@radar-guatecompras/core/lugares";
 import {
   DIAS_PUBLICACION_ABIERTA,
   MODALIDADES,
@@ -23,6 +22,7 @@ import type { ReactNode } from "react";
 import { textoDatosAl } from "@/lib/fechas";
 import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
+import { Departamento } from "./Departamento";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltroLocal } from "./FiltroLocal";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
@@ -31,7 +31,6 @@ import { Orden } from "./Orden";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
-import { SelectCustom } from "./SelectCustom";
 import { Sirve } from "./Sirve";
 
 /** La alerta cuya bandeja se está viendo. */
@@ -567,7 +566,10 @@ function FormBusqueda({
         <label className="sr" htmlFor={`${id}-q`}>
           Producto, servicio o NOG
         </label>
+        {/* `key`: «Departamento» cambia la URL sin recargar; al volver atrás,
+            los campos dicen lo que dice la URL. */}
         <input
+          key={busqueda.q}
           className="in"
           id={`${id}-q`}
           name="q"
@@ -593,18 +595,10 @@ function FormBusqueda({
         <label className="sr" id={`${id}-d-l`} htmlFor={`${id}-d`}>
           Departamento
         </label>
-        <SelectCustom
+        <Departamento
           id={`${id}-d`}
-          name="departamento"
           labelledBy={`${id}-d-l`}
-          defaultValue={busqueda.departamentos[0] ?? ""}
-          options={[
-            { valor: "", nombre: "Todo el país" },
-            ...DEPARTAMENTOS.map((departamento) => ({
-              valor: departamento,
-              nombre: departamento,
-            })),
-          ]}
+          actual={busqueda.departamentos[0] ?? ""}
         />
       </div>
       {busqueda.departamentos.length > 1 && (
@@ -637,6 +631,7 @@ function FormBusqueda({
               Sin estas palabras <span className="opt">(opcional)</span>
             </label>
             <input
+              key={busqueda.excluir}
               className="in"
               id={`${id}-x`}
               name="excluir"
@@ -646,6 +641,7 @@ function FormBusqueda({
             />
           </div>
           <FiltrosRubroUnidad
+            key={[...busqueda.rubros, ...busqueda.unidades].join("|")}
             id={id}
             rubros={opciones.rubros}
             elegidos={busqueda.rubros}
