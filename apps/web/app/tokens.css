@@ -6,14 +6,13 @@
   --jade:#0B5D4D;--jade-ink:#08483C;--jade-soft:#E9F3F0;
   --accion:#161B22;--accion-ink:#0F141A;--banda:#161B22;--sobre-banda:#C9CED6;
   --barra:#7C8A86;--limite:#855800;--papel:#FFFFFF;
-  --cochinilla:#B0306A;
   --maiz:#F2B53A;
   --dot-neutral:#767F8A;
   --f-title:var(--fuente-titulo),system-ui,sans-serif;
   --f-text:var(--fuente-texto),system-ui,sans-serif;
 }
 .rg{font-family:var(--f-text);color:var(--ink);background:var(--papel);font-size:16px;line-height:1.55;container-type:inline-size;min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.rg,[data-mod=op],[data-mod=an]{--accent:var(--jade);--accent-ink:var(--jade-ink);--accent-soft:var(--jade-soft)}
+.rg,[data-mod=op],[data-mod=an]{--accent:var(--jade)}
 .rg *,.rg *::before,.rg *::after{box-sizing:border-box}
 .rg h1,.rg h2{font-family:var(--f-title);margin:0;letter-spacing:-.03em;color:var(--ink);font-weight:700;font-stretch:106%;text-wrap:balance}
 .rg h1{font-stretch:112%;line-height:1.1}
