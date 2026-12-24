@@ -168,7 +168,7 @@ body {
   font-weight: 500;
   font-stretch: 100%;
   font-size: 15px;
-  /* Tinta y no azul: el azul queda solo en el logo y no compite con «Radar». */
+  /* Tinta: el jade queda en el logo y no compite con «Radar». */
   color: var(--ink);
   margin-left: 2px;
   /* Centrada, su línea base queda 1.6 px arriba de la de «Radar» (a 112 de
