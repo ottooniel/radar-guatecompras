@@ -14,7 +14,7 @@ El comando es experimental y pide Node 22.20 o superior. Para revisar el código
 
 ## Motor (`packages/core`)
 
-La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web y el envío de alertas usan el mismo motor. El servidor MCP no importa el motor: llama a la API pública. La web los importa por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada` y `/conexion`.
+La búsqueda, la ficha, los indicadores, los filtros y el formato de títulos y montos viven en `packages/core`. Son funciones que reciben un `Pool` de `pg` y no dependen de Next, así que la web y el envío de alertas usan el mismo motor. El servidor MCP no importa el motor: llama a la API pública. La web los importa por ruta: `@radar-guatecompras/core/consultas`, `/oportunidades`, `/parametros`, `/titulo`, `/formato`, `/indicadores`, `/modalidades`, `/busqueda-guardada`, `/tablero-analisis` y `/conexion`.
 
 «Qué esperar» y el monto típico de la bandeja comparan con compras adjudicadas con la misma descripción en todo el país: un solo producto, la misma descripción normalizada (`claveProductoSql`, indexada en la `0015`) y la misma modalidad. Con menos de 5, o si la compra trae varios productos, comparan por unidad y rubro. `base` dice cuál se usó; nunca se mezclan. La web lo pide con `porProducto: true`; la API y el MCP siguen por unidad y rubro.
 
@@ -35,22 +35,32 @@ pnpm --filter @radar-guatecompras/web dev
 
 En local la cadena es la de docker compose, `postgres://radar:radar@localhost:5432/radar`. Antes de abrir la web, migra y carga al menos un mes (`pnpm migrate`, `pnpm etl`, `pnpm load`). Abre <http://localhost:3000>.
 
-| Ruta                      | Qué es                                                                 |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `/`                       | Inicio: elegir entre «Vendo al Estado» y «Analizo compras». Indexable. |
-| `/oportunidades`          | Bandeja de compras abiertas.                                           |
-| `/oportunidades/[nog]`    | Detalle de una compra.                                                 |
-| `/analisis`               | Explorar: cifras, histograma y tabla con filtros.                      |
-| `/analisis/proceso/[nog]` | Ficha de un proceso en Análisis.                                       |
-| `/analisis/csv`           | CSV de Explorar (ver abajo).                                           |
+| Ruta                         | Qué es                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | Inicio: buscador, un concurso de ejemplo, cifras y tres formas de usar Radar. `#proveedores`, `#analistas` y `#mcp` abren cada pestaña. Indexable. |
+| `/oportunidades`             | Bandeja de compras abiertas.                                                                                                                       |
+| `/oportunidades/[nog]`       | Detalle de una compra. `#compras`, `#ofertas` y `#datos` abren cada pestaña.                                                                       |
+| `/oportunidades/alerta`      | Crear una alerta por correo.                                                                                                                       |
+| `/analisis`                  | Tablero de Análisis. `/analisis?tablero=` filtra por modalidad.                                                                                    |
+| `/analisis?pestana=procesos` | Explorar vacío: cifras, histograma y tabla con filtros.                                                                                            |
+| `/analisis/proceso/[nog]`    | Ficha de un proceso en Análisis.                                                                                                                   |
+| `/analisis/csv`              | CSV de Explorar (ver abajo).                                                                                                                       |
+| `/analisis/tablero/csv`      | CSV del tablero: `bloque=meses`, `entidades`, `modalidades`, `ofertas` o `unidades`.                                                               |
+| `/privacidad`                | Privacidad. Índice lateral en escritorio; en celular, los documentos arriba y las secciones en un `details`.                                       |
+| `/terminos`                  | Términos de uso, con el mismo marco que Privacidad.                                                                                                |
 
 Todo menos `/` va con `noindex` hasta el lanzamiento.
 
 Sin JavaScript:
 
-- Inicio y una dirección que no existe (`/no-existe`) se ven completas.
-- La bandeja, Explorar, el detalle y la ficha usan `loading.tsx` (esqueleto al instante en red lenta) y el contenido llega por streaming: sin JavaScript solo muestran su título y «Esta página necesita JavaScript.». Es una decisión: se prefirió la respuesta inmediata en red lenta.
-- Un NOG que no está en Radar (`/oportunidades/99999999`) responde 404 con la página vacía: Next.js arma ese «no encontrado» en el navegador porque el 404 sale del layout `[nog]`, antes de la transmisión.
+- Inicio muestra el buscador y los textos. La tarjeta, la banda y las cifras de las pestañas llegan después y, sin JavaScript, no reemplazan su lugar.
+- Una dirección que no existe (`/no-existe`) se ve completa: «No encontramos esta página», con enlaces a Oportunidades e Inicio.
+- El detalle del concurso, en una carga directa, llega completo, con las tres pestañas.
+- El tablero de `/analisis` muestra el buscador y «Esta página necesita JavaScript.».
+- La bandeja y la ficha del proceso usan `loading.tsx` (esqueleto al instante en red lenta). Explorar usa el esqueleto de `Suspense`. Sin JavaScript solo muestran su título y «Esta página necesita JavaScript.».
+- Un NOG que no está en Radar (`/oportunidades/99999999`) responde 404 con el número, los meses que guarda Radar, la carga diaria, el enlace a Guatecompras y Volver.
+
+Las cifras de Inicio se guardan 24 h, con la fecha de la última carga como clave. El conteo de abiertos, 10 minutos. En el tablero, cero ofertas cuenta como dato sin publicar.
 
 La búsqueda y la ficha de la interfaz v3 se retiraron (dic 2026). `apps/web/proxy.ts` redirige con 308 los enlaces que ya circulan (`apps/web/lib/redirecciones.ts`):
 

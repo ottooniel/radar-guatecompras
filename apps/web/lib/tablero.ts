@@ -7,7 +7,7 @@ import {
   type Opcion,
 } from "@radar-guatecompras/core/analisis";
 import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
-import { cifrasTablero } from "../../../packages/core/src/tablero-analisis";
+import { cifrasTablero } from "@radar-guatecompras/core/tablero-analisis";
 import { obtenerPool } from "./db";
 import { leerAhora } from "./ahora";
 import { leerActualizacionSegura } from "./actualizacion";

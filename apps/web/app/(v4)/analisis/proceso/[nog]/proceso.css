@@ -56,6 +56,7 @@
 .proc .hd h1 {
   max-width: 40ch;
   overflow-wrap: anywhere;
+  font-size: clamp(28px, 3vw, 40px);
 }
 .proc .hd .who {
   font-size: 17px;

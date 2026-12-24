@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { it, expect } from "vitest";
 import {
   alinearAncla,
+  desplazarPestana,
   panelDeAncla,
   PestanasPanel,
   siguiente,
@@ -31,13 +32,28 @@ it("recorre las pestañas y respeta Tab", () => {
 });
 
 const paneles = ["uno", "dos", "tres"].map((id) => ({ id }));
-it("conserva la última pestaña válida al saltar fuera de los paneles", () => {
+it("sin ancla abre la primera pestaña; un ancla ajena conserva la actual", () => {
   const tres = panelDeAncla(paneles, { id: "tres", parentElement: null }, null);
   expect(tres).toBe(2);
   expect(
     panelDeAncla(paneles, { id: "contenido", parentElement: null }, tres),
   ).toBe(2);
-  expect(panelDeAncla(paneles, null, tres)).toBe(2);
+  expect(panelDeAncla(paneles, null, tres)).toBe(0);
+});
+it("desplaza solo la fila hasta mostrar la pestaña completa", () => {
+  const fila = {
+    scrollLeft: 0,
+    getBoundingClientRect: () => ({ left: 0, right: 360 }) as DOMRect,
+  };
+  desplazarPestana(fila, {
+    getBoundingClientRect: () => ({ left: 308, right: 473 }) as DOMRect,
+  });
+  expect(fila.scrollLeft).toBe(113);
+  fila.scrollLeft = 113;
+  desplazarPestana(fila, {
+    getBoundingClientRect: () => ({ left: -20, right: 80 }) as DOMRect,
+  });
+  expect(fila.scrollLeft).toBe(93);
 });
 it("activa el panel que contiene el destino del fragmento", () => {
   const dos = { id: "dos", parentElement: null };

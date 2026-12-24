@@ -28,12 +28,6 @@ body {
   outline: none;
 }
 
-.rg .esqueleto {
-  display: grid;
-  gap: 8px;
-  max-width: 64ch;
-}
-
 /* «La carga de hoy se atrasó»: franja fina gris, sin color de error. */
 .rg .strip {
   display: flex;
@@ -174,7 +168,7 @@ body {
   font-weight: 500;
   font-stretch: 100%;
   font-size: 15px;
-  /* Tinta y no azul: el azul queda solo en el logo y no compite con «Radar». */
+  /* Tinta: el jade queda en el logo y no compite con «Radar». */
   color: var(--ink);
   margin-left: 2px;
   /* Centrada, su línea base queda 1.6 px arriba de la de «Radar» (a 112 de
@@ -277,17 +271,6 @@ body {
 .rg .k-lim {
   height: 14px;
   border-left: 2px dashed var(--limite);
-}
-.rg .cifra.chico .val {
-  font-size: 19px;
-}
-.rg .cifra.chico .plot {
-  margin-top: 6px;
-}
-.rg .panel {
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 20px;
 }
 .rg .stamp {
   font-size: 13.5px;
@@ -485,35 +468,6 @@ body {
   color: var(--ink);
 }
 
-/* Privacidad y Términos: texto corrido en una columna. */
-.rg .legal {
-  display: grid;
-  gap: 12px;
-  max-width: 68ch;
-}
-.rg .legal h2 {
-  margin-top: 16px;
-}
-.rg .legal ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 20px;
-  list-style: disc;
-}
-
-/* Enlaces de Privacidad y Términos al pie, con 44 px de objetivo. */
-.rg .foot-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-}
-.rg .foot-legal a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-
 .rg .pagina-completa {
   width: 100%;
   flex: 1;
@@ -524,6 +478,11 @@ body {
   flex-wrap: wrap;
   font-size: 14px;
   color: var(--ink-2);
+}
+.migas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .migas li + li:before {
   content: "/";
@@ -614,18 +573,6 @@ html {
 }
 .rg .banda :focus-visible {
   outline-color: var(--papel);
-}
-.rg .legal h1 {
-  font-size: clamp(36px, 4vw, 52px);
-}
-.rg .legal h2 {
-  font-size: clamp(22px, 2.2vw, 26px);
-}
-.rg .estado h1 {
-  font-size: clamp(32px, 3.6vw, 44px);
-}
-.rg .proc .hd h1 {
-  font-size: clamp(28px, 3vw, 40px);
 }
 .rg .top {
   position: sticky;

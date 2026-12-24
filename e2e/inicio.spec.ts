@@ -144,6 +144,27 @@ test("ni la gráfica ni las cifras mueven la página al llegar", async ({
   ).toBeLessThan(0.05);
 });
 
+test("a 360 px las flechas dejan la pestaña activa completa en la fila", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "mide el desborde de las pestañas");
+  await page.setViewportSize({ width: 360, height: 900 });
+  await abrir(page);
+  const fila = page.getByRole("tablist", { name: "Formas de usar Radar" });
+  await pestana(page, "Proveedores").focus();
+  const y = await page.evaluate(() => scrollY);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  const activa = pestana(page, "Asistentes de IA");
+  await expect(activa).toHaveAttribute("aria-selected", "true");
+  await expect(activa).toBeFocused();
+  const caja = (await fila.boundingBox())!;
+  const tab = (await activa.boundingBox())!;
+  expect(tab.x).toBeGreaterThanOrEqual(caja.x - 0.5);
+  expect(tab.x + tab.width).toBeLessThanOrEqual(caja.x + caja.width + 0.5);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+});
+
 test("/#mcp abre la pestaña de asistentes, también desde Inicio", async ({
   page,
 }) => {
