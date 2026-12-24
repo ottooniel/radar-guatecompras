@@ -439,6 +439,10 @@ describe.skipIf(databaseUrl === undefined)(
       for (const por of ["unidad", "producto"] as const) {
         const g = await agruparPor(pool, f, por, 1000);
         expect(g.total).toBe(resumen.grupos[por]);
+        // La unidad trae su entidad; el producto no tiene una sola.
+        expect(
+          g.grupos.every((x) => (x.entidad !== null) === (por === "unidad")),
+        ).toBe(true);
         expect(g.grupos).toHaveLength(g.total);
         expect(g.grupos.reduce((s, x) => s + x.n, 0) + g.sinGrupo).toBe(
           resumen.n,

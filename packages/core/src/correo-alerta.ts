@@ -15,7 +15,7 @@ import { escapar, type Correo } from "./correo";
 import { estimarPlazo, textoPlazo, type Plazo } from "./estimacion";
 import { formatoEntero } from "./formato";
 import { UMBRAL_CASI_IGUALES } from "./oportunidades";
-import { aTitulo, modalidadSinArticulo } from "./titulo";
+import { aTitulo, modalidadSinArticulo, unidadYEntidad } from "./titulo";
 import { firmar } from "./tokens";
 
 export const MAX_COMPRAS_EN_CORREO = 10;
@@ -106,10 +106,10 @@ function lineasDeCierre(
 }
 
 function quien({ entidad, unidad, modalidad }: CompraDeCorreo): string {
-  const nombres = [aTitulo(entidad), aTitulo(unidad)].filter(
-    (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
-  );
-  return [...nombres, modalidadSinArticulo(modalidad)].join(" · ");
+  const { arriba, abajo } = unidadYEntidad(unidad, entidad);
+  return [abajo, arriba, modalidadSinArticulo(modalidad)]
+    .filter((parte) => parte)
+    .join(" · ");
 }
 
 /** Como en la bandeja: desde UMBRAL_CASI_IGUALES van juntas, donde va la primera. */

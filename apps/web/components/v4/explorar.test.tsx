@@ -12,11 +12,12 @@ const {
   fichasDe,
   notasCsv,
   TablaCercanas,
+  TablaGrupos,
   TablaProcesos,
-
   tituloDeBusqueda,
 } = await import("./Explorar");
 const { Histograma, Pregunta } = await import("./ExplorarCliente");
+const { UnidadDelTablero } = await import("./Tablero");
 
 const FILTROS = {
   q: null,
@@ -106,6 +107,79 @@ describe("Compras cercanas en Explorar", () => {
       grupo("G1", "IGSS INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL, HOSPITAL"),
     ]);
     expect(con).not.toContain('class="t-sm mut ent"');
+  });
+});
+
+// Nombres reales del fixture de nov 2026.
+describe("la unidad va una vez en el tablero y en la pestaña Unidad", () => {
+  const enTablero = (nombre: string | null, entidad: string | null) =>
+    renderToStaticMarkup(
+      <UnidadDelTablero
+        clave="1-1"
+        nombre={nombre}
+        entidad={entidad}
+        href="/analisis"
+      />,
+    );
+  const enPestana = (nombre: string | null, entidad: string | null) =>
+    renderToStaticMarkup(
+      <TablaGrupos
+        filtros={{ ...FILTROS, pestana: "unidad" }}
+        tabla={{
+          tipo: "grupos",
+          agrupados: {
+            total: 1,
+            sinGrupo: 0,
+            grupos: [
+              {
+                clave: "1-1",
+                nombre,
+                entidad,
+                n: 1,
+                dias: null,
+                ofertas: null,
+                monto: null,
+                ofertasPresentadas: null,
+              },
+            ],
+          },
+          limite: 10,
+        }}
+        enlace={() => "/analisis"}
+      />,
+    );
+
+  it.each([
+    [
+      "MUNICIPALIDAD",
+      "MUNICIPALIDAD DE SAN CRISTÓBAL CUCHO, SAN MARCOS",
+      "Municipalidad de San Cristóbal Cucho, San Marcos",
+    ],
+    [
+      "MUNICIPALIDAD DE SIPACAPA",
+      "MUNICIPALIDAD DE SIPACAPA, SAN MARCOS",
+      "Municipalidad de Sipacapa, San Marcos",
+    ],
+  ])("«%s» de «%s»", (unidad, entidad, nombre) => {
+    for (const html of [
+      enTablero(unidad, entidad),
+      enPestana(unidad, entidad),
+    ]) {
+      expect(html).toContain(`<a href="/analisis">${nombre}</a>`);
+      expect(html.match(/Municipalidad/g)).toHaveLength(1);
+    }
+  });
+
+  it("la entidad distinta va debajo; sin nombre, el GCUC", () => {
+    const igss = "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-";
+    for (const pintarUnidad of [enTablero, enPestana]) {
+      const html = pintarUnidad("HOSPITAL GENERAL", igss);
+      expect(html).toContain('<a href="/analisis">Hospital General</a>');
+      expect(html).toContain(">Instituto Guatemalteco de Seguridad Social<");
+      expect(pintarUnidad(null, igss)).toContain(
+        '<a href="/analisis">GCUC 1-1</a>',
+      );
+    }
   });
 });
 

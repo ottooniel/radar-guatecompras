@@ -1,4 +1,4 @@
-import { redondo, textoDias, textoRango, unidadYEntidad } from "@/lib/compras";
+import { redondo, textoDias, textoRango } from "@/lib/compras";
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
@@ -34,6 +34,7 @@ import {
   aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
+  unidadYEntidad,
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -95,11 +96,14 @@ function UnidadYEntidad({
   unidad,
   entidad,
   falta,
+  href,
 }: {
   unidad: string | null;
   entidad: string | null;
   /** Lo que se dice si la unidad no se publicó. */
   falta: string;
+  /** Enlace de la unidad. */
+  href?: string;
 }) {
   const { arriba, abajo } =
     aNombre(unidad) === ""
@@ -107,7 +111,11 @@ function UnidadYEntidad({
       : unidadYEntidad(unidad, entidad);
   return (
     <>
-      <span className="u1">{arriba}</span>
+      {href === undefined ? (
+        <span className="u1">{arriba}</span>
+      ) : (
+        <Link href={href}>{arriba}</Link>
+      )}
       {abajo !== null && <span className="t-sm mut ent">{abajo}</span>}
     </>
   );
@@ -993,7 +1001,7 @@ const GRUPO = {
   },
 } as const;
 
-function TablaGrupos({
+export function TablaGrupos({
   filtros,
   tabla,
   enlace,
@@ -1079,9 +1087,12 @@ function TablaGrupos({
               por === "unidad" ? (
                 <tr key={x.clave}>
                   <td className="t">
-                    <Link href={filtrar(x.clave)}>
-                      {aNombre(x.nombre) || `GCUC ${x.clave}`}
-                    </Link>
+                    <UnidadYEntidad
+                      unidad={x.nombre}
+                      entidad={x.entidad}
+                      falta={`GCUC ${x.clave}`}
+                      href={filtrar(x.clave)}
+                    />
                   </td>
                   <td className="r num" data-l="Procesos">
                     {numero(x.n)}

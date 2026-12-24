@@ -5,6 +5,7 @@ import {
   aNombre,
   conDepartamento,
   modalidadSinArticulo,
+  unidadYEntidad,
 } from "@radar-guatecompras/core/titulo";
 import type { ProcesoFila } from "@radar-guatecompras/core/analisis";
 import {
@@ -29,42 +30,6 @@ export function rotuloModalidad(modalidad: string): string {
 /** «Mismo día» si es 0: es un dato, no un hueco. */
 export function textoDias(dias: number): string {
   return dias === 0 ? "Mismo día" : formatoEntero(dias);
-}
-
-/** Palabras de un nombre para compararlo: sin tildes ni mayúsculas, de 3 letras o más. */
-const palabras = (nombre: string) =>
-  nombre
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLocaleLowerCase("es")
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((p) => p.length > 2);
-
-/**
- * La unidad arriba y la entidad abajo. Si un nombre ya dice el otro, va solo
- * el más completo: «Municipalidad» es la unidad de «Municipalidad de San
- * Cristóbal Cucho, San Marcos», y «Municipalidad de Sipacapa», la de
- * «Municipalidad de Sipacapa, San Marcos».
- */
-export function unidadYEntidad(
-  unidadPublicada: string | null,
-  entidadPublicada: string | null,
-): { arriba: string; abajo: string | null } {
-  const unidad = aNombre(unidadPublicada);
-  const entidad = aNombre(entidadPublicada);
-  if (unidad === "" || entidad === "") {
-    return { arriba: unidad || entidad, abajo: null };
-  }
-  const deUnidad = palabras(unidad);
-  // Sin el departamento ni la sigla del final: «…, San Marcos», «… -IGSS-».
-  const deEntidad = palabras(entidad.split(/,| -/u)[0] ?? "");
-  if (deEntidad.length > 0 && deEntidad.every((p) => deUnidad.includes(p))) {
-    return { arriba: unidad, abajo: null };
-  }
-  if (deUnidad.length > 0 && deUnidad.every((p, i) => p === deEntidad[i])) {
-    return { arriba: entidad, abajo: null };
-  }
-  return { arriba: unidad, abajo: entidad };
 }
 
 /**

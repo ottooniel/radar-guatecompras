@@ -59,6 +59,23 @@ test("los parámetros de campaña mantienen el tablero", async ({ page }) => {
   await expect(page.locator(".indicadores strong")).toHaveCount(4);
 });
 
+test("la unidad y su entidad no repiten «Municipalidad»", async ({ page }) => {
+  for (const [ruta, filas] of [
+    ["/analisis", ".tablero .unidad > div"],
+    ["/analisis?pestana=unidad&por=50", ".exp .recs tbody td.t"],
+  ] as const) {
+    await page.goto(ruta);
+    await expect(page.locator(filas).first()).toBeVisible();
+    const textos = await page.locator(filas).allInnerTexts();
+    const municipales = textos.filter((t) => t.startsWith("Municipalidad"));
+    expect(municipales.length, ruta).toBeGreaterThan(0);
+    for (const texto of municipales) {
+      expect(texto).toMatch(/^Municipalidad \S/);
+      expect(texto.match(/Municipalidad/g), texto).toHaveLength(1);
+    }
+  }
+});
+
 test("modalidad, descargas y enlaces conservan el filtro", async ({
   page,
   request,

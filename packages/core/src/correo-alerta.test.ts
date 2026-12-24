@@ -128,6 +128,43 @@ describe("correoDeAlerta", () => {
     clave: "misma",
   });
 
+  // Nombres reales del fixture de nov 2026.
+  it("la unidad va una vez, y la entidad solo si es distinta", () => {
+    const meta = (unidad: string | null, entidad: string | null) => {
+      const { html, texto } = de({
+        compras: [
+          {
+            ...compra(1),
+            unidad,
+            entidad,
+            modalidad: "Cotización (Art. 38 LCE)",
+          },
+        ],
+      });
+      const linea = texto.split("\n").find((l) => l.endsWith("Cotización"))!;
+      expect(html).toContain(`>${linea}</p>`);
+      return linea;
+    };
+    expect(
+      meta("MUNICIPALIDAD", "MUNICIPALIDAD DE SAN CRISTÓBAL CUCHO, SAN MARCOS"),
+    ).toBe("Municipalidad de San Cristóbal Cucho, San Marcos · Cotización");
+    expect(
+      meta(
+        "MUNICIPALIDAD DE SIPACAPA",
+        "MUNICIPALIDAD DE SIPACAPA, SAN MARCOS",
+      ),
+    ).toBe("Municipalidad de Sipacapa, San Marcos · Cotización");
+    expect(
+      meta(
+        "HOSPITAL GENERAL",
+        "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
+      ),
+    ).toBe(
+      "Instituto Guatemalteco de Seguridad Social · Hospital General · Cotización",
+    );
+    expect(meta(null, null)).toBe("Cotización");
+  });
+
   it("el pie enlaza a Privacidad", () => {
     const { html, texto } = de();
     expect(html).toContain('href="https://radar.example/privacidad"');

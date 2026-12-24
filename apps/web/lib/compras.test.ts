@@ -1,51 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  quien,
-  quienEnDos,
-  rotuloModalidad,
-  textoDias,
-  unidadYEntidad,
-} from "./compras";
+import { quien, quienEnDos, rotuloModalidad, textoDias } from "./compras";
 
 // Nombres reales del fixture de nov 2026.
-describe("unidadYEntidad", () => {
-  it.each([
-    [
-      "MUNICIPALIDAD",
-      "MUNICIPALIDAD DE SAN CRISTÓBAL CUCHO, SAN MARCOS",
-      "Municipalidad de San Cristóbal Cucho, San Marcos",
-    ],
-    [
-      "MUNICIPALIDAD DE SIPACAPA",
-      "MUNICIPALIDAD DE SIPACAPA, SAN MARCOS",
-      "Municipalidad de Sipacapa",
-    ],
-    [
-      "SECRETARÍA GENERAL DE LA PRESIDENCIA",
-      "SECRETARÍA GENERAL",
-      "Secretaría General de la Presidencia",
-    ],
-  ])("«%s» de «%s» va una vez", (unidad, entidad, arriba) => {
-    expect(unidadYEntidad(unidad, entidad)).toEqual({ arriba, abajo: null });
-  });
-
-  it("una entidad distinta va debajo", () => {
-    expect(
-      unidadYEntidad(
-        "HOSPITAL GENERAL",
-        "INSTITUTO GUATEMALTECO DE SEGURIDAD SOCIAL -IGSS-",
-      ),
-    ).toEqual({
-      arriba: "Hospital General",
-      abajo: "Instituto Guatemalteco de Seguridad Social",
-    });
-    // La unidad no empieza la entidad: se queda.
-    expect(
-      unidadYEntidad("DMP MIXCO", "MUNICIPALIDAD DE MIXCO, GUATEMALA").abajo,
-    ).toBe("Municipalidad de Mixco, Guatemala");
-  });
-});
-
 describe("la bandeja y la ficha tampoco repiten", () => {
   const compra = {
     unidad: "MUNICIPALIDAD",
