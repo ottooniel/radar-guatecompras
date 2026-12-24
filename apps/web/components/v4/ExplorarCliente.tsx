@@ -59,11 +59,13 @@ export function Pregunta({
         setAyuda(false);
       }
     };
+    // «click» y no «mousedown»: al cerrarse sube «Analizar», y con el botón
+    // del ratón abajo el clic caería fuera de él.
     document.addEventListener("keydown", cerrar);
-    document.addEventListener("mousedown", cerrar);
+    document.addEventListener("click", cerrar);
     return () => {
       document.removeEventListener("keydown", cerrar);
-      document.removeEventListener("mousedown", cerrar);
+      document.removeEventListener("click", cerrar);
     };
   }, [ayuda]);
   const urlDeConsulta = () => {
@@ -151,8 +153,8 @@ export function Pregunta({
             <span className="pop-q t-sm" role="note">
               «Todas las palabras» pide que aparezcan juntas. «Cualquiera»
               encuentra procesos con uno u otro término. Una frase exacta va
-              entre comillas, como «guante descartable». Entidad, unidad y
-              periodo se agregan con «Filtro».
+              entre comillas, como «guante descartable». En los resultados
+              puedes agregar entidad, unidad o periodo con «Filtro».
             </span>
           )}
         </span>

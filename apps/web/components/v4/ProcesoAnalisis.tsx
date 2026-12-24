@@ -23,9 +23,10 @@ import Link from "next/link";
 import { Fragment, type CSSProperties } from "react";
 import { Migas } from "./Migas";
 import { Pendiente } from "./Pendiente";
+import { TituloColapsable } from "./TituloColapsable";
 import { fechaCorta, fechaHoraCorta } from "@/lib/fechas";
 import { CopiarNog } from "./CopiarNog";
-import { quien } from "@/lib/compras";
+import { quien, textoDias } from "@/lib/compras";
 import { Icono } from "./iconos";
 import {
   AVISO_CERCANAS,
@@ -119,7 +120,7 @@ export function ProcesoAnalisis({
             <span>Código IGSS {proceso.codigoIgss}</span>
           )}
         </div>
-        <h1 className="t-page">{titulo}</h1>
+        <TituloColapsable titulo={titulo} />
         <p className="who mut">
           {quien({
             entidad: comprador.nombre,
@@ -181,13 +182,7 @@ export function ProcesoAnalisis({
                 )}
               </dd>
             ) : (
-              <Cifra
-                partes={[
-                  ficha.diasEvaluacion === 0
-                    ? "Mismo día"
-                    : formatoEntero(ficha.diasEvaluacion),
-                ]}
-              />
+              <Cifra partes={[textoDias(ficha.diasEvaluacion)]} />
             )}
             <dd className="nota">
               {comparar(parecidos?.medianaDiasEvaluacion, (n) =>

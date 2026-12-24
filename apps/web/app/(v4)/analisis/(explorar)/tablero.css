@@ -29,7 +29,9 @@
 .tablero .cabecera-tablero form {
   width: min(100%, 360px);
 }
-.tablero select,
+.tablero .cabecera-tablero .sel {
+  flex: 1;
+}
 .tablero .entrada .ask {
   min-width: 0;
 }

@@ -9,6 +9,10 @@ import {
   type KeyboardEvent,
 } from "react";
 
+/** Lo que se queda con el foco si el clic que cierra la lista cae ahí. */
+const ENFOCABLE =
+  "a, button, input, select, textarea, summary, label, [tabindex]:not([tabindex='-1'])";
+
 const suscribirNada = () => () => {};
 
 const plano = (texto: string) =>
@@ -98,8 +102,15 @@ export function SelectCustom({
       return;
     }
     const cerrar = (evento: MouseEvent) => {
-      if (!raiz.current?.contains(evento.target as Node)) {
-        setAbierto(false);
+      const destino = evento.target as Element;
+      if (raiz.current?.contains(destino)) {
+        return;
+      }
+      setAbierto(false);
+      if (destino.closest(ENFOCABLE) === null) {
+        // Sin esto el navegador le pasa el foco a la página.
+        evento.preventDefault();
+        boton.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener("mousedown", cerrar);
