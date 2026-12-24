@@ -25,6 +25,7 @@ import "./bandeja.css";
 export const metadata: Metadata = {
   title: "Oportunidades",
   robots: { index: false },
+  alternates: { canonical: "/oportunidades" },
 };
 
 export default async function PaginaOportunidades({

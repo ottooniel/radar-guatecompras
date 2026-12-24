@@ -1,4 +1,4 @@
-import { alertasAbiertas } from "@/lib/env";
+import { alertasAbiertas, leerSitioUrl } from "@/lib/env";
 import { DisponibilidadAlertas } from "@/components/v4/AlertasPie";
 import type { Metadata } from "next";
 import { Archivo, Atkinson_Hyperlegible_Next } from "next/font/google";
@@ -26,14 +26,26 @@ const texto = Atkinson_Hyperlegible_Next({
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: {
-    default: "Radar Guatecompras",
-    template: "%s - Radar Guatecompras",
-  },
-  description:
-    "Compras públicas de Guatemala, a tiempo y en claro. Datos abiertos OCDS de Guatecompras, licencia CC BY 4.0.",
-};
+/**
+ * Función y no constante: SITIO_URL se lee en cada petición (`next build`
+ * corre sin ella). Base del canonical de cada página y de opengraph-image.png.
+ */
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: leerSitioUrl(),
+    title: {
+      default: "Radar Guatecompras",
+      template: "%s - Radar Guatecompras",
+    },
+    description:
+      "Compras públicas de Guatemala, a tiempo y en claro. Datos abiertos OCDS de Guatecompras, licencia CC BY 4.0.",
+    openGraph: {
+      type: "website",
+      locale: "es_GT",
+      siteName: "Radar Guatecompras",
+    },
+  };
+}
 
 /** Solo fuentes y documento. Cada vista trae MarcoV4 y tokens.css. */
 export default function RootLayout({ children }: { children: ReactNode }) {
