@@ -14,6 +14,44 @@ test("«Saltar al contenido» aparece arriba al enfocarlo y lleva al main", asyn
   await expect(page.locator("main#contenido")).toBeFocused();
 });
 
+test("«Saltar al contenido» no se queda sobre el encabezado al bajar", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades");
+  await expect(page.locator("#panel-compras")).toBeVisible();
+  const saltar = page.getByRole("link", { name: "Saltar al contenido" });
+  await page.keyboard.press("Tab");
+  await expect(saltar).toBeFocused();
+  await expect(saltar).toBeInViewport();
+  await page.mouse.move(200, 500);
+  await page.mouse.wheel(0, 600);
+  await expect(saltar).not.toBeInViewport();
+  await expect(page.locator("header .brand")).toBeInViewport();
+  // Con Tab hacia atrás, la página sube y se ve entero.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(saltar).toBeFocused();
+  await expect(saltar).toBeInViewport({ ratio: 1 });
+});
+
+test("«MCP» e «Inicio» de la ruta miden 44 × 44 px o más", async ({ page }) => {
+  for (const ruta of [
+    "/oportunidades/25454005",
+    "/analisis/proceso/29921414",
+  ]) {
+    await page.goto(ruta);
+    const enlaces = [page.locator(".migas a").first()];
+    if (page.viewportSize()!.width >= 900) {
+      enlaces.push(page.locator(".top > .nav").getByText("MCP"));
+    }
+    for (const enlace of enlaces) {
+      const caja = await enlace.boundingBox();
+      expect(caja!.width).toBeGreaterThanOrEqual(44);
+      expect(caja!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
 test("«Ver concursos» se omite solo en la lista de concursos", async ({
   page,
 }) => {

@@ -690,25 +690,38 @@ test("Análisis no ofrece un buscador que solo filtra la página", async ({
   await expect(page.getByLabel("Buscar en esta tabla")).toHaveCount(0);
 });
 
-test("«¿Cómo buscar?» cabe en 390 y se cierra con Escape o clic afuera", async ({
+test("«¿Cómo buscar?» no tapa «Analizar» y se cierra con Escape o clic afuera", async ({
   page,
-}, info) => {
-  test.skip(info.project.name !== "390", "mide el tooltip a 390");
-  await page.goto("/analisis?pestana=procesos");
-  const boton = page.getByRole("button", { name: "¿Cómo buscar?" });
-  await boton.click();
-  const pop = page.locator(".pop-q");
-  await expect(pop).toBeVisible();
-  const caja = await pop.boundingBox();
-  expect(caja!.width).toBeGreaterThan(200);
-  expect(caja!.x + caja!.width).toBeLessThanOrEqual(390);
-  await page.keyboard.press("Escape");
-  await expect(pop).toBeHidden();
-  await expect(boton).toBeFocused();
-  await boton.click();
-  await expect(pop).toBeVisible();
-  await page.locator("h1").click();
-  await expect(pop).toBeHidden();
+}) => {
+  const ancho = page.viewportSize()!.width;
+  for (const ruta of ["/analisis", "/analisis?pestana=procesos"]) {
+    await page.goto(ruta);
+    const boton = page.getByRole("button", { name: "¿Cómo buscar?" });
+    await esperarHidratacion(page, ".ayuda-q button");
+    await boton.click();
+    const pop = page.locator(".pop-q");
+    await expect(pop).toBeVisible();
+    const caja = (await pop.boundingBox())!;
+    expect(caja.width).toBeGreaterThan(200);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(ancho);
+    const analizar = page.getByRole("button", { name: "Analizar" });
+    expect((await analizar.boundingBox())!.y).toBeGreaterThanOrEqual(
+      caja.y + caja.height,
+    );
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    await expect(boton).toBeFocused();
+    await boton.click();
+    await expect(pop).toBeVisible();
+    await page.locator("h1").click();
+    await expect(pop).toBeHidden();
+    // Con la ayuda abierta, un solo clic en «Analizar» envía.
+    await boton.click();
+    await page.getByLabel("Qué buscas").fill("mejoramiento");
+    await expect(pop).toBeVisible();
+    await analizar.click();
+    await expect(page).toHaveURL(/q=mejoramiento/);
+  }
 });
 
 test("Analizar no escribe OR en el textarea y marca resultados ocupados", async ({

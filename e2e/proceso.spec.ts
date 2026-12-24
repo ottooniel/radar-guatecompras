@@ -167,3 +167,21 @@ test("NOG inexistente: no encontrado", async ({ page }) => {
   const respuesta = await page.goto("/analisis/proceso/1");
   expect(respuesta?.status()).toBe(404);
 });
+
+// 32857012: el título real más largo de los adjudicados (312 caracteres).
+test("un título largo se corta a 3 líneas y se abre", async ({ page }) => {
+  await page.goto("/analisis/proceso/32857012");
+  const titulo = page.locator("h1");
+  const abrir = page.getByRole("button", { name: "Ver título completo" });
+  await expect(abrir).toBeVisible();
+  const lineas = () =>
+    titulo.evaluate(
+      (h) =>
+        h.getBoundingClientRect().height /
+        parseFloat(getComputedStyle(h).lineHeight),
+    );
+  expect(Math.round(await lineas())).toBe(3);
+  await abrir.click();
+  expect(await lineas()).toBeGreaterThan(3);
+  await expect(page.getByRole("button", { name: "Ver menos" })).toBeFocused();
+});
