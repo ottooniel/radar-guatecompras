@@ -6,7 +6,8 @@ test.beforeEach(({}, info) => {
 
 const canonica = (html: string) => {
   const url = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
-  return url === undefined ? null : new URL(url).pathname;
+  // Sin SITIO_URL va relativa. La base solo sirve para leerla.
+  return url === undefined ? null : new URL(url, "http://localhost").pathname;
 };
 const noindex = (html: string) =>
   /<meta name="robots" content="[^"]*noindex/.test(html);
@@ -42,6 +43,12 @@ test("las páginas con noindex lo conservan y su canonical va sin filtros", asyn
   }
 });
 
+test("Inicio conserva su og:title", async ({ request }) => {
+  expect(await (await request.get("/")).text()).toContain(
+    '<meta property="og:title" content="Radar Guatecompras: las compras públicas de Guatemala"',
+  );
+});
+
 test("og:image de 1200 × 630 en todas las páginas públicas", async ({
   request,
 }) => {
@@ -50,7 +57,7 @@ test("og:image de 1200 × 630 en todas las páginas públicas", async ({
     const url = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
     expect(url, ruta).toBeDefined();
     expect(html).toContain('<meta property="og:image:width" content="1200"');
-    const { pathname, search } = new URL(url!);
+    const { pathname, search } = new URL(url!, "http://localhost");
     const imagen = await request.get(pathname + search);
     expect(imagen.headers()["content-type"]).toBe("image/png");
   }

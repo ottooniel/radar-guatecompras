@@ -40,6 +40,8 @@ test("«MCP» e «Inicio» de la ruta miden 44 × 44 px o más", async ({ page }
     "/analisis/proceso/29921414",
   ]) {
     await page.goto(ruta);
+    // La ficha llega después de «Cargando…».
+    await expect(page.locator(".migas a").first()).toBeVisible();
     const enlaces = [page.locator(".migas a").first()];
     if (page.viewportSize()!.width >= 900) {
       enlaces.push(page.locator(".top > .nav").getByText("MCP"));
