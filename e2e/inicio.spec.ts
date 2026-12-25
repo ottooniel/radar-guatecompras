@@ -71,38 +71,101 @@ test("Inicio: sin desplazamiento horizontal en ningún ancho", async ({
   }
 });
 
-test("ninguna barra del histograma es más ancha que su columna ni se enciman los rótulos", async ({
+/** Lo que ocupa cada parte visible del histograma: el texto, no su caja. */
+const partesDelHistograma = (page: Page) =>
+  page.locator(".in-hist").evaluate((hist) => {
+    const partes = (selector: string) =>
+      Array.from(hist.querySelectorAll(selector))
+        .filter((n) => n.checkVisibility({ visibilityProperty: true }))
+        .map((n) => {
+          const texto = document.createRange();
+          texto.selectNodeContents(n);
+          const { left, right, top, bottom } = (
+            n.matches("i") ? n : texto
+          ).getBoundingClientRect();
+          return {
+            dice: n.textContent || "barra",
+            letra: parseFloat(getComputedStyle(n).fontSize),
+            columna: n.closest(".in-hist > div")!.clientWidth,
+            left,
+            right,
+            top,
+            bottom,
+          };
+        });
+    return {
+      rotulos: partes("small"),
+      numeros: partes("span"),
+      mediana: partes("em"),
+      barras: partes("i"),
+    };
+  });
+
+test("las diez semanas llevan rótulo y número, sin encimarse ni salirse de su columna", async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== "390", "se mide en los anchos de celular");
+  test.skip(info.project.name !== "390", "recorre los anchos desde 320");
   await abrir(page);
-  for (const width of [320, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const columnas = await page.locator(".in-hist > div").evaluateAll((divs) =>
-      divs.map((div) => ({
-        columna: div.getBoundingClientRect().width,
-        barra: div.querySelector("i")?.getBoundingClientRect().width ?? 0,
-      })),
-    );
-    expect(columnas).toHaveLength(10);
-    expect(Math.max(...columnas.map((c) => c.barra))).toBeGreaterThan(0);
-    for (const { columna, barra } of columnas) {
-      expect(barra, `a ${width}`).toBeLessThanOrEqual(columna + 0.5);
-    }
-    const rotulos = await page
-      .locator(".in-hist small:visible")
-      .evaluateAll((nodos) =>
-        nodos.map((n) => {
-          const { left, right } = n.getBoundingClientRect();
-          return { left, right };
-        }),
+  await page.evaluate(() => document.fonts.ready);
+  const revisar = async (numeros: { completo: string; corto: string }) => {
+    for (const width of [320, 360, 390, 768, 1000, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const p = await partesDelHistograma(page);
+      const textos = [...p.rotulos, ...p.numeros, ...p.mediana];
+      expect(p.rotulos.map((r) => r.dice).join(" "), `a ${width}`).toBe(
+        "0–7 8–14 15–21 22–28 29–35 36–42 43–49 50–56 57–63 64+",
       );
-    for (const [i, { left }] of rotulos.entries()) {
-      expect(left, `rótulo ${i} a ${width}`).toBeGreaterThan(
-        rotulos[i - 1]?.right ?? 0,
+      expect(p.numeros.map((n) => n.dice).join(" "), `a ${width}`).toBe(
+        width < 600 ? numeros.corto : numeros.completo,
       );
+      expect(p.mediana, `a ${width}`).toHaveLength(1);
+      expect(Math.min(...textos.map((t) => t.letra))).toBeGreaterThanOrEqual(
+        10,
+      );
+      expect(p.barras.length).toBeGreaterThan(0);
+      for (const { left, right, bottom, columna } of p.barras) {
+        expect(right - left, `a ${width}`).toBeLessThanOrEqual(columna + 0.5);
+        // Aunque un rótulo ocupe dos renglones, las barras nacen parejas.
+        expect(bottom, `a ${width}`).toBeCloseTo(p.barras[0]!.bottom, 1);
+      }
+      for (const [i, a] of textos.entries()) {
+        for (const b of [...textos.slice(i + 1), ...p.barras]) {
+          const cruzan =
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5;
+          expect(cruzan, `${a.dice} y ${b.dice} a ${width}`).toBe(false);
+        }
+      }
     }
-  }
+  };
+  const delFixture = "23 4 1 0 0 0 0 0 0 0";
+  await revisar({ completo: delFixture, corto: delFixture });
+  // En el fixture no hay miles y la mediana cae en la barra más alta: se cambian
+  // el texto y la altura, con los mismos elementos que pinta Cifras.tsx.
+  const miles = {
+    completo: "152,431 98,118 12,345 4,810 2,045 1,190 612 310 190 330",
+    corto: "152k 98k 12k 4.8k 2k 1.2k 612 310 190 330",
+  };
+  await page.locator(".in-hist").evaluate((hist, { completo, corto }) => {
+    const columnas = Array.from(hist.children);
+    columnas[0]!.classList.remove("med");
+    columnas[1]!.classList.add("med");
+    columnas[1]!.querySelector("b")!.prepend(hist.querySelector("em")!);
+    const cortos = corto.split(" ");
+    for (const [i, n] of completo.split(" ").entries()) {
+      const columna = columnas[i]!;
+      columna.querySelector(".largo")!.textContent = n;
+      columna.querySelector(".corto")!.textContent = cortos[i]!;
+      const barra =
+        columna.querySelector("i") ??
+        columna.firstElementChild!.appendChild(document.createElement("i"));
+      const alto = Number(n.replace(",", "")) / 152_431;
+      barra.style.setProperty("--v", String(alto));
+    }
+  }, miles);
+  await revisar(miles);
 });
 
 test("la banda dice lo mismo que Análisis sin filtros", async ({ page }) => {

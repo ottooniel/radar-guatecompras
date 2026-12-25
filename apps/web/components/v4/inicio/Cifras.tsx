@@ -4,7 +4,7 @@ import {
 } from "@radar-guatecompras/core/formato";
 import type { CSSProperties } from "react";
 import { textoMeses } from "@/lib/fechas";
-import { diasTexto } from "@/lib/graficas";
+import { diasTexto, montoCorto } from "@/lib/graficas";
 import type { CifrasDelDia } from "@/lib/inicio";
 import { textoOfertas } from "./Ejemplo";
 
@@ -149,7 +149,17 @@ function Semanas({
       >
         {semanas.map((s) => (
           <div key={s.clave} className={s.med ? "med" : undefined}>
-            {s.n > 0 && <i style={{ "--v": s.n / maximo } as CSSProperties} />}
+            <div>
+              <b aria-hidden="true">
+                {s.med && <em>mediana</em>}
+                {/* En celular va el corto, como en los ejes y sin la Q. */}
+                <span className="largo">{formatoEntero(s.n)}</span>
+                <span className="corto">{montoCorto(s.n).slice(1)}</span>
+              </b>
+              {s.n > 0 && (
+                <i style={{ "--v": s.n / maximo } as CSSProperties} />
+              )}
+            </div>
             <small>{s.corta}</small>
           </div>
         ))}

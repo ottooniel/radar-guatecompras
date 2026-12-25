@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { text } from "node:stream/consumers";
+import { TRAMOS } from "@radar-guatecompras/core/analisis";
 import type {
   CompraAbierta,
   DetalleOportunidad,
@@ -68,13 +69,19 @@ vi.mock("next/link", () => ({
 }));
 
 import PaginaInicio from "@/app/(v4)/page";
+import { BandaCifras } from "@/components/v4/inicio/Cifras";
 import { HERRAMIENTAS, INSTALACION } from "@/components/v4/inicio/Formas";
 import { cerrarPool, obtenerPool } from "./db";
-import { elegirEjemplo, leerCifrasDelDia, leerCifrasInicio } from "./inicio";
+import {
+  elegirEjemplo,
+  leerCifrasDelDia,
+  leerCifrasInicio,
+  type CifrasDelDia,
+} from "./inicio";
 
 /** Con lo que llega después (Suspense), sin los comentarios de React. */
-async function pintar(): Promise<string> {
-  const { prelude } = await prerenderToNodeStream(await PaginaInicio());
+async function pintar(pagina: ReactNode = PaginaInicio()): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(await pagina);
   return (await text(prelude)).replaceAll(/<!--.*?-->/g, "");
 }
 
@@ -188,6 +195,48 @@ describe("concurso de ejemplo", () => {
       ).nog,
     ).toBeNull();
   });
+});
+
+// Las semanas del fixture tienen a lo más dos cifras: el corto no se ve ahí.
+it("cada barra lleva su número, completo y corto, y el lector oye solo la lista", async () => {
+  const conteos = [52431, 30118, 10000, 9960, 1204, 2000, 999, 40, 0, 1];
+  const cifra = { n: 5, mediana: 9, p25: 5, p75: 12 };
+  const html = await pintar(
+    BandaCifras({
+      abiertas: 1,
+      cifras: Promise.resolve({
+        resumen: {
+          n: 5,
+          dias: cifra,
+          ofertas: cifra,
+          monto: cifra,
+          grupos: { unidad: 1, proveedor: 1, producto: 1 },
+        },
+        histograma: conteos.map((n, i) => ({ tramo: TRAMOS[i]!, n })),
+        meses: [],
+      } as unknown as CifrasDelDia),
+    }),
+  );
+  const numeros = html.matchAll(
+    /<b aria-hidden="true">(<em>mediana<\/em>)?<span class="largo">([^<]+)<\/span><span class="corto">([^<]+)<\/span><\/b>/g,
+  );
+  expect(
+    [...numeros].map(([, med, ...n]) => (med ? ["mediana", ...n] : n)),
+  ).toEqual([
+    ["52,431", "52k"],
+    ["mediana", "30,118", "30k"],
+    ["10,000", "10k"],
+    ["9,960", "10k"],
+    ["1,204", "1.2k"],
+    ["2,000", "2k"],
+    ["999", "999"],
+    ["40", "40"],
+    ["0", "0"],
+    ["1", "1"],
+  ]);
+  expect(html).toContain(
+    'role="img" aria-label="Procesos por días de espera: 0 a 7, 52,431; 8 a 14, 30,118 (incluye la mediana); 15 a 21, 10,000;',
+  );
 });
 
 it("la instalación y las herramientas son las del README del MCP", () => {
