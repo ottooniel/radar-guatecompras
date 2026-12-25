@@ -166,7 +166,8 @@ function Semanas({
       </div>
       <figcaption>
         Días entre el cierre de ofertas y la adjudicación.
-        {redonda !== null && " En blanco, la semana que incluye la mediana."}
+        {redonda !== null &&
+          " La barra con el rótulo «mediana» es la semana que la incluye."}
       </figcaption>
     </figure>
   );
