@@ -6,8 +6,11 @@ import { useEffect, useRef } from "react";
 import {
   columnas,
   diasTexto,
+  filasEtiqueta,
   MARGEN,
+  marcaCercana,
   marcas,
+  marcasCercanas,
   marcasRedondas,
   margenLado,
   montoCorto,
@@ -159,14 +162,19 @@ function graficar(
   }
   const dias = spec.tipo === "puntos" && spec.formato === "dias";
   const valor = (v: number) => (dias ? diasTexto(v) : quetzales(v));
-  const corto = dias ? diasTexto : montoCorto;
+  const cerca = spec.tipo === "puntos" ? spec.cerca : undefined;
+  const corto = dias
+    ? diasTexto
+    : cerca
+      ? (v: number) => marcaCercana(v, cerca.paso)
+      : montoCorto;
   const dentro = ancho - 2 * lado;
   const xDe = (v: number) =>
     lado +
     ((v - dominio.desde) / (dominio.hasta - dominio.desde || 1)) * dentro;
   const eje = spec.tipo === "puntos" || spec.eje;
   const etiquetas = spec.tipo === "puntos";
-  const filasArriba = etiquetas ? (dominio.limite === null ? 1 : 2) : 0;
+  const filasArriba = etiquetas ? filasEtiqueta(dominio, cerca) : 0;
   const fuente = `13px ${c.texto}`;
   const fuenteFuerte = `600 ${fuente}`;
   const etiqueta = (
@@ -299,16 +307,41 @@ function graficar(
               : { textAnchor: ancla(x, medida, ancho), dx: 0 };
       marcas_.push(etiqueta(dominio.limite, texto, 1, c.limite, lugar));
     }
+    // En su propio renglón, de borde a borde: no tocan la mediana ni el límite.
+    const aviso = (texto: string, borde: "left" | "right") =>
+      Plot.text([texto], {
+        text: (t: string) => t,
+        frameAnchor: `top-${borde}`,
+        textAnchor: borde === "left" ? "start" : "end",
+        lineAnchor: "bottom",
+        dx: borde === "left" ? -lado : lado,
+        dy: -4 - (filasArriba - 1) * MARGEN.etiqueta,
+        fill: c.tinta2,
+        pointerEvents: "none",
+      });
+    const conteo = (n: number, palabra: string) =>
+      `${n.toLocaleString("en-US")} más ${palabra}${n === 1 ? "" : "s"}`;
+    if (cerca && cerca.bajas > 0) {
+      marcas_.push(aviso(`← ${conteo(cerca.bajas, "baja")}`, "left"));
+    }
+    if (cerca && cerca.altas > 0) {
+      marcas_.push(aviso(`${conteo(cerca.altas, "alta")} →`, "right"));
+    }
   }
   const lista = !eje
     ? []
     : sinChoques(
         spec.tipo === "puntos"
           ? // Detalle: marcas redondas (Q20k, Q40k…), al menos 3.
-            marcasRedondas(dominio, dentro, dias).map((v) => ({
-              v,
-              fija: false,
-            }))
+            // En la escala cercana, desde el inicio y según lo que mide cada una.
+            (cerca
+              ? marcasCercanas(
+                  dominio,
+                  cerca.paso,
+                  dentro / (anchoTexto(corto(dominio.desde), fuente) + 16),
+                )
+              : marcasRedondas(dominio, dentro, dias)
+            ).map((v) => ({ v, fija: false }))
           : // Inicio: el límite primero, luego las marcas redondas que quepan.
             [
               ...(dominio.limite === null

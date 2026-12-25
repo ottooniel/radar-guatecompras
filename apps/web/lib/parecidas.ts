@@ -9,9 +9,11 @@ import {
   altoPuntos,
   corteExtremos,
   dominioPuntos,
+  escalaCercana,
   LIMITE,
   medidasPuntos,
   RECIENTES,
+  type Cerca,
   type Spec,
 } from "@/lib/graficas";
 
@@ -108,16 +110,31 @@ export function puntos(
   const crudo = corteExtremos(mitad, formato === "dias" ? 10 : 0);
   const corte = formato === "dias" ? Math.ceil(crudo) : Math.round(crudo);
   const conDato = medida.valores.filter((v): v is number => v !== null);
-  const valores = conDato.filter((v) => v <= corte);
-  const fuera = conDato.length - valores.length;
+  const cercana =
+    formato === "monto"
+      ? escalaCercana(
+          conDato.filter((v) => v <= corte),
+          mitad,
+          LIMITE,
+        )
+      : null;
+  // Con la escala cercana solo se dibuja lo que cabe en ella.
+  const desde = cercana?.dominio.desde ?? -Infinity;
+  const hasta = cercana?.dominio.hasta ?? corte;
+  const seDibuja = (v: number) => v >= desde && v <= hasta;
+  const valores = conDato.filter(seDibuja);
+  const bajas = conDato.filter((v) => v < desde).length;
+  const altas = conDato.length - valores.length - bajas;
+  const cerca: Cerca | undefined = cercana
+    ? { paso: cercana.paso, bajas, altas }
+    : undefined;
   const recientes = medida.valores
     .slice(0, RECIENTES)
-    .filter((v) => v !== null && v <= corte).length;
+    .filter((v) => v !== null && seDibuja(v)).length;
   const limite = formato === "monto" ? LIMITE : null;
-  const dominio = dominioPuntos(
-    [...valores, mitad.p25, mitad.p75, mitad.mediana],
-    limite,
-  );
+  const dominio =
+    cercana?.dominio ??
+    dominioPuntos([...valores, mitad.p25, mitad.p75, mitad.mediana], limite);
   const { radio, alto, histograma } = medidasPuntos(valores, dominio);
   const { cifra, valor, etiqueta } = medida;
   const q = quetzales(String(LIMITE));
@@ -129,14 +146,36 @@ export function puntos(
         : limite > dominio.desde && limite < dominio.hasta
           ? ` El límite de compra directa (${q}) queda pegado al inicio de la escala: no se dibuja.`
           : ` El límite de compra directa (${q}) queda fuera de la escala: no se dibuja.`;
-  const comprasFuera = `${fuera === 1 ? "1 compra" : `${entero(fuera)} compras`} de más de ${valor(corte)}`;
-  const textoFuera = fuera === 0 ? "" : ` Fuera de la escala: ${comprasFuera}.`;
   // valores trae hasta 150 de las más recientes; se cuentan las que tienen
   // el dato, contra todas las que lo tienen (cifra.n).
-  const tope =
-    conDato.length < cifra.n
-      ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(conDato.length)} más recientes de ${entero(cifra.n)}. La mediana y la mitad usan todas.`
+  const parcial = conDato.length < cifra.n;
+  const compras = (n: number) =>
+    n === 1 ? "1 compra" : `${entero(n)} compras`;
+  const comprasAltas = `${compras(altas)} de más de ${valor(hasta)}`;
+  // Con la escala cercana, el conteo dice sobre cuántas compras es.
+  const sobre =
+    cerca !== undefined && parcial
+      ? `las ${entero(conDato.length)} más recientes`
       : "";
+  const textoFuera =
+    altas === 0
+      ? ""
+      : ` Fuera de la escala${sobre && `, de ${sobre}`}: ${comprasAltas}.`;
+  const textoBajas =
+    bajas === 0
+      ? ""
+      : ` ${sobre && `De ${sobre}, `}${compras(bajas)} ${bajas === 1 ? "queda" : "quedan"} por debajo de ${valor(desde)}, fuera de la escala.`;
+  const textoCerca =
+    cerca === undefined
+      ? ""
+      : ` La escala empieza en ${valor(desde)} porque los montos están muy juntos.${textoBajas}`;
+  const fuera = [
+    ...(bajas === 0 ? [] : [`${compras(bajas)} por debajo de ${valor(desde)}`]),
+    ...(altas === 0 ? [] : [comprasAltas]),
+  ];
+  const tope = parcial
+    ? ` ${histograma ? "Columnas" : "Puntos"}: las ${entero(conDato.length)} más recientes de ${entero(cifra.n)}. La mediana y la mitad usan todas.`
+    : "";
   const mitadTexto = textoMitad(medida);
   const extremos = textoExtremos(medida);
   return {
@@ -149,10 +188,11 @@ export function puntos(
       mitad,
       radio,
       histograma,
+      ...(cerca && { cerca }),
     },
-    alto: altoPuntos(alto, dominio),
-    lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoFuera}${textoLimite}${tope}`,
-    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}${fuera === 0 ? "" : `; fuera de la escala: ${comprasFuera}`}.`,
+    alto: altoPuntos(alto, dominio, cerca),
+    lectura: `${mitadTexto}.${mitadTexto.startsWith("Todas") ? "" : ` Todas, ${extremos}.`}${textoCerca}${textoFuera}${textoLimite}${tope}`,
+    descripcion: `${etiqueta}, ${entero(cifra.n)} compras: mediana ${valor(mitad.mediana)}; ${minuscula(mitadTexto)}${mitadTexto.startsWith("Todas") ? "" : `; todas ${extremos}`}${dominio.limite === null ? "" : `; la línea punteada es el límite de compra directa, ${q}`}${cerca === undefined ? "" : `; la escala empieza en ${valor(desde)}`}${fuera.length === 0 ? "" : `; fuera de la escala${sobre && `, de ${sobre}`}: ${fuera.join(" y ")}`}.`,
   };
 }
 

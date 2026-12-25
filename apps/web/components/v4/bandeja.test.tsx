@@ -169,6 +169,8 @@ it("un concurso: título, unidad y entidad, modalidad corta, NOG y fecha", () =>
   expect(t).toContain(
     "|NOG |32146396| ·| |Nuevo, publicado ayer|Compra directa|",
   );
+  // Una sola vez: en celular cambia de lugar con CSS, no se repite.
+  expect(t.match(/Compra directa/g)).toHaveLength(1);
   // v6.2: lo que se repite en todas las filas ya no va en cada una.
   expect(t).not.toMatch(/Coincide con|Plazo habitual|producto/);
 });

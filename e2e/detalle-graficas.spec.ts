@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { crearCliente } from "../packages/etl/src/postgres";
+import { urlBase } from "./entorno";
 
 /**
  * Gráficas de Plot en compras parecidas. 31947042 (real, en Evaluación) tiene 6
@@ -274,4 +276,135 @@ test("a 390, el final del detalle queda arriba de la barra de ofertar", async ({
     const caja = (await page.locator(zona).boundingBox())!;
     expect(caja.y + caja.height, zona).toBeLessThanOrEqual(barra.y);
   }
+});
+
+// Todas de Q88,973: la escala no se acerca y queda como estaba.
+test("la gráfica del fixture conserva su escala", async ({ page }, info) => {
+  const monto = (await conGraficas(page)).first();
+  await expect(monto).toHaveAttribute("style", /height:\s*143px/);
+  await expect(monto.locator("svg text")).toHaveText([
+    "Q85k",
+    "Q90k",
+    "Q95k",
+    "Mediana Q88,973",
+    info.project.name === "390" ? "Límite Q90k" : "Límite de compra directa",
+  ]);
+  await expect(page.locator("#monto .lee")).toHaveText(
+    "Todas: Q88,973. Punteada: límite de compra directa, Q90,000.",
+  );
+});
+
+test.describe("escala cercana", () => {
+  // El fixture no trae montos juntos y distintos: las seis parecidas de
+  // 31947042 toman aquí seis montos de la unidad del NOG 33118655, y al final
+  // vuelven a los suyos. workers: 1, ninguna otra prueba los ve.
+  const MONTOS = [89_760, 89_700, 61_600, 89_700, 89_950, 200_000];
+  let antes: { id: string; amount_gtq: string }[] = [];
+  const conBase = async <T>(
+    trabajo: (db: ReturnType<typeof crearCliente>) => Promise<T>,
+  ) => {
+    const db = crearCliente(urlBase());
+    await db.connect();
+    try {
+      return await trabajo(db);
+    } finally {
+      await db.end();
+    }
+  };
+  const poner = (filas: { id: string; amount_gtq: string }[]) =>
+    conBase((db) =>
+      db.query(
+        `UPDATE awards AS a SET amount_gtq = v.monto
+         FROM unnest($1::bigint[], $2::numeric[]) AS v(id, monto)
+         WHERE a.id = v.id`,
+        [filas.map((f) => f.id), filas.map((f) => f.amount_gtq)],
+      ),
+    );
+
+  test.beforeAll(async () => {
+    antes = await conBase(
+      async (db) =>
+        (
+          await db.query<{ id: string; amount_gtq: string }>(
+            `SELECT a.id::text, a.amount_gtq::text
+             FROM awards AS a JOIN tenders AS t ON t.nog = a.nog
+             WHERE t.unit_gcuc = '52-154' ORDER BY a.id`,
+          )
+        ).rows,
+    );
+    expect(antes).toHaveLength(MONTOS.length);
+    await poner(
+      antes.map((f, i) => ({ id: f.id, amount_gtq: String(MONTOS[i]) })),
+    );
+  });
+  test.afterAll(async () => {
+    await poner(antes);
+  });
+
+  test("avisa las que quedan fuera, sin encimar textos ni desbordar", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "recorre los seis anchos");
+    for (const width of [320, 390, 768, 1000, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const monto = (await conGraficas(page)).first();
+      await expect(page.locator("#monto .lee")).toContainText(
+        "porque los montos están muy juntos. 1 compra queda por debajo de",
+      );
+      await expect(monto).toHaveAccessibleName(
+        /fuera de la escala: 1 compra por debajo de Q[\d,]+ y 1 compra de más de Q[\d,]+\.$/,
+      );
+      await expect(monto.locator('g[aria-label="dot"] circle')).toHaveCount(4);
+      const { textos, fuera, tocan, scroll } = await monto.evaluate((caja) => {
+        const borde = caja.getBoundingClientRect();
+        const cajas = Array.from(caja.querySelectorAll("svg text"))
+          .map((t) => ({ t: t.textContent, r: t.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0);
+        const lineas = Array.from(
+          caja.querySelectorAll('g[aria-label="rule"] line, circle'),
+        ).map((l) => ({ t: l.tagName, r: l.getBoundingClientRect() }));
+        return {
+          textos: cajas.map(({ t }) => t),
+          fuera: cajas
+            .filter(
+              ({ r }) =>
+                r.left < borde.left - 0.5 ||
+                r.right > borde.right + 0.5 ||
+                r.top < borde.top - 0.5,
+            )
+            .map(({ t }) => t),
+          tocan: cajas.flatMap((a, i) =>
+            [...cajas.slice(i + 1), ...lineas]
+              .filter(
+                ({ r: b }) =>
+                  a.r.left < b.right - 1 &&
+                  b.left < a.r.right - 1 &&
+                  a.r.top < b.bottom - 1 &&
+                  b.top < a.r.bottom - 1,
+              )
+              .map((b) => `${a.t} / ${b.t}`),
+          ),
+          scroll:
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        };
+      });
+      expect(textos).toContain("← 1 más baja");
+      expect(textos).toContain("1 más alta →");
+      const marcas = textos.filter((t) => /^Q/.test(t ?? ""));
+      expect(new Set(marcas).size).toBe(marcas.length);
+      expect(marcas.length).toBeGreaterThan(1);
+      expect(fuera, `${width} px`).toEqual([]);
+      expect(tocan, `${width} px`).toEqual([]);
+      expect(scroll, `${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("axe sin fallas", async ({ page }) => {
+    await conGraficas(page);
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+  });
 });

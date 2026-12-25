@@ -72,10 +72,10 @@ describe("leerConfigDeAlertas", () => {
     });
   });
 
-  it("la carga de hoy cuenta desde las 08:00 UTC", () => {
+  it("la carga de hoy cuenta desde las 12:00 UTC", () => {
     expect(
       inicioDeCarga(new Date("2026-11-28T06:17:00-06:00")).toISOString(),
-    ).toBe("2026-11-28T08:00:00.000Z");
+    ).toBe("2026-11-28T12:00:00.000Z");
   });
 });
 
@@ -100,14 +100,14 @@ describe("saleEnRojo", () => {
 });
 
 describe("sinCargaEsError", () => {
-  it("en rojo desde las 08:00 UTC salvo tras un ETL que no cargó", () => {
-    const tarde = new Date("2026-12-14T12:17:00Z");
+  it("en rojo desde las 12:00 UTC salvo tras un ETL que no cargó", () => {
+    const tarde = new Date("2026-12-14T14:17:00Z");
     expect(sinCargaEsError(tarde, false)).toBe(true);
     expect(sinCargaEsError(tarde, true)).toBe(false);
-    expect(sinCargaEsError(new Date("2026-12-14T08:00:00Z"), false)).toBe(true);
+    expect(sinCargaEsError(new Date("2026-12-14T12:00:00Z"), false)).toBe(true);
   });
 
-  it("un cron atrasado antes de las 08:00 UTC no es error", () => {
+  it("un cron atrasado antes de las 12:00 UTC no es error", () => {
     // Alertas #8: el respaldo de las 18:17 UTC del 13 corrió el 14 a las 07:48.
     expect(sinCargaEsError(new Date("2026-12-14T07:48:52Z"), false)).toBe(
       false,

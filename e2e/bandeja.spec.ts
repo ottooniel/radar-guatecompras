@@ -185,6 +185,74 @@ test("cada fila: título, quién compra, modalidad y NOG, y el monto típico apa
   }
 });
 
+test("en celular la modalidad va junto al NOG, una sola vez", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "en celular");
+  for (const { width, ancha } of [
+    { width: 320, ancha: false },
+    // Cada equipo dibuja la letra distinto: con 120 px también debe caber.
+    { width: 320, ancha: true },
+    { width: 390, ancha: false },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await abrir(page, "/oportunidades");
+    if (ancha)
+      await page.addStyleTag({
+        content: ".it-pie .mod { min-width: 120px !important }",
+      });
+    await page.evaluate(() => document.fonts.ready);
+    const filas = await page.locator("li.it").all();
+    expect(filas.length).toBeGreaterThan(0);
+    for (const fila of filas) {
+      const modalidad = await fila.locator(".mod").innerText();
+      const [nog, mod, pie, guardar] = await Promise.all([
+        fila.locator(".nog").boundingBox(),
+        fila.locator(".mod").boundingBox(),
+        fila.locator(".it-pie").boundingBox(),
+        fila.locator(".it-sv .btn").boundingBox(),
+      ]);
+      if (ancha) expect(mod!.width).toBeGreaterThanOrEqual(120);
+      expect(mod!.x).toBeGreaterThan(nog!.x + nog!.width);
+      expect(
+        Math.abs(mod!.y + mod!.height / 2 - (nog!.y + nog!.height / 2)),
+      ).toBeLessThan(3);
+      // El pie usa todo el ancho de la fila porque queda debajo de Guardar.
+      expect(pie!.y).toBeGreaterThanOrEqual(guardar!.y + guardar!.height);
+      // Lo que oye un lector de pantalla: sin duplicados ocultos.
+      const accesible = await fila.locator(".it-pie").ariaSnapshot();
+      expect(accesible.split(modalidad)).toHaveLength(2);
+      expect(await fila.locator(".it-pie").textContent()).toContain(modalidad);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
+test("las filas se separan con una línea y la cabecera con otra más fuerte", async ({
+  page,
+}, info) => {
+  await abrir(page, "/oportunidades");
+  const segunda = page.locator("li.it").nth(1);
+  await expect(segunda).toHaveCSS(
+    "border-bottom",
+    "1px solid rgb(201, 205, 200)",
+  );
+  await expect(segunda).toHaveCSS("border-top-width", "0px");
+  const cabecera = page.locator(".colh");
+  if (info.project.name === "390") {
+    await expect(cabecera).toBeHidden();
+    return;
+  }
+  await expect(cabecera).toHaveCSS(
+    "border-bottom",
+    "2px solid rgb(22, 27, 34)",
+  );
+  await expect(cabecera).toHaveCSS("color", "rgb(22, 27, 34)");
+  await expect(cabecera).toHaveCSS("font-weight", "600");
+});
+
 test("guardar una compra la deja en Guardadas, también al recargar", async ({
   page,
 }) => {
@@ -784,11 +852,11 @@ test("«Departamento» salta por letra: «es» y Enter deja Escuintla", async ({
   page,
 }) => {
   await page.goto("/oportunidades");
+  await esperarHidratacion(page, "#buscar-d");
   if (await page.locator(".boton-filtros").isVisible())
     await page.locator(".boton-filtros").click();
   const donde = page.getByLabel("Departamento");
   await expect(donde).toBeVisible();
-  await esperarHidratacion(page, "#buscar-d");
   await donde.focus();
   // Las letras se juntan si van a menos de 500 ms: con la máquina cargada la
   // «s» llega tarde y hay que volver a teclear.
@@ -808,11 +876,11 @@ test("«Departamento» se aplica al elegir, con progreso, y Atrás lo deshace", 
   page,
 }) => {
   await page.goto("/oportunidades");
+  await esperarHidratacion(page, "#buscar-d");
   if (await page.locator(".boton-filtros").isVisible())
     await page.locator(".boton-filtros").click();
   const donde = page.getByLabel("Departamento");
   await expect(donde).toBeVisible();
-  await esperarHidratacion(page, "#buscar-d");
   const que = page.getByLabel("Producto, servicio o NOG");
   await que.fill("mejoramiento");
   await page.route("**/oportunidades?**", async (ruta) => {
