@@ -16,7 +16,7 @@ No pongas el token en el repo, en un PR ni en un chat: solo en cron-job.org.
 
 - URL: `https://api.github.com/repos/ottooniel/radar-guatecompras/actions/workflows/etl.yml/dispatches`
 - Método: `POST`
-- Zona horaria: UTC. Cada día a las 08:17.
+- Zona horaria: UTC. Cada día a las 12:02 (6:02 a. m. en Guatemala). Guatecompras publica un archivo al día, de madrugada: más temprano se carga el del día anterior, y antes de las 12:00 UTC el disparo se salta.
 - Si la plataforma lo permite, reintentar cuando no responda `204`.
 - Cabeceras:
   - `Authorization: Bearer <token>`
@@ -28,7 +28,7 @@ No pongas el token en el repo, en un PR ni en un chat: solo en cron-job.org.
 
 ## Comprobarlo
 
-En Actions → ETL aparece a las 08:17 UTC una corrida `workflow_dispatch`. Si el cron de GitHub llegó antes, el paso «Consultar etl_runs» dice «Ya hay carga de hoy: no se repite».
+En Actions → ETL aparece a las 12:02 UTC una corrida `workflow_dispatch`. Si el cron de GitHub llegó antes, el paso «Consultar etl_runs» dice «Ya hay carga de hoy: no se repite».
 
 ## Apagarlo
 
