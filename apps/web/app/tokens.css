@@ -6,7 +6,6 @@
   --jade:#0B5D4D;--jade-ink:#08483C;--jade-soft:#E9F3F0;
   --accion:#161B22;--accion-ink:#0F141A;--banda:#161B22;--sobre-banda:#C9CED6;
   --barra:#7C8A86;--limite:#855800;--papel:#FFFFFF;
-  --maiz:#F2B53A;
   --dot-neutral:#767F8A;
   --f-title:var(--fuente-titulo),system-ui,sans-serif;
   --f-text:var(--fuente-texto),system-ui,sans-serif;
@@ -68,7 +67,9 @@
 .rg .btn-gh:hover{background:var(--surface);color:var(--ink)}
 .btn:active{transform:translateY(1px)}
 .rg .btn[disabled]{background:var(--line);border-color:transparent;color:var(--ink-3);cursor:not-allowed;transform:none}
-.btn[aria-pressed=true] .i-mark{fill:var(--maiz);stroke:var(--ink)}
+.btn[aria-pressed=true] .i-mark{fill:var(--ink);stroke:var(--ink)}
+/* Con colores forzados el fondo puede ser negro: el grafito no se vería. */
+@media (forced-colors:active){.btn[aria-pressed=true] .i-mark{fill:currentColor;stroke:currentColor}}
 .lnk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;color:var(--enlace);font-weight:500;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}
 .lnk:hover{color:var(--enlace-ink)}
 
