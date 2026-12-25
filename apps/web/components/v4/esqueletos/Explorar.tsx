@@ -2,7 +2,7 @@ import { Barra, Carga, Filas } from "./Base";
 /** Explorar (A1): pregunta, fichas, cifras y tabla. */
 export function EsqueletoExplorar() {
   return (
-    <Carga titulo="Analiza compras públicas">
+    <Carga titulo="Análisis de compras públicas">
       <Barra ancho="min(40em, 100%)" alto={44} />
       <div className="skl-botones">
         <Barra ancho="8em" alto={32} />

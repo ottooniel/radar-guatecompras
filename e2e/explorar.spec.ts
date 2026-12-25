@@ -34,7 +34,7 @@ for (const [nombre, ruta] of [
     page,
   }, info) => {
     await page.goto(ruta);
-    await expect(page.locator("h1")).toHaveText("Analiza compras públicas");
+    await expect(page.locator("h1")).toHaveText("Análisis de compras públicas");
     await sinDesplazamiento(page);
     await page.screenshot({
       path: `e2e/resultados/capturas/explorar-${nombre}-${info.project.name}.png`,

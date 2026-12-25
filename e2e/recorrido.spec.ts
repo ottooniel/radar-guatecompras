@@ -60,7 +60,7 @@ test("recorrido entre vistas sin recargar", async ({ page }, info) => {
 
   await page.getByRole("link", { name: "Ver todos los procesos" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Analiza compras públicas",
+    "Análisis de compras públicas",
   );
   await revisar(page, ancho);
 
@@ -85,7 +85,7 @@ test("recorrido entre vistas sin recargar", async ({ page }, info) => {
 
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Analiza compras públicas",
+    "Análisis de compras públicas",
   );
   await revisar(page, ancho);
 
