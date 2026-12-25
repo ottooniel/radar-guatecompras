@@ -35,7 +35,7 @@ export async function principal(
 ): Promise<void> {
   let hay = false;
   // Un cron de ayer que llega pasada la medianoche UTC cargaría ahora y otra
-  // vez a las 08:17.
+  // vez a las 12:17.
   if (ahora < inicioDeCarga(ahora)) {
     hay = true;
     console.log("Cron atrasado del día anterior: no se carga");
