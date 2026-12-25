@@ -59,7 +59,9 @@ for (const [nombre, ruta] of [
       expect((await encabezado.boundingBox())!.height).toBeGreaterThan(40);
     } else if (nombre === "procesos") {
       // Fuera de la vista, pero las columnas siguen para el lector.
-      expect((await encabezado.boundingBox())!.height).toBeLessThanOrEqual(1);
+      await expect
+        .poll(async () => (await encabezado.boundingBox())?.height)
+        .toBeLessThanOrEqual(1);
       await expect(page.getByRole("columnheader")).toHaveCount(7);
     } else {
       await expect(encabezado).toBeHidden();
