@@ -29,6 +29,15 @@ export interface Mitad {
   p75: number;
 }
 
+/** Escala acercada: los montos están muy juntos (`escalaCercana`). */
+export interface Cerca {
+  /** Entre marcas del eje; la escala empieza en un múltiplo. */
+  paso: number;
+  /** Compras que no se dibujan, a cada lado de la escala. */
+  bajas: number;
+  altas: number;
+}
+
 export type Spec =
   | {
       tipo: "puntos";
@@ -43,6 +52,8 @@ export type Spec =
       radio: number;
       /** La pila no cabe ni con puntos de 2 px: columnas en vez de puntos. */
       histograma: boolean;
+      /** Solo si la escala se acercó. */
+      cerca?: Cerca;
     }
   | {
       tipo: "barras";
@@ -139,6 +150,55 @@ export function corteExtremos(mitad: Mitad, minimo = 0): number {
   );
 }
 
+/** 1, 2, 2.5 o 5 × 10ⁿ, desde `bruto` hacia arriba; siempre quetzales enteros. */
+function pasoRedondo(bruto: number): number {
+  const minimo = Math.max(1, bruto);
+  const base = 10 ** Math.floor(Math.log10(minimo));
+  return (
+    [1, 2, 2.5, 5]
+      .map((m) => m * base)
+      .find((p) => p >= minimo && Number.isInteger(p)) ?? base * 10
+  );
+}
+
+/**
+ * Escala cercana de los montos: con la mitad en menos del 3 % de su monto
+ * (de Q89,575 a Q89,768), una compra lejana dejaba todos los puntos en una
+ * sola columna. La escala cubre 4 veces la mitad a cada lado, o menos si no
+ * hay montos ahí, y lo que queda fuera se cuenta. El límite entra si cae
+ * dentro o hasta un 5 % arriba del percentil 75. `null` si no toca acercarse
+ * y sigue `dominioPuntos`. Recibe los montos sin los extremos.
+ */
+export function escalaCercana(
+  valores: number[],
+  { p25, p75 }: Mitad,
+  limite: number,
+): { dominio: Dominio; paso: number } | null {
+  if (
+    valores.length < MINIMO_PARA_MEDIANA ||
+    valores.every((v) => v === valores[0]) ||
+    p75 - p25 >= 0.03 * p75
+  ) {
+    return null;
+  }
+  const margen = Math.max(p75 - p25, 0.002 * p75);
+  const arriba = limite >= p75 && limite <= 1.05 * p75 ? limite : p75;
+  const tope = Math.max(p75 + 4 * margen, arriba);
+  const fin = Math.max(arriba, ...valores.filter((v) => v <= tope));
+  const inicio = p25 - 4 * margen;
+  const paso = pasoRedondo((fin - inicio) / 5);
+  const desde = Math.floor(inicio / paso) * paso;
+  const hasta = Math.ceil(fin + paso / 2);
+  return {
+    dominio: {
+      desde,
+      hasta,
+      limite: limite >= desde && limite <= hasta ? limite : null,
+    },
+    paso,
+  };
+}
+
 /**
  * Radio y alto del enjambre, sin depender del ancho: se cuenta cuántos puntos
  * caen a menos de 2 radios entre sí al ancho de 320 px (el peor caso). Si la
@@ -221,13 +281,26 @@ export function columnas(
   return [...lista.values()].sort((a, b) => a.x1 - b.x1);
 }
 
-/** Alto total de una gráfica de puntos: etiquetas arriba, eje abajo. */
-export function altoPuntos(area: number, dominio: Dominio): number {
+/**
+ * Renglones de etiquetas arriba de los puntos: la mediana, el límite si se
+ * dibuja y las compras que quedan fuera de la escala cercana.
+ */
+export function filasEtiqueta(dominio: Dominio, cerca?: Cerca): number {
   return (
-    area +
-    MARGEN.ejeAbajo +
-    MARGEN.etiqueta * (dominio.limite === null ? 1 : 2) +
-    4
+    1 +
+    (dominio.limite === null ? 0 : 1) +
+    (cerca !== undefined && cerca.bajas + cerca.altas > 0 ? 1 : 0)
+  );
+}
+
+/** Alto total de una gráfica de puntos: etiquetas arriba, eje abajo. */
+export function altoPuntos(
+  area: number,
+  dominio: Dominio,
+  cerca?: Cerca,
+): number {
+  return (
+    area + MARGEN.ejeAbajo + MARGEN.etiqueta * filasEtiqueta(dominio, cerca) + 4
   );
 }
 
@@ -315,6 +388,40 @@ export function marcasRedondas(
     lista = marcas(dominio, cuantas, enteras);
   }
   return lista;
+}
+
+/**
+ * Marcas de la escala cercana: una por paso desde el inicio, o una cada 2, 4…
+ * si no caben `cuantas`.
+ */
+export function marcasCercanas(
+  { desde, hasta }: Dominio,
+  paso: number,
+  cuantas: number,
+): number[] {
+  let salto = paso;
+  while ((hasta - desde) / salto > Math.max(1, cuantas)) {
+    salto *= 2;
+  }
+  return Array.from(
+    { length: Math.floor((hasta - desde) / salto) + 1 },
+    (_, i) => desde + i * salto,
+  );
+}
+
+/**
+ * Marca de la escala cercana, siempre exacta: «Q89,250» con pasos de menos de
+ * Q1,000; si no, «Q482.5k» o «Q1.95M». Con `montoCorto` varias se repetían.
+ */
+export function marcaCercana(valor: number, paso: number): string {
+  const q = (v: number) =>
+    `Q${v.toLocaleString("en-US", { maximumFractionDigits: 4 })}`;
+  if (paso < 1_000) {
+    return q(valor);
+  }
+  return valor < 1_000_000
+    ? `${q(valor / 1_000)}k`
+    : `${q(valor / 1_000_000)}M`;
 }
 
 const numero = (valor: string | null) =>
