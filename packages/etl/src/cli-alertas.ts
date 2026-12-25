@@ -48,10 +48,10 @@ try {
       const error = sinCargaEsError(config.ahora, config.trasEtl);
       await informar([
         error
-          ? "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 08:00 UTC)."
+          ? "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 12:00 UTC)."
           : config.trasEtl
-            ? "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 08:00 UTC)."
-            : "No se mandó nada: cron atrasado del día anterior; la carga de hoy corre a las 08:17 UTC.",
+            ? "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 12:00 UTC)."
+            : "No se mandó nada: cron atrasado del día anterior; la carga de hoy corre a las 12:17 UTC.",
       ]);
       if (error) {
         process.exitCode = 1;
