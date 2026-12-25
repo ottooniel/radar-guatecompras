@@ -37,9 +37,30 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 880px;
+  max-width: 720px;
   position: relative;
   z-index: 2;
+}
+/* Campo y «Analizar» en una sola caja. Sin overflow: hidden, para que el foco
+   de cada uno se vea completo. */
+.exp .caja-q {
+  display: flex;
+}
+.exp .caja-q .in {
+  flex: 1;
+  min-width: 0;
+  padding-block: 11px;
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+}
+.exp .caja-q .btn {
+  flex: none;
+  height: auto;
+  border-radius: 0 8px 8px 0;
+}
+.exp .caja-q :focus-visible {
+  position: relative;
+  z-index: 1;
 }
 .exp .ask .modo-q {
   display: flex;
@@ -91,8 +112,7 @@
   min-height: 48px;
 }
 .exp #q-n {
-  max-width: 880px;
-  margin-top: -6px;
+  margin: -6px 0 0;
 }
 .exp .und {
   display: flex;
@@ -235,20 +255,49 @@
   margin-top: 2px;
 }
 
-/* Cifras */
-.exp .kpis {
+/* Cuatro cifras, aquí y en el tablero (.indicadores): un marco y separadores
+   de lado a lado, 2 × 2 hasta 900 px de contenedor. */
+.exp .kpis,
+.exp .indicadores {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px 16px;
+  padding: 0;
   border: 1px solid var(--line);
-  padding: 16px;
   border-radius: 12px;
+}
+.exp .kpis > *,
+.exp .indicadores > * {
+  min-width: 0;
+  padding: 14px;
+}
+@container (width < 900px) {
+  .exp .kpis > :nth-child(even),
+  .exp .indicadores > :nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+  .exp .kpis > :nth-child(n + 3),
+  .exp .indicadores > :nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+@container (min-width: 900px) {
+  .exp .kpis,
+  .exp .indicadores {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .exp .kpis > *,
+  .exp .indicadores > * {
+    padding: 16px 20px;
+  }
+  .exp .kpis > * + *,
+  .exp .indicadores > * + * {
+    border-left: 1px solid var(--line);
+  }
 }
 .exp .kpi {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
 }
 .exp .kpi .t-fig {
   font-size: 26px;
@@ -625,30 +674,6 @@
 }
 
 @container (min-width: 620px) {
-  .exp .ask {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-  .exp .ask .in {
-    flex: 1;
-  }
-  .exp .ask .modo-q,
-  .exp .ask #q-n {
-    flex-basis: 100%;
-  }
-  .exp .kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-  }
-  .exp .kpi {
-    padding: 0 20px;
-    border-left: 1px solid var(--line);
-  }
-  .exp .kpi:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
   .exp .kpi .t-fig {
     font-size: 30px;
   }
@@ -1012,10 +1037,6 @@
 }
 
 @container (max-width:480px) {
-  .exp .kpis {
-    padding: 12px;
-    gap: 16px 8px;
-  }
   .exp .kpi .t-fig {
     font-size: 22px;
     overflow-wrap: anywhere;

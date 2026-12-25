@@ -691,9 +691,8 @@ test("«¿Cómo buscar?» no tapa «Analizar» y se cierra con Escape o clic afu
     expect(caja.width).toBeGreaterThan(200);
     expect(caja.x + caja.width).toBeLessThanOrEqual(ancho);
     const analizar = page.getByRole("button", { name: "Analizar" });
-    expect((await analizar.boundingBox())!.y).toBeGreaterThanOrEqual(
-      caja.y + caja.height,
-    );
+    const envio = (await analizar.boundingBox())!;
+    expect(envio.y + envio.height).toBeLessThanOrEqual(caja.y);
     await page.keyboard.press("Escape");
     await expect(pop).toBeHidden();
     await expect(boton).toBeFocused();

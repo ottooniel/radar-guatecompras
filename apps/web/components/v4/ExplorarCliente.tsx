@@ -59,8 +59,8 @@ export function Pregunta({
         setAyuda(false);
       }
     };
-    // «click» y no «mousedown»: al cerrarse sube «Analizar», y con el botón
-    // del ratón abajo el clic caería fuera de él.
+    // «click» y no «mousedown»: al cerrarse sube lo que está debajo, y con el
+    // botón del ratón abajo el clic caería fuera de ahí.
     document.addEventListener("keydown", cerrar);
     document.addEventListener("click", cerrar);
     return () => {
@@ -91,27 +91,33 @@ export function Pregunta({
       <label className="sr" htmlFor="q">
         Qué buscas
       </label>
-      <textarea
-        className="in qa"
-        id="q"
-        name="q"
-        ref={campo}
-        rows={1}
-        maxLength={200}
-        defaultValue={textoVisible(q)}
-        placeholder={placeholder}
-        aria-describedby="q-h q-n"
-        enterKeyHint="search"
-        onKeyDown={(evento) => {
-          if (evento.key === "Enter" && !evento.shiftKey) {
-            evento.preventDefault();
-            if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
-              return;
+      <div className="caja-q">
+        <textarea
+          className="in qa"
+          id="q"
+          name="q"
+          ref={campo}
+          rows={1}
+          maxLength={200}
+          defaultValue={textoVisible(q)}
+          placeholder={placeholder}
+          aria-describedby="q-h q-n"
+          enterKeyHint="search"
+          onKeyDown={(evento) => {
+            if (evento.key === "Enter" && !evento.shiftKey) {
+              evento.preventDefault();
+              if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
+                return;
+              }
+              formulario.current?.requestSubmit();
             }
-            formulario.current?.requestSubmit();
-          }
-        }}
-      />
+          }}
+        />
+        <button type="submit" className="btn btn-pri">
+          <Icono nombre="search" />
+          Analizar
+        </button>
+      </div>
       <span className="sr" id="q-h">
         Enter analiza. Mayúsculas más Enter agrega un salto de línea.
       </span>
@@ -162,10 +168,6 @@ export function Pregunta({
       {ocultos.map(([nombre, valor]) => (
         <input key={nombre} type="hidden" name={nombre} value={valor} />
       ))}
-      <button type="submit" className="btn btn-pri">
-        <Icono nombre="search" />
-        Analizar
-      </button>
     </form>
   );
 }
