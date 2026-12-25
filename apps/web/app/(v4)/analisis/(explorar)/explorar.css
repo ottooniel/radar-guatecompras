@@ -179,8 +179,12 @@
 .exp .addf .err {
   flex-basis: 100%;
   font-size: 14px;
+}
+/* Agregar un filtro y guardar una búsqueda: como los errores de la alerta. */
+.exp .err {
+  padding: 8px 0 8px 12px;
+  border-left: 3px solid var(--ink);
   font-weight: 600;
-  color: var(--ink);
 }
 
 /* Avisos de estado: sin color de error */
@@ -229,30 +233,6 @@
 }
 .exp .acts .bt .aviso-busqueda {
   flex-basis: 100%;
-}
-/* Fallo al guardar: mismo estilo de error que la alerta (marca «!» en tinta) */
-.exp .acts .bt .aviso-busqueda.err {
-  margin: 0;
-  color: var(--ink);
-  font-weight: 600;
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-}
-.exp .acts .bt .aviso-busqueda.err::before {
-  content: "!";
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--papel);
-  font-size: 12px;
-  font-weight: 700;
-  margin-top: 2px;
 }
 
 /* Cuatro cifras, aquí y en el tablero (.indicadores): un marco y separadores

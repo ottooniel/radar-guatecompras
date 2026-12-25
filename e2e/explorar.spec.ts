@@ -161,6 +161,7 @@ test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
   await expect(valor).toHaveAttribute("aria-invalid", "true");
   const error = page.getByRole("alert").filter({ hasText: "Elige" });
   await expect(error).toContainText("Elige una unidad");
+  await expect(error).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   const id = await error.getAttribute("id");
   await expect(valor).toHaveAttribute("aria-describedby", id ?? "");
   await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/);
@@ -328,6 +329,7 @@ test("si el navegador no deja guardar, lo dice", async ({ page }) => {
     "No se pudo guardar esta búsqueda en este navegador.",
   );
   await expect(fallo).toBeVisible();
+  await expect(fallo).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
   ).toHaveCount(0);

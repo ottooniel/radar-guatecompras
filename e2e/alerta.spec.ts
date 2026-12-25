@@ -935,6 +935,7 @@ test("si reenviar el enlace no responde, a los 15 s lo dice", async ({
   await page.getByRole("button", { name: "Reenviar enlace" }).click();
   const aviso = page.getByRole("alert").filter({ hasText: "tardando" });
   await expect(aviso).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+  await expect(aviso).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   const region = page.locator('[role="status"]', { has: aviso });
   await expect(region).toHaveCount(0);
 });

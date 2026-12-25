@@ -714,6 +714,10 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
     await expect(f.getByRole("alert")).toHaveText(
       "No pudimos guardar. Inténtalo en un momento.",
     );
+    await expect(f.getByRole("alert")).toHaveCSS(
+      "border-left",
+      "3px solid rgb(22, 27, 34)",
+    );
     await expect(boton(f, "Sí")).toHaveAttribute("aria-pressed", "false");
     await capturar(page, "error");
     expect(await consultar("SELECT 1 FROM alerta_respuestas")).toHaveLength(0);
