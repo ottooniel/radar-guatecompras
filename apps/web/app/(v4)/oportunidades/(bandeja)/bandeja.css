@@ -520,7 +520,12 @@
   }
   .items > li.it {
     padding: 18px 4px;
-    border-bottom: 1px solid var(--line);
+    /* Una sola línea entre filas: `.items` ya pone otra arriba, más clara. */
+    border-top: 0;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .items > li.grp + li.it {
+    border-top: 1px solid var(--line-2);
   }
   .it-main {
     grid-row: 1;
@@ -598,6 +603,28 @@
   .cierre {
     text-align: right;
   }
+  /* Celular: una sola línea que se parte, con la modalidad junto al NOG. */
+  @container (max-width: 759.98px) {
+    .it-pie {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      margin-top: 6px;
+      color: var(--ink-2);
+      font-size: 15px;
+    }
+    .it-pie > p {
+      display: contents;
+    }
+    .it-pie .sep {
+      display: none;
+    }
+    .it-pie .nog,
+    .it-pie .mod {
+      order: -1;
+    }
+  }
   @container (min-width: 760px) {
     .colh,
     .it {
@@ -607,18 +634,18 @@
       text-align: right;
     }
     .colh {
-      padding: 12px 8px;
-      color: var(--ink-2);
+      padding: 10px 12px;
+      color: var(--ink);
       font-size: 14px;
       font-weight: 600;
-      border-bottom: 1px solid var(--line-2);
+      border-bottom: 2px solid var(--ink);
     }
     .colh span:first-child,
     .it-main {
       text-align: left;
     }
     .items > li.it {
-      padding: 18px 8px;
+      padding: 18px 12px;
     }
     .it-main {
       grid-column: 1;

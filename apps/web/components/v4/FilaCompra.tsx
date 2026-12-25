@@ -74,24 +74,29 @@ export function FilaCompra({
             </>
           )}
         </p>
-        <p className="it-meta">
-          <span className="nog">
-            NOG <span className="num">{compra.nog}</span> ·
-          </span>{" "}
-          <span>
-            {compra.nueva ? "Nuevo, " : ""}
-            {publicado(compra.fechaPublicacion, ahora, compra.nueva)}
-          </span>
-        </p>
-        <p className="etiquetas">
-          <span>{modalidadDe(compra)}</span>
-          {compra.cierrePublicado && /^Cierra (hoy|mañana),/u.test(cierre) && (
-            <span className="proximo">{cierre.split(",")[0]}</span>
-          )}
-          {compra.pocasOfertas !== null && (
-            <span>Suele recibir pocas ofertas</span>
-          )}
-        </p>
+        {/* En celular las dos líneas se juntan: la modalidad sigue al NOG. */}
+        <div className="it-pie">
+          <p className="it-meta">
+            <span className="nog">
+              NOG <span className="num">{compra.nog}</span>
+              <span className="sep"> ·</span>
+            </span>{" "}
+            <span className="pub">
+              {compra.nueva ? "Nuevo, " : ""}
+              {publicado(compra.fechaPublicacion, ahora, compra.nueva)}
+            </span>
+          </p>
+          <p className="etiquetas">
+            <span className="mod">{modalidadDe(compra)}</span>
+            {compra.cierrePublicado &&
+              /^Cierra (hoy|mañana),/u.test(cierre) && (
+                <span className="proximo">{cierre.split(",")[0]}</span>
+              )}
+            {compra.pocasOfertas !== null && (
+              <span>Suele recibir pocas ofertas</span>
+            )}
+          </p>
+        </div>
         {pie}
       </div>
       <div className="it-dat">
