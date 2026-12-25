@@ -929,10 +929,12 @@ export const SQL_OPCIONES = {
 const CACHE_OPCIONES_MS = 10 * 60 * 1000;
 let cacheOpciones: { en: number; opciones: OpcionesAnalisis } | undefined;
 let opcionesEnCurso: Promise<OpcionesAnalisis> | undefined;
+let cacheRubros: { en: number; rubros: string[] } | undefined;
 
 export function vaciarCacheOpcionesAnalisis(): void {
   cacheOpciones = undefined;
   opcionesEnCurso = undefined;
+  cacheRubros = undefined;
 }
 
 /** Valores para los filtros; en caché 10 minutos, como listarOpciones. */
@@ -961,6 +963,44 @@ export async function opcionesAnalisis(
       opcionesEnCurso = undefined;
     }
   }
+}
+
+/**
+ * Para la bandeja y las alertas: los rubros (en caché 10 minutos) y el nombre
+ * de las unidades elegidas. Sin las listas de entidades, unidades y
+ * proveedores de opcionesAnalisis, que en producción tardan casi 2 s.
+ */
+export async function opcionesDeBandeja(
+  db: Pool,
+  unidades: readonly string[],
+  ahora = Date.now(),
+): Promise<{ rubros: string[]; unidades: Opcion[] }> {
+  if (
+    cacheRubros === undefined ||
+    ahora - cacheRubros.en >= CACHE_OPCIONES_MS
+  ) {
+    const { rows } = await db.query<{ valor: string }>(SQL_OPCIONES.rubros);
+    cacheRubros = {
+      en: ahora,
+      rubros: rows
+        .map((fila) => fila.valor)
+        .sort((a, b) => a.localeCompare(b, "es")),
+    };
+  }
+  const { rubros } = cacheRubros;
+  if (unidades.length === 0) {
+    return { rubros, unidades: [] };
+  }
+  const { rows } = await db.query<Opcion>(
+    `SELECT u.valor, coalesce((
+       SELECT x.unit_name FROM tenders AS x
+       WHERE x.unit_gcuc = u.valor AND x.unit_name IS NOT NULL LIMIT 1
+     ), u.valor) AS nombre
+     FROM unnest($1::text[]) WITH ORDINALITY AS u(valor, i)
+     ORDER BY u.i`,
+    [[...unidades]],
+  );
+  return { rubros, unidades: rows };
 }
 
 async function consultarOpciones(db: Pool): Promise<OpcionesAnalisis> {

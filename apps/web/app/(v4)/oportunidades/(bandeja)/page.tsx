@@ -96,7 +96,7 @@ export default async function PaginaOportunidades({
         })
       : null,
     leerActualizacionSegura(),
-    opcionesDeAlerta(),
+    opcionesDeAlerta(busqueda.unidades),
   ]);
   // Sin filas puede ser que el grupo cerró o que los filtros o «Nuevos» lo
   // dejan fuera: no se dice «ya cerraron» de algo que sigue abierto.
@@ -124,10 +124,7 @@ export default async function PaginaOportunidades({
       actualizacion={actualizacion}
       ahora={ahora}
       alertas={alertasAbiertas()}
-      opciones={{
-        rubros: opciones.rubros,
-        unidades: opciones.unidades(busqueda.unidades),
-      }}
+      opciones={opciones}
       alerta={
         alerta === null || token === null
           ? undefined

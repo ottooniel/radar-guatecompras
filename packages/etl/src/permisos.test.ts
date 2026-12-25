@@ -6,6 +6,7 @@ import {
   histogramaDias,
   leerAnalisis,
   opcionesAnalisis,
+  opcionesDeBandeja,
   procesosAnalisis,
   resumenAnalisis,
   sugerir,
@@ -358,6 +359,10 @@ async function probarConsultasDeLaWeb(db: Pool): Promise<void> {
   const opciones = await opcionesAnalisis(db);
   expect(opciones.entidades.length).toBeGreaterThan(0);
   expect(Array.isArray(sugerir(opciones.entidades, "a"))).toBe(true);
+  expect(await opcionesDeBandeja(db, ["6-1"])).toMatchObject({
+    rubros: opciones.rubros,
+    unidades: [{ valor: "6-1" }],
+  });
 
   expect(await leerActualizacion(db)).not.toBeNull();
   const salud = await db.query("SELECT 1 AS ok FROM tenders LIMIT 1");

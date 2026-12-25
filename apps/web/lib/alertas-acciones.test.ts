@@ -10,6 +10,7 @@ import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
 import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
+import { opcionesDeAlerta } from "./formulario-alerta";
 
 const databaseUrl = process.env.DATABASE_URL;
 const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
@@ -42,6 +43,13 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
   afterAll(async () => {
     await cerrarPool();
     vi.unstubAllEnvs();
+  });
+
+  it("las unidades elegidas van con su nombre; sin nombre, con su código tal cual", async () => {
+    expect((await opcionesDeAlerta(["52-2", "no-existe"])).unidades).toEqual([
+      { valor: "52-2", nombre: "Hospital General de Accidentes Ceibal" },
+      { valor: "no-existe", nombre: "no-existe" },
+    ]);
   });
 
   it("llamar a la acción con un enlace en las palabras da error", async () => {

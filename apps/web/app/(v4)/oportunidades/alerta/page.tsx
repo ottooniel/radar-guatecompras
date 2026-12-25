@@ -46,7 +46,7 @@ export default async function PaginaCrearAlerta({
   const leido = leerBandeja(search);
   const b = leido.ok ? leido.busqueda : null;
   const correo = configDeCorreo();
-  const opciones = await opcionesDeAlerta();
+  const opciones = await opcionesDeAlerta(b?.unidades ?? []);
   return (
     <div className="alerta">
       <Link className="volver" href="/oportunidades">
@@ -67,7 +67,7 @@ export default async function PaginaCrearAlerta({
             todoElPais: (b?.departamentos.length ?? 0) === 0,
             departamentos: b?.departamentos ?? [],
             rubros: b?.rubros ?? [],
-            unidades: opciones.unidades(b?.unidades ?? []),
+            unidades: opciones.unidades,
             modalidades: patronesDe(
               b?.modalidades.length ? b.modalidades : MODALIDADES_CHICAS,
             ),

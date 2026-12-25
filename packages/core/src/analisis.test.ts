@@ -13,12 +13,14 @@ import {
   leerAnalisis,
   MAX_PAGINA,
   opcionesAnalisis,
+  opcionesDeBandeja,
   palabrasConResultados,
   palabrasDe,
   palabrasParaProbar,
   encabezadoCsv,
   procesosAnalisis,
   resumenAnalisis,
+  SQL_OPCIONES,
   SQL_PALABRAS,
   sugerir,
   TRAMOS,
@@ -599,6 +601,47 @@ describe.skipIf(databaseUrl === undefined)(
       expect(opciones.rubros).toContain("Salud e insumos hospitalarios");
       // En caché: la segunda vez no va a la base.
       expect(await opcionesAnalisis({} as Pool)).toBe(opciones);
+    });
+
+    it("la bandeja pide solo los rubros y las unidades elegidas, con los mismos nombres", async () => {
+      const todas = await opcionesAnalisis(pool);
+      const consultas: string[] = [];
+      const db = {
+        query: (sql: string, valores?: unknown[]) => {
+          consultas.push(sql);
+          return pool.query(sql, valores);
+        },
+      } as unknown as Pool;
+      // Al revés de la lista: el orden es el pedido, no el alfabético.
+      const pedidas = [...todas.unidades].reverse();
+      expect(pedidas.length).toBeGreaterThan(5);
+      const ahora = Date.now();
+      expect(
+        await opcionesDeBandeja(
+          db,
+          [...pedidas.map((u) => u.valor), "no-existe"],
+          ahora,
+        ),
+      ).toEqual({
+        rubros: todas.rubros,
+        unidades: [...pedidas, { valor: "no-existe", nombre: "no-existe" }],
+      });
+      expect(consultas).toEqual([
+        SQL_OPCIONES.rubros,
+        expect.stringContaining("unnest"),
+      ]);
+      expect(consultas.join()).not.toMatch(/awards|buyer/);
+
+      // Rubros en caché 10 minutos: sin unidades no va a la base.
+      const sinBase = {} as Pool;
+      const casi = ahora + 10 * 60 * 1000 - 1;
+      expect(await opcionesDeBandeja(sinBase, [], casi)).toEqual({
+        rubros: todas.rubros,
+        unidades: [],
+      });
+      await expect(opcionesDeBandeja(sinBase, [], casi + 1)).rejects.toThrow();
+      vaciarCacheOpcionesAnalisis();
+      await expect(opcionesDeBandeja(sinBase, [], ahora)).rejects.toThrow();
     });
 
     it("sin resultados: ofrece las palabras que sí dan procesos; el ejemplo del Inicio da", async () => {
