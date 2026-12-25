@@ -97,6 +97,9 @@
   .paso > .hint {
     margin-top: -4px;
   }
+  .paso > .err {
+    margin-top: -2px;
+  }
   .fld {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -324,6 +327,34 @@
     min-height: 44px;
     border-bottom: 1px solid var(--line);
     overflow-wrap: anywhere;
+  }
+
+  /* Lo que falla: borde de 2px. El relleno y el margen lo compensan y nada se
+     mueve. Es un borde y no una sombra: se ve con colores forzados, y el foco,
+     que es un contorno, queda por fuera. */
+  .palabras:has(> [aria-invalid="true"]) {
+    padding: 6px;
+    border: 2px solid var(--ink);
+  }
+  .in[aria-invalid="true"] {
+    padding: 9px 11px;
+    border: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  :is(.paso, .fld)[aria-invalid="true"] {
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+  }
+  .paso[aria-invalid="true"] {
+    margin: 6px -10px 0;
+    padding: 17px 8px 22px;
+  }
+  .paso[aria-invalid="true"] + .paso:not([aria-invalid="true"]) {
+    border-top-color: transparent;
+  }
+  .fld[aria-invalid="true"] {
+    margin: -8px;
+    padding: 6px;
   }
 
   .trampa {
@@ -576,26 +607,10 @@
 
 .rg :is(.alerta, .alerta-correo) {
   .err {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
+    padding: 8px 0 8px 12px;
+    border-left: 3px solid var(--ink);
     font-size: 15px;
     font-weight: 600;
-  }
-  .err::before {
-    content: "!";
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    margin-top: 3px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: var(--papel);
-    font-size: 12px;
-    font-weight: 700;
   }
   .acts {
     display: flex;
