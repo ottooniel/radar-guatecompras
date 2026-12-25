@@ -901,7 +901,7 @@ export function TablaProcesos({
                   <UnidadYEntidad
                     unidad={f.unidad}
                     entidad={f.entidad}
-                    falta="No publicada"
+                    falta="Unidad no publicada"
                   />
                 </td>
                 <td className="nw" data-l="Cierre">

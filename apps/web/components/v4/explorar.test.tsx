@@ -306,6 +306,22 @@ describe("Procesos (v4.2)", () => {
     expect(html.match(/popover="manual" aria-hidden="true"/g)).toHaveLength(1);
   });
 
+  it("sin unidad dice qué falta: en tarjetas no hay etiqueta", () => {
+    const html = renderToStaticMarkup(
+      <TablaProcesos
+        filtros={{ ...FILTROS, pestana: "procesos" }}
+        tabla={{
+          tipo: "procesos",
+          total: 1,
+          filas: [{ ...fila, unidad: null }],
+          limite: 50,
+        }}
+        enlace={() => "/analisis"}
+      />,
+    );
+    expect(html).toContain('<span class="u1">Unidad no publicada</span>');
+  });
+
   it("una sola oferta dice «Una oferta»", () => {
     expect(textoRango(fila)).toBe("Una oferta");
   });
