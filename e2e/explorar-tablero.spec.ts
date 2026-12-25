@@ -143,6 +143,13 @@ test("«Modalidad»: teclado, clic afuera, foco y nombre corregido", async ({
   await modalidad.focus();
   await page.keyboard.press("ArrowDown");
   await expect(lista).toBeVisible();
+  // El check va solo en la elegida, y el lector ya la oye por aria-selected.
+  const check = lista.locator("svg");
+  await expect(check).toHaveCount(1);
+  await expect(check).toHaveAttribute("aria-hidden", "true");
+  await expect(
+    lista.getByRole("option", { selected: true }).locator("svg"),
+  ).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .exclude("nextjs-portal")
     .analyze();
