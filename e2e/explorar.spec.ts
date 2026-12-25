@@ -907,6 +907,14 @@ test("en tarjetas el título va completo y la unidad, sin su etiqueta", async ({
   expect(await y(".adj")).toBeLessThan(await y(".dd"));
 });
 
+/** Que termine de abrir y cerrar: mientras tanto los títulos se mueven. */
+const calcQuieto = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      document.querySelector("#calc")!.getAnimations({ subtree: true })
+        .length === 0,
+  );
+
 test("«Cómo se calcula»: siete secciones y una sola abierta", async ({
   page,
 }) => {
@@ -920,11 +928,121 @@ test("«Cómo se calcula»: siete secciones y una sola abierta", async ({
     await expect(page.locator("#calc details[open] .calc-t")).toHaveText(
       nombre,
     );
+    await calcQuieto(page);
   }
   const { violations } = await new AxeBuilder({ page })
     .exclude("nextjs-portal")
     .analyze();
   expect(violations).toEqual([]);
+});
+
+/** Toca la sección `n` y anota, cuadro por cuadro, el alto de su texto, el de
+ *  la sección abierta y la opacidad del trazo que hace el signo +. */
+const tocarYMedir = (page: Page, n: number) =>
+  page.locator("#calc").evaluate(async (calc, i) => {
+    const alto = (d: Element | null) =>
+      d?.querySelector(".calc-c")!.getBoundingClientRect().height ?? 0;
+    const cierra = calc.querySelector("details[open]");
+    const abre = calc.querySelectorAll("details")[i]!;
+    const signo = getComputedStyle(abre.querySelector(".calc-v")!);
+    const cuadros: { abre: number; cierra: number; signo: number }[] = [];
+    abre.querySelector("summary")!.click();
+    const fin = performance.now() + 600;
+    while (performance.now() < fin) {
+      cuadros.push({
+        abre: alto(abre),
+        cierra: alto(cierra),
+        signo: Number(signo.opacity),
+      });
+      await new Promise(requestAnimationFrame);
+    }
+    return cuadros;
+  }, n - 1);
+
+test("«Cómo se calcula»: abre y cierra con suavidad, o al instante si se pide menos movimiento", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos#calc");
+  await esperarHidratacion(page, "#calc details");
+  await page.evaluate(() => document.fonts.ready);
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await tocarYMedir(page, 4);
+    const cuadros = await tocarYMedir(page, 5);
+    const final = cuadros.at(-1)!;
+    expect(final.abre).toBeGreaterThan(40);
+    expect(final).toMatchObject({ cierra: 0, signo: 0 });
+    const lleno = Math.max(...cuadros.map((c) => c.cierra));
+    const intermedios = {
+      abre: cuadros.some((c) => c.abre > 1 && c.abre < final.abre - 1),
+      cierra: cuadros.some((c) => c.cierra > 1 && c.cierra < lleno - 1),
+      signo: cuadros.some((c) => c.signo > 0 && c.signo < 1),
+    };
+    const suave = reducedMotion === "no-preference";
+    expect(intermedios).toEqual({ abre: suave, cierra: suave, signo: suave });
+  }
+});
+
+test("«Cómo se calcula»: dos toques seguidos a la misma sección la dejan cerrada", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos#calc");
+  await esperarHidratacion(page, "#calc details");
+  const seccion = page.locator("#calc details").nth(3);
+  const texto = seccion.locator(".calc-c");
+  // El segundo toque llega con el texto a medio abrir.
+  const alSegundo = await seccion.evaluate(async (el) => {
+    const titulo = el.querySelector("summary")!;
+    const caja = el.querySelector(".calc-c")!;
+    titulo.click();
+    while (caja.getBoundingClientRect().height < 5) {
+      await new Promise(requestAnimationFrame);
+    }
+    const { height } = caja.getBoundingClientRect();
+    titulo.click();
+    return { height, completo: caja.scrollHeight };
+  });
+  expect(alSegundo.height).toBeLessThan(alSegundo.completo - 1);
+  await calcQuieto(page);
+  await expect(seccion).not.toHaveAttribute("open");
+  await expect(texto.locator("p").first()).toBeHidden();
+  expect(await texto.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+    0,
+  );
+  // Y al abrirla de nuevo, el texto sale completo.
+  await seccion.locator("summary").click();
+  await calcQuieto(page);
+  expect(await texto.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
+    0,
+  );
+});
+
+test.describe("«Cómo se calcula» sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("abre, deja una sola abierta y cierra", async ({ page }) => {
+    await page.goto("/analisis?pestana=procesos");
+    // Sin JavaScript, Next deja oculto lo que llega después del esqueleto
+    // (page.tsx): se destapa para probar las secciones tal como vienen.
+    await page
+      .locator("div[hidden]:has(#calc)")
+      .evaluate((el) => el.removeAttribute("hidden"));
+    const secciones = page.locator("#calc details");
+    const abiertas = page.locator("#calc details[open]");
+    for (const n of [4, 5]) {
+      await secciones
+        .nth(n - 1)
+        .locator("summary")
+        .click();
+      await expect(abiertas).toHaveCount(1);
+      await expect(abiertas.locator(".calc-n")).toHaveText(`0${n}`);
+      await expect(abiertas.locator("p").first()).toBeVisible();
+    }
+    await expect(secciones.nth(3).locator("p").first()).toBeHidden();
+    await secciones.nth(4).locator("summary").click();
+    await expect(abiertas).toHaveCount(0);
+    await expect(secciones.nth(4).locator("p").first()).toBeHidden();
+  });
 });
 
 test.describe("«Cómo se calcula» en el celular", () => {
@@ -952,6 +1070,7 @@ test.describe("«Cómo se calcula» en el celular", () => {
       await expect(
         page.locator("#calc details").nth(visible - 1),
       ).toHaveAttribute("open", "");
+      await calcQuieto(page);
     }
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => scrollY)).toBe(antes);
@@ -959,6 +1078,7 @@ test.describe("«Cómo se calcula» en el celular", () => {
     for (const tocada of [5, 7]) {
       await titulo(4).tap();
       await expect(page.locator("#calc details[open]")).toHaveCount(1);
+      await calcQuieto(page);
       // El título por tocar, a 200 px: lo de arriba ya se va de la ventana.
       await titulo(tocada).evaluate((el) =>
         scrollBy({
@@ -970,6 +1090,7 @@ test.describe("«Cómo se calcula» en el celular", () => {
       await expect(
         page.locator("#calc details").nth(tocada - 1),
       ).toHaveAttribute("open", "");
+      await calcQuieto(page);
       await expect(titulo(tocada)).toBeInViewport({ ratio: 1 });
       const { y, height } = (await encabezado.boundingBox())!;
       await expect

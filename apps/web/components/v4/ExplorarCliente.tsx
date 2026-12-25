@@ -826,7 +826,7 @@ export function SeccionCalc({
           <path className="calc-v" d="M12 5v14" />
         </svg>
       </summary>
-      {children}
+      <div className="calc-c">{children}</div>
     </details>
   );
 }
@@ -841,11 +841,24 @@ function dejarALaVista({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
   if (!currentTarget.open || titulo === null) {
     return;
   }
-  const { top, bottom } = titulo.getBoundingClientRect();
+  const caja = titulo.getBoundingClientRect();
+  // Las de arriba que se están cerrando todavía ocupan su alto: se descuenta.
+  let top = caja.top;
+  let previa = currentTarget.previousElementSibling;
+  while (previa !== null) {
+    if (previa instanceof HTMLDetailsElement && !previa.open) {
+      top -=
+        previa.querySelector(".calc-c")?.getBoundingClientRect().height ?? 0;
+    }
+    previa = previa.previousElementSibling;
+  }
   const encabezado =
     document.querySelector(".top")?.getBoundingClientRect().bottom ?? 0;
-  if (top < encabezado || bottom > document.documentElement.clientHeight) {
-    titulo.scrollIntoView({
+  const raiz = document.documentElement;
+  if (top < encabezado || top + caja.height > raiz.clientHeight) {
+    const margen = parseFloat(getComputedStyle(raiz).scrollPaddingTop) || 0;
+    window.scrollTo({
+      top: window.scrollY + top - margen,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",

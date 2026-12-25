@@ -553,11 +553,36 @@
   height: 20px;
   justify-self: end;
 }
+/* El texto se despliega sin medirlo: la fila pasa de 0fr a 1fr. Donde no hay
+   ::details-content, abre al instante. */
+.exp .calc details::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.26s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.2s,
+    content-visibility 0.26s allow-discrete;
+}
+.exp .calc details[open]::details-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.exp .calc .calc-c {
+  min-height: 0;
+  overflow: hidden;
+}
 .exp .calc .calc-v {
-  transition: opacity 0.15s;
+  transition: opacity 0.26s;
 }
 .exp .calc details[open] .calc-v {
   opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .exp .calc details::details-content,
+  .exp .calc .calc-v {
+    transition: none;
+  }
 }
 .exp .calc details p {
   max-width: 64ch;
