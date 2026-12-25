@@ -788,7 +788,10 @@ test("la cabecera de la tabla queda a la vista bajo el encabezado al bajar", asy
   }
   // Volviendo con el teclado, el enlace no queda debajo de la cabecera.
   await page.goto("/analisis?pestana=procesos&por=50");
-  await page.locator("a.pn").nth(20).focus();
+  const desde = page.locator("a.pn").nth(20);
+  await expect(desde).toBeVisible();
+  await esperarHidratacion(page, "a.pn");
+  await desde.focus();
   for (let i = 0; i < 15; i += 1) {
     await page.keyboard.press("Shift+Tab");
     const enlace = page.locator("a.pn:focus");
