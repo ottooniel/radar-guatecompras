@@ -924,6 +924,59 @@ test("«Cómo se calcula»: siete secciones y una sola abierta", async ({
   expect(violations).toEqual([]);
 });
 
+test.describe("«Cómo se calcula» en el celular", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("la sección que se toca queda a la vista al cerrarse la de arriba", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "a lo ancho no se sale");
+    await page.goto("/analisis?pestana=procesos#calc");
+    const titulo = (n: number) => page.locator("#calc summary").nth(n - 1);
+    const borde = async (n: number) => (await titulo(n).boundingBox())!;
+    const encabezado = page.locator(".top");
+    await expect(titulo(4)).toBeVisible();
+    await esperarHidratacion(page, "#calc details");
+    await page.evaluate(() => document.fonts.ready);
+
+    // Si el título ya se ve, la página no se mueve.
+    await page.locator("#calc h2").evaluate((el) => {
+      el.scrollIntoView({ behavior: "instant" });
+    });
+    const antes = await page.evaluate(() => scrollY);
+    for (const visible of [1, 2]) {
+      await titulo(visible).tap();
+      await expect(
+        page.locator("#calc details").nth(visible - 1),
+      ).toHaveAttribute("open", "");
+    }
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(antes);
+
+    for (const tocada of [5, 7]) {
+      await titulo(4).tap();
+      await expect(page.locator("#calc details[open]")).toHaveCount(1);
+      // El título por tocar, a 200 px: lo de arriba ya se va de la ventana.
+      await titulo(tocada).evaluate((el) =>
+        scrollBy({
+          top: el.getBoundingClientRect().top - 200,
+          behavior: "instant",
+        }),
+      );
+      await titulo(tocada).tap();
+      await expect(
+        page.locator("#calc details").nth(tocada - 1),
+      ).toHaveAttribute("open", "");
+      await expect(titulo(tocada)).toBeInViewport({ ratio: 1 });
+      const { y, height } = (await encabezado.boundingBox())!;
+      await expect
+        .poll(async () => (await borde(tocada)).y)
+        .toBeGreaterThanOrEqual(y + height);
+      await expect(titulo(tocada)).toBeFocused();
+    }
+  });
+});
+
 test("«Analizar» va pegado al campo y cada uno muestra su foco", async ({
   page,
 }) => {

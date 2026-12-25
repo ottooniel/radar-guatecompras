@@ -48,6 +48,7 @@ import {
   Histograma,
   Pregunta,
   PestanasAnalisis,
+  SeccionCalc,
 } from "./ExplorarCliente";
 import { Icono } from "./iconos";
 import { IrAlAncla } from "./IrAlAncla";
@@ -728,36 +729,6 @@ function PaginacionAnalisis({
         </p>
       )}
     </>
-  );
-}
-
-/**
- * Una sección de «Cómo se calcula». El mismo `name` deja abierta una a la vez,
- * sin JavaScript. El número y el signo + / − son decoración.
- */
-function SeccionCalc({
-  numero,
-  titulo,
-  children,
-}: {
-  numero: number;
-  titulo: string;
-  children: ReactNode;
-}) {
-  return (
-    <details name="calc">
-      <summary>
-        <span className="calc-n" aria-hidden="true">
-          0{numero}
-        </span>
-        <span className="calc-t">{titulo}</span>
-        <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 12h14" />
-          <path className="calc-v" d="M12 5v14" />
-        </svg>
-      </summary>
-      {children}
-    </details>
   );
 }
 

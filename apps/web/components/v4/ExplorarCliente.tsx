@@ -10,6 +10,7 @@ import {
   useTransition,
   type FormEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import {
   consultaDeTerminos,
@@ -798,4 +799,56 @@ export function Acciones({
       </span>
     </div>
   );
+}
+
+/**
+ * Una sección de «Cómo se calcula». El mismo `name` deja abierta una a la vez,
+ * sin JavaScript. El número y el signo + / − son decoración.
+ */
+export function SeccionCalc({
+  numero,
+  titulo,
+  children,
+}: {
+  numero: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <details name="calc" onToggle={dejarALaVista}>
+      <summary>
+        <span className="calc-n" aria-hidden="true">
+          0{numero}
+        </span>
+        <span className="calc-t">{titulo}</span>
+        <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path className="calc-v" d="M12 5v14" />
+        </svg>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+/**
+ * Al abrir una sección se cierra la anterior y, si estaba más arriba, todo
+ * sube: el título que se tocó puede quedar fuera de la ventana. Solo entonces
+ * se lleva bajo el encabezado (el margen es el scroll-padding de v4.css).
+ */
+function dejarALaVista({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+  const titulo = currentTarget.querySelector("summary");
+  if (!currentTarget.open || titulo === null) {
+    return;
+  }
+  const { top, bottom } = titulo.getBoundingClientRect();
+  const encabezado =
+    document.querySelector(".top")?.getBoundingClientRect().bottom ?? 0;
+  if (top < encabezado || bottom > document.documentElement.clientHeight) {
+    titulo.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
 }
