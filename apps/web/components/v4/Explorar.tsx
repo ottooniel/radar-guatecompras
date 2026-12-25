@@ -54,6 +54,7 @@ import { IrAlAncla } from "./IrAlAncla";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
+import { TooltipTitulo } from "./TooltipTitulo";
 import {
   AVISO_CERCANAS,
   diaCorto,
@@ -888,7 +889,7 @@ export function TablaProcesos({
   return (
     <>
       <TablaDesplazable etiqueta="Procesos">
-        <table className="tbl recs">
+        <table className="tbl recs procs">
           <caption className="sr">Procesos</caption>
           <thead>
             <tr>
@@ -920,9 +921,6 @@ export function TablaProcesos({
                     href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
                     prefetch={false}
                     aria-label={`${aTitulo(f.titulo) || "Título no publicado"}, ${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
-                    // Se corta a 2 líneas: con el puntero se lee entero; en
-                    // la ficha, siempre.
-                    title={aTitulo(f.titulo) || undefined}
                   >
                     {aTitulo(f.titulo) || "Título no publicado"}
                     <Pendiente zona={`proceso-${f.nog}`} />
@@ -931,7 +929,7 @@ export function TablaProcesos({
                     {f.tipoNumero === "NPG" ? "NPG" : "NOG"}&nbsp;{f.nog}
                   </span>
                 </td>
-                <td className="u" data-l="Unidad">
+                <td className="u">
                   <UnidadYEntidad
                     unidad={f.unidad}
                     entidad={f.entidad}
@@ -944,13 +942,13 @@ export function TablaProcesos({
                 <td className="r num dd" data-l="Días en evaluación">
                   {textoDias(f.diasEvaluacion)}
                 </td>
-                <td className="r num" data-l="Ofertas">
+                <td className="r num of" data-l="Ofertas">
                   {f.ofertas ?? "No publicadas"}
                 </td>
-                <td className="r num" data-l="Rango de ofertas">
+                <td className="r num rng" data-l="Rango de ofertas">
                   {textoRango(f)}
                 </td>
-                <td className="r num" data-l="Adjudicado">
+                <td className="r num adj" data-l="Adjudicado">
                   {formatoMonto(f.montoGtq) ?? "Monto no publicado"}
                 </td>
               </tr>
@@ -958,6 +956,7 @@ export function TablaProcesos({
           </tbody>
         </table>
       </TablaDesplazable>
+      <TooltipTitulo />
       <div className="cap">
         <span>
           Mostrando {numero(tabla.filas.length)} de {numero(tabla.total)}

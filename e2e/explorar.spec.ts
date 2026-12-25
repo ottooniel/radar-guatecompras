@@ -56,6 +56,11 @@ for (const [nombre, ruta] of [
     const encabezado = page.locator("#panel-analisis thead");
     if (ancho >= 1440) {
       await expect(encabezado).toBeVisible();
+      expect((await encabezado.boundingBox())!.height).toBeGreaterThan(40);
+    } else if (nombre === "procesos") {
+      // Fuera de la vista, pero las columnas siguen para el lector.
+      expect((await encabezado.boundingBox())!.height).toBeLessThanOrEqual(1);
+      await expect(page.getByRole("columnheader")).toHaveCount(7);
     } else {
       await expect(encabezado).toBeHidden();
     }
@@ -116,7 +121,7 @@ for (const [pestana, nombre] of [
   ["producto", "Procesos por producto"],
   ["cercanas", "Compras cercanas"],
 ] as const) {
-  test(`tabla «${nombre}»: caption, y región enfocable solo si desborda`, async ({
+  test(`tabla «${nombre}»: caption, y su caja no hace scroll`, async ({
     page,
   }) => {
     await page.goto(
@@ -124,32 +129,13 @@ for (const [pestana, nombre] of [
         ? "/analisis?pestana=procesos"
         : `/analisis?pestana=${pestana}`,
     );
-    const tabla = page.getByRole("table", { name: nombre });
-    await expect(tabla).toBeAttached();
+    await expect(page.getByRole("table", { name: nombre })).toBeAttached();
     const contenedor = page.locator(".scroll.tw2");
-    // Con el fixture ninguna tabla desborda: sin rol ni parada de foco.
+    // Con overflow, la cabecera fija quedaría atada a la caja.
+    await expect(contenedor).toHaveCSS("overflow-x", "visible");
+    // Todo cabe: sin rol ni parada de foco.
     await expect(contenedor).not.toHaveAttribute("role", /.*/);
     await expect(contenedor).not.toHaveAttribute("tabindex", /.*/);
-    // Por debajo de 1200 px son tarjetas: el contenedor nunca hace scroll.
-    if (page.viewportSize()!.width < 1200) {
-      return;
-    }
-    // Se fuerza el desborde: pasa a región con nombre y se enfoca.
-    await tabla.evaluate((t) => {
-      (t as HTMLElement).style.minWidth = "4000px";
-    });
-    const region = page.getByRole("region", { name: nombre });
-    await expect(region).toHaveAttribute("tabindex", "0");
-    await region.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect
-      .poll(() => region.evaluate((el) => el.scrollLeft))
-      .toBeGreaterThan(0);
-    // Y vuelve a div sin rol cuando deja de desbordar.
-    await tabla.evaluate((t) => {
-      (t as HTMLElement).style.minWidth = "";
-    });
-    await expect(contenedor).not.toHaveAttribute("role", /.*/);
   });
 }
 
