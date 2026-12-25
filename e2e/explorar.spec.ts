@@ -34,7 +34,7 @@ for (const [nombre, ruta] of [
     page,
   }, info) => {
     await page.goto(ruta);
-    await expect(page.locator("h1")).toHaveText("Analiza compras públicas");
+    await expect(page.locator("h1")).toHaveText("Análisis de compras públicas");
     await sinDesplazamiento(page);
     await page.screenshot({
       path: `e2e/resultados/capturas/explorar-${nombre}-${info.project.name}.png`,
@@ -56,6 +56,13 @@ for (const [nombre, ruta] of [
     const encabezado = page.locator("#panel-analisis thead");
     if (ancho >= 1440) {
       await expect(encabezado).toBeVisible();
+      expect((await encabezado.boundingBox())!.height).toBeGreaterThan(40);
+    } else if (nombre === "procesos") {
+      // Fuera de la vista, pero las columnas siguen para el lector.
+      await expect
+        .poll(async () => (await encabezado.boundingBox())?.height)
+        .toBeLessThanOrEqual(1);
+      await expect(page.getByRole("columnheader")).toHaveCount(7);
     } else {
       await expect(encabezado).toBeHidden();
     }
@@ -116,7 +123,7 @@ for (const [pestana, nombre] of [
   ["producto", "Procesos por producto"],
   ["cercanas", "Compras cercanas"],
 ] as const) {
-  test(`tabla «${nombre}»: caption, y región enfocable solo si desborda`, async ({
+  test(`tabla «${nombre}»: caption, y su caja no hace scroll`, async ({
     page,
   }) => {
     await page.goto(
@@ -124,32 +131,13 @@ for (const [pestana, nombre] of [
         ? "/analisis?pestana=procesos"
         : `/analisis?pestana=${pestana}`,
     );
-    const tabla = page.getByRole("table", { name: nombre });
-    await expect(tabla).toBeAttached();
+    await expect(page.getByRole("table", { name: nombre })).toBeAttached();
     const contenedor = page.locator(".scroll.tw2");
-    // Con el fixture ninguna tabla desborda: sin rol ni parada de foco.
+    // Con overflow, la cabecera fija quedaría atada a la caja.
+    await expect(contenedor).toHaveCSS("overflow-x", "visible");
+    // Todo cabe: sin rol ni parada de foco.
     await expect(contenedor).not.toHaveAttribute("role", /.*/);
     await expect(contenedor).not.toHaveAttribute("tabindex", /.*/);
-    // Por debajo de 1200 px son tarjetas: el contenedor nunca hace scroll.
-    if (page.viewportSize()!.width < 1200) {
-      return;
-    }
-    // Se fuerza el desborde: pasa a región con nombre y se enfoca.
-    await tabla.evaluate((t) => {
-      (t as HTMLElement).style.minWidth = "4000px";
-    });
-    const region = page.getByRole("region", { name: nombre });
-    await expect(region).toHaveAttribute("tabindex", "0");
-    await region.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect
-      .poll(() => region.evaluate((el) => el.scrollLeft))
-      .toBeGreaterThan(0);
-    // Y vuelve a div sin rol cuando deja de desbordar.
-    await tabla.evaluate((t) => {
-      (t as HTMLElement).style.minWidth = "";
-    });
-    await expect(contenedor).not.toHaveAttribute("role", /.*/);
   });
 }
 
@@ -705,9 +693,8 @@ test("«¿Cómo buscar?» no tapa «Analizar» y se cierra con Escape o clic afu
     expect(caja.width).toBeGreaterThan(200);
     expect(caja.x + caja.width).toBeLessThanOrEqual(ancho);
     const analizar = page.getByRole("button", { name: "Analizar" });
-    expect((await analizar.boundingBox())!.y).toBeGreaterThanOrEqual(
-      caja.y + caja.height,
-    );
+    const envio = (await analizar.boundingBox())!;
+    expect(envio.y + envio.height).toBeLessThanOrEqual(caja.y);
     await page.keyboard.press("Escape");
     await expect(pop).toBeHidden();
     await expect(boton).toBeFocused();
@@ -776,4 +763,376 @@ test("la paginación alinea Anterior y Siguiente", async ({ page }, info) => {
   expect(Math.abs(a!.y + a!.height / 2 - (s!.y + s!.height / 2))).toBeLessThan(
     2,
   );
+});
+
+// ─── Ajustes del 24 dic 2026 ────────────────────────────────────────────────
+
+test("la cabecera de la tabla queda a la vista bajo el encabezado al bajar", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "1440", "por debajo de 1200 px son tarjetas");
+  for (const pestana of ["procesos", "unidad"]) {
+    await page.goto(`/analisis?pestana=${pestana}&por=50`);
+    const cabecera = page.locator("#panel-analisis th").first();
+    await expect(cabecera).toBeVisible();
+    await page
+      .locator("#panel-analisis tbody tr")
+      .nth(12)
+      .evaluate((fila) => {
+        fila.scrollIntoView({ block: "center" });
+      });
+    await expect(cabecera).toBeInViewport();
+    const sitio = (await page.locator(".top").boundingBox())!;
+    expect((await cabecera.boundingBox())!.y).toBeCloseTo(
+      sitio.y + sitio.height,
+      0,
+    );
+  }
+  // Volviendo con el teclado, el enlace no queda debajo de la cabecera.
+  await page.goto("/analisis?pestana=procesos&por=50");
+  const desde = page.locator("a.pn").nth(20);
+  await expect(desde).toBeVisible();
+  await esperarHidratacion(page, "a.pn");
+  await desde.focus();
+  for (let i = 0; i < 15; i += 1) {
+    await page.keyboard.press("Shift+Tab");
+    const enlace = page.locator("a.pn:focus");
+    const cabecera = (await page.locator(".procs th").first().boundingBox())!;
+    expect((await enlace.boundingBox())!.y).toBeGreaterThanOrEqual(
+      cabecera.y + cabecera.height,
+    );
+  }
+});
+
+for (const ancho of [1200, 1280, 1440]) {
+  // Cada equipo dibuja la letra un poco distinto: también cabe 10 % más grande.
+  for (const letra of ["normal", "10 % más grande"]) {
+    test(`Procesos a ${ancho}, letra ${letra}: caben las siete columnas y un monto de Q100 millones`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== "1440", "el ancho lo pone la prueba");
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await page.goto("/analisis?pestana=procesos");
+      await expect(page.locator(".procs th")).toHaveCount(7);
+      await expect(page.locator(".procs th").last()).toBeVisible();
+      if (letra !== "normal") {
+        await page.addStyleTag({
+          content: ".procs :is(th, td) { font-size: 16.5px !important }",
+        });
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const { cortadas, lineas } = await page.evaluate(() => {
+        const fila = document.querySelector(".procs tbody tr")!;
+        const monto = fila.querySelector(".adj")!;
+        const ofertas = fila.querySelector(".of")!;
+        monto.textContent = "Q100,000,000.00";
+        fila.querySelector(".rng")!.textContent = "Q12,345,678 a Q100,000,000";
+        ofertas.textContent = "No publicadas";
+        const lineasDe = (celda: Element) => {
+          const rango = document.createRange();
+          rango.selectNodeContents(celda);
+          return rango.getClientRects().length;
+        };
+        return {
+          cortadas: Array.from(document.querySelectorAll(".procs :is(th, td)"))
+            .filter((celda) => celda.scrollWidth > celda.clientWidth)
+            .map((celda) => celda.textContent),
+          lineas: { monto: lineasDe(monto), ofertas: lineasDe(ofertas) },
+        };
+      });
+      expect(cortadas).toEqual([]);
+      // «No» y «publicadas»: ninguna palabra ni el monto se parten.
+      expect(lineas).toEqual({ monto: 1, ofertas: 2 });
+      await sinDesplazamiento(page);
+    });
+  }
+}
+
+test("título recortado: el tooltip sale con el cursor y con el teclado, y Escape lo cierra", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "1440", "en tarjetas el título va completo");
+  await page.goto("/analisis?pestana=procesos");
+  await esperarHidratacion(page, "a.pn");
+  await page.evaluate(() => document.fonts.ready);
+  const tooltip = page.locator(".ptip");
+  await expect(tooltip).toHaveCount(1);
+  await expect(tooltip).toHaveAttribute("aria-hidden", "true");
+  const recortado = page.locator("a.pn", { hasText: /^Licencias/ });
+  const titulo = await recortado.innerText();
+  await expect(recortado).toHaveAccessibleName(new RegExp(`^${titulo}, NOG`));
+
+  await recortado.hover();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(titulo);
+  // Dentro de la ventana, y el cursor puede pasar por el hueco hasta él.
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  const enlace = (await recortado.boundingBox())!;
+  const caja = (await tooltip.boundingBox())!;
+  await page.mouse.move(enlace.x + 20, enlace.y + enlace.height + 4);
+  await expect(tooltip).toBeVisible();
+  await page.mouse.move(caja.x + 20, caja.y + 10, { steps: 4 });
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await page.mouse.move(2, 2);
+
+  await recortado.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(recortado).toBeFocused();
+  await expect(tooltip).toHaveText(titulo);
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await expect(recortado).toBeFocused();
+
+  // Si el título cabe, no hay nada que completar.
+  await recortado.evaluate((a) => {
+    a.firstChild!.textContent = "Licencias";
+  });
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(recortado).toBeFocused();
+  await expect(tooltip).toBeHidden();
+  await recortado.hover();
+  await expect(tooltip).toBeHidden();
+});
+
+test("en tarjetas el título va completo y la unidad, sin su etiqueta", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "1440", "a 1440 es tabla");
+  await page.goto("/analisis?pestana=procesos");
+  await expect(page.locator("a.pn").first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const recortados = await page
+    .locator("a.pn")
+    .evaluateAll(
+      (enlaces) =>
+        enlaces.filter((a) => a.scrollHeight > a.clientHeight + 1).length,
+    );
+  expect(recortados).toBe(0);
+  await expect(page.locator(".procs td.u[data-l]")).toHaveCount(0);
+  // Lo adjudicado, junto al rango y antes que el cierre.
+  const fila = page.locator(".procs tbody tr").first();
+  const y = async (celda: string) =>
+    (await fila.locator(celda).boundingBox())!.y;
+  expect(await y(".adj")).toBeCloseTo(await y(".rng"), 0);
+  expect(await y(".adj")).toBeLessThan(await y(".dd"));
+});
+
+/** Que termine de abrir y cerrar: mientras tanto los títulos se mueven. */
+const calcQuieto = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      document.querySelector("#calc")!.getAnimations({ subtree: true })
+        .length === 0,
+  );
+
+test("«Cómo se calcula»: siete secciones y una sola abierta", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos#calc");
+  const secciones = page.locator("#calc details");
+  await expect(secciones).toHaveCount(7);
+  await expect(page.locator("#calc h2")).toBeInViewport();
+  for (const nombre of ["Rango de ofertas", "Archivos CSV"]) {
+    await page.locator("#calc summary", { hasText: nombre }).click();
+    await expect(page.locator("#calc details[open]")).toHaveCount(1);
+    await expect(page.locator("#calc details[open] .calc-t")).toHaveText(
+      nombre,
+    );
+    await calcQuieto(page);
+  }
+  const { violations } = await new AxeBuilder({ page })
+    .exclude("nextjs-portal")
+    .analyze();
+  expect(violations).toEqual([]);
+});
+
+/** Toca la sección `n` y anota, cuadro por cuadro, el alto de su texto, el de
+ *  la sección abierta y la opacidad del trazo que hace el signo +. */
+const tocarYMedir = (page: Page, n: number) =>
+  page.locator("#calc").evaluate(async (calc, i) => {
+    const alto = (d: Element | null) =>
+      d?.querySelector(".calc-c")!.getBoundingClientRect().height ?? 0;
+    const cierra = calc.querySelector("details[open]");
+    const abre = calc.querySelectorAll("details")[i]!;
+    const signo = getComputedStyle(abre.querySelector(".calc-v")!);
+    const cuadros: { abre: number; cierra: number; signo: number }[] = [];
+    abre.querySelector("summary")!.click();
+    const fin = performance.now() + 600;
+    while (performance.now() < fin) {
+      cuadros.push({
+        abre: alto(abre),
+        cierra: alto(cierra),
+        signo: Number(signo.opacity),
+      });
+      await new Promise(requestAnimationFrame);
+    }
+    return cuadros;
+  }, n - 1);
+
+test("«Cómo se calcula»: abre y cierra con suavidad, o al instante si se pide menos movimiento", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos#calc");
+  await esperarHidratacion(page, "#calc details");
+  await page.evaluate(() => document.fonts.ready);
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await tocarYMedir(page, 4);
+    const cuadros = await tocarYMedir(page, 5);
+    const final = cuadros.at(-1)!;
+    expect(final.abre).toBeGreaterThan(40);
+    expect(final).toMatchObject({ cierra: 0, signo: 0 });
+    const lleno = Math.max(...cuadros.map((c) => c.cierra));
+    const intermedios = {
+      abre: cuadros.some((c) => c.abre > 1 && c.abre < final.abre - 1),
+      cierra: cuadros.some((c) => c.cierra > 1 && c.cierra < lleno - 1),
+      signo: cuadros.some((c) => c.signo > 0 && c.signo < 1),
+    };
+    const suave = reducedMotion === "no-preference";
+    expect(intermedios).toEqual({ abre: suave, cierra: suave, signo: suave });
+  }
+});
+
+test("«Cómo se calcula»: dos toques seguidos a la misma sección la dejan cerrada", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos#calc");
+  await esperarHidratacion(page, "#calc details");
+  const seccion = page.locator("#calc details").nth(3);
+  const texto = seccion.locator(".calc-c");
+  // El segundo toque llega con el texto a medio abrir.
+  const alSegundo = await seccion.evaluate(async (el) => {
+    const titulo = el.querySelector("summary")!;
+    const caja = el.querySelector(".calc-c")!;
+    titulo.click();
+    while (caja.getBoundingClientRect().height < 5) {
+      await new Promise(requestAnimationFrame);
+    }
+    const { height } = caja.getBoundingClientRect();
+    titulo.click();
+    return { height, completo: caja.scrollHeight };
+  });
+  expect(alSegundo.height).toBeLessThan(alSegundo.completo - 1);
+  await calcQuieto(page);
+  await expect(seccion).not.toHaveAttribute("open");
+  await expect(texto.locator("p").first()).toBeHidden();
+  expect(await texto.evaluate((el) => el.getBoundingClientRect().height)).toBe(
+    0,
+  );
+  // Y al abrirla de nuevo, el texto sale completo.
+  await seccion.locator("summary").click();
+  await calcQuieto(page);
+  expect(await texto.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
+    0,
+  );
+});
+
+test.describe("«Cómo se calcula» sin JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("abre, deja una sola abierta y cierra", async ({ page }) => {
+    await page.goto("/analisis?pestana=procesos");
+    // Sin JavaScript, Next deja oculto lo que llega después del esqueleto
+    // (page.tsx): se destapa para probar las secciones tal como vienen.
+    await page
+      .locator("div[hidden]:has(#calc)")
+      .evaluate((el) => el.removeAttribute("hidden"));
+    const secciones = page.locator("#calc details");
+    const abiertas = page.locator("#calc details[open]");
+    for (const n of [4, 5]) {
+      await secciones
+        .nth(n - 1)
+        .locator("summary")
+        .click();
+      await expect(abiertas).toHaveCount(1);
+      await expect(abiertas.locator(".calc-n")).toHaveText(`0${n}`);
+      await expect(abiertas.locator("p").first()).toBeVisible();
+    }
+    await expect(secciones.nth(3).locator("p").first()).toBeHidden();
+    await secciones.nth(4).locator("summary").click();
+    await expect(abiertas).toHaveCount(0);
+    await expect(secciones.nth(4).locator("p").first()).toBeHidden();
+  });
+});
+
+test.describe("«Cómo se calcula» en el celular", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("la sección que se toca queda a la vista al cerrarse la de arriba", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "a lo ancho no se sale");
+    await page.goto("/analisis?pestana=procesos#calc");
+    const titulo = (n: number) => page.locator("#calc summary").nth(n - 1);
+    const borde = async (n: number) => (await titulo(n).boundingBox())!;
+    const encabezado = page.locator(".top");
+    await expect(titulo(4)).toBeVisible();
+    await esperarHidratacion(page, "#calc details");
+    await page.evaluate(() => document.fonts.ready);
+
+    // Si el título ya se ve, la página no se mueve.
+    await page.locator("#calc h2").evaluate((el) => {
+      el.scrollIntoView({ behavior: "instant" });
+    });
+    const antes = await page.evaluate(() => scrollY);
+    for (const visible of [1, 2]) {
+      await titulo(visible).tap();
+      await expect(
+        page.locator("#calc details").nth(visible - 1),
+      ).toHaveAttribute("open", "");
+      await calcQuieto(page);
+    }
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(antes);
+
+    for (const tocada of [5, 7]) {
+      await titulo(4).tap();
+      await expect(page.locator("#calc details[open]")).toHaveCount(1);
+      await calcQuieto(page);
+      // El título por tocar, a 200 px: lo de arriba ya se va de la ventana.
+      await titulo(tocada).evaluate((el) =>
+        scrollBy({
+          top: el.getBoundingClientRect().top - 200,
+          behavior: "instant",
+        }),
+      );
+      await titulo(tocada).tap();
+      await expect(
+        page.locator("#calc details").nth(tocada - 1),
+      ).toHaveAttribute("open", "");
+      await calcQuieto(page);
+      await expect(titulo(tocada)).toBeInViewport({ ratio: 1 });
+      const { y, height } = (await encabezado.boundingBox())!;
+      await expect
+        .poll(async () => (await borde(tocada)).y)
+        .toBeGreaterThanOrEqual(y + height);
+      await expect(titulo(tocada)).toBeFocused();
+    }
+  });
+});
+
+test("«Analizar» va pegado al campo y cada uno muestra su foco", async ({
+  page,
+}) => {
+  for (const ruta of ["/analisis", "/analisis?pestana=procesos"]) {
+    await page.goto(ruta);
+    const campo = page.getByLabel("Qué buscas");
+    const analizar = page.getByRole("button", { name: "Analizar" });
+    await expect(analizar).toBeVisible();
+    const c = (await campo.boundingBox())!;
+    const a = (await analizar.boundingBox())!;
+    expect(a.x).toBeCloseTo(c.x + c.width, 0);
+    expect(a.y).toBeCloseTo(c.y, 0);
+    expect(a.height).toBeCloseTo(c.height, 0);
+    await campo.focus();
+    await expect(campo).toHaveCSS("outline-width", "3px");
+    await page.keyboard.press("Tab");
+    await expect(analizar).toBeFocused();
+    await expect(analizar).toHaveCSS("outline-width", "3px");
+  }
 });

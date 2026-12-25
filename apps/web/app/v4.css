@@ -355,10 +355,15 @@ body {
 .rg .sel-l [role="option"] {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   cursor: pointer;
+}
+.rg .sel-l svg.i {
+  color: var(--jade);
 }
 .rg .sel-l [role="option"].activa,
 .rg .sel-l [role="option"]:hover {

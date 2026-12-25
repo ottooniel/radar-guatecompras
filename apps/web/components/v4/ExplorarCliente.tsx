@@ -10,6 +10,7 @@ import {
   useTransition,
   type FormEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import {
   consultaDeTerminos,
@@ -59,8 +60,8 @@ export function Pregunta({
         setAyuda(false);
       }
     };
-    // «click» y no «mousedown»: al cerrarse sube «Analizar», y con el botón
-    // del ratón abajo el clic caería fuera de él.
+    // «click» y no «mousedown»: al cerrarse sube lo que está debajo, y con el
+    // botón del ratón abajo el clic caería fuera de ahí.
     document.addEventListener("keydown", cerrar);
     document.addEventListener("click", cerrar);
     return () => {
@@ -91,27 +92,33 @@ export function Pregunta({
       <label className="sr" htmlFor="q">
         Qué buscas
       </label>
-      <textarea
-        className="in qa"
-        id="q"
-        name="q"
-        ref={campo}
-        rows={1}
-        maxLength={200}
-        defaultValue={textoVisible(q)}
-        placeholder={placeholder}
-        aria-describedby="q-h q-n"
-        enterKeyHint="search"
-        onKeyDown={(evento) => {
-          if (evento.key === "Enter" && !evento.shiftKey) {
-            evento.preventDefault();
-            if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
-              return;
+      <div className="caja-q">
+        <textarea
+          className="in qa"
+          id="q"
+          name="q"
+          ref={campo}
+          rows={1}
+          maxLength={200}
+          defaultValue={textoVisible(q)}
+          placeholder={placeholder}
+          aria-describedby="q-h q-n"
+          enterKeyHint="search"
+          onKeyDown={(evento) => {
+            if (evento.key === "Enter" && !evento.shiftKey) {
+              evento.preventDefault();
+              if (evento.nativeEvent.isComposing || evento.keyCode === 229) {
+                return;
+              }
+              formulario.current?.requestSubmit();
             }
-            formulario.current?.requestSubmit();
-          }
-        }}
-      />
+          }}
+        />
+        <button type="submit" className="btn btn-pri">
+          <Icono nombre="search" />
+          Analizar
+        </button>
+      </div>
       <span className="sr" id="q-h">
         Enter analiza. Mayúsculas más Enter agrega un salto de línea.
       </span>
@@ -162,10 +169,6 @@ export function Pregunta({
       {ocultos.map(([nombre, valor]) => (
         <input key={nombre} type="hidden" name={nombre} value={valor} />
       ))}
-      <button type="submit" className="btn btn-pri">
-        <Icono nombre="search" />
-        Analizar
-      </button>
     </form>
   );
 }
@@ -796,4 +799,69 @@ export function Acciones({
       </span>
     </div>
   );
+}
+
+/**
+ * Una sección de «Cómo se calcula». El mismo `name` deja abierta una a la vez,
+ * sin JavaScript. El número y el signo + / − son decoración.
+ */
+export function SeccionCalc({
+  numero,
+  titulo,
+  children,
+}: {
+  numero: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <details name="calc" onToggle={dejarALaVista}>
+      <summary>
+        <span className="calc-n" aria-hidden="true">
+          0{numero}
+        </span>
+        <span className="calc-t">{titulo}</span>
+        <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path className="calc-v" d="M12 5v14" />
+        </svg>
+      </summary>
+      <div className="calc-c">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * Al abrir una sección se cierra la anterior y, si estaba más arriba, todo
+ * sube: el título que se tocó puede quedar fuera de la ventana. Solo entonces
+ * se lleva bajo el encabezado (el margen es el scroll-padding de v4.css).
+ */
+function dejarALaVista({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+  const titulo = currentTarget.querySelector("summary");
+  if (!currentTarget.open || titulo === null) {
+    return;
+  }
+  const caja = titulo.getBoundingClientRect();
+  // Las de arriba que se están cerrando todavía ocupan su alto: se descuenta.
+  let top = caja.top;
+  let previa = currentTarget.previousElementSibling;
+  while (previa !== null) {
+    if (previa instanceof HTMLDetailsElement && !previa.open) {
+      top -=
+        previa.querySelector(".calc-c")?.getBoundingClientRect().height ?? 0;
+    }
+    previa = previa.previousElementSibling;
+  }
+  const encabezado =
+    document.querySelector(".top")?.getBoundingClientRect().bottom ?? 0;
+  const raiz = document.documentElement;
+  if (top < encabezado || top + caja.height > raiz.clientHeight) {
+    const margen = parseFloat(getComputedStyle(raiz).scrollPaddingTop) || 0;
+    window.scrollTo({
+      top: window.scrollY + top - margen,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
 }

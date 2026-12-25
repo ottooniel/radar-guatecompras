@@ -13,6 +13,33 @@ async function revisar(page: Page, ancho: number) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
+/**
+ * El tablero y Explorar llevan el mismo h1 y el mismo título de página: cada
+ * uno se reconoce por lo suyo. Next quita y vuelve a poner el <title> al
+ * navegar, así que la revisión se repite hasta que asienta; una falla real
+ * sigue fallando.
+ */
+async function revisarAnalisis(
+  page: Page,
+  ancho: number,
+  vista: "tablero" | "procesos",
+) {
+  const alListado = page.getByRole("link", { name: "Ver todos los procesos" });
+  if (vista === "procesos") {
+    await expect(page).toHaveURL(/pestana=procesos/);
+    await expect(page.locator("table a.pn").first()).toBeVisible();
+    await expect(alListado).toHaveCount(0);
+  } else {
+    await expect(page).toHaveURL(/\/analisis$/);
+    await expect(alListado).toBeVisible();
+    await expect(page.locator("table a.pn")).toHaveCount(0);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Análisis de compras públicas",
+  );
+  await expect(() => revisar(page, ancho)).toPass({ timeout: 10_000 });
+}
+
 async function irPorEncabezado(page: Page, nombre: string) {
   const cabeza = page.getByRole("banner");
   if ((page.viewportSize()?.width ?? 0) < 900) {
@@ -53,16 +80,10 @@ test("recorrido entre vistas sin recargar", async ({ page }, info) => {
   await revisar(page, ancho);
 
   await irPorEncabezado(page, "Análisis");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Análisis de compras públicas",
-  );
-  await revisar(page, ancho);
+  await revisarAnalisis(page, ancho, "tablero");
 
   await page.getByRole("link", { name: "Ver todos los procesos" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Analiza compras públicas",
-  );
-  await revisar(page, ancho);
+  await revisarAnalisis(page, ancho, "procesos");
 
   await page.locator("table a.pn").first().click();
   await expect(page).toHaveURL(/\/analisis\/proceso\/\d+/);
@@ -84,16 +105,10 @@ test("recorrido entre vistas sin recargar", async ({ page }, info) => {
   await revisar(page, ancho);
 
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Analiza compras públicas",
-  );
-  await revisar(page, ancho);
+  await revisarAnalisis(page, ancho, "procesos");
 
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Análisis de compras públicas",
-  );
-  await revisar(page, ancho);
+  await revisarAnalisis(page, ancho, "tablero");
 
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

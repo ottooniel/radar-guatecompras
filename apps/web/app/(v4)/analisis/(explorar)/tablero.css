@@ -32,26 +32,25 @@
 .tablero .cabecera-tablero .sel {
   flex: 1;
 }
+/* «Ver todos los procesos» queda a la altura del buscador. */
+.tablero .entrada {
+  align-items: flex-start;
+}
 .tablero .entrada .ask {
   min-width: 0;
-}
-.tablero .entrada .ask {
   flex: 1 1 560px;
 }
-.tablero .indicadores,
+.tablero .entrada > .lnk {
+  min-height: 48px;
+}
 .tablero .unidad dl,
 .tablero .repartos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .tablero .indicadores {
-  border-block: 1px solid var(--line);
   color: var(--ink-2);
   font-size: 14px;
-}
-.tablero .indicadores > div {
-  padding: 20px;
-  border-inline-start: 1px solid var(--line);
 }
 .tablero .indicadores strong {
   display: block;
@@ -141,12 +140,6 @@
 @container (max-width:850px) {
   .tablero .repartos {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .tablero .indicadores {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tablero .indicadores > div {
-    padding: 12px 8px;
   }
   .tablero .unidad {
     display: block;

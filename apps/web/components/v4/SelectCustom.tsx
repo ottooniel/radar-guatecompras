@@ -309,6 +309,11 @@ export function SelectCustom({
               }}
             >
               {o.nombre}
+              {o.valor === actual && (
+                <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12l5 5L20 7" />
+                </svg>
+              )}
             </li>
           ))}
         </ul>

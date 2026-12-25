@@ -48,12 +48,14 @@ import {
   Histograma,
   Pregunta,
   PestanasAnalisis,
+  SeccionCalc,
 } from "./ExplorarCliente";
 import { Icono } from "./iconos";
 import { IrAlAncla } from "./IrAlAncla";
 import { Paginacion } from "./Paginacion";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
+import { TooltipTitulo } from "./TooltipTitulo";
 import {
   AVISO_CERCANAS,
   diaCorto,
@@ -307,7 +309,7 @@ export function Explorar({
     <div className="exp">
       <section className="qh" aria-label="Pregunta">
         <div className="tw">
-          <h1 className="t-page">Analiza compras públicas</h1>
+          <h1 className="t-page">Análisis de compras públicas</h1>
         </div>
         <Pregunta
           key={filtros.q ?? ""}
@@ -564,119 +566,94 @@ export function Explorar({
         <h2 className="t-sec" id="h-calc">
           Cómo se calcula
         </h2>
-        {/* v4.2: los tres primeros son los del diseño; los demás guardan lo
+        <div>
+          {/* v4.2: los tres primeros son los del diseño; los demás guardan lo
             que la página ya explicaba, también plegado. */}
-        <details>
-          <summary>
-            Días en evaluación
-            <ChevronCalc />
-          </summary>
-          <p>
-            Van del paso a evaluación hasta la primera adjudicación. El cierre
-            se toma de la versión del proceso que lo pasa a evaluación, porque
-            la fecha de cierre del OCDS no es confiable.
+          <SeccionCalc numero={1} titulo="Días en evaluación">
+            <p>
+              Van del paso a evaluación hasta la primera adjudicación. El cierre
+              se toma de la versión del proceso que lo pasa a evaluación, porque
+              la fecha de cierre del OCDS no es confiable.
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={2} titulo="Rango de ofertas">
+            <p>
+              Usa todas las ofertas publicadas en quetzales, también las que no
+              cumplieron requisitos.
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={3} titulo="Datos personales">
+            <p>
+              Si un título trae el nombre o el número de afiliación de un
+              paciente, Radar lo oculta en la página, en el CSV y en el servidor
+              MCP. La regla busca lo que sigue a «paciente», «afiliado» o
+              «afiliación», así que puede no detectar todos los casos.
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={4} titulo="Qué procesos entran">
+            <p>
+              Las cifras, el histograma y las tablas usan solo procesos
+              adjudicados con cierre de ofertas deducido, publicados en los
+              meses cargados (
+              {opciones.meses.length === 1
+                ? "1 mes"
+                : `${opciones.meses.length} meses`}
+              ). No cuentan las adjudicaciones canceladas. El monto es la suma
+              adjudicada de cada NOG, en quetzales. El periodo filtra por mes de
+              publicación. Lo que escribes se busca como palabras en el título y
+              los productos de cada proceso.
+            </p>
+            <p>
+              Radar usa los archivos de datos abiertos de Guatecompras, que
+              traen procesos con NOG. Las compras de baja cuantía y otras
+              publicaciones sin concurso (NPG) no vienen en esos archivos.
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={5} titulo="Medianas y rubro">
+            <p>
+              Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75)
+              solo con 5 procesos o más que publican el dato. El rubro se deduce
+              de los códigos UNSPSC de los productos: no es la categoría
+              oficial.
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={6} titulo="Archivos CSV">
+            <p>
+              Los dos CSV (una fila por proceso o una por proveedor adjudicado)
+              incluyen todos los procesos adjudicados que cumplen los filtros,
+              tengan o no cierre de ofertas deducido, hasta{" "}
+              {numero(MAX_FILAS_CSV)} procesos por archivo. Traen la fecha de
+              corte y los filtros, para que el reporte se pueda repetir.{" "}
+              {ACLARACION_PAGO} {ACLARACION_PDF}
+            </p>
+          </SeccionCalc>
+          <SeccionCalc numero={7} titulo="Compras cercanas">
+            <p>
+              «Compras cercanas» agrupa compras directas con oferta electrónica
+              (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de
+              la misma unidad al mismo proveedor y del mismo producto cuando el
+              título trae código IGSS (sin código, el grupo es solo de unidad y
+              proveedor). Entran las adjudicadas desde Q
+              {MINIMO.toLocaleString("en-US")} y por debajo de Q
+              {LIMITE.toLocaleString("en-US")}, con el monto publicado de cada
+              proveedor en su NOG (no el pagado) y su día de adjudicación. Una
+              compra entra al grupo si se adjudicó el mismo día que la anterior
+              (o, con «Hasta 7 días entre una y otra», a 7 días o menos); se
+              muestran los grupos de 2 compras o más que juntas pasan de Q
+              {LIMITE.toLocaleString("en-US")}. Solo cuenta esa modalidad, y las
+              compras de baja cuantía no vienen en los datos abiertos. Los
+              grupos se calculan en cada carga de datos. Los filtros de periodo,
+              rubro, departamento y palabras eligen grupos con al menos una
+              compra que los cumple. «{ENTRE}» cuenta las compras del grupo
+              desde Q{UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
+              {LIMITE.toLocaleString("en-US")}.
+            </p>
+          </SeccionCalc>
+          <p className="t-sm mut">
+            Los indicadores describen datos publicados en Guatecompras. No
+            califican a ninguna entidad ni proveedor.
           </p>
-        </details>
-        <details>
-          <summary>
-            Rango de ofertas
-            <ChevronCalc />
-          </summary>
-          <p>
-            Usa todas las ofertas publicadas en quetzales, también las que no
-            cumplieron requisitos.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Datos personales
-            <ChevronCalc />
-          </summary>
-          <p>
-            Si un título trae el nombre o el número de afiliación de un
-            paciente, Radar lo oculta en la página, en el CSV y en el servidor
-            MCP. La regla busca lo que sigue a «paciente», «afiliado» o
-            «afiliación», así que puede no detectar todos los casos.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Qué procesos entran
-            <ChevronCalc />
-          </summary>
-          <p>
-            Las cifras, el histograma y las tablas usan solo procesos
-            adjudicados con cierre de ofertas deducido, publicados en los meses
-            cargados (
-            {opciones.meses.length === 1
-              ? "1 mes"
-              : `${opciones.meses.length} meses`}
-            ). No cuentan las adjudicaciones canceladas. El monto es la suma
-            adjudicada de cada NOG, en quetzales. El periodo filtra por mes de
-            publicación. Lo que escribes se busca como palabras en el título y
-            los productos de cada proceso.
-          </p>
-          <p>
-            Radar usa los archivos de datos abiertos de Guatecompras, que traen
-            procesos con NOG. Las compras de baja cuantía y otras publicaciones
-            sin concurso (NPG) no vienen en esos archivos.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Medianas y rubro
-            <ChevronCalc />
-          </summary>
-          <p>
-            Damos la mediana y «la mitad, entre X y Y» (percentiles 25 y 75)
-            solo con 5 procesos o más que publican el dato. El rubro se deduce
-            de los códigos UNSPSC de los productos: no es la categoría oficial.
-          </p>
-        </details>
-        <details>
-          <summary>
-            Archivos CSV
-            <ChevronCalc />
-          </summary>
-          <p>
-            Los dos CSV (una fila por proceso o una por proveedor adjudicado)
-            incluyen todos los procesos adjudicados que cumplen los filtros,
-            tengan o no cierre de ofertas deducido, hasta{" "}
-            {numero(MAX_FILAS_CSV)} procesos por archivo. Traen la fecha de
-            corte y los filtros, para que el reporte se pueda repetir.{" "}
-            {ACLARACION_PAGO} {ACLARACION_PDF}
-          </p>
-        </details>
-        <details>
-          <summary>
-            Compras cercanas
-            <ChevronCalc />
-          </summary>
-          <p>
-            «Compras cercanas» agrupa compras directas con oferta electrónica
-            (artículo 43, inciso b, de la Ley de Contrataciones del Estado) de
-            la misma unidad al mismo proveedor y del mismo producto cuando el
-            título trae código IGSS (sin código, el grupo es solo de unidad y
-            proveedor). Entran las adjudicadas desde Q
-            {MINIMO.toLocaleString("en-US")} y por debajo de Q
-            {LIMITE.toLocaleString("en-US")}, con el monto publicado de cada
-            proveedor en su NOG (no el pagado) y su día de adjudicación. Una
-            compra entra al grupo si se adjudicó el mismo día que la anterior
-            (o, con «Hasta 7 días entre una y otra», a 7 días o menos); se
-            muestran los grupos de 2 compras o más que juntas pasan de Q
-            {LIMITE.toLocaleString("en-US")}. Solo cuenta esa modalidad, y las
-            compras de baja cuantía no vienen en los datos abiertos. Los grupos
-            se calculan en cada carga de datos. Los filtros de periodo, rubro,
-            departamento y palabras eligen grupos con al menos una compra que
-            los cumple. «{ENTRE}» cuenta las compras del grupo desde Q
-            {UMBRAL_MIN_GTQ.toLocaleString("en-US")} y por debajo de Q
-            {LIMITE.toLocaleString("en-US")}.
-          </p>
-        </details>
-        <p className="t-sm mut">
-          Los indicadores describen datos publicados en Guatecompras. No
-          califican a ninguna entidad ni proveedor.
-        </p>
+        </div>
       </section>
     </div>
   );
@@ -687,7 +664,7 @@ export function ExplorarInvalido({ error }: { error: string }) {
   return (
     <div className="exp">
       <section className="qh" aria-label="Pregunta">
-        <h1 className="t-page">Analiza compras públicas</h1>
+        <h1 className="t-page">Análisis de compras públicas</h1>
         <div className="aviso" role="alert">
           <p className="strong">Ese enlace no es válido.</p>
           <p className="t-sm mut">{error}.</p>
@@ -752,14 +729,6 @@ function PaginacionAnalisis({
         </p>
       )}
     </>
-  );
-}
-
-function ChevronCalc() {
-  return (
-    <svg className="i calc-chev" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M6 9l6 6 6-6" />
-    </svg>
   );
 }
 
@@ -888,7 +857,7 @@ export function TablaProcesos({
   return (
     <>
       <TablaDesplazable etiqueta="Procesos">
-        <table className="tbl recs">
+        <table className="tbl recs procs">
           <caption className="sr">Procesos</caption>
           <thead>
             <tr>
@@ -920,9 +889,6 @@ export function TablaProcesos({
                     href={`/analisis/proceso/${f.nog}${volver === "" ? "" : `?${volver}`}`}
                     prefetch={false}
                     aria-label={`${aTitulo(f.titulo) || "Título no publicado"}, ${f.tipoNumero === "NPG" ? "NPG" : "NOG"} ${f.nog}`}
-                    // Se corta a 2 líneas: con el puntero se lee entero; en
-                    // la ficha, siempre.
-                    title={aTitulo(f.titulo) || undefined}
                   >
                     {aTitulo(f.titulo) || "Título no publicado"}
                     <Pendiente zona={`proceso-${f.nog}`} />
@@ -931,11 +897,11 @@ export function TablaProcesos({
                     {f.tipoNumero === "NPG" ? "NPG" : "NOG"}&nbsp;{f.nog}
                   </span>
                 </td>
-                <td className="u" data-l="Unidad">
+                <td className="u">
                   <UnidadYEntidad
                     unidad={f.unidad}
                     entidad={f.entidad}
-                    falta="No publicada"
+                    falta="Unidad no publicada"
                   />
                 </td>
                 <td className="nw" data-l="Cierre">
@@ -944,13 +910,13 @@ export function TablaProcesos({
                 <td className="r num dd" data-l="Días en evaluación">
                   {textoDias(f.diasEvaluacion)}
                 </td>
-                <td className="r num" data-l="Ofertas">
+                <td className="r num of" data-l="Ofertas">
                   {f.ofertas ?? "No publicadas"}
                 </td>
-                <td className="r num" data-l="Rango de ofertas">
+                <td className="r num rng" data-l="Rango de ofertas">
                   {textoRango(f)}
                 </td>
-                <td className="r num" data-l="Adjudicado">
+                <td className="r num adj" data-l="Adjudicado">
                   {formatoMonto(f.montoGtq) ?? "Monto no publicado"}
                 </td>
               </tr>
@@ -958,6 +924,7 @@ export function TablaProcesos({
           </tbody>
         </table>
       </TablaDesplazable>
+      <TooltipTitulo />
       <div className="cap">
         <span>
           Mostrando {numero(tabla.filas.length)} de {numero(tabla.total)}
