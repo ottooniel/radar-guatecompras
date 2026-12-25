@@ -378,6 +378,16 @@
 .exp .hist.has-sel .hb:not([aria-pressed="true"]) .bar i {
   opacity: 0.4;
 }
+/* Con colores forzados el navegador iguala el fondo de la barra al de la
+   página: solo respeta los colores del sistema. */
+@media (forced-colors: active) {
+  .exp .hb .bar i {
+    background: CanvasText;
+  }
+  .exp .hb:is(.med, [aria-pressed="true"]) .bar i {
+    background: Highlight;
+  }
+}
 .exp .selrow {
   display: flex;
   flex-wrap: wrap;
