@@ -59,6 +59,23 @@ test("los parámetros de campaña mantienen el tablero", async ({ page }) => {
   await expect(page.locator(".indicadores strong")).toHaveCount(4);
 });
 
+test("la unidad y su entidad no repiten «Municipalidad»", async ({ page }) => {
+  for (const [ruta, filas] of [
+    ["/analisis", ".tablero .unidad > div"],
+    ["/analisis?pestana=unidad&por=50", ".exp .recs tbody td.t"],
+  ] as const) {
+    await page.goto(ruta);
+    await expect(page.locator(filas).first()).toBeVisible();
+    const textos = await page.locator(filas).allInnerTexts();
+    const municipales = textos.filter((t) => t.startsWith("Municipalidad"));
+    expect(municipales.length, ruta).toBeGreaterThan(0);
+    for (const texto of municipales) {
+      expect(texto).toMatch(/^Municipalidad \S/);
+      expect(texto.match(/Municipalidad/g), texto).toHaveLength(1);
+    }
+  }
+});
+
 test("modalidad, descargas y enlaces conservan el filtro", async ({
   page,
   request,
@@ -76,9 +93,8 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
     .locator(".fila-reparto span")
     .first()
     .innerText();
-  const modalidad = await page
-    .getByLabel("Modalidad", { exact: true })
-    .selectOption({ label: publicada });
+  await page.getByRole("combobox", { name: "Modalidad" }).click();
+  await page.getByRole("option", { name: publicada, exact: true }).click();
   await page.getByRole("button", { name: "Aplicar", exact: true }).click();
   await expect(page).toHaveURL(/tablero=./);
   await expect(page.locator(".unidad a").first()).toHaveAttribute(
@@ -90,7 +106,7 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
   for (const a of await enlaces.all()) {
     const url = await a.getAttribute("href");
     expect(new URL(url!, page.url()).searchParams.get("tablero")).toEqual(
-      modalidad[0],
+      publicada,
     );
     const res = await request.get(url!);
     expect(res.status()).toBe(200);
@@ -112,6 +128,56 @@ test("modalidad, descargas y enlaces conservan el filtro", async ({
       400,
     );
   }
+});
+
+test("«Modalidad»: teclado, clic afuera, foco y nombre corregido", async ({
+  page,
+}) => {
+  await page.goto("/analisis");
+  const lista = page.getByRole("listbox");
+  const modalidad = page.getByRole("combobox", { name: "Modalidad" });
+  await expect(modalidad).toBeVisible();
+  await esperarHidratacion(page, "#tablero");
+  await expect(page.locator(".tablero select:visible")).toHaveCount(0);
+
+  await modalidad.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(lista).toBeVisible();
+  const { violations } = await new AxeBuilder({ page })
+    .exclude("nextjs-portal")
+    .analyze();
+  expect(violations).toEqual([]);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.keyboard.press("Escape");
+  await expect(lista).toBeHidden();
+  await expect(modalidad).toBeFocused();
+
+  // Clic en algo que no recibe foco: el foco vuelve al disparador.
+  await modalidad.click();
+  await expect(lista).toBeVisible();
+  await page.locator("h1").click();
+  await expect(lista).toBeHidden();
+  await expect(modalidad).toBeFocused();
+  // En otro control, el foco es de ese control.
+  await modalidad.click();
+  await page.getByLabel("Qué buscas").click();
+  await expect(lista).toBeHidden();
+  await expect(page.getByLabel("Qué buscas")).toBeFocused();
+
+  await modalidad.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(modalidad).toBeFocused();
+  await expect(modalidad).not.toContainText("Todas las modalidades");
+  await page.getByRole("button", { name: "Aplicar", exact: true }).click();
+  await expect(page).toHaveURL(/tablero=./);
+  await expect(page.locator(".unidad a").first()).toHaveAttribute(
+    "href",
+    /modalidad=/,
+  );
 });
 
 test("el enlace directo conserva el cálculo a la vista al llegar las cifras", async ({

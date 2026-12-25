@@ -5,7 +5,8 @@ import {
   formatoEntero as numero,
   formatoFecha,
 } from "@radar-guatecompras/core/formato";
-import { aNombre } from "@radar-guatecompras/core/titulo";
+import { aNombre, unidadYEntidad } from "@radar-guatecompras/core/titulo";
+import { rotuloModalidad } from "@/lib/compras";
 import {
   registrarErrorTablero,
   leerTablero,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/tablero";
 import { Pregunta } from "./ExplorarCliente";
 import { PestanasPanel } from "./PestanasPanel";
+import { SelectCustom } from "./SelectCustom";
 
 const mes = (valor: string) =>
   new Date(valor + "-01T12:00Z").toLocaleDateString("es-GT", {
@@ -115,17 +117,22 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
         </div>
         {datos && (
           <form action="/analisis">
-            <select
-              className="in"
-              aria-label="Modalidad"
+            <span className="sr" id="tablero-l">
+              Modalidad
+            </span>
+            <SelectCustom
+              id="tablero"
               name="tablero"
+              labelledBy="tablero-l"
               defaultValue={modalidad ?? ""}
-            >
-              <option value="">Todas las modalidades</option>
-              {datos.lista.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
+              options={[
+                { valor: "", nombre: "Todas las modalidades" },
+                ...datos.lista.map((m) => ({
+                  valor: m,
+                  nombre: rotuloModalidad(m),
+                })),
+              ]}
+            />
             <button className="btn btn-sec">Aplicar</button>
           </form>
         )}
@@ -289,7 +296,7 @@ function Bloques({ d }: { d: DatosTablero }) {
                       {clave === null
                         ? "Sin dato publicado"
                         : tipo === "modalidades"
-                          ? clave
+                          ? rotuloModalidad(clave)
                           : clave === "6"
                             ? "6 o más ofertas"
                             : clave === "1"
@@ -323,12 +330,7 @@ function Bloques({ d }: { d: DatosTablero }) {
         </p>
         {d.unidades.map((u) => (
           <div key={u.clave} className="unidad">
-            <div>
-              <Link prefetch={false} href={filtrar("unidad", u.clave)}>
-                {aNombre(u.nombre) || "GCUC " + u.clave}
-              </Link>
-              {u.entidad && <small>{aNombre(u.entidad)}</small>}
-            </div>
+            <UnidadDelTablero {...u} href={filtrar("unidad", u.clave)} />
             <dl>
               {[
                 ["Procesos", numero(u.n)],
@@ -347,5 +349,28 @@ function Bloques({ d }: { d: DatosTablero }) {
         {csv("unidades")}{" "}
       </section>
     </>
+  );
+}
+
+/** La unidad y, debajo, su entidad si el nombre no la repite. */
+export function UnidadDelTablero({
+  clave,
+  nombre,
+  entidad,
+  href,
+}: Pick<DatosTablero["unidades"][number], "clave" | "nombre" | "entidad"> & {
+  href: string;
+}) {
+  const { arriba, abajo } =
+    aNombre(nombre) === ""
+      ? { arriba: "GCUC " + clave, abajo: aNombre(entidad) || null }
+      : unidadYEntidad(nombre, entidad);
+  return (
+    <div>
+      <Link prefetch={false} href={href}>
+        {arriba}
+      </Link>
+      {abajo !== null && <small>{abajo}</small>}
+    </div>
   );
 }

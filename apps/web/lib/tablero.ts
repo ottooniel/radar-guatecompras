@@ -70,13 +70,6 @@ const cargar = unstable_cache(
       `SELECT valor, (SELECT buyer_name FROM tenders WHERE buyer_nit=valor AND buyer_name IS NOT NULL LIMIT 1) nombre FROM unnest($1::text[]) AS claves(valor)`,
       [cifras.entidades.map((e) => e.clave)],
     );
-    const entidadesUnidad = await db.query<Opcion>(
-      `SELECT valor, (SELECT buyer_name FROM tenders WHERE unit_gcuc=valor AND buyer_name IS NOT NULL LIMIT 1) nombre FROM unnest($1::text[]) AS claves(valor)`,
-      [unidades.grupos.map((u) => u.clave)],
-    );
-    const porUnidad = new Map(
-      entidadesUnidad.rows.map((x) => [x.valor, x.nombre]),
-    );
     const mapa = new Map(nombres.rows.map((x) => [x.valor, x.nombre]));
     return {
       ...cifras,
@@ -87,10 +80,7 @@ const cargar = unstable_cache(
       fecha,
       modalidad,
       resumen,
-      unidades: unidades.grupos.map((u) => ({
-        ...u,
-        entidad: porUnidad.get(u.clave) ?? null,
-      })),
+      unidades: unidades.grupos,
     };
   },
   ["cifras-tablero"],

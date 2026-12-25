@@ -1,4 +1,4 @@
-import { textoRango, redondo } from "@/lib/compras";
+import { redondo, textoDias, textoRango } from "@/lib/compras";
 import {
   ACLARACION_PAGO,
   ACLARACION_PDF,
@@ -34,6 +34,7 @@ import {
   aProveedorNombre,
   aTitulo,
   modalidadSinArticulo,
+  unidadYEntidad,
 } from "@radar-guatecompras/core/titulo";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -90,32 +91,34 @@ const numero = (n: number) => n.toLocaleString("en-US");
 /** Columna de las compras cerca del límite: «Entre Q85,000 y Q90,000». */
 const ENTRE = `Entre Q${UMBRAL_MIN_GTQ.toLocaleString("en-US")} y Q${LIMITE.toLocaleString("en-US")}`;
 
-/**
- * La entidad bajo la unidad, salvo que la unidad ya la diga: todas las
- * palabras del nombre de la entidad antes de «,» o « -» («MUNICIPALIDAD DE
- * SIPACAPA, SAN MARCOS») están en la unidad («MUNICIPALIDAD DE SIPACAPA»).
- */
-function EntidadDe({
+/** Unidad y, debajo, la entidad si el nombre no la repite. */
+function UnidadYEntidad({
   unidad,
   entidad,
+  falta,
+  href,
 }: {
   unidad: string | null;
   entidad: string | null;
+  /** Lo que se dice si la unidad no se publicó. */
+  falta: string;
+  /** Enlace de la unidad. */
+  href?: string;
 }) {
-  const palabras = (v: string) =>
-    v
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLocaleLowerCase("es")
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter((p) => p.length > 2);
-  const nombre = aTitulo(entidad);
-  const enUnidad = new Set(palabras(unidad ?? ""));
-  const principal = palabras((entidad ?? "").split(/,| -/u)[0] ?? "");
-  if (nombre === "" || principal.every((p) => enUnidad.has(p))) {
-    return null;
-  }
-  return <span className="t-sm mut ent">{nombre}</span>;
+  const { arriba, abajo } =
+    aNombre(unidad) === ""
+      ? { arriba: falta, abajo: aNombre(entidad) || null }
+      : unidadYEntidad(unidad, entidad);
+  return (
+    <>
+      {href === undefined ? (
+        <span className="u1">{arriba}</span>
+      ) : (
+        <Link href={href}>{arriba}</Link>
+      )}
+      {abajo !== null && <span className="t-sm mut ent">{abajo}</span>}
+    </>
+  );
 }
 
 const quetzales = (n: number) => redondo(String(Math.round(n)));
@@ -929,16 +932,17 @@ export function TablaProcesos({
                   </span>
                 </td>
                 <td className="u" data-l="Unidad">
-                  <span className="u1">
-                    {aNombre(f.unidad) || "No publicada"}
-                  </span>
-                  <EntidadDe unidad={f.unidad} entidad={f.entidad} />
+                  <UnidadYEntidad
+                    unidad={f.unidad}
+                    entidad={f.entidad}
+                    falta="No publicada"
+                  />
                 </td>
                 <td className="nw" data-l="Cierre">
                   {fechaCorta(f.cierre)}
                 </td>
                 <td className="r num dd" data-l="Días en evaluación">
-                  {f.diasEvaluacion}
+                  {textoDias(f.diasEvaluacion)}
                 </td>
                 <td className="r num" data-l="Ofertas">
                   {f.ofertas ?? "No publicadas"}
@@ -997,7 +1001,7 @@ const GRUPO = {
   },
 } as const;
 
-function TablaGrupos({
+export function TablaGrupos({
   filtros,
   tabla,
   enlace,
@@ -1083,15 +1087,18 @@ function TablaGrupos({
               por === "unidad" ? (
                 <tr key={x.clave}>
                   <td className="t">
-                    <Link href={filtrar(x.clave)}>
-                      {aNombre(x.nombre) || `GCUC ${x.clave}`}
-                    </Link>
+                    <UnidadYEntidad
+                      unidad={x.nombre}
+                      entidad={x.entidad}
+                      falta={`GCUC ${x.clave}`}
+                      href={filtrar(x.clave)}
+                    />
                   </td>
                   <td className="r num" data-l="Procesos">
                     {numero(x.n)}
                   </td>
                   <td className="r num" data-l="Días, mediana">
-                    {dato(x.dias)}
+                    {x.dias === null ? SIN : textoDias(Math.round(x.dias))}
                   </td>
                   <td className="r num" data-l="Ofertas, mediana">
                     {dato(x.ofertas)}
@@ -1131,7 +1138,7 @@ function TablaGrupos({
                     {numero(x.n)}
                   </td>
                   <td className="r num" data-l="Días, mediana">
-                    {dato(x.dias)}
+                    {x.dias === null ? SIN : textoDias(Math.round(x.dias))}
                   </td>
                   <td className="r num" data-l="Ofertas, mediana">
                     {dato(x.ofertas)}
@@ -1238,10 +1245,10 @@ export function TablaCercanas({
                 <tbody key={g.id}>
                   <tr>
                     <td className="t">
-                      {aNombre(g.unidad.nombre) || `GCUC ${g.unidad.gcuc}`}
-                      <EntidadDe
+                      <UnidadYEntidad
                         unidad={g.unidad.nombre}
                         entidad={g.entidad.nombre}
+                        falta={`GCUC ${g.unidad.gcuc}`}
                       />
                     </td>
                     <td data-l="Proveedor">

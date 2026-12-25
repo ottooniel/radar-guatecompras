@@ -311,7 +311,7 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
       "buscar-d-l",
     );
     await page.getByRole("option", { name: "Escuintla" }).click();
-    await page.keyboard.press("Tab");
+    await expect(page).toHaveURL(/departamento=Escuintla/);
     await page.getByRole("button", { name: "Buscar", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(
@@ -802,6 +802,38 @@ test("«Departamento» salta por letra: «es» y Enter deja Escuintla", async ({
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toBeHidden();
   await expect(donde).toContainText("Escuintla");
+});
+
+test("«Departamento» se aplica al elegir, con progreso, y Atrás lo deshace", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades");
+  if (await page.locator(".boton-filtros").isVisible())
+    await page.locator(".boton-filtros").click();
+  const donde = page.getByLabel("Departamento");
+  await expect(donde).toBeVisible();
+  await esperarHidratacion(page, "#buscar-d");
+  const que = page.getByLabel("Producto, servicio o NOG");
+  await que.fill("mejoramiento");
+  await page.route("**/oportunidades?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  await donde.click();
+  await page.getByRole("option", { name: "Escuintla" }).click();
+  const panel = page.locator("#panel-compras");
+  await expect(panel).toHaveAttribute("aria-busy", "true");
+  await expect(donde).toContainText("Escuintla");
+  await expect(page).toHaveURL(
+    /\/oportunidades\?q=mejoramiento&departamento=Escuintla&vista=todas$/,
+  );
+  await expect(panel).not.toHaveAttribute("aria-busy", "true");
+  await expect(titulos(page)).toHaveCount(2);
+  await expect(donde).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/oportunidades$/);
+  await expect(donde).toContainText("Todo el país");
+  await expect(que).toHaveValue("");
 });
 
 test("sin resultados sigue ofreciendo recibirlos por correo", async ({

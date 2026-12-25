@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Términos de uso",
   description:
     "Las reglas para usar Radar Guatecompras: qué es, de dónde salen los datos y qué no garantiza.",
+  alternates: { canonical: "/terminos" },
 };
 
 const SECCIONES: readonly SeccionLegal[] = [

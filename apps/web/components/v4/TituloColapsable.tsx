@@ -6,7 +6,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
  * Título del detalle (v4.2): se corta en 3 líneas y «Ver título completo» lo
  * abre. El botón solo aparece si el título de verdad se corta; el lector de
  * pantalla lee el título entero siempre (line-clamp no lo esconde). Sin JS
- * no se corta (detalle.css, `scripting: enabled`).
+ * no se corta (v4.css, `scripting: enabled`).
  */
 /** Quita signos que quedarían colgando si el título se corta. */
 export function sinSignosColgantes(titulo: string): string {

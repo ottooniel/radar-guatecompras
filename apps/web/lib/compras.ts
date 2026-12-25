@@ -5,9 +5,13 @@ import {
   aNombre,
   conDepartamento,
   modalidadSinArticulo,
+  unidadYEntidad,
 } from "@radar-guatecompras/core/titulo";
 import type { ProcesoFila } from "@radar-guatecompras/core/analisis";
-import { formatoMontoRedondeado } from "@radar-guatecompras/core/formato";
+import {
+  formatoEntero,
+  formatoMontoRedondeado,
+} from "@radar-guatecompras/core/formato";
 /** El nombre corto, el mismo del filtro de la bandeja. */
 export function modalidadDe(compra: Pick<CompraAbierta, "modalidad">): string {
   return (
@@ -15,44 +19,56 @@ export function modalidadDe(compra: Pick<CompraAbierta, "modalidad">): string {
   );
 }
 
+/** «Arrendamientos…(Art.43 inciso d )» → «… (Art. 43 inciso d)». Solo para leer: el filtro usa el valor publicado. */
+export function rotuloModalidad(modalidad: string): string {
+  return modalidad
+    .replace(/\s*\(\s*/gu, " (")
+    .replace(/\s+\)/gu, ")")
+    .replace(/\bArt\.\s*(?=\d)/gu, "Art. ");
+}
+
+/** «Mismo día» si es 0: es un dato, no un hueco. */
+export function textoDias(dias: number): string {
+  return dias === 0 ? "Mismo día" : formatoEntero(dias);
+}
+
 /**
  * v6.2: la unidad arriba y la entidad abajo, con el departamento si el
- * nombre no lo trae. Sin unidad (o igual a la entidad), una sola línea.
+ * nombre no lo trae. Sin unidad (o si repite la entidad), una sola línea.
  */
 export function quienEnDos(
   compra: Pick<CompraAbierta, "entidad" | "unidad" | "departamento">,
 ): { arriba: string; abajo: string | null } {
   const entidad = aNombre(compra.entidad);
   const unidad = aNombre(compra.unidad);
+  const { arriba, abajo } = unidadYEntidad(compra.unidad, compra.entidad);
   const departamento = aDepartamento(compra.departamento);
   const conLugar = (texto: string) =>
     departamento === "No publicado"
       ? texto
       : conDepartamento(texto, departamento);
-  if (unidad === "" || unidad === entidad) {
-    return { arriba: conLugar(entidad || "Entidad no publicada"), abajo: null };
-  }
-  if (entidad === "") {
+  if (entidad === "" && unidad !== "") {
     return { arriba: unidad, abajo: conLugar("Entidad no publicada") };
   }
+  if (abajo === null) {
+    return { arriba: conLugar(arriba || "Entidad no publicada"), abajo: null };
+  }
   // «Municipalidad de Mixco» bajo «DMP Mixco»: el lugar va una vez.
-  const abajo = conLugar(entidad);
   return {
-    arriba: unidad,
+    arriba,
     abajo:
-      conDepartamento(unidad, departamento) === unidad &&
+      conDepartamento(arriba, departamento) === arriba &&
       departamento !== "No publicado"
-        ? entidad
-        : abajo,
+        ? abajo
+        : conLugar(abajo),
   };
 }
 
 export function quien(
   compra: Pick<CompraAbierta, "entidad" | "unidad" | "departamento">,
 ): string {
-  const partes = [aNombre(compra.entidad), aNombre(compra.unidad)].filter(
-    (parte, i, todas) => parte !== "" && todas.indexOf(parte) === i,
-  );
+  const { arriba, abajo } = unidadYEntidad(compra.unidad, compra.entidad);
+  const partes = [abajo, arriba].filter((parte) => parte);
   const texto = partes.join(" · ");
   const departamento = aDepartamento(compra.departamento);
   if (departamento === "No publicado") {

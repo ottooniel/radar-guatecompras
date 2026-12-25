@@ -53,38 +53,42 @@ export function Encabezado() {
     </nav>
   );
   return (
-    <header className="top">
+    <>
+      {/* Fuera del encabezado fijo: al bajar se va con la página. */}
       <a className="saltar" href="#contenido">
         Saltar al contenido
       </a>
-      <Marca />
-      {enlaces}
-      {ruta !== "/oportunidades" && (
-        <Link href="/oportunidades" className="btn btn-pri">
-          Ver concursos
-        </Link>
-      )}
-      <details
-        ref={menu}
-        className="menu-v7"
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && e.currentTarget.open) {
-            e.currentTarget.open = false;
-            e.currentTarget.querySelector("summary")?.focus();
-          }
-        }}
-        onBlur={(e) => {
-          if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
-            e.currentTarget.open = false;
-        }}
-        onClick={(e) => {
-          if ((e.target as Element).closest("a")) e.currentTarget.open = false;
-        }}
-      >
-        <summary>Menú</summary>
+      <header className="top">
+        <Marca />
         {enlaces}
-      </details>
-    </header>
+        {ruta !== "/oportunidades" && (
+          <Link href="/oportunidades" className="btn btn-pri">
+            Ver concursos
+          </Link>
+        )}
+        <details
+          ref={menu}
+          className="menu-v7"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && e.currentTarget.open) {
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector("summary")?.focus();
+            }
+          }}
+          onBlur={(e) => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+              e.currentTarget.open = false;
+          }}
+          onClick={(e) => {
+            if ((e.target as Element).closest("a"))
+              e.currentTarget.open = false;
+          }}
+        >
+          <summary>Menú</summary>
+          {enlaces}
+        </details>
+      </header>
+    </>
   );
 }
 /**

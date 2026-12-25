@@ -14,13 +14,6 @@
 .proc .migas li + li::before {
   content: "/";
 }
-.proc .migas a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-inline: -4px;
-  padding-inline: 4px;
-}
 .proc .back {
   display: inline-flex;
   align-items: center;

@@ -719,6 +719,8 @@ export interface Grupo {
   clave: string;
   /** Unidad o proveedor; en producto, el título de su proceso más reciente. */
   nombre: string | null;
+  /** Solo en unidad: su entidad compradora. */
+  entidad: string | null;
   /** Procesos (en proveedor, procesos adjudicados al proveedor). */
   n: number;
   /** Medianas solo con 5 o más procesos que publican el dato. */
@@ -753,6 +755,11 @@ function sqlGrupos(por: Agrupacion): string {
           : `(SELECT t.title FROM tenders AS t
               WHERE t.codigo_igss = g.clave
               ORDER BY t.date_published DESC NULLS LAST, t.nog DESC LIMIT 1)`;
+      const entidad =
+        por === "unidad"
+          ? `(SELECT t.buyer_name FROM tenders AS t
+              WHERE t.unit_gcuc = g.clave AND t.buyer_name IS NOT NULL LIMIT 1)`
+          : "NULL::text";
       return `
 WITH ${FILTRADOS},
 g AS (
@@ -772,7 +779,7 @@ SELECT
   coalesce((
     SELECT json_agg(r ORDER BY r.n DESC, r.clave)
     FROM (
-      SELECT g.*, ${nombre} AS nombre, NULL::int AS "ofertasPresentadas"
+      SELECT g.*, ${nombre} AS nombre, ${entidad} AS entidad, NULL::int AS "ofertasPresentadas"
       FROM g
       ORDER BY g.n DESC, g.clave
       LIMIT $11::int
@@ -811,6 +818,7 @@ SELECT
     FROM (
       SELECT
         g.*,
+        NULL::text AS entidad,
         NULL::float8 AS dias,
         NULL::float8 AS ofertas,
         (
@@ -858,6 +866,7 @@ export async function agruparPor(
     grupos: fila.grupos.map((g) => ({
       clave: g.clave,
       nombre: g.nombre,
+      entidad: g.entidad,
       n: g.n,
       dias: g.dias,
       ofertas: g.ofertas,

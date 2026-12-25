@@ -40,6 +40,7 @@ import "./tablero.css";
 export const metadata: Metadata = {
   title: "Análisis",
   robots: { index: false },
+  alternates: { canonical: "/analisis" },
 };
 
 /** Explorar (A1-Explorar.dc.html): filtros, cifras, histograma y tabla. */

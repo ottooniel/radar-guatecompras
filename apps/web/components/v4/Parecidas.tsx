@@ -18,6 +18,7 @@ import { GraficaPlot } from "./GraficaPlot";
 import { PestanasPanel } from "./PestanasPanel";
 import { Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
+import { textoDias } from "@/lib/compras";
 import { fechaCorta } from "@/lib/fechas";
 import { LIMITE, diasTexto, RECIENTES } from "@/lib/graficas";
 import {
@@ -444,7 +445,7 @@ function Tabla({
               <td className="r num" data-l="Días en evaluación">
                 {compra.diasEvaluacion === null
                   ? "No publicado"
-                  : entero(compra.diasEvaluacion)}
+                  : textoDias(compra.diasEvaluacion)}
               </td>
               <td className="r num" data-l="Ofertas">
                 {compra.ofertas === null ? "Sin dato" : entero(compra.ofertas)}

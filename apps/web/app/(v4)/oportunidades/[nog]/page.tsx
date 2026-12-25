@@ -34,6 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       aTitulo(detalle?.ficha.titulo) ||
       (leido.ok ? `NOG ${leido.nog}` : "Compra"),
     robots: { index: false },
+    alternates: leido.ok
+      ? { canonical: `/oportunidades/${leido.nog}` }
+      : undefined,
   };
 }
 

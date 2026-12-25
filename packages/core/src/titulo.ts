@@ -231,6 +231,39 @@ function siglasConY(texto: string): string {
   );
 }
 
+/** Palabras de un nombre para compararlo: sin tildes ni mayúsculas, de 3 letras o más. */
+const palabrasDeNombre = (nombre: string) =>
+  sinTilde(nombre.toLocaleLowerCase("es-GT"))
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2);
+
+/**
+ * La unidad arriba y la entidad abajo. Si un nombre ya dice el otro, va solo
+ * el más completo: «Municipalidad» es la unidad de «Municipalidad de San
+ * Cristóbal Cucho, San Marcos», y «Municipalidad de Sipacapa», la de
+ * «Municipalidad de Sipacapa, San Marcos». La usan la web y el correo.
+ */
+export function unidadYEntidad(
+  unidadPublicada: string | null,
+  entidadPublicada: string | null,
+): { arriba: string; abajo: string | null } {
+  const unidad = aNombre(unidadPublicada);
+  const entidad = aNombre(entidadPublicada);
+  if (unidad === "" || entidad === "") {
+    return { arriba: unidad || entidad, abajo: null };
+  }
+  const deUnidad = palabrasDeNombre(unidad);
+  // Sin el departamento ni la sigla del final: «…, San Marcos», «… -IGSS-».
+  const deEntidad = palabrasDeNombre(entidad.split(/,| -/u)[0] ?? "");
+  if (deUnidad.length > 0 && deUnidad.every((p, i) => p === deEntidad[i])) {
+    return { arriba: entidad, abajo: null };
+  }
+  if (deEntidad.length > 0 && deEntidad.every((p) => deUnidad.includes(p))) {
+    return { arriba: unidad, abajo: null };
+  }
+  return { arriba: unidad, abajo: entidad };
+}
+
 /** No repite el departamento si el nombre del comprador ya lo trae. */
 export function conDepartamento(
   comprador: string,

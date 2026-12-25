@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Privacidad",
   description:
     "Qué datos guarda Radar Guatecompras, para qué los usa y cómo pedir que los borremos.",
+  alternates: { canonical: "/privacidad" },
 };
 
 const SECCIONES: readonly SeccionLegal[] = [

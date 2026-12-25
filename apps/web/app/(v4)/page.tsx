@@ -24,13 +24,7 @@ const DESCRIPCION =
 export const metadata: Metadata = {
   title: { absolute: "Radar Guatecompras: las compras públicas de Guatemala" },
   description: DESCRIPCION,
-  openGraph: {
-    title: "Radar Guatecompras",
-    description: DESCRIPCION,
-    type: "website",
-    locale: "es_GT",
-    siteName: "Radar Guatecompras",
-  },
+  alternates: { canonical: "/" },
 };
 
 const SUGERENCIAS = ["cloro", "papelería", "aire acondicionado"];
