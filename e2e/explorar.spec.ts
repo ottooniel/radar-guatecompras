@@ -161,6 +161,7 @@ test("el error del filtro marca aria-invalid en el campo", async ({ page }) => {
   await expect(valor).toHaveAttribute("aria-invalid", "true");
   const error = page.getByRole("alert").filter({ hasText: "Elige" });
   await expect(error).toContainText("Elige una unidad");
+  await expect(error).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   const id = await error.getAttribute("id");
   await expect(valor).toHaveAttribute("aria-describedby", id ?? "");
   await expect(page).toHaveURL(/\/analisis\?pestana=procesos$/);
@@ -249,6 +250,27 @@ for (const ruta of [
   });
 }
 
+test("con colores forzados, las barras del histograma no se pierden en el fondo", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  // Con una elegida: esa y la de la mediana llevan su propio color.
+  for (const filtro of ["", "&dias=8-14"]) {
+    await page.goto(`/analisis?pestana=procesos${filtro}`);
+    const barras = page.locator(".hb:not(.cero) .bar i");
+    await expect(barras.first()).toBeVisible();
+    await expect(page.locator('.hb[aria-pressed="true"]')).toHaveCount(
+      filtro ? 1 : 0,
+    );
+    const { fondo, colores } = await barras.evaluateAll((todas) => ({
+      fondo: getComputedStyle(document.querySelector(".rg")!).backgroundColor,
+      colores: todas.map((b) => getComputedStyle(b).backgroundColor),
+    }));
+    expect(colores.length).toBeGreaterThan(1);
+    expect(colores).not.toContain(fondo);
+  }
+});
+
 test("tocar una barra filtra la tabla", async ({ page }) => {
   await page.goto("/analisis?pestana=procesos");
   const barra = page.getByRole("button", { name: /8–14 días/ });
@@ -328,6 +350,7 @@ test("si el navegador no deja guardar, lo dice", async ({ page }) => {
     "No se pudo guardar esta búsqueda en este navegador.",
   );
   await expect(fallo).toBeVisible();
+  await expect(fallo).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   await expect(
     page.getByRole("button", { name: "Búsqueda guardada" }),
   ).toHaveCount(0);

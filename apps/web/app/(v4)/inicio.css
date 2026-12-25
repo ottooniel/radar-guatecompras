@@ -345,6 +345,16 @@
   color: var(--papel);
   font-weight: 700;
 }
+/* Con colores forzados el navegador iguala el fondo de la barra al de la
+   página: solo respeta los colores del sistema. */
+@media (forced-colors: active) {
+  .rg .in-hist i {
+    background: CanvasText;
+  }
+  .rg .in-hist .med i {
+    background: Highlight;
+  }
+}
 .rg .in-dist figcaption {
   margin-top: 12px;
   font-size: 14px;

@@ -297,6 +297,17 @@ test("el borde del error no mueve nada y el foco se ve aparte", async ({
   }
 });
 
+test("con menos movimiento, la flecha de las opciones no se anima", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await abrirFormulario(page);
+  await expect(opciones(page).locator(":scope > summary > svg")).toHaveCSS(
+    "transition-duration",
+    "0s",
+  );
+});
+
 const SIMBOLOS =
   "usa solo letras, números, espacios, comas, apóstrofos y guiones.";
 for (const [escrito, motivo] of [
@@ -935,6 +946,7 @@ test("si reenviar el enlace no responde, a los 15 s lo dice", async ({
   await page.getByRole("button", { name: "Reenviar enlace" }).click();
   const aviso = page.getByRole("alert").filter({ hasText: "tardando" });
   await expect(aviso).toHaveText(AVISO_TARDANZA, { timeout: 20_000 });
+  await expect(aviso).toHaveCSS("border-left", "3px solid rgb(22, 27, 34)");
   const region = page.locator('[role="status"]', { has: aviso });
   await expect(region).toHaveCount(0);
 });

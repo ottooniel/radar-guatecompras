@@ -46,7 +46,7 @@ export default async function PaginaEditarAlerta({
       </div>
     );
   }
-  const opciones = await opcionesDeAlerta();
+  const opciones = await opcionesDeAlerta(alerta.unidades);
   // alertaDelToken ya comprobó que hay secreto.
   const correo = configDeCorreo();
   const ver =
@@ -81,7 +81,7 @@ export default async function PaginaEditarAlerta({
           todoElPais: alerta.departamentos.length === 0,
           departamentos: alerta.departamentos,
           rubros: alerta.rubros,
-          unidades: opciones.unidades(alerta.unidades),
+          unidades: opciones.unidades,
           modalidades:
             alerta.modalidades.length === 0
               ? [...MODALIDADES_ABIERTAS]

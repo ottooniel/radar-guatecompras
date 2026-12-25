@@ -466,6 +466,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       "0013_permisos_finos.sql",
       "0014_alertas.sql",
       "0015_items_producto_idx.sql",
+      "0016_parecidas_cubre_idx.sql",
     ]);
   });
 

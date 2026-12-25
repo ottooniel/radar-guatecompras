@@ -168,6 +168,22 @@ test("las diez semanas llevan rótulo y número, sin encimarse ni salirse de su 
   await revisar(miles);
 });
 
+test("con colores forzados, las barras del histograma no se pierden en el fondo", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await abrir(page);
+  const barras = page.locator(".in-hist i");
+  await expect(barras.first()).toBeVisible();
+  const { fondo, colores } = await barras.evaluateAll((todas) => ({
+    fondo: getComputedStyle(document.querySelector(".in-cifras")!)
+      .backgroundColor,
+    colores: todas.map((b) => getComputedStyle(b).backgroundColor),
+  }));
+  expect(colores.length).toBeGreaterThan(1);
+  expect(colores).not.toContain(fondo);
+});
+
 test("la banda dice lo mismo que Análisis sin filtros", async ({ page }) => {
   await abrir(page);
   const banda = await page.locator(".in-stats dd").allInnerTexts();

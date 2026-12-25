@@ -13,12 +13,14 @@ import {
   leerAnalisis,
   MAX_PAGINA,
   opcionesAnalisis,
+  opcionesDeBandeja,
   palabrasConResultados,
   palabrasDe,
   palabrasParaProbar,
   encabezadoCsv,
   procesosAnalisis,
   resumenAnalisis,
+  SQL_OPCIONES,
   SQL_PALABRAS,
   sugerir,
   TRAMOS,
@@ -50,6 +52,49 @@ function percentil(valores: number[], p: number): number {
   const b = orden[arriba] ?? Number.NaN;
   return a + (b - a) * (posicion - abajo);
 }
+
+it("comparte la recarga de rubros y permite reintentar si falla", async () => {
+  vaciarCacheOpcionesAnalisis();
+  const consultas: string[] = [];
+  const db = {
+    query: async (sql: string) => {
+      consultas.push(sql);
+      if (consultas.length === 2) {
+        throw new Error("consulta fallida");
+      }
+      return { rows: [{ valor: "Salud" }] };
+    },
+  } as unknown as Pool;
+  const opciones = { rubros: ["Salud"], unidades: [] };
+  const vencimiento = 10 * 60 * 1000;
+  const pedirDosVeces = (ahora: number) => [
+    opcionesDeBandeja(db, [], ahora),
+    opcionesDeBandeja(db, [], ahora),
+  ];
+
+  try {
+    expect(await Promise.all(pedirDosVeces(0))).toEqual([opciones, opciones]);
+    expect(consultas).toEqual([SQL_OPCIONES.rubros]);
+
+    for (const resultado of await Promise.allSettled(
+      pedirDosVeces(vencimiento),
+    )) {
+      expect(resultado).toMatchObject({
+        status: "rejected",
+        reason: new Error("consulta fallida"),
+      });
+    }
+    expect(consultas).toHaveLength(2);
+
+    expect(await Promise.all(pedirDosVeces(vencimiento))).toEqual([
+      opciones,
+      opciones,
+    ]);
+    expect(consultas).toHaveLength(3);
+  } finally {
+    vaciarCacheOpcionesAnalisis();
+  }
+});
 
 describe("filtros de la URL", () => {
   it("sin parámetros: pestaña procesos, página 1, todo null", () => {
@@ -599,6 +644,47 @@ describe.skipIf(databaseUrl === undefined)(
       expect(opciones.rubros).toContain("Salud e insumos hospitalarios");
       // En caché: la segunda vez no va a la base.
       expect(await opcionesAnalisis({} as Pool)).toBe(opciones);
+    });
+
+    it("la bandeja pide solo los rubros y las unidades elegidas, con los mismos nombres", async () => {
+      const todas = await opcionesAnalisis(pool);
+      const consultas: string[] = [];
+      const db = {
+        query: (sql: string, valores?: unknown[]) => {
+          consultas.push(sql);
+          return pool.query(sql, valores);
+        },
+      } as unknown as Pool;
+      // Al revés de la lista: el orden es el pedido, no el alfabético.
+      const pedidas = [...todas.unidades].reverse();
+      expect(pedidas.length).toBeGreaterThan(5);
+      const ahora = Date.now();
+      expect(
+        await opcionesDeBandeja(
+          db,
+          [...pedidas.map((u) => u.valor), "no-existe"],
+          ahora,
+        ),
+      ).toEqual({
+        rubros: todas.rubros,
+        unidades: [...pedidas, { valor: "no-existe", nombre: "no-existe" }],
+      });
+      expect(consultas).toEqual([
+        SQL_OPCIONES.rubros,
+        expect.stringContaining("unnest"),
+      ]);
+      expect(consultas.join()).not.toMatch(/awards|buyer/);
+
+      // Rubros en caché 10 minutos: sin unidades no va a la base.
+      const sinBase = {} as Pool;
+      const casi = ahora + 10 * 60 * 1000 - 1;
+      expect(await opcionesDeBandeja(sinBase, [], casi)).toEqual({
+        rubros: todas.rubros,
+        unidades: [],
+      });
+      await expect(opcionesDeBandeja(sinBase, [], casi + 1)).rejects.toThrow();
+      vaciarCacheOpcionesAnalisis();
+      await expect(opcionesDeBandeja(sinBase, [], ahora)).rejects.toThrow();
     });
 
     it("sin resultados: ofrece las palabras que sí dan procesos; el ejemplo del Inicio da", async () => {

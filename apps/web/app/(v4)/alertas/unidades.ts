@@ -7,5 +7,5 @@ export async function unidadesDe(
 ): Promise<string[]> {
   return alerta.unidades.length === 0
     ? []
-    : (await opcionesDeAlerta()).unidades(alerta.unidades).map((u) => u.nombre);
+    : (await opcionesDeAlerta(alerta.unidades)).unidades.map((u) => u.nombre);
 }

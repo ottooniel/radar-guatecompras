@@ -1,24 +1,22 @@
 import "server-only";
 import {
-  opcionesAnalisis,
+  opcionesDeBandeja,
   type Opcion,
 } from "@radar-guatecompras/core/analisis";
 import { aNombre } from "@radar-guatecompras/core/titulo";
 import { obtenerPool } from "./db";
 
-/** Rubros y unidades para los formularios (en caché 10 minutos). */
-export async function opcionesDeAlerta(): Promise<{
-  rubros: string[];
-  unidades: (valores: readonly string[]) => Opcion[];
-}> {
-  const opciones = await opcionesAnalisis(obtenerPool());
-  const nombres = new Map(opciones.unidades.map((u) => [u.valor, u.nombre]));
+/** Los rubros y las unidades elegidas, con su nombre, para los formularios. */
+export async function opcionesDeAlerta(
+  elegidas: readonly string[],
+): Promise<{ rubros: string[]; unidades: Opcion[] }> {
+  const { rubros, unidades } = await opcionesDeBandeja(obtenerPool(), elegidas);
   return {
-    rubros: opciones.rubros,
-    unidades: (valores) =>
-      valores.map((valor) => ({
-        valor,
-        nombre: aNombre(nombres.get(valor)) || valor,
-      })),
+    rubros,
+    unidades: unidades.map(({ valor, nombre }) => ({
+      valor,
+      // Sin nombre llega el código, que se muestra tal cual.
+      nombre: nombre === valor ? valor : aNombre(nombre) || valor,
+    })),
   };
 }

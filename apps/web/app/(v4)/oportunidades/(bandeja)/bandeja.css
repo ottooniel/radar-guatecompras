@@ -184,27 +184,12 @@
     flex-basis: 100%;
     margin: 0;
   }
-  .sirve .err {
-    color: var(--ink);
+  /* «¿Te sirve?» y «Tus alertas»: como los errores de la alerta. */
+  .err {
+    padding: 8px 0 8px 12px;
+    border-left: 3px solid var(--ink);
     font-size: 14px;
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-  }
-  .sirve .err::before {
-    content: "!";
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--ink);
-    color: var(--papel);
-    font-size: 12px;
-    font-weight: 700;
-    margin-top: 2px;
+    font-weight: 600;
   }
   .alertas {
     margin: 20px 0 0;
