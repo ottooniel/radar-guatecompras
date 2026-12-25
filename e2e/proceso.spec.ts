@@ -163,6 +163,14 @@ test("vuelve al análisis con los filtros con que llegó", async ({ page }) => {
   ).toHaveAttribute("href", "/analisis");
 });
 
+// El maíz queda para el límite de Q90,000: aquí el borde es neutro.
+test("compras cercanas: borde neutro, sin barra lateral", async ({ page }) => {
+  await page.goto("/analisis/proceso/29921414");
+  const caja = page.getByRole("region", { name: "Compras cercanas" });
+  await expect(caja).toHaveCSS("border", "1px solid rgb(226, 228, 224)");
+  await expect(caja).toHaveCSS("border-radius", "12px");
+});
+
 test("NOG inexistente: no encontrado", async ({ page }) => {
   const respuesta = await page.goto("/analisis/proceso/1");
   expect(respuesta?.status()).toBe(404);
