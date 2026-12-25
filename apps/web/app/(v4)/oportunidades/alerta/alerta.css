@@ -680,7 +680,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rg .alerta .mas-op svg.i {
+  .rg .alerta .mas-op > summary > svg.i {
     transition: none;
   }
 }
