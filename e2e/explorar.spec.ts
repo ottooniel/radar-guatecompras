@@ -803,34 +803,47 @@ test("la cabecera de la tabla queda a la vista bajo el encabezado al bajar", asy
 });
 
 for (const ancho of [1200, 1280, 1440]) {
-  test(`Procesos a ${ancho}: caben las siete columnas y un monto de Q100 millones`, async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "1440", "el ancho lo pone la prueba");
-    await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/analisis?pestana=procesos");
-    await expect(page.locator(".procs th")).toHaveCount(7);
-    await expect(page.locator(".procs th").last()).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const { cortadas, lineas } = await page.evaluate(() => {
-      const fila = document.querySelector(".procs tbody tr")!;
-      const monto = fila.querySelector(".adj")!;
-      monto.textContent = "Q100,000,000.00";
-      fila.querySelector(".rng")!.textContent = "Q12,345,678 a Q100,000,000";
-      fila.querySelector(".of")!.textContent = "No publicadas";
-      const rango = document.createRange();
-      rango.selectNodeContents(monto);
-      return {
-        cortadas: Array.from(document.querySelectorAll(".procs :is(th, td)"))
-          .filter((celda) => celda.scrollWidth > celda.clientWidth)
-          .map((celda) => celda.textContent),
-        lineas: rango.getClientRects().length,
-      };
+  // Cada equipo dibuja la letra un poco distinto: también cabe 10 % más grande.
+  for (const letra of ["normal", "10 % más grande"]) {
+    test(`Procesos a ${ancho}, letra ${letra}: caben las siete columnas y un monto de Q100 millones`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== "1440", "el ancho lo pone la prueba");
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await page.goto("/analisis?pestana=procesos");
+      await expect(page.locator(".procs th")).toHaveCount(7);
+      await expect(page.locator(".procs th").last()).toBeVisible();
+      if (letra !== "normal") {
+        await page.addStyleTag({
+          content: ".procs :is(th, td) { font-size: 16.5px !important }",
+        });
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const { cortadas, lineas } = await page.evaluate(() => {
+        const fila = document.querySelector(".procs tbody tr")!;
+        const monto = fila.querySelector(".adj")!;
+        const ofertas = fila.querySelector(".of")!;
+        monto.textContent = "Q100,000,000.00";
+        fila.querySelector(".rng")!.textContent = "Q12,345,678 a Q100,000,000";
+        ofertas.textContent = "No publicadas";
+        const lineasDe = (celda: Element) => {
+          const rango = document.createRange();
+          rango.selectNodeContents(celda);
+          return rango.getClientRects().length;
+        };
+        return {
+          cortadas: Array.from(document.querySelectorAll(".procs :is(th, td)"))
+            .filter((celda) => celda.scrollWidth > celda.clientWidth)
+            .map((celda) => celda.textContent),
+          lineas: { monto: lineasDe(monto), ofertas: lineasDe(ofertas) },
+        };
+      });
+      expect(cortadas).toEqual([]);
+      // «No» y «publicadas»: ninguna palabra ni el monto se parten.
+      expect(lineas).toEqual({ monto: 1, ofertas: 2 });
+      await sinDesplazamiento(page);
     });
-    expect(cortadas).toEqual([]);
-    expect(lineas).toBe(1);
-    await sinDesplazamiento(page);
-  });
+  }
 }
 
 test("título recortado: el tooltip sale con el cursor y con el teclado, y Escape lo cierra", async ({

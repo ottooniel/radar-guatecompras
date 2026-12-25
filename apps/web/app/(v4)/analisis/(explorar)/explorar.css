@@ -896,10 +896,10 @@
     table-layout: fixed;
   }
   .exp .procs th:nth-child(1) {
-    width: 21.2%;
+    width: 20.3%;
   }
   .exp .procs th:nth-child(2) {
-    width: 17.7%;
+    width: 16.8%;
   }
   .exp .procs th:nth-child(3) {
     width: 10.3%;
@@ -908,13 +908,13 @@
     width: 13.1%;
   }
   .exp .procs th:nth-child(5) {
-    width: 8.7%;
+    width: 9.3%;
   }
   .exp .procs th:nth-child(6) {
     width: 15%;
   }
   .exp .procs th:nth-child(7) {
-    width: 14%;
+    width: 15.2%;
   }
   .exp .procs td {
     overflow-wrap: break-word;
