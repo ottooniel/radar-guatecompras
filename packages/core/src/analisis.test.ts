@@ -53,6 +53,49 @@ function percentil(valores: number[], p: number): number {
   return a + (b - a) * (posicion - abajo);
 }
 
+it("comparte la recarga de rubros y permite reintentar si falla", async () => {
+  vaciarCacheOpcionesAnalisis();
+  const consultas: string[] = [];
+  const db = {
+    query: async (sql: string) => {
+      consultas.push(sql);
+      if (consultas.length === 2) {
+        throw new Error("consulta fallida");
+      }
+      return { rows: [{ valor: "Salud" }] };
+    },
+  } as unknown as Pool;
+  const opciones = { rubros: ["Salud"], unidades: [] };
+  const vencimiento = 10 * 60 * 1000;
+  const pedirDosVeces = (ahora: number) => [
+    opcionesDeBandeja(db, [], ahora),
+    opcionesDeBandeja(db, [], ahora),
+  ];
+
+  try {
+    expect(await Promise.all(pedirDosVeces(0))).toEqual([opciones, opciones]);
+    expect(consultas).toEqual([SQL_OPCIONES.rubros]);
+
+    for (const resultado of await Promise.allSettled(
+      pedirDosVeces(vencimiento),
+    )) {
+      expect(resultado).toMatchObject({
+        status: "rejected",
+        reason: new Error("consulta fallida"),
+      });
+    }
+    expect(consultas).toHaveLength(2);
+
+    expect(await Promise.all(pedirDosVeces(vencimiento))).toEqual([
+      opciones,
+      opciones,
+    ]);
+    expect(consultas).toHaveLength(3);
+  } finally {
+    vaciarCacheOpcionesAnalisis();
+  }
+});
+
 describe("filtros de la URL", () => {
   it("sin parámetros: pestaña procesos, página 1, todo null", () => {
     expect(filtros()).toEqual({

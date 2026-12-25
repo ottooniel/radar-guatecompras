@@ -930,11 +930,13 @@ const CACHE_OPCIONES_MS = 10 * 60 * 1000;
 let cacheOpciones: { en: number; opciones: OpcionesAnalisis } | undefined;
 let opcionesEnCurso: Promise<OpcionesAnalisis> | undefined;
 let cacheRubros: { en: number; rubros: string[] } | undefined;
+let rubrosEnCurso: Promise<string[]> | undefined;
 
 export function vaciarCacheOpcionesAnalisis(): void {
   cacheOpciones = undefined;
   opcionesEnCurso = undefined;
   cacheRubros = undefined;
+  rubrosEnCurso = undefined;
 }
 
 /** Valores para los filtros; en caché 10 minutos, como listarOpciones. */
@@ -965,6 +967,32 @@ export async function opcionesAnalisis(
   }
 }
 
+async function consultarRubros(db: Pool, ahora: number): Promise<string[]> {
+  if (cacheRubros !== undefined && ahora - cacheRubros.en < CACHE_OPCIONES_MS) {
+    return cacheRubros.rubros;
+  }
+  if (rubrosEnCurso !== undefined) {
+    return rubrosEnCurso;
+  }
+  const trabajo = db
+    .query<{ valor: string }>(SQL_OPCIONES.rubros)
+    .then(({ rows }) =>
+      rows.map((fila) => fila.valor).sort((a, b) => a.localeCompare(b, "es")),
+    );
+  rubrosEnCurso = trabajo;
+  try {
+    const rubros = await trabajo;
+    if (rubrosEnCurso === trabajo) {
+      cacheRubros = { en: ahora, rubros };
+    }
+    return rubros;
+  } finally {
+    if (rubrosEnCurso === trabajo) {
+      rubrosEnCurso = undefined;
+    }
+  }
+}
+
 /**
  * Para la bandeja y las alertas: los rubros (en caché 10 minutos) y el nombre
  * de las unidades elegidas. Sin las listas de entidades, unidades y
@@ -975,19 +1003,7 @@ export async function opcionesDeBandeja(
   unidades: readonly string[],
   ahora = Date.now(),
 ): Promise<{ rubros: string[]; unidades: Opcion[] }> {
-  if (
-    cacheRubros === undefined ||
-    ahora - cacheRubros.en >= CACHE_OPCIONES_MS
-  ) {
-    const { rows } = await db.query<{ valor: string }>(SQL_OPCIONES.rubros);
-    cacheRubros = {
-      en: ahora,
-      rubros: rows
-        .map((fila) => fila.valor)
-        .sort((a, b) => a.localeCompare(b, "es")),
-    };
-  }
-  const { rubros } = cacheRubros;
+  const rubros = await consultarRubros(db, ahora);
   if (unidades.length === 0) {
     return { rubros, unidades: [] };
   }
