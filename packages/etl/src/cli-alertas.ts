@@ -51,7 +51,7 @@ try {
           ? "No se mandó nada: la carga de hoy no terminó bien (sin etl_runs «ok» desde las 12:00 UTC)."
           : config.trasEtl
             ? "No se mandó nada: el ETL que disparó esta corrida no cargó (sin etl_runs «ok» desde las 12:00 UTC)."
-            : "No se mandó nada: cron atrasado del día anterior; la carga de hoy corre a las 12:02 UTC.",
+            : "No se mandó nada: cron atrasado del día anterior; la carga de hoy corre a las 12:17 UTC.",
       ]);
       if (error) {
         process.exitCode = 1;

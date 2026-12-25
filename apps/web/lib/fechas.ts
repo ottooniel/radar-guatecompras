@@ -1,7 +1,7 @@
 import { formatoDia, formatoHora } from "@radar-guatecompras/core/formato";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
-/** La carga corre a las 6:02 a. m. y tarda unos 10 minutos; a las 7:00 ya debería estar. */
+/** La carga corre a las 6:17 a. m. y tarda unos 10 minutos; a las 7:00 ya debería estar. */
 const LIMITE_CARGA = "07:00";
 
 const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");

@@ -2,7 +2,7 @@ name: ETL
 
 on:
   schedule:
-    # Respaldo del cron externo de las 12:02 UTC. 12:47 UTC = 6:47 a. m. en
+    # Respaldo del cron externo de las 12:17 UTC. 12:47 UTC = 6:47 a. m. en
     # Guatemala: Guatecompras publica un archivo al día, de madrugada, y a las
     # 2:17 a. m. todavía estaba el del día anterior. GitHub suele demorarlo
     # varias horas.

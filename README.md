@@ -61,7 +61,7 @@ El detalle de la API, el ETL, la base de datos y las pruebas está en [docs/refe
 
 ### Cómo se dispara
 
-El ETL (`etl.yml`) tiene dos disparadores: un [cron externo](docs/cron-externo.md) (12:02 UTC, 6:02 a. m. en Guatemala) y, de respaldo, el cron de GitHub (12:47 UTC). El segundo en llegar ve la carga de hoy y no la repite, y un disparo automático antes de las 12:00 UTC (un cron atrasado) no carga. Una corrida manual carga siempre.
+El ETL (`etl.yml`) tiene dos disparadores: un [cron externo](docs/cron-externo.md) (12:17 UTC, 6:17 a. m. en Guatemala) y, de respaldo, el cron de GitHub (12:47 UTC). El segundo en llegar ve la carga de hoy y no la repite, y un disparo automático antes de las 12:00 UTC (un cron atrasado) no carga. Una corrida manual carga siempre.
 
 `alertas.yml` corre `pnpm alertas` (GitHub no garantiza la hora de los cron):
 
