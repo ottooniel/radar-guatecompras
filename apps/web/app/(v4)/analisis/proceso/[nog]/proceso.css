@@ -175,8 +175,8 @@
 .proc .cc {
   margin-top: 40px;
   padding: 16px;
-  border-left: 3px solid var(--limite);
-  border-radius: 0 12px 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--surface);
 }
 .proc .cc h2 {

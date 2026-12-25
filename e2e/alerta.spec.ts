@@ -204,6 +204,10 @@ test("errores: marcan el campo, llevan el foco y se quitan al corregir", async (
   await expect(texto).toBeFocused();
   await expect(texto).toHaveAccessibleDescription(/Agrega al menos una/);
   await expect(correo).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#err-palabras")).toHaveCSS(
+    "border-left",
+    "3px solid rgb(22, 27, 34)",
+  );
   await sinDesborde(page);
 
   // Corregir uno no toca el otro, y borrarlo otra vez no lo vuelve a marcar.
@@ -225,6 +229,72 @@ test("errores: marcan el campo, llevan el foco y se quitan al corregir", async (
   await expect(correo).not.toHaveAttribute("aria-invalid");
   await expect(texto).toHaveValue("escritorios");
   expect(await consultar("SELECT 1 FROM alertas")).toHaveLength(0);
+});
+
+/** Lo que lleva `aria-invalid` y, si es otra, la caja que se marca. */
+const MARCADOS: [string, string?][] = [
+  ["#vendo", ".palabras:has(#vendo)"],
+  ["#excluir", ".palabras:has(#excluir)"],
+  [".paso:has(.deps)"],
+  [".paso:has(.mas-op)"],
+  [".fld:has(.rubros)"],
+  [".fld:has(#unidades)"],
+  [".paso:has([name=frecuencia])"],
+  ["#mail-0"],
+];
+
+test("el borde del error no mueve nada y el foco se ve aparte", async ({
+  page,
+}) => {
+  await abrirFormulario(page);
+  await page.getByRole("radio", { name: /^Elegir departamentos/ }).check();
+  await opciones(page).locator(":scope > summary").click();
+  // Todo menos las cajas que se marcan y los íconos: la flecha gira al abrir.
+  const lugares = () =>
+    page
+      .locator("form.frm :not(.paso, .fld, .palabras, .in, svg, path)")
+      .evaluateAll((todos) =>
+        todos.map((el) => JSON.stringify(el.getBoundingClientRect())),
+      );
+  // Con el teclado, para que el foco se vea también en los grupos.
+  await page.keyboard.press("Tab");
+  for (const forcedColors of ["none", "active"] as const) {
+    await page.emulateMedia({ forcedColors });
+    const antes = await lugares();
+    // Se van sumando: dos pasos seguidos con error también se ven completos.
+    for (const [campo, caja = campo] of MARCADOS) {
+      const donde = `${campo}, colores forzados: ${forcedColors}`;
+      // Por DOM: la página no deja pasarse del tope de rubros ni de unidades.
+      await page
+        .locator(campo)
+        .evaluate((el) => el.setAttribute("aria-invalid", "true"));
+      expect(await lugares(), donde).toEqual(antes);
+      await sinDesborde(page);
+      const marca = await page.locator(campo).evaluate((el, sel) => {
+        (el as HTMLElement).focus({ preventScroll: true });
+        const { border, outline, outlineOffset } = getComputedStyle(
+          document.querySelector(sel)!,
+        );
+        return { border, outline, outlineOffset };
+      }, caja);
+      expect(marca, donde).toEqual({
+        border:
+          forcedColors === "none"
+            ? "2px solid rgb(22, 27, 34)"
+            : expect.stringMatching(/^2px solid/),
+        outline:
+          forcedColors === "none"
+            ? "3px solid rgb(11, 93, 77)"
+            : expect.stringMatching(/^3px solid/),
+        outlineOffset: "2px",
+      });
+    }
+    for (const [campo] of MARCADOS) {
+      await page
+        .locator(campo)
+        .evaluate((el) => el.removeAttribute("aria-invalid"));
+    }
+  }
 });
 
 const SIMBOLOS =
