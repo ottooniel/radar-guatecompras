@@ -21,7 +21,7 @@
 
 ## Diseño
 
-Otto aprobó el rediseño v7 el 22 dic 2026. Tiene prioridad sobre v4.2 y v6.2. Consulta `docs/rediseno-v7/prototipo.html` y `docs/rediseno-v7/capturas/` en tu copia local. Si faltan, detente y pídeselos a Otto. No edites, formatees ni subas esa carpeta.
+Otto aprobó el rediseño v7 el 22 dic 2026 y sus últimos ajustes el 24 dic. Tiene prioridad sobre v4.2 y v6.2. Consulta `docs/rediseno-v7/prototipo.html` y `docs/rediseno-v7/capturas/` en tu copia local. La referencia es la versión del 24 dic: si falta la carpeta o `capturas/analisis-procesos-1440.png`, detente y pídesela a Otto. No edites, formatees ni subas esa carpeta.
 
 - Usa Archivo para títulos con espaciado de −0.03 em, Atkinson Hyperlegible Next para texto y la monoespaciada del sistema para código. Contenido de hasta 1200 px, botones de 48 px, radios de 8 px en controles y 12 px en tarjetas. Mantén objetivos táctiles de al menos 44 px, foco de 3 px y navegación sin desplazamiento horizontal a 320 px.
 - Grafito `#161B22` en texto, títulos, cifras y acciones principales. Jade `#0B5D4D` en enlaces, foco, estado abierto, casillas y gráficas de ambos módulos. En las pestañas activas y la opción actual del menú, usa grafito para el texto y jade solo para el subrayado. Subraya enlaces dentro del texto. Usa `--barra` en barras normales de Análisis y conserva la etiqueta de la destacada. Indica estados con punto y texto.
@@ -41,12 +41,15 @@ Las vistas usan estas piezas. Las rutas de la tabla parten de `apps/web/`.
 | `components/v4/Migas.tsx`                                                         | Pasa `vista="concurso"` o `vista="proceso"` y el nombre de la página en `actual`.                                                                                                                                                                                   |
 | `components/v4/PestanasPanel.tsx`                                                 | Pasa `nombre` y `paneles` con `id` único, `rotulo` y `contenido`. Elige `aspecto="subrayado"` o `"segmentado"`. Activa `hash` para enlazar cada panel. Sin ancla abre la primera; un ancla ajena como `#contenido` conserva la actual. Sin JavaScript se ven todos. |
 | `lib/compras.ts`                                                                  | Importa `modalidadDe`, `quien`, `quienEnDos` y `textoRango` para presentar compras.                                                                                                                                                                                 |
-| `lib/parecidas.ts`, `components/v4/GraficaPlot.tsx` y `lib/graficas.ts`           | Usa `enPeriodo` para el texto y `puntos` o `barras` para preparar la gráfica y su lectura. Conserva el texto accesible y la referencia de la regla.                                                                                                                 |
+| `lib/parecidas.ts`, `components/v4/GraficaPlot.tsx` y `lib/graficas.ts`           | Usa `enPeriodo` para el texto y `puntos` o `barras` para preparar la gráfica y su lectura. Conserva el texto accesible y la referencia de la regla. Si los montos están muy juntos, `puntos` acerca la escala (`escalaCercana`) y lo dice en `spec.cerca`.          |
+| `components/v4/TooltipTitulo.tsx`                                                 | Va una sola vez, dentro del contenedor de la tabla. Muestra el título completo de los `.pn` recortados.                                                                                                                                                             |
 | `components/v4/esqueletos/Base.tsx`                                               | Reutiliza `Barra`, `Carga` y `Filas` en el archivo de tu vista dentro de esa carpeta, `Bandeja.tsx`, `Detalle.tsx`, `Explorar.tsx` o `Proceso.tsx`.                                                                                                                 |
 
 No importes el componente principal de otra vista. Mantén las pruebas de cada vista en su propia suite. El marco se verifica en `e2e/marco.spec.ts`. El recorrido entre vistas, sin recargar, está en `e2e/recorrido.spec.ts`.
 
 El detalle del concurso entrega el documento completo en la carga directa. El esqueleto queda para la navegación interna: `loading.tsx` ocultaba el detalle sin JavaScript. Los enlaces `#compras`, `#ofertas` y `#datos` abren cada pestaña.
+
+La cabecera de las tablas de Análisis es fija desde 1200 px: su contenedor no puede llevar `overflow`.
 
 En la ficha de Análisis, cada `.kpi` es un contenedor y `Cifra` pasa `--n` (caracteres) para calcular la letra, entre 16 y 40 px. El regreso con filtros se llama «Volver a tu búsqueda».
 

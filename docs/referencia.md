@@ -301,7 +301,7 @@ Configura las variables en la terminal del worktree antes de usar Compose o Play
 
 Sin variables de puerto, Compose publica 5432 y Playwright abre 3100. Usa enteros del 1 al 65535. Si defines `DATABASE_URL`, usa el Postgres local de tu carril. En e2e, `RADAR_PG_PUERTO` tiene prioridad sobre el puerto de esa URL y la base siempre se llama `radar_e2e`. No compartas un mismo servidor de Postgres entre dos ejecuciones de e2e porque cada ejecución vuelve a crear esa base.
 
-T3 pasa `T3CODE_PROJECT_ROOT` y `T3CODE_WORKTREE_PATH` al script de preparación. Este copia la referencia local de v7 si existe y ejecuta `pnpm install --frozen-lockfile` en el destino. Los archivos de entorno quedan fuera.
+T3 pasa `T3CODE_PROJECT_ROOT` y `T3CODE_WORKTREE_PATH` al script de preparación. Este copia la referencia local de v7, que es la versión del 24 de diciembre, si existe y ejecuta `pnpm install --frozen-lockfile` en el destino. Los archivos de entorno quedan fuera.
 
 ## Postgres
 
