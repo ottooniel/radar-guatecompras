@@ -784,6 +784,11 @@ export interface ResumenParecidas {
   };
   /** Cuántas parecidas recibieron cada número de ofertas, sobre todas. */
   conteoOfertas: { ofertas: number; compras: number }[];
+  /**
+   * Con base «producto»: cuántas parecidas publican cada unidad de medida,
+   * sobre todas y no solo la lista. Vacío por unidad y rubro.
+   */
+  medidas: { medida: string; compras: number }[];
 }
 
 export interface DetalleOportunidad {
@@ -939,6 +944,20 @@ SELECT
       GROUP BY n_ofertas
     ) AS c
   ), '[]'::json) AS conteo_ofertas,
+  ${
+    porProducto
+      ? `coalesce((
+    SELECT json_agg(json_build_object('medida', medida, 'compras', compras) ORDER BY compras DESC, medida)
+    FROM (
+      SELECT i.unit_name AS medida, count(*)::int AS compras
+      FROM par
+      JOIN items AS i ON i.nog = par.nog
+      WHERE (SELECT producto FROM base) AND i.unit_name IS NOT NULL
+      GROUP BY i.unit_name
+    ) AS c
+  ), '[]'::json)`
+      : "'[]'::json"
+  } AS medidas,
   ${porProducto ? "po.terminadas, po.con_una_o_ninguna" : "NULL::int AS terminadas, NULL::int AS con_una_o_ninguna"}
 FROM t
 ${JOIN_PLAZO}${
@@ -1016,6 +1035,7 @@ export async function obtenerDetalleOportunidad(
           })),
           valores: fila.valores,
           conteoOfertas: fila.conteo_ofertas,
+          medidas: fila.medidas,
         }
       : null,
     pocasOfertas: abierta ? pocasOfertasDe(fila) : null,
@@ -1039,4 +1059,5 @@ interface FilaDetalle extends QueryResultRow, FilaPocasOfertas {
   lista: CompraParecida[];
   valores: ResumenParecidas["valores"];
   conteo_ofertas: ResumenParecidas["conteoOfertas"];
+  medidas: ResumenParecidas["medidas"];
 }

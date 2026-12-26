@@ -62,6 +62,7 @@ function pocas(n: number): ResumenParecidas {
     lista,
     valores: valores(lista),
     conteoOfertas: lista.map((c) => ({ ofertas: c.ofertas ?? 0, compras: 1 })),
+    medidas: [],
   };
 }
 
@@ -118,6 +119,7 @@ function muchas(): ResumenParecidas {
       { ofertas: 9, compras: 7 },
       { ofertas: 12, compras: 3 },
     ],
+    medidas: [],
   };
 }
 
@@ -132,6 +134,7 @@ describe("bloque de parecidas (v6.2)", () => {
       lista: [],
       valores: { monto: [], ofertas: [], dias: [] },
       conteoOfertas: [],
+      medidas: [],
     });
     expect(texto(html)).toContain(
       "No hay suficientes compras adjudicadas con la misma descripción para comparar. Ninguna compra de esta unidad y del mismo rubro adjudicada en los últimos 5 meses.",
@@ -200,6 +203,7 @@ describe("bloque de parecidas (v6.2)", () => {
             cantidad: "1200.0000",
             unidadMedida: "Unidad - 1 Unidad",
           })),
+          medidas: [{ medida: "Unidad - 1 Unidad", compras: 31 }],
         }}
         meses={5}
         analisis="/analisis?q=cloro"
@@ -211,7 +215,7 @@ describe("bloque de parecidas (v6.2)", () => {
       "Según 31 compras con esta misma descripción en todo el país",
     );
     expect(t).toContain(
-      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón). Hay compras publicadas con otra unidad de medida: compara el alcance en cada una.",
+      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón). 31 de las 31 compras usan otra unidad de medida: compara el alcance en cada una.",
     );
     expect(t).toContain(
       "Compras de un solo producto y de la misma modalidad, adjudicadas en los últimos 5 meses. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
@@ -225,26 +229,48 @@ describe("bloque de parecidas (v6.2)", () => {
   });
 
   it.each([
-    ["misma medida escrita de otro modo", "Galón (US)", " GALON(US) ", false],
-    ["otra medida fuera de las cinco visibles", "Galón", "Litro", true],
-    ["sin medida en este concurso", null, "Litro", false],
-    ["sin medida en una parecida", "Galón", null, false],
-    ["medida en blanco", "Galón", "   ", false],
-  ] as const)("por producto: %s", (_, unidad, otra, avisa) => {
-    const base = muchas();
-    const lista = base.lista.map((c, i) => ({
-      ...c,
-      unidadMedida: i === 5 ? otra : unidad,
-    }));
+    ["escrita de otro modo", "Galón (US)", [[" GALON(US) ", 31]], null],
+    ["«- 1 Unidad» es la misma", "Unidad", [["Unidad - 1 Unidad", 31]], null],
+    [
+      "una distinta",
+      "Galón",
+      [
+        ["Galón", 30],
+        ["Litro", 1],
+      ],
+      "1 de las 31 compras usa otra",
+    ],
+    [
+      "varias distintas",
+      "Galón",
+      [
+        ["Litro", 9],
+        ["Caja", 4],
+      ],
+      "13 de las 31 compras usan otra",
+    ],
+    ["sin medida en este concurso", null, [["Litro", 31]], null],
+    ["en blanco", "Galón", [["   ", 31]], null],
+  ] as const)("unidad de medida, %s", (_, unidad, medidas, aviso) => {
+    // La lista (las más recientes) no trae otra unidad: cuentan todas.
     const html = renderToStaticMarkup(
       <Parecidas
-        parecidas={{ ...base, base: "producto", lista }}
+        parecidas={{
+          ...muchas(),
+          base: "producto",
+          medidas: medidas.map(([medida, compras]) => ({ medida, compras })),
+        }}
         meses={5}
         analisis={null}
         producto={{ cantidad: "50", unidad }}
       />,
     );
-    expect(texto(html).includes("otra unidad de medida")).toBe(avisa);
+    const t = texto(html);
+    if (aviso === null) {
+      expect(t).not.toContain("otra unidad de medida");
+    } else {
+      expect(t).toContain(`${aviso} unidad de medida: compara el alcance`);
+    }
   });
 
   it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {
@@ -306,6 +332,7 @@ describe("bloque de parecidas (v6.2)", () => {
         lista: [compra(0)],
         valores: { monto: [88972.8], ofertas: [1], dias: [2] },
         conteoOfertas: [{ ofertas: 1, compras: 6 }],
+        medidas: [],
       }),
     );
     expect(t).toContain("Todas: 1 oferta (6 de 6).");

@@ -50,11 +50,13 @@ function cantidadDe(
   return medida ? `${texto} (${medida})` : texto;
 }
 
+/** «Vial - 1 Unidad» y «Vial» son la misma medida. */
 function claveMedida(medida: string | null | undefined): string {
   return (medida ?? "")
     .normalize("NFD")
     .replace(/[\p{M}\s]/gu, "")
-    .toLocaleLowerCase("es");
+    .toLocaleLowerCase("es")
+    .replace(/-1unidad$/, "");
 }
 
 export function Parecidas({
@@ -141,13 +143,15 @@ export function Parecidas({
   const { n } = parecidas;
   const porProducto = parecidas.base === "producto";
   const medida = claveMedida(producto?.unidad);
-  const hayOtraMedida =
-    porProducto &&
-    medida !== "" &&
-    parecidas.lista.some(({ unidadMedida }) => {
-      const otra = claveMedida(unidadMedida);
-      return otra !== "" && otra !== medida;
-    });
+  // Sobre todas las comparadas: la lista trae solo las más recientes.
+  const conOtraMedida =
+    porProducto && medida !== ""
+      ? parecidas.medidas
+          .filter(
+            ({ medida: otra }) => !["", medida].includes(claveMedida(otra)),
+          )
+          .reduce((suma, { compras }) => suma + compras, 0)
+      : 0;
   const compras = n === 1 ? "1 compra" : `${entero(n)} compras`;
   const lista = parecidas.lista.slice(0, EN_TABLA);
   return (
@@ -178,8 +182,8 @@ export function Parecidas({
                 <span className="strong">
                   Esta compra: {cantidadDe(producto.cantidad, producto.unidad)}.
                 </span>
-                {hayOtraMedida &&
-                  " Hay compras publicadas con otra unidad de medida: compara el alcance en cada una."}
+                {conOtraMedida > 0 &&
+                  ` ${entero(conOtraMedida)} de las ${entero(n)} compras ${conOtraMedida === 1 ? "usa" : "usan"} otra unidad de medida: compara el alcance en cada una.`}
               </>
             )}
           </p>
