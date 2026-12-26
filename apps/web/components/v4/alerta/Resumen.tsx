@@ -27,7 +27,7 @@ export function Resumen({
   return (
     <dl className="resumen">
       <Fila nombre="Vendes">{LISTA.format(alerta.palabras)}</Fila>
-      <Fila nombre="Entregas en">
+      <Fila nombre="Departamento del comprador">
         {alerta.departamentos.length === 0
           ? "Todo el país"
           : LISTA.format(alerta.departamentos)}

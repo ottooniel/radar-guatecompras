@@ -296,7 +296,9 @@ export function Detalle({
                 <li>
                   Lee las bases y los anexos en Guatecompras. Radar no los lee.
                 </li>
-                <li>Confirma la fecha y la hora de cierre.</li>
+                <li>
+                  Confirma la fecha y la hora de cierre, y el lugar de entrega.
+                </li>
                 <li>
                   Revisa que puedas ofertar en Guatecompras: usuario activo e
                   inscripción vigente en el RGAE.

@@ -79,6 +79,11 @@ test("con solo qué vendes y un correo: diaria, todo el país, directa y cotizac
 }, info) => {
   await abrirFormulario(page);
   await expect(opciones(page)).not.toHaveAttribute("open");
+  const departamentos = paso(page, "Departamento del comprador");
+  const ayuda =
+    "Es el de la entidad que compra. El lugar de entrega puede ser otro: confírmalo en las bases.";
+  await expect(departamentos.getByText(ayuda)).toBeVisible();
+  await expect(departamentos).toHaveAccessibleDescription(ayuda);
   await expect(casilla(page, /^Compra directa/)).toBeChecked();
   await expect(casilla(page, "Cotización")).toBeChecked();
   await expect(casilla(page, "Licitación pública")).not.toBeChecked();
@@ -350,7 +355,7 @@ test("sin departamento o con un correo repetido, el foco va al que falla", async
   await page.getByLabel("Tu correo").fill("uno@example.com");
   await page.getByRole("radio", { name: /^Elegir departamentos/ }).check();
   await guardar(page).click();
-  const deps = paso(page, "Dónde entregas");
+  const deps = paso(page, "Departamento del comprador");
   await expect(deps).toHaveAttribute("aria-invalid", "true");
   await expect(deps).toBeFocused();
   await sinDesborde(page);
@@ -518,6 +523,9 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
   // Abrir el enlace no confirma.
   await page.goto(enlace.replace(/^https?:\/\/[^/]+/, ""));
   await esperarHidratacion(page, "form");
+  await expect(
+    page.getByText("Departamento del comprador", { exact: true }),
+  ).toBeVisible();
   await sinDesborde(page);
   const estados = () =>
     consultar<{ estado: string; prueba: number | null }>(

@@ -398,6 +398,9 @@ test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
   });
   const bloque = page.getByRole("region", { name: "Antes de ofertar" });
   await expect(bloque.getByRole("listitem")).toHaveCount(3);
+  await expect(bloque).toContainText(
+    "Confirma la fecha y la hora de cierre, y el lugar de entrega.",
+  );
   await expect(bloque.getByRole("link")).toHaveAttribute(
     "href",
     `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${ABIERTA}`,

@@ -59,6 +59,7 @@ test("Inicio: sin desplazamiento horizontal en ningún ancho", async ({
 }, info) => {
   test.skip(info.project.name !== "390", "recorre los cinco anchos");
   await abrir(page);
+  await page.evaluate(() => document.fonts.ready);
   for (const { nombre } of PESTANAS) {
     await pestana(page, nombre).click();
     for (const width of [320, 390, 768, 1000, 1440]) {
@@ -67,6 +68,14 @@ test("Inicio: sin desplazamiento horizontal en ningún ancho", async ({
         await page.evaluate(() => document.documentElement.scrollWidth),
         `${nombre} a ${width}`,
       ).toBeLessThanOrEqual(width);
+      if (width === 768 || width === 1000) {
+        const lineas = await page.locator("#d-l").evaluate((label) => {
+          const texto = document.createRange();
+          texto.selectNodeContents(label);
+          return texto.getClientRects().length;
+        });
+        expect(lineas, `Departamento del comprador a ${width}`).toBe(1);
+      }
     }
   }
 });
@@ -291,7 +300,9 @@ test("la búsqueda de Inicio lleva a la bandeja con lo que vendes", async ({
   await page.goto("/");
   await esperarHidratacion(page, "#d");
   await page.getByLabel("Producto o servicio").fill("mejoramiento");
-  await page.getByRole("combobox", { name: "Dónde entregas" }).click();
+  await page
+    .getByRole("combobox", { name: "Departamento del comprador" })
+    .click();
   await page.getByRole("option", { name: "Escuintla" }).click();
   await page.getByRole("button", { name: "Buscar concursos" }).click();
   await expect(page).toHaveURL(

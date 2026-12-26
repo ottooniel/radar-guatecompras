@@ -93,7 +93,7 @@ export default async function PaginaInicio() {
               </div>
               <div className="in-campo">
                 <label className="fl" id="d-l" htmlFor="d">
-                  Dónde entregas
+                  Departamento del comprador
                 </label>
                 <SelectCustom
                   id="d"
