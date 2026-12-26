@@ -211,7 +211,7 @@ describe("bloque de parecidas (v6.2)", () => {
       "Según 31 compras con esta misma descripción en todo el país",
     );
     expect(t).toContain(
-      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón).",
+      "Son montos totales de cada compra, no precios por unidad. Cambian con la cantidad. Esta compra: 50 (Galón). Hay compras publicadas con otra unidad de medida: compara el alcance en cada una.",
     );
     expect(t).toContain(
       "Compras de un solo producto y de la misma modalidad, adjudicadas en los últimos 5 meses. La dosis, el modelo o el tamaño pueden ser otros: revisa el título de cada una. Describen lo que pasó, no califican a nadie. Adjudicado no es pagado.",
@@ -222,6 +222,29 @@ describe("bloque de parecidas (v6.2)", () => {
     expect(t).toContain("Buscar este producto en Análisis");
     expect(t).not.toContain("Ver las 31");
     expect(t).not.toContain("No hay suficientes compras");
+  });
+
+  it.each([
+    ["misma medida escrita de otro modo", "Galón (US)", " GALON(US) ", false],
+    ["otra medida fuera de las cinco visibles", "Galón", "Litro", true],
+    ["sin medida en este concurso", null, "Litro", false],
+    ["sin medida en una parecida", "Galón", null, false],
+    ["medida en blanco", "Galón", "   ", false],
+  ] as const)("por producto: %s", (_, unidad, otra, avisa) => {
+    const base = muchas();
+    const lista = base.lista.map((c, i) => ({
+      ...c,
+      unidadMedida: i === 5 ? otra : unidad,
+    }));
+    const html = renderToStaticMarkup(
+      <Parecidas
+        parecidas={{ ...base, base: "producto", lista }}
+        meses={5}
+        analisis={null}
+        producto={{ cantidad: "50", unidad }}
+      />,
+    );
+    expect(texto(html).includes("otra unidad de medida")).toBe(avisa);
   });
 
   it("5 o más: tres gráficas con nombre accesible y la lectura en palabras", () => {

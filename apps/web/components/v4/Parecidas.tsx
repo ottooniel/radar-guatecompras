@@ -50,6 +50,13 @@ function cantidadDe(
   return medida ? `${texto} (${medida})` : texto;
 }
 
+function claveMedida(medida: string | null | undefined): string {
+  return (medida ?? "")
+    .normalize("NFD")
+    .replace(/[\p{M}\s]/gu, "")
+    .toLocaleLowerCase("es");
+}
+
 export function Parecidas({
   parecidas,
   datos,
@@ -133,6 +140,14 @@ export function Parecidas({
   }
   const { n } = parecidas;
   const porProducto = parecidas.base === "producto";
+  const medida = claveMedida(producto?.unidad);
+  const hayOtraMedida =
+    porProducto &&
+    medida !== "" &&
+    parecidas.lista.some(({ unidadMedida }) => {
+      const otra = claveMedida(unidadMedida);
+      return otra !== "" && otra !== medida;
+    });
   const compras = n === 1 ? "1 compra" : `${entero(n)} compras`;
   const lista = parecidas.lista.slice(0, EN_TABLA);
   return (
@@ -163,6 +178,8 @@ export function Parecidas({
                 <span className="strong">
                   Esta compra: {cantidadDe(producto.cantidad, producto.unidad)}.
                 </span>
+                {hayOtraMedida &&
+                  " Hay compras publicadas con otra unidad de medida: compara el alcance en cada una."}
               </>
             )}
           </p>
