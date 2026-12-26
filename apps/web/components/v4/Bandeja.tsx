@@ -366,13 +366,10 @@ function cortas({ modalidades }: BusquedaBandeja): string {
   );
 }
 
-/** Hoy no hay ninguna subasta abierta: solo entra en «Todas». */
+/** Casi nunca hay subastas: su botón sale si hay alguna o si está elegida. */
 const FILTROS_MODALIDAD: { valor: ValorModalidad | null; nombre: string }[] = [
   { valor: null, nombre: "Todas" },
-  ...MODALIDADES.filter((m) => m.valor !== "subasta").map((m) => ({
-    valor: m.valor,
-    nombre: m.corto,
-  })),
+  ...MODALIDADES.map((m) => ({ valor: m.valor, nombre: m.corto })),
 ];
 
 /** Cada opción es un enlace, como las pestañas: sirve sin JS y con teclado. */
@@ -394,6 +391,9 @@ function FiltroModalidad({
             valor === null
               ? busqueda.modalidades.length === 0
               : busqueda.modalidades.includes(valor);
+          if (valor === "subasta" && !activa && !conteos?.subasta) {
+            return null;
+          }
           return (
             <EnlaceFiltro
               key={nombre}

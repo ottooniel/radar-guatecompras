@@ -591,11 +591,16 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
 
 test("modalidad sin resultados: ofrece quitarla", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento&modalidad=subasta");
+  // La subasta solo tiene botón si hay alguna o si es la que se está viendo.
+  const filtro = page.getByRole("navigation", { name: "Modalidad" });
+  await expect(filtro.locator("[aria-current]")).toHaveText(/Subasta\s*0/);
+  await expect(filtro.getByRole("link", { name: "Todas" })).toBeVisible();
   await page
     .getByRole("link", { name: "Buscar en todas las modalidades" })
     .click();
   await expect(page).toHaveURL(/q=mejoramiento&vista=todas$/);
   await expect(titulos(page).first()).toBeVisible();
+  await expect(filtro.getByRole("link", { name: "Subasta" })).toHaveCount(0);
 });
 
 // Como la búsqueda: es un enlace y el servidor manda la lista ya filtrada.

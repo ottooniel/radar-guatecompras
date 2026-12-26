@@ -627,6 +627,30 @@ describe("bandeja", () => {
       );
     });
 
+    it("la subasta sale si hay alguna o si está activa", () => {
+      const filtro = (consulta: string, subasta: number) => {
+        const html = pintar(consulta, {
+          total: subasta,
+          porModalidad: {
+            todas: 41,
+            "compra-directa": 12,
+            cotizacion: 20,
+            licitacion: 9,
+            subasta,
+          },
+        });
+        return /<nav class="fmod".*?<\/nav>/s.exec(html)![0];
+      };
+      expect(filtro("q=cloro", 0)).not.toContain("Subasta");
+      const hay = filtro("q=cloro", 1);
+      expect(hay).toContain("Subasta <span>1</span>");
+      expect(elegidas(hay)).toEqual(["Todas"]);
+      const activa = filtro("q=cloro&modalidad=subasta", 0);
+      expect(activa).toContain("Subasta <span>0</span>");
+      expect(elegidas(activa)).toEqual(["Subasta"]);
+      expect(activa).toContain("Todas <span>41</span>");
+    });
+
     it("se conserva al buscar, paginar, ordenar, cambiar de vista, abrir y crear la alerta", () => {
       const html = pintar(
         "q=cloro&modalidad=compra-directa&vista=todas&orden=recientes",
