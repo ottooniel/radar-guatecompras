@@ -38,6 +38,12 @@ export function conLoEscrito(
       }
     }
   }
+  // Un grupo es de la búsqueda en que se abrió: con otros filtros, sale.
+  const filtros = (de: URLSearchParams) =>
+    JSON.stringify(CAMPOS.map((campo) => de.getAll(campo).sort()));
+  if (filtros(search) !== filtros(destino)) {
+    destino.delete("grupo");
+  }
   for (const [clave, valor] of destino) {
     if (!CAMPOS.includes(clave)) {
       search.append(clave, valor);
