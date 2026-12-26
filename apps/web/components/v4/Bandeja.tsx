@@ -1,6 +1,7 @@
 import {
   DIAS_PUBLICACION_ABIERTA,
   MODALIDADES,
+  VALORES_MODALIDAD,
   type ValorModalidad,
 } from "@radar-guatecompras/core/modalidades";
 import type {
@@ -413,10 +414,19 @@ function FiltroModalidad({
 /** Precarga la alerta con los filtros actuales. */
 function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const search = new URLSearchParams();
-  agregarFiltros(search, { ...busqueda });
+  const todas = busqueda.modalidades.length === 0;
+  agregarFiltros(search, {
+    ...busqueda,
+    modalidades:
+      todas && hayBusqueda(busqueda) ? VALORES_MODALIDAD : busqueda.modalidades,
+  });
   const href = `/oportunidades/alerta${search.size > 0 ? `?${search.toString()}` : ""}`;
   return (
-    <EnlaceFiltro className="btn btn-sec" href={href}>
+    <EnlaceFiltro
+      className="btn btn-sec"
+      href={href}
+      modalidadesSiBusca={todas ? VALORES_MODALIDAD : undefined}
+    >
       <Icono nombre="mail" />
       Crear alerta por correo
     </EnlaceFiltro>

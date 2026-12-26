@@ -8,7 +8,10 @@ import { useZonaOcupada } from "./Pendiente";
 const CAMPOS = ["q", "departamento", "excluir", "rubro", "unidad"];
 
 /** `href` con lo que dice ahora el formulario de búsqueda, enviado o no. */
-export function conLoEscrito(href: string): string {
+export function conLoEscrito(
+  href: string,
+  modalidadesSiBusca?: readonly string[],
+): string {
   const form = document.querySelector<HTMLFormElement>("form.bsq");
   if (form === null) {
     return href;
@@ -24,7 +27,18 @@ export function conLoEscrito(href: string): string {
       search.append(clave, valor.trim());
     }
   }
-  for (const [clave, valor] of new URLSearchParams(consulta)) {
+  const destino = new URLSearchParams(consulta);
+  // Solo al crear una alerta desde «Todas»: el primer filtro activa las
+  // cuatro modalidades y borrar el último recupera las predeterminadas.
+  if (modalidadesSiBusca !== undefined) {
+    destino.delete("modalidad");
+    if (search.size > 0) {
+      for (const modalidad of modalidadesSiBusca) {
+        destino.append("modalidad", modalidad);
+      }
+    }
+  }
+  for (const [clave, valor] of destino) {
     if (!CAMPOS.includes(clave)) {
       search.append(clave, valor);
     }
@@ -39,10 +53,12 @@ export function conLoEscrito(href: string): string {
 export function EnlaceFiltro({
   href,
   zona,
+  modalidadesSiBusca,
   ...resto
 }: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & {
   href: string;
   zona?: string;
+  modalidadesSiBusca?: readonly string[];
 }) {
   const router = useRouter();
   const [pendiente, startTransition] = useTransition();
@@ -52,7 +68,7 @@ export function EnlaceFiltro({
       {...resto}
       href={href}
       onNavigate={(e) => {
-        const destino = conLoEscrito(href);
+        const destino = conLoEscrito(href, modalidadesSiBusca);
         if (destino !== href) {
           e.preventDefault();
           startTransition(() =>
