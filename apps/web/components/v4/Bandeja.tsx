@@ -15,6 +15,7 @@ import {
 } from "@radar-guatecompras/core/parametros";
 import {
   PROMESAS,
+  sinRepetidas,
   type Frecuencia,
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
@@ -65,6 +66,7 @@ type Busqueda = BusquedaBandeja & {
  */
 export function Bandeja({
   busqueda,
+  palabras,
   pagina,
   guardadas,
   tamano,
@@ -83,6 +85,8 @@ export function Bandeja({
   /** Alertas encendidas: sin esto no se ofrece ni se menciona ninguna. */
   alertas?: boolean;
   busqueda: BusquedaBandeja;
+  /** Las frases que se buscaron: basta con una. Es lo que dicen los textos. */
+  palabras: readonly string[];
   opciones?: OpcionesDeFiltro;
   alerta?: AlertaDeBandeja;
   /** Conteos y filas de la búsqueda. */
@@ -123,7 +127,7 @@ export function Bandeja({
   const separar =
     guardadas === null &&
     busqueda.orden === "relevancia" &&
-    busqueda.q !== null &&
+    palabras.length > 0 &&
     compras.some((c) => c.enTitulo);
   const titulo = separar ? compras.filter((c) => c.enTitulo) : compras;
   const productos = separar ? compras.filter((c) => !c.enTitulo) : [];
@@ -221,7 +225,9 @@ export function Bandeja({
             </p>
           ) : (
             total > 0 && (
-              <p className="cuenta t-sm mut">{cuenta(busqueda, total, zona)}</p>
+              <p className="cuenta t-sm mut">
+                {cuenta(busqueda, palabras, total, zona)}
+              </p>
             )
           )}
           {enGrupo && compras.length > 0 && (
@@ -254,7 +260,7 @@ export function Bandeja({
                     titulo={titulo}
                     productos={productos}
                     separar={separar}
-                    busqueda={busqueda}
+                    palabras={palabras}
                     fila={fila}
                   />
                 </FiltroLocal>
@@ -263,7 +269,7 @@ export function Bandeja({
                   titulo={titulo}
                   productos={productos}
                   separar={separar}
-                  busqueda={busqueda}
+                  palabras={palabras}
                   fila={fila}
                 />
               )}
@@ -294,7 +300,7 @@ export function Bandeja({
               </p>
             </div>
           ) : cerradas > 0 ? null : (
-            <Vacio busqueda={propia} pagina={pagina} />
+            <Vacio busqueda={propia} palabras={palabras} pagina={pagina} />
           )}
           {cerradas > 0 && (
             <p className="more t-sm mut">
@@ -331,7 +337,12 @@ export function Bandeja({
   );
 }
 
-function cuenta(busqueda: BusquedaBandeja, total: number, zona: string) {
+function cuenta(
+  busqueda: BusquedaBandeja,
+  palabras: readonly string[],
+  total: number,
+  zona: string,
+) {
   const nuevos = busqueda.vista === "nuevas";
   const sustantivo =
     total === 1
@@ -342,7 +353,7 @@ function cuenta(busqueda: BusquedaBandeja, total: number, zona: string) {
         ? "concursos nuevos"
         : "concursos abiertos";
   const de = busqueda.modalidades.length === 0 ? "" : ` de ${cortas(busqueda)}`;
-  const con = busqueda.q === null ? "" : ` con «${busqueda.q}»`;
+  const con = palabras.length === 0 ? "" : ` con ${entreComillas(palabras)}`;
   return `${numero(total)} ${sustantivo}${de}${con} en ${zona}.`;
 }
 
@@ -687,9 +698,11 @@ function FormBusqueda({
 
 function Vacio({
   busqueda,
+  palabras,
   pagina,
 }: {
   busqueda: Busqueda;
+  palabras: readonly string[];
   pagina: PaginaAbiertas;
 }) {
   if (busqueda.vista === "guardadas") {
@@ -723,13 +736,14 @@ function Vacio({
             ? "No hay concursos abiertos con esta búsqueda."
             : "No hay concursos abiertos en los datos cargados."}
         </p>
+        <BuscarSueltas busqueda={busqueda} palabras={palabras} />
         <QuitarModalidad busqueda={busqueda} />
         {hayBusqueda(busqueda) && <AccionesVacio />}
       </div>
     );
   }
   const de =
-    (busqueda.q === null ? "" : ` de ${busqueda.q}`) +
+    (palabras.length === 0 ? "" : ` de ${O.format(palabras)}`) +
     (busqueda.modalidades.length === 0 ? "" : ` en ${cortas(busqueda)}`);
   return (
     <div className="empty">
@@ -754,9 +768,54 @@ function Vacio({
           </Link>
         </p>
       )}
+      {pagina.total === 0 && (
+        <BuscarSueltas busqueda={busqueda} palabras={palabras} />
+      )}
       <QuitarModalidad busqueda={busqueda} />
       {hayBusqueda(busqueda) && pagina.total === 0 && <AccionesVacio />}
     </div>
+  );
+}
+
+/** De enlace, y los signos solos: sueltas no dicen qué se busca. */
+const COMUNES =
+  /^(?:a|al|con|de|del|e|el|en|la|las|lo|los|o|para|por|que|sin|sobre|su|sus|u|un|una|unas|unos|y|[^\p{L}\p{N}]*)$/iu;
+
+const sueltasDe = (texto: string) =>
+  sinRepetidas(texto.split(" ").filter((palabra) => !COMUNES.test(palabra)));
+
+/**
+ * Una frase pide todas sus palabras: si no trae nada, ofrece buscar cualquiera.
+ * En la bandeja de una alerta no: ahí la búsqueda es de la alerta.
+ */
+function BuscarSueltas({
+  busqueda,
+  palabras,
+}: {
+  busqueda: Busqueda;
+  palabras: readonly string[];
+}) {
+  const q = sueltasDe(palabras.join(" ")).join(", ");
+  if (
+    busqueda.alerta !== undefined ||
+    !palabras.some((frase) => sueltasDe(frase).length > 1) ||
+    // Las comas alargan la búsqueda, y con más de 200 el enlace no vale.
+    q.length > 200
+  ) {
+    return null;
+  }
+  return (
+    <p>
+      <Link
+        className="lnk"
+        href={enlace({ ...busqueda, q, grupo: null }, busqueda.vista)}
+        scroll={false}
+        prefetch={false}
+      >
+        {`Buscar cualquiera de estas palabras: ${q}`}
+        <Pendiente zona="panel-compras" />
+      </Link>
+    </p>
   );
 }
 
@@ -834,13 +893,13 @@ function ListaCompras({
   titulo,
   productos,
   separar,
-  busqueda,
+  palabras,
   fila,
 }: {
   titulo: CompraAbierta[];
   productos: CompraAbierta[];
   separar: boolean;
-  busqueda: BusquedaBandeja;
+  palabras: readonly string[];
   fila: (compra: CompraAbierta) => ReactNode;
 }) {
   return (
@@ -848,7 +907,9 @@ function ListaCompras({
       <ol
         className="rows items"
         aria-label={
-          separar ? `Concursos con «${busqueda.q}» en el título` : "Concursos"
+          separar
+            ? `Concursos con ${entreComillas(palabras)} en el título`
+            : "Concursos"
         }
       >
         {titulo.map(fila)}
@@ -856,11 +917,11 @@ function ListaCompras({
       {productos.length > 0 && (
         <section className="aparte" aria-labelledby="titulo-aparte">
           <h2 className="t-sec" id="titulo-aparte">
-            «{busqueda.q}» aparece en sus productos, no en el título
+            {entreComillas(palabras)} aparece en sus productos, no en el título
           </h2>
           <p className="t-sm mut">
-            Pueden pedir {busqueda.q} junto con otras cosas. Revisa la lista de
-            productos en Guatecompras.
+            Pueden pedir {O.format(palabras)} junto con otras cosas. Revisa la
+            lista de productos en Guatecompras.
           </p>
           <ol className="rows items" aria-labelledby="titulo-aparte">
             {productos.map(fila)}
@@ -974,6 +1035,11 @@ function enUltimosMeses(meses: number): string {
 }
 
 const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
+const O = new Intl.ListFormat("es", { type: "disjunction" });
+
+/** «cloro» o «escobas» */
+const entreComillas = (palabras: readonly string[]) =>
+  O.format(palabras.map((palabra) => `«${palabra}»`));
 
 function numero(valor: number): string {
   return valor.toLocaleString("en-US");

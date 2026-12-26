@@ -60,6 +60,9 @@ export default async function PaginaOportunidades({
   const busqueda =
     alerta === null ? leido.busqueda : conAlerta(leido.busqueda, alerta);
   if (!search.has("orden") && !busqueda.q) busqueda.orden = "cierre";
+  // Como en la alerta: una frase pide todas sus palabras y la coma separa
+  // alternativas.
+  const palabras = alerta?.palabras ?? palabrasDeTexto(busqueda.q ?? "");
   const por = leerTamanoUi(search.get("por"));
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";
@@ -67,9 +70,7 @@ export default async function PaginaOportunidades({
     buscarAbiertas(pool, {
       ...(alerta === null
         ? {
-            // Como en la alerta: una frase pide todas sus palabras y la coma
-            // separa alternativas.
-            palabras: palabrasDeTexto(busqueda.q ?? ""),
+            palabras,
             departamentos: busqueda.departamentos,
             excluir: busqueda.excluir,
             rubros: busqueda.rubros,
@@ -120,6 +121,7 @@ export default async function PaginaOportunidades({
       ordenExplicito={search.has("orden")}
       grupoAbierto={grupoAbierto}
       busqueda={busqueda}
+      palabras={palabras}
       pagina={pagina}
       guardadas={guardadas}
       tamano={por}

@@ -6,6 +6,7 @@ import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
 const BUSQUEDA = "/oportunidades?q=mejoramiento%2C+vitamina%2C+supervision";
+const SIN_RESULTADOS = "/oportunidades?q=cloro+supervision&modalidad=subasta";
 
 const titulos = (page: Page) => page.locator(".it-t a");
 /** Las pestañas son enlaces de navegación (aria-current), no role="tab". */
@@ -23,6 +24,7 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 for (const [nombre, ruta] of [
   ["inicio", "/oportunidades"],
   ["busqueda", BUSQUEDA],
+  ["sin-resultados", SIN_RESULTADOS],
   ["guardadas", "/oportunidades?vista=guardadas"],
   ["error", "/oportunidades?vista=otra"],
 ] as const) {
@@ -85,7 +87,9 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
     "mejoramiento, vitamina, supervision",
   );
-  await expect(page.locator(".cuenta")).toContainText("en todo el país");
+  await expect(page.locator(".cuenta")).toContainText(
+    "con «mejoramiento», «vitamina» o «supervision» en todo el país",
+  );
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
   await expect(page.locator(".stamp").first()).toContainText("Datos al 24 nov");
   // Con «Más relevantes», primero las que tienen la palabra en el título.
@@ -126,6 +130,29 @@ test("una frase pide todas sus palabras, la coma separa alternativas y la alerta
     // Con las mismas modalidades, el mismo total que la bandeja.
     await expect(page.locator(".pv-n b")).toHaveText(abiertos);
   }
+});
+
+test("una frase sin resultados ofrece buscar cualquiera de sus palabras", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+supervision&orden=recientes");
+  await expect(
+    page.getByText("No hay concursos abiertos con esta búsqueda."),
+  ).toBeVisible();
+  const ampliar = page.getByRole("link", {
+    name: "Buscar cualquiera de estas palabras: cloro, supervision",
+  });
+  expect((await ampliar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ampliar.click();
+  await expect(page).toHaveURL(
+    /\?q=cloro%2C\+supervision&vista=todas&orden=recientes$/,
+  );
+  await expect(page.locator(".cuenta")).toHaveText(
+    "20 concursos abiertos con «cloro» o «supervision» en todo el país.",
+  );
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "cloro, supervision",
+  );
 });
 
 test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
@@ -422,6 +449,7 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
 for (const ruta of [
   "/oportunidades",
   BUSQUEDA,
+  SIN_RESULTADOS,
   "/oportunidades?modalidad=cotizacion",
 ]) {
   test(`axe sin fallas: ${ruta}`, async ({ page }) => {
@@ -582,6 +610,7 @@ test("modalidad: el servidor filtra sin JavaScript", async ({ request }) => {
 for (const ruta of [
   "/",
   "/oportunidades?modalidad=compra-directa",
+  SIN_RESULTADOS,
   "/oportunidades/alerta",
 ]) {
   test(`${ruta} no desborda a 320`, async ({ page }, info) => {

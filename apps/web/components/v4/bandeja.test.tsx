@@ -1,3 +1,4 @@
+import { palabrasDeTexto } from "@radar-guatecompras/core/alerta-borrador";
 import type { Parecidas, Plazo } from "@radar-guatecompras/core/estimacion";
 import { VALORES_MODALIDAD } from "@radar-guatecompras/core/modalidades";
 import type {
@@ -5,6 +6,7 @@ import type {
   PaginaAbiertas,
 } from "@radar-guatecompras/core/oportunidades";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
+import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -247,6 +249,7 @@ describe("bandeja", () => {
     pagina: Partial<PaginaAbiertas> = {},
     guardadas: PaginaAbiertas | null = null,
     alertas = true,
+    resto: Partial<ComponentProps<typeof Bandeja>> = {},
   ): string {
     const leido = leerBandeja(new URLSearchParams(consulta));
     if (!leido.ok) {
@@ -255,6 +258,7 @@ describe("bandeja", () => {
     return renderToStaticMarkup(
       <Bandeja
         busqueda={leido.busqueda}
+        palabras={palabrasDeTexto(leido.busqueda.q ?? "")}
         pagina={{ ...PAGINA, ...pagina }}
         guardadas={guardadas}
         tamano={20}
@@ -262,6 +266,7 @@ describe("bandeja", () => {
         actualizacion="2026-11-24T09:30:00Z"
         ahora={AHORA}
         alertas={alertas}
+        {...resto}
       />,
     );
   }
@@ -301,6 +306,7 @@ describe("bandeja", () => {
       return renderToStaticMarkup(
         <Bandeja
           busqueda={leido.busqueda}
+          palabras={["cloro"]}
           pagina={{ ...PAGINA, compras: [COMPRA] }}
           guardadas={null}
           tamano={20}
@@ -479,6 +485,101 @@ describe("bandeja", () => {
     expect(recientes).not.toContain("aparece en sus productos");
     expect(recientes).toContain("vista=nuevas&amp;orden=recientes");
     expect(recientes).toMatch(/<option value="recientes" selected="">/);
+  });
+
+  describe("una frase o varias alternativas", () => {
+    it("el resumen: una frase como se escribió; con comas, «o»", () => {
+      const cuenta = (q: string) =>
+        /<p class="cuenta[^>]*>([^<]*)</.exec(
+          pintar(`vista=todas&q=${q}`, { compras: [COMPRA] }),
+        )?.[1];
+      expect(cuenta("servicio de limpieza")).toBe(
+        "41 concursos abiertos con «servicio de limpieza» en todo el país.",
+      );
+      expect(cuenta("cloro, escobas")).toBe(
+        "41 concursos abiertos con «cloro» o «escobas» en todo el país.",
+      );
+      // Sin nada que buscar no se filtró: tampoco se dice.
+      expect(cuenta(",")).toBe("41 concursos abiertos en todo el país.");
+    });
+
+    it("los títulos de la lista dicen lo mismo, sin las comas", () => {
+      const html = pintar("q=cloro, escobas", {
+        compras: [COMPRA, { ...COMPRA, nog: "32227582", enTitulo: false }],
+      });
+      expect(html).toContain(
+        'aria-label="Concursos con «cloro» o «escobas» en el título"',
+      );
+      expect(html).toContain(
+        "«cloro» o «escobas» aparece en sus productos, no en el título",
+      );
+      expect(html).toContain(
+        "Pueden pedir cloro o escobas junto con otras cosas.",
+      );
+      expect(pintar("q=cloro, escobas&vista=nuevas")).toContain(
+        "No hubo concursos nuevos de cloro o escobas desde ayer",
+      );
+    });
+
+    const AMPLIAR = "Buscar cualquiera de estas palabras";
+
+    it("sin resultados, la frase ofrece sus palabras y conserva los filtros", () => {
+      for (const vista of ["todas", "nuevas"]) {
+        const html = pintar(
+          `q=útiles de oficina&departamento=Petén&modalidad=cotizacion&vista=${vista}&orden=cierre`,
+          { total: 0 },
+        );
+        const filtros = `departamento=Pet%C3%A9n&amp;modalidad=cotizacion&amp;vista=${vista}&amp;orden=cierre&amp;por=20`;
+        expect(html).toContain(
+          `href="/oportunidades?q=%C3%BAtiles%2C+oficina&amp;${filtros}">${AMPLIAR}: útiles, oficina</a>`,
+        );
+        expect(html.indexOf(AMPLIAR)).toBeLessThan(
+          html.indexOf("Buscar en todas las modalidades"),
+        );
+      }
+      // Con varias alternativas basta con que una sea de varias palabras.
+      expect(
+        pintar("q=papel bond - carta, papel&vista=todas", { total: 0 }),
+      ).toContain(`${AMPLIAR}: papel, bond, carta</a>`);
+    });
+
+    it("no lo ofrece si buscaría lo mismo, si hay abiertos o si no cabe", () => {
+      for (const q of ["cloro", "de oficina", "cloro, escobas"]) {
+        expect(pintar(`q=${q}&vista=todas`, { total: 0 })).not.toContain(
+          AMPLIAR,
+        );
+      }
+      expect(pintar("q=útiles de oficina&vista=nuevas")).not.toContain(AMPLIAR);
+      // 199 caracteres con espacios; con comas pasa de los 200 que se admiten.
+      const larga = Array.from({ length: 35 }, (_, i) => `pza${i}`).join(" ");
+      expect(larga.length).toBeLessThanOrEqual(200);
+      expect(pintar(`q=${larga}&vista=todas`, { total: 0 })).not.toContain(
+        AMPLIAR,
+      );
+    });
+
+    it("en la bandeja de una alerta no va, y sus frases quedan enteras", () => {
+      const alerta = {
+        ver: "token",
+        nombre: "Limpieza",
+        frecuencia: "diaria",
+        activa: true,
+        respuestas: {},
+      } as const;
+      const palabras = ["agua y jabón", "cloro"];
+      const deAlerta = (total: number) =>
+        pintar(
+          "vista=todas&q=agua y jabón, cloro",
+          { total, compras: total === 0 ? [] : [COMPRA] },
+          null,
+          true,
+          { alerta, palabras },
+        );
+      expect(deAlerta(1)).toContain(
+        "1 concurso abierto con «agua y jabón» o «cloro» en todo el país.",
+      );
+      expect(deAlerta(0)).not.toContain(AMPLIAR);
+    });
   });
 
   it("conserva los demás departamentos como casillas marcadas", () => {
