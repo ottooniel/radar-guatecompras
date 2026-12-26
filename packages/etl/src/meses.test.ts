@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
   esMesActualOPosterior,
@@ -28,7 +29,9 @@ it("guarda septiembre con dos dígitos en la ruta y sin cero en el número", () 
   const mes = parsearMes("2026-09");
 
   expect(mes.mes).toBe(9);
-  expect(directorioOcds("/repo", mes)).toBe("/repo/data/ocds/anio=2026/mes=09");
+  expect(directorioOcds("/repo", mes)).toBe(
+    join("/repo", "data", "ocds", "anio=2026", "mes=09"),
+  );
 });
 
 it("toma los últimos tres meses de calendario, también al cruzar el año", () => {
