@@ -26,13 +26,19 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
-      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y|e)\s+/iu)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La «u» solo
+      // ante «o»: «escobas u otros», pero «perfil U de acero» va entero.
+      .split(
+        /(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y|e|o|u(?=\s+h?o))\s+/iu,
+      )
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")
           .trim()
-          .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
+          .replace(
+            /^(?:(?:y\/o|y|e|o) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu,
+            "",
+          )
           .trim(),
       )
       .filter((parte) => parte !== ""),
@@ -41,7 +47,7 @@ function separarFrases(texto: string): string[] {
 
 /**
  * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
- * Se cortan por comas, «y», puntuación y saltos de línea.
+ * Se cortan por comas, «y», «o», puntuación y saltos de línea.
  *
  * `guardadas` son las frases que ya tenía la alerta: una como «agua y jabón»
  * sigue entera mientras esté escrita igual entre comas.

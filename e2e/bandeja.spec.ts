@@ -116,6 +116,7 @@ test("una frase pide todas sus palabras, la coma separa alternativas y la alerta
 }) => {
   for (const [q, abiertos, etiquetas] of [
     ["mejoramiento, calle", "5", ["mejoramiento", "calle"]],
+    ["mejoramiento o calle", "5", ["mejoramiento", "calle"]],
     ["mejoramiento de calle", "2", ["mejoramiento de calle"]],
   ] as const) {
     await abrir(page, `/oportunidades?q=${encodeURIComponent(q)}`);

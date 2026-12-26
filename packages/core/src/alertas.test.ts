@@ -107,6 +107,21 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
+  it("«o», «u» y «y/o» separan alternativas, como la coma", () => {
+    for (const texto of [
+      "cloro o escobas",
+      "cloro y/o escobas",
+      "cloro, o escobas",
+    ]) {
+      expect(palabrasDeTexto(texto)).toEqual(["cloro", "escobas"]);
+    }
+    expect(palabrasDeTexto("cemento u hormigón")).toEqual([
+      "cemento",
+      "hormigón",
+    ]);
+    expect(palabrasDeTexto("perfil U de acero")).toEqual(["perfil U de acero"]);
+  });
+
   it("no corta una frase larga: el límite lo dice el esquema", () => {
     const larga = "mantenimiento correctivo de equipo de aire acondicionado";
     expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);
