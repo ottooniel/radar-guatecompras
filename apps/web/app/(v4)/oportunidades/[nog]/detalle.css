@@ -305,7 +305,7 @@
       display: none;
     }
     &:has(.bar .btn-pri) .portada {
-      margin-bottom: 0;
+      margin-bottom: 16px;
     }
   }
   /* Por debajo de 380 «Ofertar en Guatecompras» no cabe junto a los dos íconos: se ve
