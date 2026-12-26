@@ -15,7 +15,7 @@ export function EnlaceAlerta({ children }: { children: string }) {
     const search = new URLSearchParams();
     for (const [campo, valor] of new FormData(form ?? undefined)) {
       if (typeof valor === "string" && valor.trim() !== "") {
-        // `vendes` y no `q`: `q` se parte palabra por palabra.
+        // `vendes` y no `q`: la caja queda con el texto tal como se escribió.
         search.append(campo === "q" ? "vendes" : campo, valor.trim());
       }
     }
