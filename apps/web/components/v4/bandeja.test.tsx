@@ -1,4 +1,5 @@
 import type { Parecidas, Plazo } from "@radar-guatecompras/core/estimacion";
+import { VALORES_MODALIDAD } from "@radar-guatecompras/core/modalidades";
 import type {
   CompraAbierta,
   PaginaAbiertas,
@@ -16,6 +17,7 @@ import { Bandeja } from "./Bandeja";
 import { FilaCompra, FilaGrupo, MontoTipico } from "./FilaCompra";
 
 const AHORA = new Date("2026-11-24T12:00:00-06:00");
+const TODAS = VALORES_MODALIDAD.map((m) => `&amp;modalidad=${m}`).join("");
 
 const PLAZO: Plazo = {
   n: 31,
@@ -445,7 +447,7 @@ describe("bandeja", () => {
     expect(html).toContain('name="excluir" value="piscina"');
 
     expect(html).toContain(
-      'href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina"',
+      `href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina${TODAS}"`,
     );
     expect(html).toContain("Página 2 de 3");
     const base =
@@ -516,7 +518,9 @@ describe("bandeja", () => {
     it("sin parámetro, «Todas»; la subasta no tiene botón", () => {
       const html = pintar("q=cloro", { compras: [COMPRA] });
       expect(elegidas(html)).toEqual(["Todas"]);
-      expect(html).not.toContain("modalidad=subasta");
+      const alerta = `href="/oportunidades/alerta?q=cloro${TODAS}"`;
+      expect(html).toContain(alerta);
+      expect(html.replace(alerta, "")).not.toContain("modalidad=subasta");
       expect(html).toContain(
         'href="/oportunidades?q=cloro&amp;modalidad=compra-directa&amp;vista=nuevas&amp;por=20"',
       );

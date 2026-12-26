@@ -3,6 +3,11 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { crearCliente } from "../packages/etl/src/postgres";
+import {
+  MODALIDADES,
+  MODALIDADES_CHICAS,
+  VALORES_MODALIDAD,
+} from "../packages/core/src/modalidades";
 import { firmar } from "../packages/core/src/tokens";
 import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
@@ -633,6 +638,87 @@ test("una guardada como «todas» se abre con las cuatro y se guarda igual", asy
   expect(
     await consultar("SELECT modalidades, frecuencia FROM alertas"),
   ).toEqual([{ modalidades: [], frecuencia: "diaria" }]);
+});
+
+async function comprobarModalidades(page: Page, marcadas: readonly string[]) {
+  for (const { nombre, valor } of MODALIDADES) {
+    await expect(casilla(page, nombre)).toBeChecked({
+      checked: marcadas.includes(valor),
+    });
+  }
+}
+
+for (const { ruta, marcadas, captura } of [
+  {
+    ruta: "/oportunidades",
+    marcadas: MODALIDADES_CHICAS,
+    captura: "sin-filtros",
+  },
+  {
+    ruta: "/oportunidades?q=mejoramiento",
+    marcadas: VALORES_MODALIDAD,
+    captura: "todas",
+  },
+  {
+    ruta: "/oportunidades?q=mejoramiento&modalidad=licitacion",
+    marcadas: ["licitacion"],
+    captura: "solo-licitacion",
+  },
+]) {
+  test(`modalidades de la alerta desde ${ruta}`, async ({ page }, info) => {
+    await page.goto(ruta);
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+    await esperarHidratacion(page, "form.frm");
+    await comprobarModalidades(page, marcadas);
+    if (ruta.includes("q=")) {
+      await expect(etiquetas(page)).toHaveText("mejoramiento");
+      await expect(page.locator(".pv-n")).toContainText(/\d/);
+    }
+    await foto(page, captura, info.project.name);
+  });
+}
+
+test("modalidades de la alerta desde /oportunidades/32366973", async ({
+  page,
+}, info) => {
+  await page.goto("/oportunidades/32366973");
+  // Al aparecer las pestañas se ocultan dos paneles y se mueve el enlace.
+  await expect(
+    page.getByRole("tablist", { name: "Detalle del concurso" }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page
+    .getByRole("link", { name: "Recibir concursos como este por correo" })
+    .click();
+  await esperarHidratacion(page, "form.frm");
+  await comprobarModalidades(page, [...MODALIDADES_CHICAS, "licitacion"]);
+  await foto(page, "desde-licitacion", info.project.name);
+});
+
+test("al escribir el primer filtro sin buscar, la alerta incluye las cuatro modalidades", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades");
+  await esperarHidratacion(page, "form.ord");
+  await page.getByLabel("Producto, servicio o NOG").fill("mejoramiento");
+  await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+  await esperarHidratacion(page, "form.frm");
+  await expect(etiquetas(page)).toHaveText("mejoramiento");
+  expect(new URL(page.url()).searchParams.getAll("modalidad")).toEqual(
+    VALORES_MODALIDAD,
+  );
+  await comprobarModalidades(page, VALORES_MODALIDAD);
+});
+
+test("al borrar el último filtro sin buscar, la alerta vuelve a las dos chicas", async ({
+  page,
+}) => {
+  await page.goto("/oportunidades?q=mejoramiento");
+  await esperarHidratacion(page, "form.ord");
+  await page.getByLabel("Producto, servicio o NOG").clear();
+  await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+  await expect(page).toHaveURL("/oportunidades/alerta");
+  await comprobarModalidades(page, MODALIDADES_CHICAS);
 });
 
 test("desde la bandeja filtrada, la alerta trae la palabra y solo esa modalidad", async ({
