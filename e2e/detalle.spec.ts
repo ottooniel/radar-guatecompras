@@ -66,8 +66,9 @@ test("«Ver en Guatecompras» abre la ficha del NOG", async ({
   );
   await page.goto(`/oportunidades/${ABIERTA}`);
   await expect(page.getByText("Abierto, recibe ofertas")).toBeVisible();
-  const ofertar = page.locator(".hd .btn-pri");
-  await expect(ofertar).toHaveCount(1);
+  const movil = page.viewportSize()!.width < 720;
+  const ofertar = page.locator(movil ? ".bar .btn-pri" : ".hd .btn-pri");
+  await expect(ofertar).toBeVisible();
   // Al cargar las fuentes el título se vuelve a medir y mueve el botón: un clic
   // a media mudanza cae fuera.
   await esperarHidratacion(page, "h1.ttl");
@@ -80,6 +81,30 @@ test("«Ver en Guatecompras» abre la ficha del NOG", async ({
   expect(ventana.url()).toBe(
     `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${ABIERTA}`,
   );
+});
+
+test("el cierre completo queda sobre la barra sin bajar a 320, 360 y 390", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "barra móvil");
+  for (const nog of ["28873629", ABIERTA]) {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.goto(`/oportunidades/${nog}`);
+    await esperarHidratacion(page, "h1.ttl");
+    await page.evaluate(() => document.fonts.ready);
+    const cierre = page.locator(".linea > p.strong").first();
+    await expect(cierre).toHaveText(/^(Cierra el|Fecha de cierre)/);
+    await expect(page.locator(".hd-acts")).toBeHidden();
+    for (const width of [360, 320, 390]) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect(cierre).toBeInViewport({ ratio: 1 });
+      const caja = (await cierre.boundingBox())!;
+      const barra = (await page.locator(".bar").boundingBox())!;
+      expect(caja.y + caja.height, `NOG ${nog} a ${width}`).toBeLessThanOrEqual(
+        barra.y,
+      );
+    }
+  }
 });
 
 test("WhatsApp lleva el NOG y la URL de la página", async ({ page }) => {
@@ -398,6 +423,9 @@ test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
   });
   const bloque = page.getByRole("region", { name: "Antes de ofertar" });
   await expect(bloque.getByRole("listitem")).toHaveCount(3);
+  await expect(bloque).toContainText(
+    "Confirma la fecha y la hora de cierre, y el lugar de entrega.",
+  );
   await expect(bloque.getByRole("link")).toHaveAttribute(
     "href",
     `https://www.guatecompras.gt/concursos/consultaConcurso.aspx?nog=${ABIERTA}`,
@@ -423,7 +451,7 @@ test("el foco de teclado queda libre de la barra móvil", async ({
   await page.goto(`/oportunidades/${ABIERTA}`);
   await expect(page.locator("#tab-compras")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".hd .btn-pri").focus();
+  await page.locator(".migas a").last().focus();
   for (let paso = 0; paso < 35; paso++) {
     await page.keyboard.press("Tab");
     const foco = page.locator(":focus");

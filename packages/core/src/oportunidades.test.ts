@@ -723,6 +723,7 @@ describe.skipIf(databaseUrl === undefined)(
           lista: [],
           valores: { monto: [], ofertas: [], dias: [] },
           conteoOfertas: [],
+          medidas: [],
         });
       });
 
@@ -839,7 +840,12 @@ describe.skipIf(databaseUrl === undefined)(
           maximo: detalle?.montos.maximo,
         });
         expect(detalle?.lista).toHaveLength(Math.min(detalle?.n ?? 0, 10));
-        return { base: detalle?.base, n: detalle?.n, lista: detalle?.lista };
+        return {
+          base: detalle?.base,
+          n: detalle?.n,
+          lista: detalle?.lista,
+          medidas: detalle?.medidas,
+        };
       }
 
       const mismaClave = async (a: string, b: string) => {
@@ -880,6 +886,47 @@ describe.skipIf(databaseUrl === undefined)(
             unidadMedida: "Dispositivo prellenado - 3 Mililitro(ml)",
           });
         });
+      });
+
+      it("cuenta las unidades de medida de todas, también fuera de la lista", async () => {
+        const copiada = LIRAGLUTIDE[1];
+        await cambiando(
+          `WITH abierta AS (${REABRIR}),
+           copias AS (
+             INSERT INTO tenders (nog, ocid, title, status_detail, method_detail,
+               date_published, source_month, tipo_numero)
+             SELECT 900000000 + g, ocid || '-' || g, title, status_detail,
+               method_detail, date_published, source_month, tipo_numero
+             FROM tenders, generate_series(1, 12) AS g
+             WHERE nog = ${copiada}
+             RETURNING nog
+           ),
+           productos AS (
+             INSERT INTO items (nog, description, quantity, unit_name)
+             SELECT c.nog, i.description, i.quantity,
+               CASE WHEN c.nog = 900000012 THEN 'Caja - 1 Unidad' ELSE i.unit_name END
+             FROM copias AS c, items AS i WHERE i.nog = ${copiada}
+           )
+           INSERT INTO awards (nog, award_id, amount_gtq, award_date, status_detail)
+           SELECT c.nog, a.award_id, a.amount_gtq,
+             a.award_date - (c.nog - 900000000) * interval '1 year', a.status_detail
+           FROM copias AS c, awards AS a WHERE a.nog = ${copiada}`,
+          [],
+          async (db) => {
+            const d = await comparar(ABIERTA, db);
+            expect(d.n).toBe(17);
+            expect(d.lista?.map((c) => c.unidadMedida)).not.toContain(
+              "Caja - 1 Unidad",
+            );
+            expect(d.medidas).toEqual([
+              {
+                medida: "Dispositivo prellenado - 3 Mililitro(ml)",
+                compras: 16,
+              },
+              { medida: "Caja - 1 Unidad", compras: 1 },
+            ]);
+          },
+        );
       });
 
       it("sin la opción sigue por unidad y rubro", async () => {

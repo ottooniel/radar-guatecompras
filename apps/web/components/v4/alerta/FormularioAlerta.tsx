@@ -416,9 +416,14 @@ export function FormularioAlerta({
 
         <Paso
           n={3}
-          titulo="Dónde entregas"
+          titulo="Departamento del comprador"
+          describe="departamentos-h"
           error={errores.departamentos && "err-departamentos"}
         >
+          <p className="hint" id="departamentos-h">
+            Es el de la entidad que compra. El lugar de entrega puede ser otro:
+            confírmalo en las bases.
+          </p>
           <div className="tarjetas">
             <label className="radio">
               <input
@@ -438,10 +443,7 @@ export function FormularioAlerta({
                 checked={!valores.todoElPais}
                 onChange={() => cambiar({ todoElPais: false })}
               />
-              <span>
-                <b>Elegir departamentos</b>
-                <small>Según el departamento de la entidad que compra.</small>
-              </span>
+              <b>Elegir departamentos</b>
             </label>
           </div>
           {/* Se ve con «Elegir departamentos» marcado (CSS): también sin

@@ -299,6 +299,15 @@
     min-width: 0;
     padding: 0 12px;
   }
+  /* En celular, si se puede ofertar, las acciones van solo en la barra fija. */
+  @container (max-width: 719.98px) {
+    &:has(.bar .btn-pri) .hd-acts {
+      display: none;
+    }
+    &:has(.bar .btn-pri) .portada {
+      margin-bottom: 16px;
+    }
+  }
   /* Por debajo de 380 «Ofertar en Guatecompras» no cabe junto a los dos íconos: se ve
    «Ofertar» y el resto queda para lectores (el nombre no cambia). */
   @container (max-width: 379px) {

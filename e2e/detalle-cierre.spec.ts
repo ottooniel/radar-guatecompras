@@ -17,6 +17,7 @@ test("detalle cerrado: «Cerró el…» y sin invitar a ofertar", async ({
   page,
 }) => {
   await page.goto(CERRADA);
+  await expect(page.locator(".hd-acts")).toBeVisible();
   await expect(page.locator(".hd")).toContainText(/Cerró el 24 nov, 10:00/);
   await expect(page.locator(".hd")).toContainText(
     "Revisa en Guatecompras si hubo prórroga.",
