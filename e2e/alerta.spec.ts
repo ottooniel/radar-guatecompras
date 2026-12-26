@@ -130,7 +130,7 @@ test("con solo qué vendes y un correo: diaria, todo el país, directa y cotizac
 test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async ({
   page,
 }, info) => {
-  await page.goto("/oportunidades?q=cloro%20escobas");
+  await page.goto("/oportunidades?q=cloro%2C%20escobas");
   await page
     .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
@@ -154,7 +154,7 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
   // Con compras en el fixture, para ver la vista previa llena.
   await abrirFormulario(
     page,
-    "/oportunidades/alerta?q=mantenimiento%20de%20escritorios",
+    "/oportunidades/alerta?q=mantenimiento%2C%20escritorios",
   );
   await expect(etiquetas(page).getByRole("listitem")).toHaveText([
     "mantenimiento",

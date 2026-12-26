@@ -2,7 +2,10 @@ import {
   MODALIDADES_CHICAS,
   patronesDe,
 } from "@radar-guatecompras/core/modalidades";
-import { MAX_TEXTO } from "@radar-guatecompras/core/alerta-borrador";
+import {
+  MAX_TEXTO,
+  palabrasDeTexto,
+} from "@radar-guatecompras/core/alerta-borrador";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
 import type { Metadata } from "next";
@@ -20,9 +23,6 @@ export const metadata: Metadata = {
   title: "Crea tu alerta",
   robots: { index: false },
 };
-
-/** La búsqueda las ignora: en la caja solo estorban. */
-const COMUNES = /^(?:y|e|o|u|de|del|la|las|el|los|para|por|con|en)$/iu;
 
 /** Crear alerta (O3). Se precarga con la búsqueda de la bandeja. */
 export default async function PaginaCrearAlerta({
@@ -62,7 +62,7 @@ export default async function PaginaCrearAlerta({
           rubros={opciones.rubros}
           inicial={{
             texto: vendes?.slice(0, MAX_TEXTO),
-            palabras: separarPalabras(b?.q).filter((p) => !COMUNES.test(p)),
+            palabras: palabrasDeTexto(b?.q ?? ""),
             excluir: separarPalabras(b?.excluir),
             todoElPais: (b?.departamentos.length ?? 0) === 0,
             departamentos: b?.departamentos ?? [],

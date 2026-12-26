@@ -5,7 +5,7 @@ import { crearCliente } from "../packages/etl/src/postgres";
 import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
-const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
+const BUSQUEDA = "/oportunidades?q=mejoramiento%2C+vitamina%2C+supervision";
 
 const titulos = (page: Page) => page.locator(".it-t a");
 /** Las pestañas son enlaces de navegación (aria-current), no role="tab". */
@@ -83,7 +83,7 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
     "page",
   );
   await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
-    "mejoramiento vitamina supervision",
+    "mejoramiento, vitamina, supervision",
   );
   await expect(page.locator(".cuenta")).toContainText("en todo el país");
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
@@ -105,6 +105,27 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await pestana(page, /^Nuevos/).click();
   await expect(page).toHaveURL(/vista=nuevas/);
   await expect(titulos(page)).toHaveCount(4);
+});
+
+test("una frase pide todas sus palabras, la coma separa alternativas y la alerta sale igual", async ({
+  page,
+}) => {
+  for (const [q, abiertos, etiquetas] of [
+    ["mejoramiento, calle", "5", ["mejoramiento", "calle"]],
+    ["mejoramiento de calle", "2", ["mejoramiento de calle"]],
+  ] as const) {
+    await abrir(page, `/oportunidades?q=${encodeURIComponent(q)}`);
+    await expect(pestana(page, /^Abiertos/).locator(".n")).toHaveText(abiertos);
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+    await esperarHidratacion(page, "form.frm");
+    await expect(
+      page
+        .getByRole("list", { name: "Palabras de lo que vendes" })
+        .getByRole("listitem"),
+    ).toHaveText([...etiquetas]);
+    // Con las mismas modalidades, el mismo total que la bandeja.
+    await expect(page.locator(".pv-n b")).toHaveText(abiertos);
+  }
 });
 
 test("las pestañas son navegación: Tab las recorre y Enter navega", async ({

@@ -1,3 +1,4 @@
+import { palabrasDeTexto } from "@radar-guatecompras/core/alerta-borrador";
 import {
   consultaDeAlerta,
   leerRespuestas,
@@ -66,7 +67,9 @@ export default async function PaginaOportunidades({
     buscarAbiertas(pool, {
       ...(alerta === null
         ? {
-            q: busqueda.q,
+            // Como en la alerta: una frase pide todas sus palabras y la coma
+            // separa alternativas.
+            palabras: palabrasDeTexto(busqueda.q ?? ""),
             departamentos: busqueda.departamentos,
             excluir: busqueda.excluir,
             rubros: busqueda.rubros,
