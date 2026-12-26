@@ -1,9 +1,9 @@
 "use client";
 
 import type { VistaBandeja } from "@radar-guatecompras/core/parametros";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { EnlaceFiltro } from "./EnlaceFiltro";
 import { useGuardadas } from "./guardadas";
 import { Pendiente } from "./Pendiente";
 
@@ -54,8 +54,9 @@ export function Pestanas({
         const { texto, extra } = TEXTOS[vista];
         const cuenta = n ?? guardadas?.length;
         return (
-          <Link
+          <EnlaceFiltro
             key={vista}
+            zona="panel-compras"
             className="tab"
             href={vista === "guardadas" ? conNogs(href, actuales ?? "") : href}
             scroll={false}
@@ -68,7 +69,7 @@ export function Pestanas({
             {cuenta !== undefined && (
               <span className="n">{cuenta.toLocaleString("en-US")}</span>
             )}
-          </Link>
+          </EnlaceFiltro>
         );
       })}
     </nav>

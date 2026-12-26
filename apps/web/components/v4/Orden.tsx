@@ -3,6 +3,7 @@
 import type { OrdenBandeja } from "@radar-guatecompras/core/parametros";
 import { useRouter } from "next/navigation";
 import { useRef, useTransition } from "react";
+import { conLoEscrito } from "./EnlaceFiltro";
 import { useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
@@ -44,7 +45,7 @@ export function Orden({
           const search = new URLSearchParams(campos);
           search.set("orden", valor);
           startTransition(() => {
-            router.push(`/oportunidades?${search.toString()}`, {
+            router.push(conLoEscrito(`/oportunidades?${search.toString()}`), {
               scroll: false,
             });
           });
