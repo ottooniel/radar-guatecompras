@@ -648,7 +648,7 @@ async function comprobarModalidades(page: Page, marcadas: readonly string[]) {
   }
 }
 
-for (const { ruta, marcadas, captura, enlace = "Crear alerta por correo" } of [
+for (const { ruta, marcadas, captura } of [
   {
     ruta: "/oportunidades",
     marcadas: MODALIDADES_CHICAS,
@@ -664,16 +664,10 @@ for (const { ruta, marcadas, captura, enlace = "Crear alerta por correo" } of [
     marcadas: ["licitacion"],
     captura: "solo-licitacion",
   },
-  {
-    ruta: "/oportunidades/32366973",
-    enlace: "Recibir concursos como este por correo",
-    marcadas: [...MODALIDADES_CHICAS, "licitacion"],
-    captura: "desde-licitacion",
-  },
 ]) {
   test(`modalidades de la alerta desde ${ruta}`, async ({ page }, info) => {
     await page.goto(ruta);
-    await page.getByRole("link", { name: enlace, exact: true }).click();
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
     await esperarHidratacion(page, "form.frm");
     await comprobarModalidades(page, marcadas);
     if (ruta.includes("q=")) {
@@ -683,6 +677,23 @@ for (const { ruta, marcadas, captura, enlace = "Crear alerta por correo" } of [
     await foto(page, captura, info.project.name);
   });
 }
+
+test("modalidades de la alerta desde /oportunidades/32366973", async ({
+  page,
+}, info) => {
+  await page.goto("/oportunidades/32366973");
+  // Al aparecer las pestañas se ocultan dos paneles y se mueve el enlace.
+  await expect(
+    page.getByRole("tablist", { name: "Detalle del concurso" }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page
+    .getByRole("link", { name: "Recibir concursos como este por correo" })
+    .click();
+  await esperarHidratacion(page, "form.frm");
+  await comprobarModalidades(page, [...MODALIDADES_CHICAS, "licitacion"]);
+  await foto(page, "desde-licitacion", info.project.name);
+});
 
 test("al escribir el primer filtro sin buscar, la alerta incluye las cuatro modalidades", async ({
   page,
