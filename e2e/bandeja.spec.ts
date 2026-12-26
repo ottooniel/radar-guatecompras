@@ -914,3 +914,31 @@ test("sin resultados sigue ofreciendo recibirlos por correo", async ({
   await page.goto("/oportunidades?q=zzzxq");
   await expect(page.getByText("Crear alerta por correo")).toBeVisible();
 });
+
+test("al cambiar el orden, el grupo sigue solo si los filtros no cambiaron", async ({
+  page,
+}) => {
+  const abrirGrupo = async () => {
+    await abrir(page, "/oportunidades");
+    await page
+      .locator("li.grp")
+      .getByRole("link", { name: "Ver los 20" })
+      .click();
+    await expect(page).toHaveURL(/[?&]grupo=\d+/);
+  };
+  const recientes = async () => {
+    await page.locator("#orden").click();
+    await page.getByRole("option", { name: "Más recientes" }).click();
+    await expect(page).toHaveURL(/[?&]orden=recientes/);
+  };
+  await abrirGrupo();
+  await recientes();
+  await expect(page).toHaveURL(/[?&]grupo=\d+/);
+
+  await abrirGrupo();
+  await page.locator("#buscar-q").fill("mejoramiento");
+  await recientes();
+  await expect(page).toHaveURL(/[?&]q=mejoramiento/);
+  await expect(page).not.toHaveURL(/grupo=/);
+  await expect(titulos(page)).not.toHaveCount(0);
+});

@@ -1,6 +1,7 @@
 import {
   DIAS_PUBLICACION_ABIERTA,
   MODALIDADES,
+  VALORES_MODALIDAD,
   type ValorModalidad,
 } from "@radar-guatecompras/core/modalidades";
 import type {
@@ -23,6 +24,7 @@ import { textoDatosAl } from "@/lib/fechas";
 import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
 import { Departamento } from "./Departamento";
+import { EnlaceFiltro } from "./EnlaceFiltro";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
 import { FiltroLocal } from "./FiltroLocal";
 import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
@@ -382,8 +384,9 @@ function FiltroModalidad({
               ? busqueda.modalidades.length === 0
               : busqueda.modalidades.includes(valor);
           return (
-            <Link
+            <EnlaceFiltro
               key={nombre}
+              zona="panel-compras"
               className="modalidad"
               href={enlace(
                 {
@@ -400,7 +403,7 @@ function FiltroModalidad({
               {nombre}{" "}
               {conteos && <span>{numero(conteos[valor ?? "todas"])}</span>}
               <Pendiente zona="panel-compras" />
-            </Link>
+            </EnlaceFiltro>
           );
         })}
       </div>
@@ -411,13 +414,22 @@ function FiltroModalidad({
 /** Precarga la alerta con los filtros actuales. */
 function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
   const search = new URLSearchParams();
-  agregarFiltros(search, { ...busqueda });
+  const todas = busqueda.modalidades.length === 0;
+  agregarFiltros(search, {
+    ...busqueda,
+    modalidades:
+      todas && hayBusqueda(busqueda) ? VALORES_MODALIDAD : busqueda.modalidades,
+  });
   const href = `/oportunidades/alerta${search.size > 0 ? `?${search.toString()}` : ""}`;
   return (
-    <Link className="btn btn-sec" href={href}>
+    <EnlaceFiltro
+      className="btn btn-sec"
+      href={href}
+      modalidadesSiBusca={todas ? VALORES_MODALIDAD : undefined}
+    >
       <Icono nombre="mail" />
       Crear alerta por correo
-    </Link>
+    </EnlaceFiltro>
   );
 }
 

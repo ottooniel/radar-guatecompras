@@ -12,7 +12,12 @@ import {
   urlGuatecompras,
 } from "@radar-guatecompras/core/formato";
 import { DEPARTAMENTOS, MUNICIPIOS } from "@radar-guatecompras/core/lugares";
-import { DIAS_PUBLICACION_ABIERTA } from "@radar-guatecompras/core/modalidades";
+import {
+  DIAS_PUBLICACION_ABIERTA,
+  MODALIDADES,
+  MODALIDADES_CHICAS,
+  modalidadCorta,
+} from "@radar-guatecompras/core/modalidades";
 import type { DetalleOportunidad } from "@radar-guatecompras/core/oportunidades";
 import {
   aDepartamento,
@@ -77,15 +82,7 @@ export function Detalle({
           rubro: ficha.categoriaAprox,
         }).toString()}`;
   const unico = porProducto ? ficha.items[0] : undefined;
-  const comoEste =
-    alertas && comprador.unidadGcuc !== null
-      ? `/oportunidades/alerta?${new URLSearchParams([
-          ["unidad", comprador.unidadGcuc],
-          ...(ficha.categoriaAprox === null
-            ? []
-            : [["rubro", ficha.categoriaAprox]]),
-        ]).toString()}`
-      : null;
+  const comoEste = alertas ? enlaceComoEste(ficha) : null;
   const notaDep = notaDepartamento(
     comprador.nombre,
     comprador.unidadNombre,
@@ -440,6 +437,26 @@ export function notaDepartamento(
     otros,
   );
   return `El departamento publicado es ${publicado}; el nombre menciona ${nombres}.`;
+}
+
+/** Suma la modalidad del concurso si la alerta nueva no la incluiría. */
+function enlaceComoEste(ficha: Ficha): string | null {
+  const { unidadGcuc } = ficha.comprador;
+  if (unidadGcuc === null) {
+    return null;
+  }
+  const search = new URLSearchParams({ unidad: unidadGcuc });
+  if (ficha.categoriaAprox !== null) {
+    search.set("rubro", ficha.categoriaAprox);
+  }
+  const corto = modalidadCorta(ficha.modalidad);
+  const valor = MODALIDADES.find((m) => m.corto === corto)?.valor;
+  if (valor !== undefined && !MODALIDADES_CHICAS.includes(valor)) {
+    for (const modalidad of [...MODALIDADES_CHICAS, valor]) {
+      search.append("modalidad", modalidad);
+    }
+  }
+  return `/oportunidades/alerta?${search}`;
 }
 
 /** «Cotización (Art. 38 LCE)», como en el diseño: con el artículo de la ley. */
