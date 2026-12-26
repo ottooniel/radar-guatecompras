@@ -20,3 +20,18 @@ export async function opcionesDeAlerta(
     })),
   };
 }
+
+/** Como en la bandeja, se evalúa cada frase entera con el diccionario de búsqueda. */
+export async function palabrasBuscables(
+  palabras: readonly string[],
+): Promise<string[]> {
+  if (palabras.length === 0) return [];
+  const { rows } = await obtenerPool().query<{ palabra: string }>(
+    `SELECT palabra
+       FROM unnest($1::text[]) WITH ORDINALITY AS p(palabra, orden)
+      WHERE numnode(plainto_tsquery('spanish', unaccent(palabra))) > 0
+      ORDER BY orden`,
+    [palabras],
+  );
+  return rows.map(({ palabra }) => palabra);
+}

@@ -119,6 +119,10 @@ describe("palabrasDeTexto", () => {
       "cemento",
       "hormigón",
     ]);
+    expect(palabrasDeTexto("cloro u óxido de zinc")).toEqual([
+      "cloro",
+      "óxido de zinc",
+    ]);
     expect(palabrasDeTexto("perfil U de acero")).toEqual(["perfil U de acero"]);
   });
 

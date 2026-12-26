@@ -27,9 +27,9 @@ function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
       // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La «u» solo
-      // ante «o»: «escobas u otros», pero «perfil U de acero» va entero.
+      // ante «o» u «ó»: «escobas u otros», pero «perfil U de acero» va entero.
       .split(
-        /(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y|e|o|u(?=\s+h?o))\s+/iu,
+        /(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))\s+/iu,
       )
       .map((parte) =>
         parte
