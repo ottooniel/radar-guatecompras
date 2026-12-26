@@ -14,7 +14,7 @@ import { notFound } from "next/navigation";
 import { FormularioAlerta } from "@/components/v4/alerta/FormularioAlerta";
 import { Icono } from "@/components/v4/iconos";
 import { configDeCorreo } from "@/lib/alertas";
-import { opcionesDeAlerta } from "@/lib/formulario-alerta";
+import { opcionesDeAlerta, palabrasBuscables } from "@/lib/formulario-alerta";
 import { alertasAbiertas } from "@/lib/env";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./alerta.css";
@@ -46,7 +46,10 @@ export default async function PaginaCrearAlerta({
   const leido = leerBandeja(search);
   const b = leido.ok ? leido.busqueda : null;
   const correo = configDeCorreo();
-  const opciones = await opcionesDeAlerta(b?.unidades ?? []);
+  const [opciones, palabras] = await Promise.all([
+    opcionesDeAlerta(b?.unidades ?? []),
+    palabrasBuscables(palabrasDeTexto(b?.q ?? "")),
+  ]);
   return (
     <div className="alerta">
       <Link className="volver" href="/oportunidades">
@@ -62,7 +65,7 @@ export default async function PaginaCrearAlerta({
           rubros={opciones.rubros}
           inicial={{
             texto: vendes?.slice(0, MAX_TEXTO),
-            palabras: palabrasDeTexto(b?.q ?? ""),
+            palabras,
             excluir: separarPalabras(b?.excluir),
             todoElPais: (b?.departamentos.length ?? 0) === 0,
             departamentos: b?.departamentos ?? [],

@@ -10,7 +10,7 @@ import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
 import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
-import { opcionesDeAlerta } from "./formulario-alerta";
+import { opcionesDeAlerta, palabrasBuscables } from "./formulario-alerta";
 
 const databaseUrl = process.env.DATABASE_URL;
 const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
@@ -50,6 +50,29 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       { valor: "52-2", nombre: "Hospital General de Accidentes Ceibal" },
       { valor: "no-existe", nombre: "no-existe" },
     ]);
+  });
+
+  it("descarta alternativas vacías sin quitar palabras dentro de una frase", async () => {
+    expect(await palabrasBuscables(["de"])).toEqual([]);
+    expect(
+      await palabrasBuscables(["de la", "perfil U de acero", "para", "cloro"]),
+    ).toEqual(["perfil U de acero", "cloro"]);
+  });
+
+  it("impide crear o editar alertas sin términos buscables", async () => {
+    const creada = await crearAlerta(
+      obtenerPool(),
+      esquemaBorrador.parse(formulario),
+      new Date(),
+    );
+    const token = firmar(SECRETO, "editar", creada.id, new Date(), 1);
+    const vacio = { ...formulario, palabras: ["de", "la"] };
+    for (const r of [await crear(vacio, ""), await editar(token, vacio)]) {
+      expect(r).toMatchObject({
+        estado: "errores",
+        errores: { palabras: expect.any(String) },
+      });
+    }
   });
 
   it("llamar a la acción con un enlace en las palabras da error", async () => {
