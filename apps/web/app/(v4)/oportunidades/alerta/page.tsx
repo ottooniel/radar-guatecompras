@@ -4,7 +4,7 @@ import {
 } from "@radar-guatecompras/core/modalidades";
 import {
   MAX_TEXTO,
-  palabrasDeTexto,
+  palabrasDeBusqueda,
 } from "@radar-guatecompras/core/alerta-borrador";
 import { leerBandeja } from "@radar-guatecompras/core/parametros";
 import { separarPalabras } from "@radar-guatecompras/core/oportunidades";
@@ -48,7 +48,7 @@ export default async function PaginaCrearAlerta({
   const correo = configDeCorreo();
   const [opciones, palabras] = await Promise.all([
     opcionesDeAlerta(b?.unidades ?? []),
-    palabrasBuscables(palabrasDeTexto(b?.q ?? "")),
+    palabrasBuscables(palabrasDeBusqueda(b?.q)),
   ]);
   return (
     <div className="alerta">

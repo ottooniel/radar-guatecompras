@@ -1,4 +1,4 @@
-import { palabrasDeTexto } from "@radar-guatecompras/core/alerta-borrador";
+import { palabrasDeBusqueda } from "@radar-guatecompras/core/alerta-borrador";
 import {
   consultaDeAlerta,
   leerRespuestas,
@@ -66,7 +66,7 @@ export default async function PaginaOportunidades({
   if (!search.has("orden") && !busqueda.q) busqueda.orden = "cierre";
   // Como en la alerta: una frase pide todas sus palabras y la coma separa
   // alternativas.
-  const palabras = alerta?.palabras ?? palabrasDeTexto(busqueda.q ?? "");
+  const palabras = alerta?.palabras ?? palabrasDeBusqueda(busqueda.q);
   const por = leerTamanoUi(search.get("por"));
   const pool = obtenerPool();
   const enGuardadas = busqueda.vista === "guardadas";

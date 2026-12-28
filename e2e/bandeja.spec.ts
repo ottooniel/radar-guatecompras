@@ -111,6 +111,21 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await expect(titulos(page)).toHaveCount(4);
 });
 
+test("un verbo sin producto no deja la bandeja sin filtro", async ({
+  page,
+}) => {
+  for (const q of ["vendo", "vendemos", "ofrecemos"]) {
+    await abrir(page, "/oportunidades?q=" + q);
+    await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(q);
+    await expect(
+      page.getByText("No hay concursos abiertos con esta búsqueda."),
+    ).toBeVisible();
+    await expect(titulos(page)).toHaveCount(0);
+  }
+  await abrir(page, "/oportunidades");
+  await expect(titulos(page).first()).toBeVisible();
+});
+
 test("el resumen y las listas muestran solo las alternativas buscables", async ({
   page,
 }) => {

@@ -37,11 +37,13 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
     return /^(?:horizontal|oblicu[oa])$/.test(siguiente);
   }
   // «tipo o positivo» es una especificación, «tipo o modelo» no.
-  if (letra !== "o" || (anterior !== "tipo" && anterior !== "grupo"))
-    return false;
+  if (letra !== "o") return false;
   const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
+  const tieneFactor = factor === "positivo" || factor === "negativo";
+  if (anterior === "sangre") return tieneFactor;
   return (
-    tokens[i - 2] === "sangre" || factor === "positivo" || factor === "negativo"
+    (anterior === "tipo" || anterior === "grupo") &&
+    (tokens[i - 2] === "sangre" || tieneFactor)
   );
 }
 
@@ -107,6 +109,15 @@ export function palabrasDeTexto(
       .split(corte)
       .flatMap((parte, i) => (i % 2 === 1 ? [parte] : separarFrases(parte))),
   );
+}
+
+/** En la bandeja, [] significa «sin filtro». Si solo se escribió «vendo»,
+ * se busca el texto original en vez de mostrar todos los concursos. */
+export function palabrasDeBusqueda(q: string | null | undefined): string[] {
+  const texto = q?.trim();
+  if (!texto) return [];
+  const palabras = palabrasDeTexto(texto);
+  return palabras.length ? palabras : [texto];
 }
 
 export function sinRepetidas(palabras: readonly string[]): string[] {

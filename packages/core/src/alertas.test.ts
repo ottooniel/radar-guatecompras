@@ -9,6 +9,7 @@ import {
   esquemaBorrador,
   esquemaCambios,
   esquemaFiltros,
+  palabrasDeBusqueda,
   palabrasDeTexto,
   type BorradorValido,
   type Filtros,
@@ -94,6 +95,18 @@ describe("semanal solo sin compra directa", () => {
   });
 });
 
+it("solo una búsqueda en blanco puede quitar el filtro de productos", () => {
+  for (const q of ["vendo", "vendemos", "ofrecemos", ",", "Vendo:"]) {
+    expect(palabrasDeBusqueda(q)).toEqual([q]);
+  }
+  expect(palabrasDeBusqueda(null)).toEqual([]);
+  expect(palabrasDeBusqueda("  ")).toEqual([]);
+  expect(palabrasDeBusqueda("Vendo: cloro y jabón")).toEqual([
+    "cloro",
+    "jabón",
+  ]);
+});
+
 describe("palabrasDeTexto", () => {
   it("corta por comas, «y» y saltos de línea, sin repetir", () => {
     expect(
@@ -160,6 +173,9 @@ describe("palabrasDeTexto", () => {
     "sangre tipo o",
     "PERFIL U HORIZONTAL",
     "sangre tipo o positivo",
+    "sangre O negativo",
+    "SANGRE O RH POSITIVO",
+    "sangre o rh negativo",
     "grupo o negativo",
     "Grupo O Rh negativo",
     "tipo o RH positivo",
@@ -185,6 +201,7 @@ describe("palabrasDeTexto", () => {
   });
 
   it.each([
+    ["sangre o plasma", ["sangre", "plasma"]],
     ["tipo o modelo", ["tipo", "modelo"]],
     ["TIPO O MODELO", ["TIPO", "MODELO"]],
     ["Tipo O Modelo", ["Tipo", "Modelo"]],
