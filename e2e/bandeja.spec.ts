@@ -178,6 +178,8 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
     "tipo sanguíneo O Rh positivo",
     "empaque O ring de nitrilo",
     "anillo O de caucho",
+    "anillo O para bomba",
+    "anillo O en caucho",
     "empaque tipo O de nitrilo",
     "empaque tipo O para bomba",
   ]) {

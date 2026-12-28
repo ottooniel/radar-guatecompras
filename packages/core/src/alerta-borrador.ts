@@ -70,8 +70,11 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
   // Con «tipo O» manda la pieza anterior, sea cual sea la descripción.
   if (anterior === "tipo" && PIEZA_CIRCULAR.test(tokens[i - 2] ?? ""))
     return true;
-  // Sin «tipo», distingue «anillo O de caucho» de «anillo o retenes».
-  if (siguiente === "de" && PIEZA_CIRCULAR.test(anterior ?? "")) return true;
+  // Sin «tipo», la O pertenece a la pieza si sigue una descripción
+  // o un segundo conector. En «anillo o retenes» separa los productos.
+  if (PIEZA_CIRCULAR.test(anterior ?? "")) {
+    return /^(?:de|para|en|con|sin|y|o|y\/o)$/.test(siguiente);
+  }
   return esGrupoSanguineo(tokens, i);
 }
 
