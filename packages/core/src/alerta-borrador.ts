@@ -45,7 +45,7 @@ function separarFrases(texto: string): string[] {
           if (
             /^o$/iu.test(letra) &&
             /\b(?:tipo|grupo)$/iu.test(antes) &&
-            (/^\s+(?:positivo|negativo)\b/iu.test(despues) ||
+            (/^\s+(?:rh\s+)?(?:positivo|negativo)\b/iu.test(despues) ||
               /\bsangre\s+(?:tipo|grupo)$/iu.test(antes))
           ) {
             return separador;

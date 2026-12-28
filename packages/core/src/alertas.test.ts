@@ -139,6 +139,8 @@ describe("palabrasDeTexto", () => {
     "PERFIL U HORIZONTAL",
     "sangre tipo o positivo",
     "grupo o negativo",
+    "Grupo O Rh negativo",
+    "tipo o RH positivo",
     "SANGRE TIPO O POSITIVO",
   ])("conserva la especificación «%s» antes de otra alternativa", (frase) => {
     expect(palabrasDeTexto(frase)).toEqual([frase]);
@@ -164,6 +166,7 @@ describe("palabrasDeTexto", () => {
     ["tipo o modelo", ["tipo", "modelo"]],
     ["TIPO O MODELO", ["TIPO", "MODELO"]],
     ["Tipo O Modelo", ["Tipo", "Modelo"]],
+    ["grupo o Rh", ["grupo", "Rh"]],
     ["grupo o categoría", ["grupo", "categoría"]],
     ["GRUPO O CATEGORÍA", ["GRUPO", "CATEGORÍA"]],
     ["tipo O positivo", ["tipo O positivo"]],
