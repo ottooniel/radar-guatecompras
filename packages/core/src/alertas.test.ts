@@ -250,6 +250,12 @@ describe("palabrasDeTexto", () => {
     "grupo de sangre O negativo",
     "sangre de tipo O",
     "sangre tipo O para transfusión",
+    "sangre de grupo sanguíneo O para transfusión",
+    "sangre grupo sanguíneo O para transfusión",
+    "sangre de tipo sanguineo o para transfusión",
+    "SANGRE TIPO SANGUÍNEO O PARA TRANSFUSIÓN",
+    "bolsas de sangre de grupo O para transfusión",
+    "bolsas de sangre de grupo sanguíneo O para transfusión",
     "grupo sanguíneo O",
     "tipo sanguíneo O",
   ])("mantiene «%s» al añadir una segunda alternativa", (frase) => {

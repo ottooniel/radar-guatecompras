@@ -43,17 +43,19 @@ const MEDIDA = new RegExp(
 function esGrupoSanguineo(tokens: readonly string[], i: number): boolean {
   const anterior = tokens[i - 1];
   const conAdjetivo = anterior === "sanguíneo" || anterior === "sanguineo";
-  const nombre = conAdjetivo ? tokens[i - 2] : anterior;
-  if (nombre !== "tipo" && nombre !== "grupo" && anterior !== "sangre") {
+  const indiceNombre = i - (conAdjetivo ? 2 : 1);
+  const nombre = tokens[indiceNombre];
+  if (nombre === "tipo" || nombre === "grupo") {
+    // Busca «sangre [de]» antes del nombre, aunque «sanguíneo» lo separe de la O.
+    const previo = tokens[indiceNombre - 1];
+    if (
+      previo === "sangre" ||
+      (previo === "de" && tokens[indiceNombre - 2] === "sangre")
+    ) {
+      return true;
+    }
+  } else if (anterior !== "sangre") {
     return false;
-  }
-  // «sangre tipo O» ya identifica el grupo aunque siga otra descripción.
-  if (
-    (nombre === "tipo" || nombre === "grupo") &&
-    (tokens[i - 2] === "sangre" ||
-      (tokens[i - 2] === "de" && tokens[i - 3] === "sangre"))
-  ) {
-    return true;
   }
   const siguiente = tokens[i + 1];
   const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;

@@ -175,6 +175,7 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
   // «mejoramiento» tiene compras abiertas en el fixture y permite ver el resumen.
   for (const frase of [
     "grupo sanguíneo O negativo",
+    "sangre de grupo sanguíneo O para transfusión",
     "tipo sanguíneo O Rh positivo",
     "empaque O ring de nitrilo",
     "anillo O de caucho",
