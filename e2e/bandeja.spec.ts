@@ -111,6 +111,27 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await expect(titulos(page)).toHaveCount(4);
 });
 
+test("el resumen y las listas muestran solo las alternativas buscables", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=mejoramiento%2C+de");
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "mejoramiento, de",
+  );
+  await expect(page.locator(".cuenta")).toContainText(
+    "con «mejoramiento» en todo el país",
+  );
+  await expect(page.locator("ol.items").first()).toHaveAttribute(
+    "aria-label",
+    "Concursos con «mejoramiento» en el título",
+  );
+  await abrir(page, "/oportunidades?q=de%2C+la");
+  await expect(
+    page.getByText(/no tiene palabras que se puedan buscar/),
+  ).toBeVisible();
+  await expect(titulos(page)).toHaveCount(0);
+});
+
 test("una frase pide todas sus palabras, la coma separa alternativas y la alerta sale igual", async ({
   page,
 }) => {
