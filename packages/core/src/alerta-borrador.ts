@@ -23,47 +23,57 @@ export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
+/** Nombres de piezas formados por una letra y un sustantivo, en singular o plural. */
+const PIEZAS = new Set(["o ring", "e clip", "u bolt", "y strainer"]);
+
+function esEspecificacion(tokens: readonly string[], i: number): boolean {
+  const letra = tokens[i]!;
+  const anterior = tokens[i - 1];
+  const siguiente = tokens[i + 1] ?? "";
+  if (PIEZAS.has(letra + " " + siguiente.replace(/s$/, ""))) return true;
+  // La forma de una pieza: «conexión en Y», «perfil U horizontal».
+  if (anterior === "en" && /^[you]$/.test(letra)) return true;
+  if (letra === "u" && anterior === "perfil") {
+    return /^(?:horizontal|oblicu[oa])$/.test(siguiente);
+  }
+  // «tipo o positivo» es una especificación, «tipo o modelo» no.
+  if (letra !== "o" || (anterior !== "tipo" && anterior !== "grupo"))
+    return false;
+  const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
+  return (
+    tokens[i - 2] === "sangre" || factor === "positivo" || factor === "negativo"
+  );
+}
+
+/** Usa el mismo contexto al inicio («O ring») y en medio («empaque O ring»). */
+function separarAlternativas(parte: string): string[] {
+  const palabras = parte.trim().split(/\s+/u);
+  const tokens = palabras.map((p) => p.toLowerCase());
+  const frases: string[] = [];
+  let inicio = 0;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const palabra = tokens[i]!;
+    const conector =
+      palabra === "u"
+        ? i > inicio && /^h?[oó]/u.test(tokens[i + 1]!)
+        : /^(?:y\/o|y|e|o)$/.test(palabra);
+    if (conector && !esEspecificacion(tokens, i)) {
+      frases.push(palabras.slice(inicio, i).join(" "));
+      inicio = i + 1;
+    }
+  }
+  frases.push(palabras.slice(inicio).join(" "));
+  return frases;
+}
+
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Deja el espacio para reconocer la «y» en «tipo O y plasma».
-      .replace(
-        /\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))(?=\s)/giu,
-        (separador: string, posicion: number) => {
-          const letra = separador.trim();
-          const antes = texto.slice(0, posicion);
-          const despues = texto.slice(posicion + separador.length);
-          // Distingue «perfil U horizontal» de «perfil u otro producto».
-          if (
-            /^u$/iu.test(letra) &&
-            /\bperfil$/iu.test(antes) &&
-            /^\s+(?:horizontal|oblicu[oa])\b/iu.test(despues)
-          ) {
-            return separador;
-          }
-          // «tipo o positivo» es una especificación, «tipo o modelo» no.
-          if (
-            /^o$/iu.test(letra) &&
-            /\b(?:tipo|grupo)$/iu.test(antes) &&
-            (/^\s+(?:rh\s+)?(?:positivo|negativo)\b/iu.test(despues) ||
-              /\bsangre\s+(?:tipo|grupo)$/iu.test(antes))
-          ) {
-            return separador;
-          }
-          return ",";
-        },
-      )
       // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
       .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+/u)
+      .flatMap(separarAlternativas)
       .map((parte) =>
-        parte
-          .replace(/\s+/gu, " ")
-          .trim()
-          .replace(
-            /^(?:(?:y\/o|y|e|o) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu,
-            "",
-          )
-          .trim(),
+        parte.replace(/^(?:vendo|vendemos|ofrecemos)\b/iu, "").trim(),
       )
       .filter((parte) => parte !== ""),
   );

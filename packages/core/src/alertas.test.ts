@@ -132,6 +132,28 @@ describe("palabrasDeTexto", () => {
   });
 
   it.each([
+    [
+      "empaque O ring de nitrilo o retenes",
+      ["empaque O ring de nitrilo", "retenes"],
+    ],
+    ["O ring de nitrilo", ["O ring de nitrilo"]],
+    ["retenes, o rings de caucho", ["retenes", "o rings de caucho"]],
+    ["Vendo: O   RING y retenes", ["O RING", "retenes"]],
+    ["retenes u O ring", ["retenes", "O ring"]],
+    ["empaque O-ring o sellos", ["empaque O-ring", "sellos"]],
+    ["filtro Y strainer o malla", ["filtro Y strainer", "malla"]],
+    ["seguro E clip y arandela", ["seguro E clip", "arandela"]],
+    ["conexión en Y de PVC o codo", ["conexión en Y de PVC", "codo"]],
+    ["empaque o ringlera de sellos", ["empaque", "ringlera de sellos"]],
+    ["O ring, o retenes", ["O ring", "retenes"]],
+  ])(
+    "distingue designaciones técnicas y conectores en «%s»",
+    (texto, esperado) => {
+      expect(palabrasDeTexto(texto)).toEqual(esperado);
+    },
+  );
+
+  it.each([
     "perfil U horizontal",
     "perfil u horizontal",
     "perfil U oblicuo",

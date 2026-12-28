@@ -154,6 +154,24 @@ test("una frase pide todas sus palabras, la coma separa alternativas y la alerta
   }
 });
 
+test("la bandeja y la alerta conservan O ring y separan la alternativa", async ({
+  page,
+}) => {
+  // «mejoramiento» tiene compras abiertas en el fixture y permite ver el resumen.
+  const q = "empaque O ring de nitrilo o mejoramiento";
+  await abrir(page, "/oportunidades?q=" + encodeURIComponent(q));
+  await expect(page.locator(".cuenta")).toContainText(
+    "«empaque O ring de nitrilo» o «mejoramiento»",
+  );
+  await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+  await esperarHidratacion(page, "form.frm");
+  await expect(
+    page
+      .getByRole("list", { name: "Palabras de lo que vendes" })
+      .getByRole("listitem"),
+  ).toHaveText(["empaque O ring de nitrilo", "mejoramiento"]);
+});
+
 test("una frase sin resultados ofrece buscar cualquiera de sus palabras", async ({
   page,
 }) => {
