@@ -26,15 +26,33 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // «O» puede ser una letra en una especificación, no una alternativa.
       // Deja el espacio para reconocer la «y» en «tipo O y plasma».
       .replace(
         /\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))(?=\s)/giu,
-        (separador, posicion: number) =>
-          separador.trim() === "O" &&
-          /\b(?:tipo|grupo)$/iu.test(texto.slice(0, posicion))
-            ? separador
-            : ",",
+        (separador: string, posicion: number) => {
+          const letra = separador.trim();
+          const antes = texto.slice(0, posicion);
+          const despues = texto.slice(posicion + separador.length);
+          // Distingue «perfil U horizontal» de «perfil u otro producto».
+          if (
+            /^u$/iu.test(letra) &&
+            /\bperfil$/iu.test(antes) &&
+            /^\s+(?:horizontal|oblicu[oa])\b/iu.test(despues)
+          ) {
+            return separador;
+          }
+          // «tipo o positivo» es una especificación, «tipo o modelo» no.
+          if (
+            /^o$/iu.test(letra) &&
+            /\b(?:tipo|grupo)$/iu.test(antes) &&
+            (letra === "O" ||
+              /^\s+(?:positivo|negativo)\b/iu.test(despues) ||
+              /\bsangre\s+(?:tipo|grupo)$/iu.test(antes))
+          ) {
+            return separador;
+          }
+          return ",";
+        },
       )
       // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
       .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+/u)

@@ -116,6 +116,10 @@ describe("palabrasDeTexto", () => {
     ]) {
       expect(palabrasDeTexto(texto)).toEqual(["cloro", "escobas"]);
     }
+    expect(palabrasDeTexto("perfil u otro producto")).toEqual([
+      "perfil",
+      "otro producto",
+    ]);
     expect(palabrasDeTexto("cemento u hormigón")).toEqual([
       "cemento",
       "hormigón",
@@ -125,6 +129,20 @@ describe("palabrasDeTexto", () => {
       "óxido de zinc",
     ]);
     expect(palabrasDeTexto("perfil U de acero")).toEqual(["perfil U de acero"]);
+  });
+
+  it.each([
+    "perfil U horizontal",
+    "perfil u horizontal",
+    "perfil U oblicuo",
+    "sangre tipo o",
+    "PERFIL U HORIZONTAL",
+    "sangre tipo o positivo",
+    "grupo o negativo",
+    "SANGRE TIPO O POSITIVO",
+  ])("conserva la especificación «%s» antes de otra alternativa", (frase) => {
+    expect(palabrasDeTexto(frase)).toEqual([frase]);
+    expect(palabrasDeTexto(`${frase} o plasma`)).toEqual([frase, "plasma"]);
   });
 
   it("conserva la O del tipo o grupo sanguíneo sin perder las alternativas", () => {
