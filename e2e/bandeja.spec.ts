@@ -169,19 +169,21 @@ test("una frase pide todas sus palabras, la coma separa alternativas y la alerta
   }
 });
 
-test("la bandeja y la alerta conservan O ring y separan la alternativa", async ({
+test("la bandeja y la alerta conservan especificaciones y separan la alternativa", async ({
   page,
 }) => {
   // «mejoramiento» tiene compras abiertas en el fixture y permite ver el resumen.
-  for (const pieza of [
+  for (const frase of [
+    "grupo sanguíneo O negativo",
+    "tipo sanguíneo O Rh positivo",
     "empaque O ring de nitrilo",
     "anillo O de caucho",
     "empaque tipo O de nitrilo",
   ]) {
-    const q = pieza + " o mejoramiento";
+    const q = frase + " o mejoramiento";
     await abrir(page, "/oportunidades?q=" + encodeURIComponent(q));
     await expect(page.locator(".cuenta")).toContainText(
-      `«${pieza}» o «mejoramiento»`,
+      `«${frase}» o «mejoramiento»`,
     );
     await page.getByRole("link", { name: "Crear alerta por correo" }).click();
     await esperarHidratacion(page, "form.frm");
@@ -189,7 +191,7 @@ test("la bandeja y la alerta conservan O ring y separan la alternativa", async (
       page
         .getByRole("list", { name: "Palabras de lo que vendes" })
         .getByRole("listitem"),
-    ).toHaveText([pieza, "mejoramiento"]);
+    ).toHaveText([frase, "mejoramiento"]);
   }
 });
 

@@ -26,6 +26,34 @@ export const DEMASIADAS = 60;
 /** Nombres de piezas formados por una letra y un sustantivo, en singular o plural. */
 const PIEZAS = new Set(["o ring", "e clip", "u bolt", "y strainer"]);
 
+/** La O es el grupo si la precede una referencia al tipo de sangre y
+ * le sigue el factor o un segundo conector («grupo sanguíneo O o plasma»). */
+function esGrupoSanguineo(tokens: readonly string[], i: number): boolean {
+  const anterior = tokens[i - 1];
+  const conAdjetivo = anterior === "sanguíneo" || anterior === "sanguineo";
+  const nombre = conAdjetivo ? tokens[i - 2] : anterior;
+  if (nombre !== "tipo" && nombre !== "grupo" && anterior !== "sangre") {
+    return false;
+  }
+  // «sangre tipo O» ya identifica el grupo aunque siga otra descripción.
+  if (
+    (nombre === "tipo" || nombre === "grupo") &&
+    (tokens[i - 2] === "sangre" ||
+      (tokens[i - 2] === "de" && tokens[i - 3] === "sangre"))
+  ) {
+    return true;
+  }
+  const siguiente = tokens[i + 1];
+  const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
+  return (
+    factor === "positivo" ||
+    factor === "negativo" ||
+    siguiente === "o" ||
+    siguiente === "y" ||
+    siguiente === "y/o"
+  );
+}
+
 function esEspecificacion(tokens: readonly string[], i: number): boolean {
   const letra = tokens[i]!;
   const anterior = tokens[i - 1];
@@ -43,14 +71,7 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
     const pieza = anterior === "tipo" ? tokens[i - 2] : anterior;
     if (/^(?:anillo|aro|empaque|junta|sello)s?$/.test(pieza ?? "")) return true;
   }
-  // «tipo o positivo» es una especificación, «tipo o modelo» no.
-  const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
-  const tieneFactor = factor === "positivo" || factor === "negativo";
-  if (anterior === "sangre") return tieneFactor;
-  return (
-    (anterior === "tipo" || anterior === "grupo") &&
-    (tokens[i - 2] === "sangre" || tieneFactor)
-  );
+  return esGrupoSanguineo(tokens, i);
 }
 
 /** Usa el mismo contexto al inicio («O ring») y en medio («empaque O ring»). */

@@ -192,6 +192,26 @@ describe("palabrasDeTexto", () => {
     expect(palabrasDeTexto(`${frase} o plasma`)).toEqual([frase, "plasma"]);
   });
 
+  it.each([
+    "grupo sanguíneo O negativo",
+    "tipo sanguíneo O positivo",
+    "GRUPO SANGUINEO O RH NEGATIVO",
+    "tipo sanguineo o rh positivo",
+    "grupo de sangre O negativo",
+    "sangre de tipo O",
+    "sangre tipo O para transfusión",
+    "grupo sanguíneo O",
+    "tipo sanguíneo O",
+  ])("mantiene «%s» al añadir una segunda alternativa", (frase) => {
+    expect(palabrasDeTexto(frase)).toEqual([frase]);
+    for (const conector of ["o", "y", "y/o"]) {
+      expect(palabrasDeTexto(`${frase} ${conector} plasma`)).toEqual([
+        frase,
+        "plasma",
+      ]);
+    }
+  });
+
   it("conserva la O del tipo o grupo sanguíneo sin perder las alternativas", () => {
     expect(palabrasDeTexto("sangre tipo O positivo o plasma")).toEqual([
       "sangre tipo O positivo",
@@ -208,6 +228,8 @@ describe("palabrasDeTexto", () => {
   });
 
   it.each([
+    ["grupo sanguíneo o factor Rh", ["grupo sanguíneo", "factor Rh"]],
+    ["tipo sanguíneo o edad", ["tipo sanguíneo", "edad"]],
     ["sangre o plasma", ["sangre", "plasma"]],
     ["tipo o modelo", ["tipo", "modelo"]],
     ["TIPO O MODELO", ["TIPO", "MODELO"]],
