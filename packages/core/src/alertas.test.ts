@@ -158,8 +158,24 @@ describe("palabrasDeTexto", () => {
     }
     expect(palabrasDeTexto("GRUPO O NEGATIVO")).toEqual(["GRUPO O NEGATIVO"]);
     expect(palabrasDeTexto("cloro O escobas")).toEqual(["cloro", "escobas"]);
-    expect(palabrasDeTexto("tipo o modelo")).toEqual(["tipo", "modelo"]);
   });
+
+  it.each([
+    ["tipo o modelo", ["tipo", "modelo"]],
+    ["TIPO O MODELO", ["TIPO", "MODELO"]],
+    ["Tipo O Modelo", ["Tipo", "Modelo"]],
+    ["grupo o categoría", ["grupo", "categoría"]],
+    ["GRUPO O CATEGORÍA", ["GRUPO", "CATEGORÍA"]],
+    ["tipo O positivo", ["tipo O positivo"]],
+    ["TIPO O POSITIVO", ["TIPO O POSITIVO"]],
+    ["sangre tipo o y plasma", ["sangre tipo o", "plasma"]],
+    ["SANGRE TIPO O Y PLASMA", ["SANGRE TIPO O", "PLASMA"]],
+  ])(
+    "interpreta «%s» según el contexto sin depender de mayúsculas",
+    (texto, esperado) => {
+      expect(palabrasDeTexto(texto)).toEqual(esperado);
+    },
+  );
 
   it("conserva las frases de la bandeja al previsualizar, crear y editar", () => {
     for (const larga of [
