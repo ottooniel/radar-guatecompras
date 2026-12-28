@@ -28,6 +28,16 @@ const PIEZAS = new Set(["o ring", "e clip", "u bolt", "y strainer"]);
 
 const PIEZA_CIRCULAR = /^(?:anillo|aro|empaque|junta|sello)s?$/;
 
+// Una medida lleva unidad: «25 mm» describe la pieza, «25 retenes» no.
+// Admite fracciones de pulgada y hasta tres dimensiones («25 x 3 x 2 mm»).
+const CANTIDAD = String.raw`(?:\d+ )?\d+/\d+|\d+(?:\.\d+)?`;
+const UNIDAD =
+  /(?:mm|mil[ií]metros?|cm|cent[ií]metros?|pulg(?:adas?)?|in|"|″)/u;
+const MEDIDA = new RegExp(
+  `^(?:${CANTIDAD})(?: ?[x×] ?(?:${CANTIDAD})){0,2} ?${UNIDAD.source}(?= |$)`,
+  "u",
+);
+
 /** La O es el grupo si la precede una referencia al tipo de sangre y
  * le sigue el factor o un segundo conector («grupo sanguíneo O o plasma»). */
 function esGrupoSanguineo(tokens: readonly string[], i: number): boolean {
@@ -73,7 +83,10 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
   // Sin «tipo», la O pertenece a la pieza si sigue una descripción
   // o un segundo conector. En «anillo o retenes» separa los productos.
   if (PIEZA_CIRCULAR.test(anterior ?? "")) {
-    return /^(?:de|para|en|con|sin|y|o|y\/o)$/.test(siguiente);
+    return (
+      /^(?:de|para|en|con|sin|y|o|y\/o)$/.test(siguiente) ||
+      (/^\d/u.test(siguiente) && MEDIDA.test(tokens.slice(i + 1).join(" ")))
+    );
   }
   return esGrupoSanguineo(tokens, i);
 }

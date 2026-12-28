@@ -180,6 +180,9 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
     "anillo O de caucho",
     "anillo O para bomba",
     "anillo O en caucho",
+    "anillo O 25 mm",
+    "anillo O 3cm",
+    "anillo O 2 pulgadas",
     "empaque tipo O de nitrilo",
     "empaque tipo O para bomba",
   ]) {

@@ -183,6 +183,36 @@ describe("palabrasDeTexto", () => {
   );
 
   it.each([
+    "anillo O 25 mm",
+    "anillos o 25MM",
+    "sello O 8 milímetros",
+    "anillo O 2cm",
+    "empaque O 2.5 cm",
+    "junta O 3 centímetros",
+    "aro O 1 pulgada",
+    "anillo O 2 pulgadas",
+    "anillo O 1/2 pulg",
+    'anillo O 3/4"',
+    "anillo O 1 1/2″",
+    "anillo O 25 x 3 mm",
+    "anillo O 25×3mm",
+    "anillo O 25 x 3 x 2 mm",
+  ])(
+    "conserva la medida de «%s» y separa la alternativa posterior",
+    (frase) => {
+      expect(palabrasDeTexto(frase)).toEqual([frase]);
+      expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
+    },
+  );
+
+  it.each(["retenes", "25 retenes", "25 mmextra", "25 modelos"])(
+    "mantiene la disyunción en «anillo o %s»",
+    (otra) => {
+      expect(palabrasDeTexto(`anillo o ${otra}`)).toEqual(["anillo", otra]);
+    },
+  );
+
+  it.each([
     "empaque tipo O para bomba",
     "ANILLOS TIPO O CON RECUBRIMIENTO",
     "junta tipo o en silicona",
