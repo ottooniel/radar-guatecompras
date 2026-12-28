@@ -23,89 +23,89 @@ export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
-/** Nombres de piezas formados por una letra y un sustantivo, en singular o plural. */
-const PIEZAS = new Set(["o ring", "e clip", "u bolt", "y strainer"]);
+const UNION = /^(?:y\/o|y|e|o|u)$/;
+const PREPOSICION = /^(?:a|con|de|en|para|por|sin)$/;
+const FACTOR = /^(?:positiv|negativ)[oa]s?$/;
+/** «Otro tipo o modelo» habla de tipos; «empaque tipo O», de una letra. */
+const DETERMINANTE =
+  /^(?:algún|cada|cualquier|el|este|mismo|ningún|otro|su|todo|un)$/;
+/** Nombres propios que ninguna regla distingue de «cloro o escobas». */
+const NOMBRES = /^(?:o rings?|y strainers?)$/;
+const SUELTO = /^(?:\p{L}|\d[\d./]*)$/u;
+const PERFIL = /^perfil(?:es)? u (?:horizontal|oblicu[oa])(?:e?s)?$/;
+const VITAMINA = /^vitamina e /;
+// «25 mm» y «1 1/2 x 3 pulgadas» son medidas; «25 retenes», no.
+const MEDIDA =
+  /^\d[\d./]*(?: \d+\/\d+)?(?: ?[x×] ?\d[\d./]*(?: \d+\/\d+)?)* ?(?:mm|mil[ií]metros?|cm|cent[ií]metros?|pulg(?:adas?)?|in|"|″)(?: |$)/u;
 
-const PIEZA_CIRCULAR = /^(?:anillo|aro|empaque|junta|sello)s?$/;
-
-// Una medida lleva unidad: «25 mm» describe la pieza, «25 retenes» no.
-// Admite fracciones de pulgada y hasta tres dimensiones («25 x 3 x 2 mm»).
-const CANTIDAD = String.raw`(?:\d+ )?\d+/\d+|\d+(?:\.\d+)?`;
-const UNIDAD =
-  /(?:mm|mil[ií]metros?|cm|cent[ií]metros?|pulg(?:adas?)?|in|"|″)/u;
-const MEDIDA = new RegExp(
-  `^(?:${CANTIDAD})(?: ?[x×] ?(?:${CANTIDAD})){0,2} ?${UNIDAD.source}(?= |$)`,
-  "u",
-);
-
-/** La O es el grupo si la precede una referencia al tipo de sangre y
- * le sigue el factor o un segundo conector («grupo sanguíneo O o plasma»). */
-function esGrupoSanguineo(tokens: readonly string[], i: number): boolean {
-  const anterior = tokens[i - 1];
-  const conAdjetivo = anterior === "sanguíneo" || anterior === "sanguineo";
-  const indiceNombre = i - (conAdjetivo ? 2 : 1);
-  const nombre = tokens[indiceNombre];
-  if (nombre === "tipo" || nombre === "grupo") {
-    // Busca «sangre [de]» antes del nombre, aunque «sanguíneo» lo separe de la O.
-    const previo = tokens[indiceNombre - 1];
-    if (
-      previo === "sangre" ||
-      (previo === "de" && tokens[indiceNombre - 2] === "sangre")
-    ) {
-      return true;
-    }
-  } else if (anterior !== "sangre") {
+/**
+ * ¿La palabra `i` une dos alternativas o es parte del nombre? Una alternativa
+ * tiene que valer sola como producto: si lo que sigue es «para transfusión»,
+ * «25 mm» o «positivo», no se corta. Es a propósito que la duda deje la frase
+ * entera: más vale traer de menos que avisar de compras ajenas. No agregues
+ * excepciones por producto: la persona ve las etiquetas y separa con comas.
+ */
+function esConector(
+  tokens: readonly string[],
+  inicio: number,
+  i: number,
+): boolean {
+  const palabra = tokens[i]!;
+  const siguiente = tokens[i + 1];
+  if (!UNION.test(palabra) || siguiente === undefined) {
     return false;
   }
-  const siguiente = tokens[i + 1];
-  const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
-  return (
-    factor === "positivo" ||
-    factor === "negativo" ||
-    siguiente === "o" ||
-    siguiente === "y" ||
-    siguiente === "y/o"
-  );
-}
-
-function esEspecificacion(tokens: readonly string[], i: number): boolean {
-  const letra = tokens[i]!;
-  const anterior = tokens[i - 1];
-  const siguiente = tokens[i + 1] ?? "";
-  if (PIEZAS.has(letra + " " + siguiente.replace(/s$/, ""))) return true;
-  // La forma de una pieza: «conexión en Y», «perfil U horizontal».
-  if (anterior === "en" && /^[you]$/.test(letra)) return true;
-  if (letra === "u" && anterior === "perfil") {
-    return /^(?:horizontal|oblicu[oa])$/.test(siguiente);
+  if (
+    NOMBRES.test(`${palabra} ${siguiente}`) ||
+    // La «e» solo une ante «i», y la «u», ante «o».
+    (palabra === "e" && !/^h?[ií]/u.test(siguiente)) ||
+    (palabra === "u" && !/^h?[oó]/u.test(siguiente)) ||
+    // «Sangre O positivo», «grupo o Rh negativo»
+    FACTOR.test(siguiente === "rh" ? (tokens[i + 2] ?? "") : siguiente) ||
+    // «Guantes talla S o M», «hepatitis B o C», «papel 75 u 80»
+    (SUELTO.test(siguiente) &&
+      (tokens[i + 2] === undefined || UNION.test(tokens[i + 2]!))) ||
+    // «Sangre tipo O o plasma»: el que une es el segundo.
+    esConector(tokens, inicio, i + 1)
+  ) {
+    return false;
   }
-  if (letra !== "o") return false;
-  // Con «tipo O» manda la pieza anterior, sea cual sea la descripción.
-  if (anterior === "tipo" && PIEZA_CIRCULAR.test(tokens[i - 2] ?? ""))
+  // Tras una coma no hay nada que unir: «cloro, y para jardín».
+  if (i === inicio) {
     return true;
-  // Sin «tipo», la O pertenece a la pieza si sigue una descripción
-  // o un segundo conector. En «anillo o retenes» separa los productos.
-  if (PIEZA_CIRCULAR.test(anterior ?? "")) {
-    return (
-      /^(?:de|para|en|con|sin|y|o|y\/o)$/.test(siguiente) ||
-      (/^\d/u.test(siguiente) && MEDIDA.test(tokens.slice(i + 1).join(" ")))
-    );
   }
-  return esGrupoSanguineo(tokens, i);
+  const frase = tokens.slice(inicio, i);
+  const anterior = frase.at(-1)!;
+  if (
+    // «1 o 2 escritorios»
+    (frase.length === 1 && SUELTO.test(anterior)) ||
+    // «Conexión en Y», «con o sin aguja»
+    PREPOSICION.test(anterior) ||
+    PERFIL.test(`${anterior} ${palabra} ${siguiente}`) ||
+    VITAMINA.test(`${anterior} ${palabra} `) ||
+    // «Aro tipo O industrial»
+    (/^(?:tipo|grupo)$/.test(anterior) &&
+      frase.length > 1 &&
+      !DETERMINANTE.test(frase.at(-2)!))
+  ) {
+    return false;
+  }
+  // «Sangre O para transfusión» va entera; «anillo de acero o de aluminio»
+  // repite la preposición y son dos.
+  if (PREPOSICION.test(siguiente)) {
+    return frase.includes(siguiente);
+  }
+  // «Anillo O 25 mm», «tubo de 3 o 4 pulgadas»
+  return !MEDIDA.test(tokens.slice(i + 1).join(" "));
 }
 
-/** Usa el mismo contexto al inicio («O ring») y en medio («empaque O ring»). */
 function separarAlternativas(parte: string): string[] {
   const palabras = parte.trim().split(/\s+/u);
   const tokens = palabras.map((p) => p.toLowerCase());
   const frases: string[] = [];
   let inicio = 0;
-  for (let i = 0; i < tokens.length - 1; i++) {
-    const palabra = tokens[i]!;
-    const conector =
-      palabra === "u"
-        ? i > inicio && /^h?[oó]/u.test(tokens[i + 1]!)
-        : /^(?:y\/o|y|e|o)$/.test(palabra);
-    if (conector && !esEspecificacion(tokens, i)) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (esConector(tokens, inicio, i)) {
       frases.push(palabras.slice(inicio, i).join(" "));
       inicio = i + 1;
     }

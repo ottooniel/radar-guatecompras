@@ -306,6 +306,46 @@ describe("palabrasDeTexto", () => {
     },
   );
 
+  // Una alternativa tiene que valer sola como producto.
+  it.each([
+    "sangre O para transfusión",
+    "grupo sanguíneo O para transfusión",
+    "conector Y de cobre",
+    "vitamina E en cápsulas",
+    "vitamina e inyectable",
+    "jeringa con o sin aguja",
+    "resultado positivo o negativo",
+    "tubo de 3 o 4 pulgadas",
+    "tubo de 20 mm o 25 mm",
+    "guantes talla S o M",
+    "hepatitis B o C",
+    "papel 75 u 80 gramos",
+    "cobas e 801",
+    "SANGRE O PARA TRANSFUSIÓN",
+  ])("«%s» va entera, y la alternativa siguiente se separa", (frase) => {
+    expect(palabrasDeTexto(frase)).toEqual([frase]);
+    expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
+    expect(palabrasDeTexto(`cloro y ${frase}`)).toEqual(["cloro", frase]);
+  });
+
+  it.each([
+    ["1 o 2 escritorios y sillas", ["1 o 2 escritorios", "sillas"]],
+    ["agua e hidratantes", ["agua", "hidratantes"]],
+    ["vitaminas e ibuprofeno", ["vitaminas", "ibuprofeno"]],
+    ["mesas o 25 sillas", ["mesas", "25 sillas"]],
+    ["cloro, y para jardín", ["cloro", "para jardín"]],
+    [
+      "servicio de limpieza y de jardinería",
+      ["servicio de limpieza", "de jardinería"],
+    ],
+    [
+      "guantes para cirugía o para examen",
+      ["guantes para cirugía", "para examen"],
+    ],
+  ])("«%s» son dos alternativas", (texto, esperado) => {
+    expect(palabrasDeTexto(texto)).toEqual(esperado);
+  });
+
   it("conserva las frases de la bandeja al previsualizar, crear y editar", () => {
     for (const larga of [
       "mantenimiento correctivo de equipo de aire acondicionado",
@@ -528,6 +568,23 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
       departamentos: [],
     });
     expect(amplia.total).toBeGreaterThan(60);
+  });
+
+  it("el nombre, que va en el asunto del correo, abrevia las frases largas", async () => {
+    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
+    const { id } = await crearAlerta(
+      db,
+      esquemaBorrador.parse({
+        ...filtros({ palabras: ["cloro", larga] }),
+        frecuencia: "diaria",
+        correos: ["frase-larga@example.com"],
+      }),
+      new Date(),
+    );
+    expect(await leerAlerta(db, id)).toMatchObject({
+      nombre: "cloro, mantenimiento correctivo de equipo de ai…",
+      palabras: ["cloro", larga],
+    });
   });
 
   it("crear con 2 correos, confirmar uno y activar", async () => {
