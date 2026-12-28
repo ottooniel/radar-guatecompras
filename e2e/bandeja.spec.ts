@@ -179,6 +179,7 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
     "empaque O ring de nitrilo",
     "anillo O de caucho",
     "empaque tipo O de nitrilo",
+    "empaque tipo O para bomba",
   ]) {
     const q = frase + " o mejoramiento";
     await abrir(page, "/oportunidades?q=" + encodeURIComponent(q));

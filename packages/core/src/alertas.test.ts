@@ -174,6 +174,17 @@ describe("palabrasDeTexto", () => {
   );
 
   it.each([
+    "empaque tipo O para bomba",
+    "ANILLOS TIPO O CON RECUBRIMIENTO",
+    "junta tipo o en silicona",
+    "aro tipo O industrial",
+    "sellos tipo O",
+  ])("reconoce la pieza antes de tipo O en «%s»", (frase) => {
+    expect(palabrasDeTexto(frase)).toEqual([frase]);
+    expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
+  });
+
+  it.each([
     "perfil U horizontal",
     "perfil u horizontal",
     "perfil U oblicuo",
@@ -231,6 +242,8 @@ describe("palabrasDeTexto", () => {
     ["grupo sanguíneo o factor Rh", ["grupo sanguíneo", "factor Rh"]],
     ["tipo sanguíneo o edad", ["tipo sanguíneo", "edad"]],
     ["sangre o plasma", ["sangre", "plasma"]],
+    ["empaque o retenes", ["empaque", "retenes"]],
+    ["otro tipo o modelo", ["otro tipo", "modelo"]],
     ["tipo o modelo", ["tipo", "modelo"]],
     ["TIPO O MODELO", ["TIPO", "MODELO"]],
     ["Tipo O Modelo", ["Tipo", "Modelo"]],

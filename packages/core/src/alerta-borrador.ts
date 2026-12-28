@@ -26,6 +26,8 @@ export const DEMASIADAS = 60;
 /** Nombres de piezas formados por una letra y un sustantivo, en singular o plural. */
 const PIEZAS = new Set(["o ring", "e clip", "u bolt", "y strainer"]);
 
+const PIEZA_CIRCULAR = /^(?:anillo|aro|empaque|junta|sello)s?$/;
+
 /** La O es el grupo si la precede una referencia al tipo de sangre y
  * le sigue el factor o un segundo conector («grupo sanguíneo O o plasma»). */
 function esGrupoSanguineo(tokens: readonly string[], i: number): boolean {
@@ -65,12 +67,11 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
     return /^(?:horizontal|oblicu[oa])$/.test(siguiente);
   }
   if (letra !== "o") return false;
-  // «O de» describe la forma de la pieza en «anillo O de caucho»,
-  // pero separa materiales en «anillo de acero o de aluminio».
-  if (siguiente === "de") {
-    const pieza = anterior === "tipo" ? tokens[i - 2] : anterior;
-    if (/^(?:anillo|aro|empaque|junta|sello)s?$/.test(pieza ?? "")) return true;
-  }
+  // Con «tipo O» manda la pieza anterior, sea cual sea la descripción.
+  if (anterior === "tipo" && PIEZA_CIRCULAR.test(tokens[i - 2] ?? ""))
+    return true;
+  // Sin «tipo», distingue «anillo O de caucho» de «anillo o retenes».
+  if (siguiente === "de" && PIEZA_CIRCULAR.test(anterior ?? "")) return true;
   return esGrupoSanguineo(tokens, i);
 }
 
