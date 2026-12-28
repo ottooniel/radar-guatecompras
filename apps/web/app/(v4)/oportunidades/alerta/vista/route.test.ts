@@ -21,12 +21,12 @@ const soltar = () => {
 };
 const unMomento = () => new Promise((listo) => setTimeout(listo, 20));
 
-const pedir = (corte: AbortController) =>
+const pedir = (corte: AbortController, palabras = ["cloro"]) =>
   POST(
     new Request("http://localhost/oportunidades/alerta/vista", {
       method: "POST",
       body: JSON.stringify({
-        palabras: ["cloro"],
+        palabras,
         excluir: [],
         todoElPais: true,
         departamentos: [],
@@ -64,6 +64,16 @@ it("la de 30 días no empieza antes de que terminen las abiertas", async () => {
   const lista = await respuesta;
   expect(lista.status).toBe(200);
   expect(await lista.json()).toMatchObject({ total: 0, abiertos: 0 });
+});
+
+it("distingue palabras comunes de cero coincidencias sin consultar los 30 días", async () => {
+  query
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValue({ rows: [{ ...FILA, vacia: true }] });
+  const respuesta = await pedir(new AbortController(), ["de la"]);
+  expect(respuesta.status).toBe(200);
+  expect(await respuesta.json()).toEqual({ consultaVacia: true });
+  expect(query).toHaveBeenCalledTimes(2);
 });
 
 it("cancelada antes de empezar: no consulta ni registra un fallo", async () => {

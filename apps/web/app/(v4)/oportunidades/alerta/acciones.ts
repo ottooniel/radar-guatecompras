@@ -29,6 +29,7 @@ import {
 import { palabrasBuscables } from "@/lib/formulario-alerta";
 import { obtenerPool } from "@/lib/db";
 import {
+  AVISO_SIN_PRODUCTO,
   aFormulario,
   leerValores,
   type Valores,
@@ -52,9 +53,7 @@ export type Resultado =
 const aviso = (mensaje: string): Resultado => ({ estado: "aviso", mensaje });
 const sinProducto: Resultado = {
   estado: "errores",
-  errores: {
-    palabras: "Escribe un producto o servicio, por ejemplo «escritorios»",
-  },
+  errores: { palabras: AVISO_SIN_PRODUCTO },
 };
 const FALLO = "No pudimos guardar. Tus datos siguen aquí: inténtalo de nuevo.";
 const ENLACE_MALO = "Este enlace ya no sirve.";

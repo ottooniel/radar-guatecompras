@@ -7,6 +7,9 @@ import {
   type Frecuencia,
 } from "@radar-guatecompras/core/alerta-borrador";
 
+export const AVISO_SIN_PRODUCTO =
+  "Escribe un producto o servicio, por ejemplo «escritorios»";
+
 /** Lo que lleva el formulario, tal como está en la pantalla. */
 export interface Valores {
   /** Las que ya son etiqueta. Sin JavaScript van todas en `texto`. */

@@ -11,9 +11,12 @@ import { formatoEntero } from "@radar-guatecompras/core/formato";
 import { MODALIDADES } from "@radar-guatecompras/core/modalidades";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AVISO_SIN_PRODUCTO } from "./valores";
 
 /** Lo que responde /oportunidades/alerta/vista. */
-export interface VistaDeAlerta {
+export type RespuestaDeVista = VistaDeAlerta | { consultaVacia: true };
+
+interface VistaDeAlerta {
   /** Publicados en los últimos 30 días, cerrados o no. */
   total: number;
   porSemana: number;
@@ -90,7 +93,7 @@ export function useVista(formulario: Formulario): EstadoDeVista {
   const cuerpo = motivo === null ? cuerpoDeVista(formulario) : null;
   const [dato, setDato] = useState<{
     cuerpo: string;
-    vista: VistaDeAlerta | null;
+    vista: RespuestaDeVista | null;
   }>();
   const [intento, setIntento] = useState(0);
   const reintentar = () => {
@@ -109,7 +112,7 @@ export function useVista(formulario: Formulario): EstadoDeVista {
         body: cuerpo,
         signal: corte.signal,
       })
-        .then((r) => (r.ok ? (r.json() as Promise<VistaDeAlerta>) : null))
+        .then((r) => (r.ok ? (r.json() as Promise<RespuestaDeVista>) : null))
         .then((vista) => setDato({ cuerpo, vista }))
         .catch(() => {
           if (!corte.signal.aborted) {
@@ -135,10 +138,19 @@ export function useVista(formulario: Formulario): EstadoDeVista {
     };
   }
   const alDia = dato?.cuerpo === cuerpo;
+  const vista = dato?.vista ?? null;
+  if (vista !== null && "consultaVacia" in vista) {
+    return {
+      falta: alDia ? AVISO_SIN_PRODUCTO : null,
+      vista: null,
+      estado: alDia ? "lista" : "calculando",
+      reintentar,
+    };
+  }
   return {
     falta: null,
-    vista: dato?.vista ?? null,
-    estado: !alDia ? "calculando" : dato.vista === null ? "fallo" : "lista",
+    vista,
+    estado: !alDia ? "calculando" : vista === null ? "fallo" : "lista",
     reintentar,
   };
 }
@@ -214,8 +226,10 @@ export function VistaPrevia({
       <p className="sr" role="status">
         {estado === "fallo"
           ? fallo
-          : vista !== null &&
-            `${formatoEntero(vista.abiertos)} ${coinciden(vista.abiertos)}. Te habrían llegado ${enElMes(vista)}.`}
+          : falta === AVISO_SIN_PRODUCTO
+            ? falta
+            : vista !== null &&
+              `${formatoEntero(vista.abiertos)} ${coinciden(vista.abiertos)}. Te habrían llegado ${enElMes(vista)}.`}
       </p>
       <div className="pv-h">
         <p className="t-lbl">Vista previa</p>

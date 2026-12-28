@@ -135,14 +135,56 @@ test("solo palabras comunes: dice por qué no se crea, hasta que se cambian", as
   await vendo(page).fill("de la");
   await vendo(page).press("Enter");
   await page.getByLabel("Tu correo").fill("uno@example.com");
-  await guardar(page).click();
-  const error = page.getByText(
-    "Escribe un producto o servicio, por ejemplo «escritorios»",
+  const mensaje = "Escribe un producto o servicio, por ejemplo «escritorios»";
+  await expect(page.locator(".pv-vacia")).toContainText(mensaje);
+  await expect(page.locator(".pv")).not.toContainText(
+    "Puedes crear la alerta igual",
   );
-  await expect(error).toBeVisible();
+  await expect(page.locator(".mini")).toHaveCount(0);
+  await guardar(page).click();
+  const error = page.locator("#err-palabras");
+  await expect(error).toContainText(mensaje);
   await vendo(page).fill("cloro");
   await vendo(page).press("Enter");
   await expect(error).toHaveCount(0);
+  await expect(page.locator(".pv-n")).toBeVisible();
+  await expect(page.locator(".pv")).not.toContainText(mensaje);
+});
+
+test("al editar también avisa antes de guardar una consulta sin palabras buscables", async ({
+  page,
+}) => {
+  await llenarAlerta(page);
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  const [alerta] = await consultar<{ id: string; version: number }>(
+    "SELECT id, enlaces_version AS version FROM alertas",
+  );
+  const token = firmar(
+    SECRETO,
+    "editar",
+    alerta!.id,
+    new Date(),
+    alerta!.version,
+  );
+  await abrirFormulario(page, `/oportunidades/alerta/editar?t=${token}`);
+  await etiquetas(page).getByRole("button").click();
+  await vendo(page).fill("de la");
+  await expect(page.locator(".pv-vacia")).toContainText(
+    "Escribe un producto o servicio",
+  );
+  await expect(page.locator(".pv")).not.toContainText(
+    "Puedes guardar los cambios igual",
+  );
+  await guardar(page).click();
+  await expect(page.locator("#err-palabras")).toContainText(
+    "Escribe un producto o servicio",
+  );
+  expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+    { palabras: ["escritorios"] },
+  ]);
 });
 
 test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async ({
