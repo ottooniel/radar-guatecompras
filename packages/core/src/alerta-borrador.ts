@@ -26,9 +26,12 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La «o» tampoco:
-      // no se distingue de «sangre O» ni de «talla S o M de nitrilo».
-      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y)(?=\s)/iu)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La coma de
+      // los miles tampoco: «5,000 mcg». Ni la «o»: no se distingue de
+      // «sangre O» ni de «talla S o M de nitrilo».
+      .split(
+        /(?:[;:\n]|,(?!(?<=\d,)\d{3}(?!\d))|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y)(?=\s)/iu,
+      )
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")

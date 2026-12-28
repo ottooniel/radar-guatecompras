@@ -48,7 +48,10 @@ export default async function PaginaCrearAlerta({
   const correo = configDeCorreo();
   const [opciones, palabras] = await Promise.all([
     opcionesDeAlerta(b?.unidades ?? []),
-    palabrasBuscables(palabrasDeBusqueda(b?.q)),
+    // La búsqueda ignora estos signos y la alerta no los admite.
+    palabrasBuscables(
+      palabrasDeBusqueda(b?.q?.replace(/["“”«»()%&+#*¿?¡!]/gu, " ")),
+    ),
   ]);
   return (
     <div className="alerta">

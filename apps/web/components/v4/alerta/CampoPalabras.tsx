@@ -86,7 +86,9 @@ export function CampoPalabras({
         onChange={(e) => {
           // La coma y no la tecla: los teclados de Android no dicen cuál fue.
           const escrito = e.target.value;
-          const coma = escrito.lastIndexOf(",");
+          // Entre dos números puede ser la de los miles: «5,000».
+          const coma =
+            [...escrito.matchAll(/(?<!\d),|,(?!\d|$)/gu)].at(-1)?.index ?? -1;
           if (coma === -1) {
             onCambio(palabras, escrito);
           } else {

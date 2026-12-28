@@ -1007,6 +1007,41 @@ test("Retroceso sostenido borra lo escrito y conserva las etiquetas", async ({
   await expect(lista).toHaveText(["cloro"]);
 });
 
+test("la vista previa no atribuye a los productos una frase repartida", async ({
+  page,
+}) => {
+  // «obra» solo está en los títulos y «vial», en los productos.
+  for (const [q, texto] of [
+    ["obra vial", "En el título o los productos: «obra vial»"],
+    ["vial", "En los productos: «vial»"],
+  ] as const) {
+    await page.goto(`/oportunidades/alerta?q=${encodeURIComponent(q)}`);
+    await expect(
+      page.locator(".pv li").filter({ hasText: texto }).first(),
+    ).toBeVisible();
+  }
+});
+
+test("la coma de los miles y los signos de la búsqueda no traban la alerta", async ({
+  page,
+}) => {
+  const lista = etiquetas(page).getByRole("listitem");
+  await page.goto(
+    `/oportunidades/alerta?q=${encodeURIComponent('"vitamina B12" (5,000 mcg), alcohol 70%')}`,
+  );
+  await expect(lista).toHaveText(["vitamina B12 5,000 mcg", "alcohol 70"]);
+  // Al escribir, la coma espera a saber si es de los miles.
+  await vendo(page).focus();
+  await page.keyboard.type("ampolla 1,000 mg, guantes talla 8, cloro,");
+  await expect(lista).toHaveText([
+    "vitamina B12 5,000 mcg",
+    "alcohol 70",
+    "ampolla 1,000 mg",
+    "guantes talla 8",
+    "cloro",
+  ]);
+});
+
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

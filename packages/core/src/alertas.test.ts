@@ -205,6 +205,25 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
+  it("la coma de los miles no separa; las demás sí", () => {
+    expect(
+      palabrasDeTexto("vitamina B12 5,000 mcg, talla 8,10,5,0000,1,250,000"),
+    ).toEqual([
+      "vitamina B12 5,000 mcg",
+      "talla 8",
+      "10",
+      "5",
+      "0000",
+      "1,250,000",
+    ]);
+    expect(palabrasDeTexto("32146396,32483694, 5, 000")).toEqual([
+      "32146396",
+      "32483694",
+      "5",
+      "000",
+    ]);
+  });
+
   it("una frase guardada con «y» o coma sigue entera al editar", () => {
     const guardadas = ["cloro", "agua y jabón", "papel, bond"];
     const texto = guardadas.join(", ");

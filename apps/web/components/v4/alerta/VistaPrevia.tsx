@@ -31,7 +31,7 @@ interface VistaDeAlerta {
     cierre: string;
     /** Otros casi iguales, que la bandeja junta en la misma fila. */
     iguales: number;
-    /** Las palabras, si solo están en los productos. */
+    /** Las palabras o frases que no están completas en el título. */
     enProductos: string[];
   }[];
 }
@@ -302,7 +302,11 @@ export function VistaPrevia({
                   )}
                   {c.enProductos.length > 0 && (
                     <p>
-                      En los productos: {Y.format(entreComillas(c.enProductos))}
+                      {/* Una frase puede estar repartida entre los dos. */}
+                      {c.enProductos.some((p) => p.includes(" "))
+                        ? "En el título o los productos"
+                        : "En los productos"}
+                      : {Y.format(entreComillas(c.enProductos))}
                     </p>
                   )}
                 </li>
