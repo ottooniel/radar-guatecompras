@@ -121,229 +121,30 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
-  it("«o», «u» y «y/o» separan alternativas, como la coma", () => {
-    for (const texto of [
-      "cloro o escobas",
-      "cloro y/o escobas",
-      "cloro, o escobas",
-    ]) {
+  it("«y/o» separa como la coma", () => {
+    for (const texto of ["cloro y/o escobas", "cloro, y/o escobas"]) {
       expect(palabrasDeTexto(texto)).toEqual(["cloro", "escobas"]);
     }
-    expect(palabrasDeTexto("perfil u otro producto")).toEqual([
-      "perfil",
-      "otro producto",
-    ]);
-    expect(palabrasDeTexto("cemento u hormigón")).toEqual([
-      "cemento",
-      "hormigón",
-    ]);
-    expect(palabrasDeTexto("cloro u óxido de zinc")).toEqual([
-      "cloro",
-      "óxido de zinc",
-    ]);
-    expect(palabrasDeTexto("perfil U de acero")).toEqual(["perfil U de acero"]);
   });
 
   it.each([
-    [
-      "empaque O ring de nitrilo o retenes",
-      ["empaque O ring de nitrilo", "retenes"],
-    ],
-    ["anillo O para bomba", ["anillo O para bomba"]],
-    ["anillo O en caucho", ["anillo O en caucho"]],
-    ["anillo o retenes", ["anillo", "retenes"]],
-    ["ANILLO O RETENES", ["ANILLO", "RETENES"]],
-    ["anillo O para bomba o retenes", ["anillo O para bomba", "retenes"]],
-    ["anillos o en caucho y sellos", ["anillos o en caucho", "sellos"]],
-    ["anillo O con refuerzo", ["anillo O con refuerzo"]],
-    ["anillo O sin recubrimiento", ["anillo O sin recubrimiento"]],
-    ["anillo O y retenes", ["anillo O", "retenes"]],
-    ["anillo O de caucho o retenes", ["anillo O de caucho", "retenes"]],
-    ["empaque tipo O de nitrilo", ["empaque tipo O de nitrilo"]],
-    ["ANILLOS O DE CAUCHO", ["ANILLOS O DE CAUCHO"]],
-    ["junta o de silicona", ["junta o de silicona"]],
-    ["sello O de goma o de nitrilo", ["sello O de goma", "de nitrilo"]],
-    ["anillo de acero o de aluminio", ["anillo de acero", "de aluminio"]],
-    ["de otro tipo o de otra marca", ["de otro tipo", "de otra marca"]],
-    ["O ring de nitrilo", ["O ring de nitrilo"]],
-    ["retenes, o rings de caucho", ["retenes", "o rings de caucho"]],
-    ["Vendo: O   RING y retenes", ["O RING", "retenes"]],
-    ["retenes u O ring", ["retenes", "O ring"]],
-    ["empaque O-ring o sellos", ["empaque O-ring", "sellos"]],
-    ["filtro Y strainer o malla", ["filtro Y strainer", "malla"]],
-    ["seguro E clip y arandela", ["seguro E clip", "arandela"]],
-    ["conexión en Y de PVC o codo", ["conexión en Y de PVC", "codo"]],
-    ["empaque o ringlera de sellos", ["empaque", "ringlera de sellos"]],
-    ["O ring, o retenes", ["O ring", "retenes"]],
-  ])(
-    "distingue designaciones técnicas y conectores en «%s»",
-    (texto, esperado) => {
-      expect(palabrasDeTexto(texto)).toEqual(esperado);
-    },
-  );
-
-  it.each([
-    "anillo O 25 mm",
-    "anillos o 25MM",
-    "sello O 8 milímetros",
-    "anillo O 2cm",
-    "empaque O 2.5 cm",
-    "junta O 3 centímetros",
-    "aro O 1 pulgada",
-    "anillo O 2 pulgadas",
-    "anillo O 1/2 pulg",
-    'anillo O 3/4"',
-    "anillo O 1 1/2″",
-    "anillo O 25 x 3 mm",
-    "anillo O 25×3mm",
-    "anillo O 25 x 3 x 2 mm",
-  ])(
-    "conserva la medida de «%s» y separa la alternativa posterior",
-    (frase) => {
-      expect(palabrasDeTexto(frase)).toEqual([frase]);
-      expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
-    },
-  );
-
-  it.each(["retenes", "25 retenes", "25 mmextra", "25 modelos"])(
-    "mantiene la disyunción en «anillo o %s»",
-    (otra) => {
-      expect(palabrasDeTexto(`anillo o ${otra}`)).toEqual(["anillo", otra]);
-    },
-  );
-
-  it.each([
-    "empaque tipo O para bomba",
-    "ANILLOS TIPO O CON RECUBRIMIENTO",
-    "junta tipo o en silicona",
-    "aro tipo O industrial",
-    "sellos tipo O",
-  ])("reconoce la pieza antes de tipo O en «%s»", (frase) => {
-    expect(palabrasDeTexto(frase)).toEqual([frase]);
-    expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
-  });
-
-  it.each([
-    "perfil U horizontal",
-    "perfil u horizontal",
-    "perfil U oblicuo",
-    "sangre tipo o",
-    "PERFIL U HORIZONTAL",
-    "sangre tipo o positivo",
-    "sangre O negativo",
-    "SANGRE O RH POSITIVO",
-    "sangre o rh negativo",
-    "grupo o negativo",
-    "Grupo O Rh negativo",
-    "tipo o RH positivo",
-    "SANGRE TIPO O POSITIVO",
-  ])("conserva la especificación «%s» antes de otra alternativa", (frase) => {
-    expect(palabrasDeTexto(frase)).toEqual([frase]);
-    expect(palabrasDeTexto(`${frase} o plasma`)).toEqual([frase, "plasma"]);
-  });
-
-  it.each([
-    "grupo sanguíneo O negativo",
-    "tipo sanguíneo O positivo",
-    "GRUPO SANGUINEO O RH NEGATIVO",
-    "tipo sanguineo o rh positivo",
-    "grupo de sangre O negativo",
-    "sangre de tipo O",
-    "sangre tipo O para transfusión",
-    "sangre de grupo sanguíneo O para transfusión",
-    "sangre grupo sanguíneo O para transfusión",
-    "sangre de tipo sanguineo o para transfusión",
-    "SANGRE TIPO SANGUÍNEO O PARA TRANSFUSIÓN",
-    "bolsas de sangre de grupo O para transfusión",
-    "bolsas de sangre de grupo sanguíneo O para transfusión",
-    "grupo sanguíneo O",
-    "tipo sanguíneo O",
-  ])("mantiene «%s» al añadir una segunda alternativa", (frase) => {
-    expect(palabrasDeTexto(frase)).toEqual([frase]);
-    for (const conector of ["o", "y", "y/o"]) {
-      expect(palabrasDeTexto(`${frase} ${conector} plasma`)).toEqual([
-        frase,
-        "plasma",
-      ]);
-    }
-  });
-
-  it("conserva la O del tipo o grupo sanguíneo sin perder las alternativas", () => {
-    expect(palabrasDeTexto("sangre tipo O positivo o plasma")).toEqual([
-      "sangre tipo O positivo",
-      "plasma",
-    ]);
-    for (const conector of ["y", "o"]) {
-      expect(palabrasDeTexto(`sangre tipo O ${conector} plasma`)).toEqual([
-        "sangre tipo O",
-        "plasma",
-      ]);
-    }
-    expect(palabrasDeTexto("GRUPO O NEGATIVO")).toEqual(["GRUPO O NEGATIVO"]);
-    expect(palabrasDeTexto("cloro O escobas")).toEqual(["cloro", "escobas"]);
-  });
-
-  it.each([
-    ["grupo sanguíneo o factor Rh", ["grupo sanguíneo", "factor Rh"]],
-    ["tipo sanguíneo o edad", ["tipo sanguíneo", "edad"]],
-    ["sangre o plasma", ["sangre", "plasma"]],
-    ["empaque o retenes", ["empaque", "retenes"]],
-    ["otro tipo o modelo", ["otro tipo", "modelo"]],
-    ["tipo o modelo", ["tipo", "modelo"]],
-    ["TIPO O MODELO", ["TIPO", "MODELO"]],
-    ["Tipo O Modelo", ["Tipo", "Modelo"]],
-    ["grupo o Rh", ["grupo", "Rh"]],
-    ["grupo o categoría", ["grupo", "categoría"]],
-    ["GRUPO O CATEGORÍA", ["GRUPO", "CATEGORÍA"]],
-    ["tipo O positivo", ["tipo O positivo"]],
-    ["TIPO O POSITIVO", ["TIPO O POSITIVO"]],
-    ["sangre tipo o y plasma", ["sangre tipo o", "plasma"]],
-    ["SANGRE TIPO O Y PLASMA", ["SANGRE TIPO O", "PLASMA"]],
-  ])(
-    "interpreta «%s» según el contexto sin depender de mayúsculas",
-    (texto, esperado) => {
-      expect(palabrasDeTexto(texto)).toEqual(esperado);
-    },
-  );
-
-  // Una alternativa tiene que valer sola como producto.
-  it.each([
+    "cloro o escobas",
     "sangre O para transfusión",
-    "grupo sanguíneo O para transfusión",
-    "conector Y de cobre",
-    "vitamina E en cápsulas",
-    "vitamina e inyectable",
+    "sangre tipo O positivo",
+    "compra de anillos O de caucho",
+    "guantes talla S o M de nitrilo",
     "jeringa con o sin aguja",
-    "resultado positivo o negativo",
     "tubo de 3 o 4 pulgadas",
-    "tubo de 20 mm o 25 mm",
-    "guantes talla S o M",
-    "hepatitis B o C",
-    "papel 75 u 80 gramos",
-    "cobas e 801",
-    "SANGRE O PARA TRANSFUSIÓN",
-  ])("«%s» va entera, y la alternativa siguiente se separa", (frase) => {
+    "perfil U de acero",
+    "vitamina E en cápsulas",
+    "suministro e instalación de cámaras",
+  ])("«%s» va entera: solo separan la coma y la «y»", (frase) => {
     expect(palabrasDeTexto(frase)).toEqual([frase]);
-    expect(palabrasDeTexto(`${frase} o retenes`)).toEqual([frase, "retenes"]);
-    expect(palabrasDeTexto(`cloro y ${frase}`)).toEqual(["cloro", frase]);
-  });
-
-  it.each([
-    ["1 o 2 escritorios y sillas", ["1 o 2 escritorios", "sillas"]],
-    ["agua e hidratantes", ["agua", "hidratantes"]],
-    ["vitaminas e ibuprofeno", ["vitaminas", "ibuprofeno"]],
-    ["mesas o 25 sillas", ["mesas", "25 sillas"]],
-    ["cloro, y para jardín", ["cloro", "para jardín"]],
-    [
-      "servicio de limpieza y de jardinería",
-      ["servicio de limpieza", "de jardinería"],
-    ],
-    [
-      "guantes para cirugía o para examen",
-      ["guantes para cirugía", "para examen"],
-    ],
-  ])("«%s» son dos alternativas", (texto, esperado) => {
-    expect(palabrasDeTexto(texto)).toEqual(esperado);
+    expect(palabrasDeTexto(`cloro, ${frase} y retenes`)).toEqual([
+      "cloro",
+      frase,
+      "retenes",
+    ]);
   });
 
   it("una cadena de «y/o» no traba el servidor", () => {

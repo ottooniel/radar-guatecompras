@@ -152,7 +152,7 @@ test("una frase pide todas sus palabras, la coma separa alternativas y la alerta
 }) => {
   for (const [q, abiertos, etiquetas] of [
     ["mejoramiento, calle", "5", ["mejoramiento", "calle"]],
-    ["mejoramiento o calle", "5", ["mejoramiento", "calle"]],
+    ["mejoramiento y/o calle", "5", ["mejoramiento", "calle"]],
     ["mejoramiento de calle", "2", ["mejoramiento de calle"]],
   ] as const) {
     await abrir(page, `/oportunidades?q=${encodeURIComponent(q)}`);
@@ -174,20 +174,11 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
 }) => {
   // «mejoramiento» tiene compras abiertas en el fixture y permite ver el resumen.
   for (const frase of [
-    "grupo sanguíneo O negativo",
-    "sangre de grupo sanguíneo O para transfusión",
-    "tipo sanguíneo O Rh positivo",
-    "empaque O ring de nitrilo",
-    "anillo O de caucho",
-    "anillo O para bomba",
-    "anillo O en caucho",
-    "anillo O 25 mm",
-    "anillo O 3cm",
-    "anillo O 2 pulgadas",
-    "empaque tipo O de nitrilo",
-    "empaque tipo O para bomba",
+    "sangre O para transfusión",
+    "compra de anillos O de caucho",
+    "guantes talla S o M de nitrilo",
   ]) {
-    const q = frase + " o mejoramiento";
+    const q = frase + ", mejoramiento";
     await abrir(page, "/oportunidades?q=" + encodeURIComponent(q));
     await expect(page.locator(".cuenta")).toContainText(
       `«${frase}» o «mejoramiento»`,
@@ -200,6 +191,20 @@ test("la bandeja y la alerta conservan especificaciones y separan la alternativa
         .getByRole("listitem"),
     ).toHaveText([frase, "mejoramiento"]);
   }
+});
+
+test("con «o» y sin resultados, un enlace busca cualquiera de los productos", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+o+supervision");
+  await page
+    .getByRole("link", {
+      name: "Buscar cualquiera de estas palabras: cloro, supervision",
+    })
+    .click();
+  await expect(page.locator(".cuenta")).toHaveText(
+    "20 concursos abiertos con «cloro» o «supervision» en todo el país.",
+  );
 });
 
 test("una frase sin resultados ofrece buscar cualquiera de sus palabras", async ({

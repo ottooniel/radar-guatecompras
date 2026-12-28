@@ -23,107 +23,18 @@ export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
 export const DEMASIADAS = 60;
 
-const UNION = /^(?:y\/o|y|e|o|u)$/;
-const PREPOSICION = /^(?:a|con|de|en|para|por|sin)$/;
-const FACTOR = /^(?:positiv|negativ)[oa]s?$/;
-/** «Otro tipo o modelo» habla de tipos; «empaque tipo O», de una letra. */
-const DETERMINANTE =
-  /^(?:algún|cada|cualquier|el|este|mismo|ningún|otro|su|todo|un)$/;
-/** Nombres propios que ninguna regla distingue de «cloro o escobas». */
-const NOMBRES = /^(?:o rings?|y strainers?)$/;
-const SUELTO = /^(?:\p{L}|\d[\d./]*)$/u;
-const PERFIL = /^perfil(?:es)? u (?:horizontal|oblicu[oa])(?:e?s)?$/;
-const VITAMINA = /^vitamina e /;
-// «25 mm» y «1 1/2 x 3 pulgadas» son medidas; «25 retenes», no.
-const MEDIDA =
-  /^\d[\d./]*(?: \d+\/\d+)?(?: ?[x×] ?\d[\d./]*(?: \d+\/\d+)?)* ?(?:mm|mil[ií]metros?|cm|cent[ií]metros?|pulg(?:adas?)?|in|"|″)(?: |$)/u;
-
-/**
- * ¿La palabra `i` une dos alternativas o es parte del nombre? Una alternativa
- * tiene que valer sola como producto: si lo que sigue es «para transfusión»,
- * «25 mm» o «positivo», no se corta. Es a propósito que la duda deje la frase
- * entera: más vale traer de menos que avisar de compras ajenas. No agregues
- * excepciones por producto: la persona ve las etiquetas y separa con comas.
- */
-function esConector(
-  tokens: readonly string[],
-  inicio: number,
-  i: number,
-): boolean {
-  const palabra = tokens[i]!;
-  const siguiente = tokens[i + 1];
-  if (!UNION.test(palabra) || siguiente === undefined) {
-    return false;
-  }
-  if (
-    NOMBRES.test(`${palabra} ${siguiente}`) ||
-    // La «e» solo une ante «i», y la «u», ante «o».
-    (palabra === "e" && !/^h?[ií]/u.test(siguiente)) ||
-    (palabra === "u" && !/^h?[oó]/u.test(siguiente)) ||
-    // «Sangre O positivo», «grupo o Rh negativo»
-    FACTOR.test(siguiente === "rh" ? (tokens[i + 2] ?? "") : siguiente) ||
-    // «Guantes talla S o M», «hepatitis B o C», «papel 75 u 80»
-    (SUELTO.test(siguiente) &&
-      (tokens[i + 2] === undefined || UNION.test(tokens[i + 2]!))) ||
-    // «Sangre tipo O o plasma»: el que une es el segundo. «Y/o» nunca es parte
-    // del nombre: así una cadena de «y/o» no se recorre entera en cada palabra.
-    siguiente === "y/o" ||
-    esConector(tokens, inicio, i + 1)
-  ) {
-    return false;
-  }
-  // Tras una coma no hay nada que unir: «cloro, y para jardín».
-  if (i === inicio) {
-    return true;
-  }
-  const frase = tokens.slice(inicio, i);
-  const anterior = frase.at(-1)!;
-  if (
-    // «1 o 2 escritorios»
-    (frase.length === 1 && SUELTO.test(anterior)) ||
-    // «Conexión en Y», «con o sin aguja»
-    PREPOSICION.test(anterior) ||
-    PERFIL.test(`${anterior} ${palabra} ${siguiente}`) ||
-    VITAMINA.test(`${anterior} ${palabra} `) ||
-    // «Aro tipo O industrial»
-    (/^(?:tipo|grupo)$/.test(anterior) &&
-      frase.length > 1 &&
-      !DETERMINANTE.test(frase.at(-2)!))
-  ) {
-    return false;
-  }
-  // «Sangre O para transfusión» va entera; «anillo de acero o de aluminio»
-  // repite la preposición y son dos.
-  if (PREPOSICION.test(siguiente)) {
-    return frase.includes(siguiente);
-  }
-  // «Anillo O 25 mm», «tubo de 3 o 4 pulgadas»
-  return !MEDIDA.test(tokens.slice(i + 1).join(" "));
-}
-
-function separarAlternativas(parte: string): string[] {
-  const palabras = parte.trim().split(/\s+/u);
-  const tokens = palabras.map((p) => p.toLowerCase());
-  const frases: string[] = [];
-  let inicio = 0;
-  for (let i = 0; i < tokens.length; i++) {
-    if (esConector(tokens, inicio, i)) {
-      frases.push(palabras.slice(inicio, i).join(" "));
-      inicio = i + 1;
-    }
-  }
-  frases.push(palabras.slice(inicio).join(" "));
-  return frases;
-}
-
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
-      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+/u)
-      .flatMap(separarAlternativas)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La «o» tampoco:
+      // no se distingue de «sangre O» ni de «talla S o M de nitrilo».
+      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y)(?=\s)/iu)
       .map((parte) =>
-        parte.replace(/^(?:vendo|vendemos|ofrecemos)\b/iu, "").trim(),
+        parte
+          .replace(/\s+/gu, " ")
+          .trim()
+          .replace(/^(?:(?:y\/o|y) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
+          .trim(),
       )
       .filter((parte) => parte !== ""),
   );
@@ -131,7 +42,7 @@ function separarFrases(texto: string): string[] {
 
 /**
  * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
- * Se cortan por comas, «y», «o», puntuación y saltos de línea.
+ * Se cortan por comas, «y», «y/o», puntuación y saltos de línea.
  *
  * `guardadas` son las frases que ya tenía la alerta: una como «agua y jabón»
  * sigue entera mientras esté escrita igual entre comas.
