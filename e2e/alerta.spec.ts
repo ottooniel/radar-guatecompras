@@ -127,6 +127,24 @@ test("con solo qué vendes y un correo: diaria, todo el país, directa y cotizac
   ]);
 });
 
+test("solo palabras comunes: dice por qué no se crea, hasta que se cambian", async ({
+  page,
+}) => {
+  await abrirFormulario(page, "/oportunidades/alerta?q=de%20la");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveCount(0);
+  await vendo(page).fill("de la");
+  await vendo(page).press("Enter");
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  const error = page.getByText(
+    "Escribe un producto o servicio, por ejemplo «escritorios»",
+  );
+  await expect(error).toBeVisible();
+  await vendo(page).fill("cloro");
+  await vendo(page).press("Enter");
+  await expect(error).toHaveCount(0);
+});
+
 test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async ({
   page,
 }, info) => {
@@ -942,6 +960,12 @@ test.describe("sin JavaScript", () => {
       page.getByRole("checkbox", { name: "Escuintla" }),
     ).toBeChecked();
     await page.getByLabel("Tu correo").fill("uno@example.com");
+    await vendo(page).fill("de la");
+    await guardar(page).click();
+    await expect(
+      page.getByText("Escribe un producto o servicio"),
+    ).toBeVisible();
+    await vendo(page).fill("cloro, escobas");
     await guardar(page).click();
     await expect(
       page.getByRole("heading", { name: "Revisa tu correo" }),

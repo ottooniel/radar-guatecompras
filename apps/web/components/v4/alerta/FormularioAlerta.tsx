@@ -169,6 +169,12 @@ export function FormularioAlerta({
   const [rechazados, setRechazados] = useState<string | null>(
     devuelto?.estado === "errores" ? JSON.stringify([correos, []]) : null,
   );
+  /** Las palabras que el servidor no puede buscar: el aviso sigue hasta cambiarlas. */
+  const [sinBuscar, setSinBuscar] = useState<string | null>(() =>
+    devuelto?.estado === "errores" && devuelto.errores.palabras
+      ? JSON.stringify(aFormulario(valores, inicial).palabras)
+      : null,
+  );
   const [aEnfocar, setAEnfocar] = useState(0);
   const [aviso, setAviso] = useState(
     devuelto?.estado === "aviso" ? devuelto.mensaje : "",
@@ -244,13 +250,15 @@ export function FormularioAlerta({
   // Un error corregido se quita al momento. Solo se quitan: los nuevos salen al
   // guardar, no mientras la persona escribe.
   const claveCorreos = JSON.stringify([correos, quitar]);
+  const clavePalabras = JSON.stringify(formulario.palabras);
   const vistos = Object.entries(errores);
   if (vistos.length > 0) {
     const ahora = validar();
     const siguen = vistos.filter(
       ([campo, mensaje]) =>
         ahora[campo as Campo] === mensaje ||
-        (campo === "correos" && rechazados === claveCorreos),
+        (campo === "correos" && rechazados === claveCorreos) ||
+        (campo === "palabras" && sinBuscar === clavePalabras),
     );
     if (siguen.length < vistos.length) {
       setErrores(Object.fromEntries(siguen));
@@ -291,6 +299,7 @@ export function FormularioAlerta({
         setAviso(r.fallo);
       } else if (r.estado === "errores") {
         setRechazados(claveCorreos);
+        setSinBuscar(r.errores.palabras ? clavePalabras : null);
         mostrar(r.errores);
       } else if (r.estado === "aviso") {
         setAviso(r.mensaje);
