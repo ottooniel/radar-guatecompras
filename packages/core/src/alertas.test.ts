@@ -8,6 +8,7 @@ import {
   erroresDe,
   esquemaBorrador,
   esquemaCambios,
+  esquemaFiltros,
   palabrasDeTexto,
   type BorradorValido,
   type Filtros,
@@ -131,23 +132,33 @@ describe("palabrasDeTexto", () => {
       "sangre tipo O positivo",
       "plasma",
     ]);
+    for (const conector of ["y", "o"]) {
+      expect(palabrasDeTexto(`sangre tipo O ${conector} plasma`)).toEqual([
+        "sangre tipo O",
+        "plasma",
+      ]);
+    }
     expect(palabrasDeTexto("GRUPO O NEGATIVO")).toEqual(["GRUPO O NEGATIVO"]);
     expect(palabrasDeTexto("cloro O escobas")).toEqual(["cloro", "escobas"]);
     expect(palabrasDeTexto("tipo o modelo")).toEqual(["tipo", "modelo"]);
   });
 
-  it("no corta una frase larga: el límite lo dice el esquema", () => {
-    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
-    expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);
-    const leido = esquemaBorrador.safeParse({
-      ...filtros({ palabras: [larga] }),
-      frecuencia: "diaria",
-      correos: ["a@example.com"],
-    });
-    expect(erroresDe(leido.error!)).toEqual({
-      palabras:
-        "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres",
-    });
+  it("conserva las frases de la bandeja al previsualizar, crear y editar", () => {
+    for (const larga of [
+      "mantenimiento correctivo de equipo de aire acondicionado",
+      "x".repeat(200),
+    ]) {
+      const palabras = palabrasDeTexto(larga);
+      const datos = {
+        ...filtros({ palabras }),
+        frecuencia: "diaria",
+        correos: ["a@example.com"],
+        quitar: [],
+      };
+      for (const esquema of [esquemaFiltros, esquemaBorrador, esquemaCambios]) {
+        expect(esquema.parse(datos).palabras).toEqual([larga]);
+      }
+    }
   });
 
   it("el aviso de símbolos dice cuál producto falla", () => {
@@ -169,7 +180,9 @@ describe("palabrasDeTexto", () => {
     );
     // Larga y con símbolos: basta con el primer aviso.
     expect(
-      motivo("mantenimiento correctivo de equipo (aire acondicionado)"),
+      motivo(
+        "mantenimiento correctivo de equipo (aire acondicionado)".repeat(4),
+      ),
     ).toMatch(/^Acorta «mantenimiento correctivo de…»/);
   });
 

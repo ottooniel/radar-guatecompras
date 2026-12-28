@@ -115,7 +115,7 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       }
     }
     const largas = await crear(
-      { ...formulario, palabras: ["x".repeat(41)] },
+      { ...formulario, palabras: ["x".repeat(201)] },
       "",
     );
     expect(largas.estado).toBe("errores");

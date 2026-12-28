@@ -336,12 +336,35 @@ test("con menos movimiento, la flecha de las opciones no se anima", async ({
   );
 });
 
+test("una frase larga de la bandeja se previsualiza y se guarda entera", async ({
+  page,
+}) => {
+  const frase = "mantenimiento correctivo de equipo de aire acondicionado";
+  await abrirFormulario(
+    page,
+    "/oportunidades/alerta?q=" + encodeURIComponent(frase),
+  );
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([frase]);
+  await expect(
+    page.locator(".pv-vacia").getByText(/Puedes crear la alerta igual/),
+  ).toBeVisible();
+  await sinDesborde(page);
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+    { palabras: [frase] },
+  ]);
+});
+
 const SIMBOLOS =
   "usa solo letras, números, espacios, comas, apóstrofos y guiones.";
 for (const [escrito, motivo] of [
   [
-    "mantenimiento correctivo de equipo de aire acondicionado",
-    "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres.",
+    "mantenimiento correctivo de equipo de aire acondicionado".repeat(4),
+    "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 200 caracteres.",
   ],
   ["A/C", `Revisa «A/C»: ${SIMBOLOS}`],
   ["tubo 2.5 pulgadas", `Revisa «tubo 2.5 pulgadas»: ${SIMBOLOS}`],

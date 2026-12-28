@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { DEPARTAMENTOS } from "./lugares";
 import { incluyeCompraDirecta, MODALIDADES_ABIERTAS } from "./modalidades";
-import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
+import { MAX_LARGO_BUSQUEDA, MAX_RUBROS, MAX_UNIDADES } from "./parametros";
 
 export const FRECUENCIAS = ["diaria", "semanal"] as const;
 export type Frecuencia = (typeof FRECUENCIAS)[number];
@@ -17,7 +17,7 @@ export const PROMESAS: Record<Frecuencia, string> = {
   semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
 };
 export const MAX_PALABRAS = 20;
-export const MAX_LARGO_PALABRA = 40;
+export const MAX_LARGO_PALABRA = MAX_LARGO_BUSQUEDA;
 /** Tope de la caja «¿Qué vendes?». */
 export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
@@ -27,8 +27,9 @@ function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
       // «O» puede ser una letra en una especificación, no una alternativa.
+      // Deja el espacio para reconocer la «y» en «tipo O y plasma».
       .replace(
-        /\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))\s+/giu,
+        /\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))(?=\s)/giu,
         (separador, posicion: number) =>
           separador.trim() === "O" &&
           /\b(?:tipo|grupo)$/iu.test(texto.slice(0, posicion))
