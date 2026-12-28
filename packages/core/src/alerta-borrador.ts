@@ -36,8 +36,14 @@ function esEspecificacion(tokens: readonly string[], i: number): boolean {
   if (letra === "u" && anterior === "perfil") {
     return /^(?:horizontal|oblicu[oa])$/.test(siguiente);
   }
-  // «tipo o positivo» es una especificación, «tipo o modelo» no.
   if (letra !== "o") return false;
+  // «O de» describe la forma de la pieza en «anillo O de caucho»,
+  // pero separa materiales en «anillo de acero o de aluminio».
+  if (siguiente === "de") {
+    const pieza = anterior === "tipo" ? tokens[i - 2] : anterior;
+    if (/^(?:anillo|aro|empaque|junta|sello)s?$/.test(pieza ?? "")) return true;
+  }
+  // «tipo o positivo» es una especificación, «tipo o modelo» no.
   const factor = siguiente === "rh" ? tokens[i + 2] : siguiente;
   const tieneFactor = factor === "positivo" || factor === "negativo";
   if (anterior === "sangre") return tieneFactor;
