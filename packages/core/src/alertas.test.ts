@@ -346,6 +346,13 @@ describe("palabrasDeTexto", () => {
     expect(palabrasDeTexto(texto)).toEqual(esperado);
   });
 
+  it("una cadena de «y/o» no traba el servidor", () => {
+    const inicio = performance.now();
+    const frases = palabrasDeTexto("y/o ".repeat(1000) + "cloro");
+    expect(performance.now() - inicio).toBeLessThan(1000);
+    expect(frases.at(-1)).toBe("cloro");
+  });
+
   it("conserva las frases de la bandeja al previsualizar, crear y editar", () => {
     for (const larga of [
       "mantenimiento correctivo de equipo de aire acondicionado",

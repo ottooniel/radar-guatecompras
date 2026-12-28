@@ -66,7 +66,8 @@ export function leerValores(datos: FormData): Valores {
   const correos = varios("correo");
   return {
     palabras: [],
-    texto: uno("vendo"),
+    // El mismo tope del campo: sin JavaScript, el servidor recibe cualquier largo.
+    texto: uno("vendo").slice(0, MAX_TEXTO_LISTA),
     excluir: [],
     textoExcluir: uno("excluir"),
     todoElPais: uno("donde") !== "departamentos",

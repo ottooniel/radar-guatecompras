@@ -7,7 +7,12 @@ import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { firmar } from "@radar-guatecompras/core/tokens";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
-import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
+import {
+  crear,
+  editar,
+  enviarSinJavaScript,
+} from "@/app/(v4)/oportunidades/alerta/acciones";
+import { MAX_TEXTO_LISTA } from "@/components/v4/alerta/valores";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
 import {
@@ -102,6 +107,14 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
         errores: { palabras: expect.any(String) },
       });
     }
+  });
+
+  it("sin JavaScript, el servidor lee las palabras hasta el tope del campo", async () => {
+    const datos = new FormData();
+    datos.set("vendo", "x".repeat(MAX_TEXTO_LISTA + 1));
+    const { resultado, valores } = await enviarSinJavaScript(null, datos);
+    expect(valores.texto).toHaveLength(MAX_TEXTO_LISTA);
+    expect(resultado.estado).toBe("errores");
   });
 
   it("llamar a la acción con un enlace en las palabras da error", async () => {

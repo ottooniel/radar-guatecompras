@@ -65,7 +65,9 @@ function esConector(
     // «Guantes talla S o M», «hepatitis B o C», «papel 75 u 80»
     (SUELTO.test(siguiente) &&
       (tokens[i + 2] === undefined || UNION.test(tokens[i + 2]!))) ||
-    // «Sangre tipo O o plasma»: el que une es el segundo.
+    // «Sangre tipo O o plasma»: el que une es el segundo. «Y/o» nunca es parte
+    // del nombre: así una cadena de «y/o» no se recorre entera en cada palabra.
+    siguiente === "y/o" ||
     esConector(tokens, inicio, i + 1)
   ) {
     return false;
