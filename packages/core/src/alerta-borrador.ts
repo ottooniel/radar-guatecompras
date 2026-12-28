@@ -26,11 +26,17 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La «u» solo
-      // ante «o» u «ó»: «escobas u otros», pero «perfil U de acero» va entero.
-      .split(
-        /(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))\s+/iu,
+      // «O» puede ser una letra en una especificación, no una alternativa.
+      .replace(
+        /\s+(?:y\/o|y|e|o|u(?=\s+h?[oó]))\s+/giu,
+        (separador, posicion: number) =>
+          separador.trim() === "O" &&
+          /\b(?:tipo|grupo)$/iu.test(texto.slice(0, posicion))
+            ? separador
+            : ",",
       )
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
+      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+/u)
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")

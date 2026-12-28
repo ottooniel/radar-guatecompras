@@ -15,7 +15,6 @@ import {
 } from "@radar-guatecompras/core/parametros";
 import {
   PROMESAS,
-  sinRepetidas,
   type Frecuencia,
 } from "@radar-guatecompras/core/alerta-borrador";
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
@@ -67,6 +66,7 @@ type Busqueda = BusquedaBandeja & {
 export function Bandeja({
   busqueda,
   palabras,
+  ampliada = null,
   pagina,
   guardadas,
   tamano,
@@ -87,6 +87,7 @@ export function Bandeja({
   busqueda: BusquedaBandeja;
   /** Las frases que se buscaron: basta con una. Es lo que dicen los textos. */
   palabras: readonly string[];
+  ampliada?: string | null;
   opciones?: OpcionesDeFiltro;
   alerta?: AlertaDeBandeja;
   /** Conteos y filas de la búsqueda. */
@@ -300,7 +301,12 @@ export function Bandeja({
               </p>
             </div>
           ) : cerradas > 0 ? null : (
-            <Vacio busqueda={propia} palabras={palabras} pagina={pagina} />
+            <Vacio
+              ampliada={ampliada}
+              busqueda={propia}
+              palabras={palabras}
+              pagina={pagina}
+            />
           )}
           {cerradas > 0 && (
             <p className="more t-sm mut">
@@ -697,12 +703,14 @@ function FormBusqueda({
 }
 
 function Vacio({
+  ampliada,
   busqueda,
   palabras,
   pagina,
 }: {
   busqueda: Busqueda;
   palabras: readonly string[];
+  ampliada: string | null;
   pagina: PaginaAbiertas;
 }) {
   if (busqueda.vista === "guardadas") {
@@ -736,7 +744,7 @@ function Vacio({
             ? "No hay concursos abiertos con esta búsqueda."
             : "No hay concursos abiertos en los datos cargados."}
         </p>
-        <BuscarSueltas busqueda={busqueda} palabras={palabras} />
+        <BuscarSueltas busqueda={busqueda} q={ampliada} />
         <QuitarModalidad busqueda={busqueda} />
         {hayBusqueda(busqueda) && <AccionesVacio />}
       </div>
@@ -768,40 +776,21 @@ function Vacio({
           </Link>
         </p>
       )}
-      {pagina.total === 0 && (
-        <BuscarSueltas busqueda={busqueda} palabras={palabras} />
-      )}
+      {pagina.total === 0 && <BuscarSueltas busqueda={busqueda} q={ampliada} />}
       <QuitarModalidad busqueda={busqueda} />
       {hayBusqueda(busqueda) && pagina.total === 0 && <AccionesVacio />}
     </div>
   );
 }
 
-/** De enlace, y los signos solos: sueltas no dicen qué se busca. */
-const COMUNES =
-  /^(?:a|al|con|de|del|e|el|en|la|las|lo|los|o|para|por|que|sin|sobre|su|sus|u|un|una|unas|unos|y|[^\p{L}\p{N}]*)$/iu;
-
-const sueltasDe = (texto: string) =>
-  sinRepetidas(texto.split(" ").filter((palabra) => !COMUNES.test(palabra)));
-
-/**
- * Una frase pide todas sus palabras: si no trae nada, ofrece buscar cualquiera.
- * En la bandeja de una alerta no: ahí la búsqueda es de la alerta.
- */
 function BuscarSueltas({
   busqueda,
-  palabras,
+  q,
 }: {
   busqueda: Busqueda;
-  palabras: readonly string[];
+  q: string | null;
 }) {
-  const q = sueltasDe(palabras.join(" ")).join(", ");
-  if (
-    busqueda.alerta !== undefined ||
-    !palabras.some((frase) => sueltasDe(frase).length > 1) ||
-    // Las comas alargan la búsqueda, y con más de 200 el enlace no vale.
-    q.length > 200
-  ) {
+  if (busqueda.alerta !== undefined || !q) {
     return null;
   }
   return (

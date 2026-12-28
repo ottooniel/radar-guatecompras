@@ -10,7 +10,11 @@ import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
 import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
-import { opcionesDeAlerta, palabrasBuscables } from "./formulario-alerta";
+import {
+  consultaAmpliada,
+  opcionesDeAlerta,
+  palabrasBuscables,
+} from "./formulario-alerta";
 
 const databaseUrl = process.env.DATABASE_URL;
 const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
@@ -50,6 +54,31 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       { valor: "52-2", nombre: "Hospital General de Accidentes Ceibal" },
       { valor: "no-existe", nombre: "no-existe" },
     ]);
+  });
+
+  it("solo ofrece ampliar si una frase tiene términos buscables distintos", async () => {
+    for (const frases of [
+      ["cloro"],
+      ["de oficina"],
+      ["cloro", "escobas"],
+      ["mi impresora"],
+      ["mi impresora", "cloro"],
+      ["impresora impresoras"],
+    ]) {
+      expect(await consultaAmpliada(frases)).toBeNull();
+    }
+    expect(await consultaAmpliada(["útiles de oficina"])).toBe(
+      "útiles, oficina",
+    );
+    expect(await consultaAmpliada(["papel bond - carta", "papel"])).toBe(
+      "papel, bond, carta",
+    );
+    expect(await consultaAmpliada(["mi impresora láser", "impresoras"])).toBe(
+      "impresora, láser",
+    );
+    const larga = Array.from({ length: 35 }, (_, i) => `pza${i}`).join(" ");
+    expect(larga.length).toBeLessThanOrEqual(200);
+    expect(await consultaAmpliada([larga])).toBeNull();
   });
 
   it("descarta alternativas vacías sin quitar palabras dentro de una frase", async () => {

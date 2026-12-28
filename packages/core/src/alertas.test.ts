@@ -126,6 +126,16 @@ describe("palabrasDeTexto", () => {
     expect(palabrasDeTexto("perfil U de acero")).toEqual(["perfil U de acero"]);
   });
 
+  it("conserva la O del tipo o grupo sanguíneo sin perder las alternativas", () => {
+    expect(palabrasDeTexto("sangre tipo O positivo o plasma")).toEqual([
+      "sangre tipo O positivo",
+      "plasma",
+    ]);
+    expect(palabrasDeTexto("GRUPO O NEGATIVO")).toEqual(["GRUPO O NEGATIVO"]);
+    expect(palabrasDeTexto("cloro O escobas")).toEqual(["cloro", "escobas"]);
+    expect(palabrasDeTexto("tipo o modelo")).toEqual(["tipo", "modelo"]);
+  });
+
   it("no corta una frase larga: el límite lo dice el esquema", () => {
     const larga = "mantenimiento correctivo de equipo de aire acondicionado";
     expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);

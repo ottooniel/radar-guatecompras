@@ -528,6 +528,9 @@ describe("bandeja", () => {
         const html = pintar(
           `q=útiles de oficina&departamento=Petén&modalidad=cotizacion&vista=${vista}&orden=cierre`,
           { total: 0 },
+          null,
+          true,
+          { ampliada: "útiles, oficina" },
         );
         const filtros = `departamento=Pet%C3%A9n&amp;modalidad=cotizacion&amp;vista=${vista}&amp;orden=cierre&amp;por=20`;
         expect(html).toContain(
@@ -539,23 +542,22 @@ describe("bandeja", () => {
       }
       // Con varias alternativas basta con que una sea de varias palabras.
       expect(
-        pintar("q=papel bond - carta, papel&vista=todas", { total: 0 }),
+        pintar(
+          "q=papel bond - carta, papel&vista=todas",
+          { total: 0 },
+          null,
+          true,
+          { ampliada: "papel, bond, carta" },
+        ),
       ).toContain(`${AMPLIAR}: papel, bond, carta</a>`);
     });
 
-    it("no lo ofrece si buscaría lo mismo, si hay abiertos o si no cabe", () => {
-      for (const q of ["cloro", "de oficina", "cloro, escobas"]) {
-        expect(pintar(`q=${q}&vista=todas`, { total: 0 })).not.toContain(
-          AMPLIAR,
-        );
-      }
-      expect(pintar("q=útiles de oficina&vista=nuevas")).not.toContain(AMPLIAR);
-      // 199 caracteres con espacios; con comas pasa de los 200 que se admiten.
-      const larga = Array.from({ length: 35 }, (_, i) => `pza${i}`).join(" ");
-      expect(larga.length).toBeLessThanOrEqual(200);
-      expect(pintar(`q=${larga}&vista=todas`, { total: 0 })).not.toContain(
-        AMPLIAR,
-      );
+    it("no ofrece ampliar cuando todavía hay abiertos", () => {
+      expect(
+        pintar("q=útiles de oficina&vista=nuevas", {}, null, true, {
+          ampliada: "útiles, oficina",
+        }),
+      ).not.toContain(AMPLIAR);
     });
 
     it("en la bandeja de una alerta no va, y sus frases quedan enteras", () => {
@@ -573,7 +575,7 @@ describe("bandeja", () => {
           { total, compras: total === 0 ? [] : [COMPRA] },
           null,
           true,
-          { alerta, palabras },
+          { alerta, palabras, ampliada: "agua, jabón, cloro" },
         );
       expect(deAlerta(1)).toContain(
         "1 concurso abierto con «agua y jabón» o «cloro» en todo el país.",

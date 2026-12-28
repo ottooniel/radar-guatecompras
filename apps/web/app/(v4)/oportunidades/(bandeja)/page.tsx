@@ -19,7 +19,7 @@ import { leerAhora } from "@/lib/ahora";
 import { alertaDelToken } from "@/lib/alertas";
 import { obtenerPool } from "@/lib/db";
 import { alertasAbiertas } from "@/lib/env";
-import { opcionesDeAlerta } from "@/lib/formulario-alerta";
+import { consultaAmpliada, opcionesDeAlerta } from "@/lib/formulario-alerta";
 import { aSearchParams, type ParametrosPagina } from "@/lib/search-params";
 import "./bandeja.css";
 
@@ -122,6 +122,14 @@ export default async function PaginaOportunidades({
       grupoAbierto={grupoAbierto}
       busqueda={busqueda}
       palabras={palabras}
+      ampliada={
+        alerta === null &&
+        !enGuardadas &&
+        pagina.total === 0 &&
+        !pagina.consultaVacia
+          ? await consultaAmpliada(palabras)
+          : null
+      }
       pagina={pagina}
       guardadas={guardadas}
       tamano={por}

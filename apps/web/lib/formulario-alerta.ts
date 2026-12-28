@@ -22,16 +22,48 @@ export async function opcionesDeAlerta(
 }
 
 /** Como en la bandeja, se evalúa cada frase entera con el diccionario de búsqueda. */
-export async function palabrasBuscables(
+async function consultasBuscables(
   palabras: readonly string[],
-): Promise<string[]> {
+): Promise<{ palabra: string; consulta: string }[]> {
   if (palabras.length === 0) return [];
-  const { rows } = await obtenerPool().query<{ palabra: string }>(
-    `SELECT palabra
+  const { rows } = await obtenerPool().query<{
+    palabra: string;
+    consulta: string;
+  }>(
+    `SELECT palabra, plainto_tsquery('spanish', unaccent(palabra))::text AS consulta
        FROM unnest($1::text[]) WITH ORDINALITY AS p(palabra, orden)
-      WHERE numnode(plainto_tsquery('spanish', unaccent(palabra))) > 0
       ORDER BY orden`,
     [palabras],
   );
-  return rows.map(({ palabra }) => palabra);
+  return rows.filter(({ consulta }) => consulta !== "");
+}
+
+export async function palabrasBuscables(
+  palabras: readonly string[],
+): Promise<string[]> {
+  return (await consultasBuscables(palabras)).map(({ palabra }) => palabra);
+}
+
+/** Solo se amplía si una misma frase exige dos términos distintos del diccionario. */
+export async function consultaAmpliada(
+  frases: readonly string[],
+): Promise<string | null> {
+  const grupos = frases.map((frase) => frase.split(" "));
+  if (!grupos.some((grupo) => grupo.length > 1)) return null;
+  const filas = await consultasBuscables([...new Set(grupos.flat())]);
+  const consultas = new Map(
+    filas.map(({ palabra, consulta }) => [palabra, consulta]),
+  );
+  const ampliar = grupos.some(
+    (grupo) =>
+      new Set(grupo.map((palabra) => consultas.get(palabra)).filter(Boolean))
+        .size > 1,
+  );
+  if (!ampliar) return null;
+  const unicas = new Map<string, string>();
+  for (const { palabra, consulta } of filas) {
+    if (!unicas.has(consulta)) unicas.set(consulta, palabra);
+  }
+  const q = [...unicas.values()].join(", ");
+  return q.length <= 200 ? q : null;
 }
