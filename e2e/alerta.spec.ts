@@ -1007,6 +1007,49 @@ test.describe("sin JavaScript", () => {
     ]);
   });
 
+  test("edita productos y exclusiones hasta el máximo sin truncar", async ({
+    page,
+  }) => {
+    const [alerta] = await consultar<{ id: string; version: number }>(
+      `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
+         unidades, modalidades, frecuencia, estado)
+       SELECT 'x', array_agg(rpad('producto ' || n, 200, 'x') ORDER BY n),
+         array_agg(rpad('excluir ' || n, 200, 'z') ORDER BY n),
+         '{}', '{}', '{}', '{Cotización%}', 'diaria', 'activa'
+       FROM generate_series(1, 19) AS n
+       RETURNING id, enlaces_version AS version`,
+    );
+    await consultar(`INSERT INTO alerta_destinatarios (alerta_id, email, estado)
+       VALUES ('${alerta!.id}', 'uno@example.com', 'confirmado')`);
+    const token = firmar(
+      SECRETO,
+      "editar",
+      alerta!.id,
+      new Date(),
+      alerta!.version,
+    );
+    await page.goto(`/oportunidades/alerta/editar?t=${token}`);
+    const completar = async (
+      campo: ReturnType<typeof vendo>,
+      ultima: string,
+    ) => {
+      const texto = (await campo.inputValue()) + ", " + ultima.padEnd(200, "a");
+      expect(texto.length).toBe(4038);
+      await campo.fill(texto);
+      await expect(campo).toHaveValue(texto);
+      return texto.split(", ");
+    };
+    const palabras = await completar(vendo(page), "cloro");
+    const excluir = await completar(page.locator("#excluir"), "piscina");
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Guardamos los cambios" }),
+    ).toBeVisible();
+    expect(await consultar("SELECT palabras, excluir FROM alertas")).toEqual([
+      { palabras, excluir },
+    ]);
+  });
+
   test("editar no pierde nada", async ({ page }) => {
     const [alerta] = await consultar<{ id: string; version: number }>(
       `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,

@@ -521,6 +521,29 @@ describe("bandeja", () => {
       );
     });
 
+    it("una frase puede coincidir entre el título y los productos", () => {
+      const frase = "mantenimiento ascensores";
+      const completa = {
+        ...COMPRA,
+        titulo: "Mantenimiento de ascensores",
+        coincide: [frase],
+      };
+      const mixta = {
+        ...completa,
+        nog: "32227582",
+        titulo: "Mantenimiento del edificio",
+        enTitulo: false,
+      };
+      const html = pintar("q=" + frase, { compras: [completa, mixta] });
+      expect(html).toContain("Coincidencias en la lista de productos");
+      expect(html).toContain(
+        "Algunos términos también pueden aparecer en el título.",
+      );
+      expect(html).not.toContain(
+        "«mantenimiento ascensores» aparece en sus productos",
+      );
+    });
+
     const AMPLIAR = "Buscar cualquiera de estas palabras";
 
     it("sin resultados, la frase ofrece sus palabras y conserva los filtros", () => {

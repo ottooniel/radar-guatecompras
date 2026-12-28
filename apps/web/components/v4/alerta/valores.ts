@@ -1,4 +1,6 @@
 import {
+  MAX_LARGO_PALABRA,
+  MAX_PALABRAS,
   palabrasDeTexto,
   sinRepetidas,
   type Formulario,
@@ -25,7 +27,11 @@ export interface Valores {
 /** Las palabras que la alerta ya traía: una frase guardada sigue entera. */
 export type Guardadas = Pick<Valores, "palabras" | "excluir">;
 
-export const aTexto = (palabras: readonly string[]) => palabras.join(", ");
+const SEPARADOR = ", ";
+// Sin JavaScript, el campo contiene todas las etiquetas y los separadores.
+export const MAX_TEXTO_LISTA =
+  MAX_PALABRAS * MAX_LARGO_PALABRA + (MAX_PALABRAS - 1) * SEPARADOR.length;
+export const aTexto = (palabras: readonly string[]) => palabras.join(SEPARADOR);
 
 /** «No te avisamos de» se corta solo por comas: «agua y jabón» va entera. */
 const porComas = (texto: string) =>

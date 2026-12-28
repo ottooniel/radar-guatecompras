@@ -123,8 +123,7 @@ export function Bandeja({
     busqueda.departamentos.length === 0
       ? "todo el país"
       : LISTA.format(busqueda.departamentos);
-  // Con «Más relevantes» y una búsqueda, las que solo coinciden en los
-  // productos van aparte, con la razón.
+  // Con «Más relevantes» separamos las coincidencias que necesitan los productos.
   const separar =
     guardadas === null &&
     busqueda.orden === "relevancia" &&
@@ -891,6 +890,7 @@ function ListaCompras({
   palabras: readonly string[];
   fila: (compra: CompraAbierta) => ReactNode;
 }) {
+  const hayFrases = palabras.some((palabra) => /\s/u.test(palabra));
   return (
     <>
       <ol
@@ -906,11 +906,15 @@ function ListaCompras({
       {productos.length > 0 && (
         <section className="aparte" aria-labelledby="titulo-aparte">
           <h2 className="t-sec" id="titulo-aparte">
-            {entreComillas(palabras)} aparece en sus productos, no en el título
+            {hayFrases
+              ? "Coincidencias en la lista de productos"
+              : `${entreComillas(palabras)} aparece en sus productos, no en el título`}
           </h2>
           <p className="t-sm mut">
-            Pueden pedir {O.format(palabras)} junto con otras cosas. Revisa la
-            lista de productos en Guatecompras.
+            {hayFrases
+              ? "Algunos términos también pueden aparecer en el título."
+              : `Pueden pedir ${O.format(palabras)} junto con otras cosas.`}{" "}
+            Revisa la lista de productos en Guatecompras.
           </p>
           <ol className="rows items" aria-labelledby="titulo-aparte">
             {productos.map(fila)}
