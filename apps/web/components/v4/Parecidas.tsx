@@ -51,7 +51,7 @@ function cantidadDe(
 }
 
 /** «Vial - 1 Unidad» y «Vial» son la misma medida. */
-function claveMedida(medida: string | null | undefined): string {
+export function claveMedida(medida: string | null | undefined): string {
   return (medida ?? "")
     .normalize("NFD")
     .replace(/[\p{M}\s]/gu, "")

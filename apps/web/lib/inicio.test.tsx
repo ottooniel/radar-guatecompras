@@ -464,6 +464,21 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
       expect(respuesta).not.toContain("Q82,000");
     });
 
+    it("avisa si las comparadas no usan todas la misma unidad de medida", async () => {
+      const unidad = (texto: string, nogs: string) =>
+        obtenerPool().query(
+          `UPDATE items SET unit_name = $1 WHERE nog = ANY ($2::bigint[])`,
+          [texto, nogs],
+        );
+      const aviso = "No todas usan la misma unidad de medida.";
+      const todas = "{31095348,31098916,31219187,31932584,31828140}";
+      await unidad("Caja - 1 Unidad", todas);
+      expect(await pintar()).not.toContain(aviso);
+      cache.guardado.clear();
+      await unidad("Metro", "{31095348}");
+      expect(await pintar()).toContain(aviso);
+    });
+
     it("con menos de 5 por unidad y rubro no hay conversación", async () => {
       await obtenerPool().query(
         "UPDATE tenders SET unit_gcuc = '6-1' WHERE nog = 32146396",

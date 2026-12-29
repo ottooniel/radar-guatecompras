@@ -24,6 +24,7 @@ import {
   type Medida,
 } from "@/lib/parecidas";
 import { GraficaPlot } from "../GraficaPlot";
+import { claveMedida } from "../Parecidas";
 import { PestanasPanel } from "../PestanasPanel";
 
 /** Lugar de una tarjeta mientras llegan las cifras del día. */
@@ -38,6 +39,11 @@ export function textoBase({ base, n }: ResumenParecidas): string {
     ? `${compras} con esta misma descripción en todo el país`
     : `${compras} de esta unidad y del mismo rubro`;
 }
+
+/** Como en el detalle, sin contar las que no publican su unidad. */
+const variasMedidas = ({ medidas }: ResumenParecidas) =>
+  new Set(medidas.map(({ medida }) => claveMedida(medida)).filter(Boolean))
+    .size > 1;
 
 const numeros = (cifra: Cifra<string>): Cifra<number> => {
   const n = (v: string | null) => (v === null ? null : Number(v));
@@ -160,6 +166,8 @@ export async function TarjetaEjemplo({
           Según {textoBase(parecidas)}, adjudicadas {enPeriodo(meses)}.
           {parecidas.base === "producto" &&
             " Son montos totales de cada compra, no precios por unidad."}
+          {variasMedidas(parecidas) &&
+            " No todas usan la misma unidad de medida."}
         </p>
         <Link className="in-lnk" href={`/oportunidades/${compra.nog}`}>
           Ver el concurso

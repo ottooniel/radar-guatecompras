@@ -653,9 +653,15 @@ describe("detalle", () => {
           ficha: { ...FICHA, modalidad, cierrePublicado },
         }),
       );
-    expect(nota("2026-11-26T09:00:00-06:00").includes(PRESENTACION)).toBe(
-      avisa,
+    // Una sola vez, junto al cierre de arriba.
+    expect(nota("2026-11-26T09:00:00-06:00").split(PRESENTACION)).toHaveLength(
+      avisa ? 2 : 1,
     );
+    expect(
+      nota("2026-11-26T09:00:00-06:00").includes(
+        `te quedan 2 días ${PRESENTACION}`,
+      ),
+    ).toBe(avisa);
     // Sin fecha publicada o ya cerrada, nunca.
     expect(nota(null)).not.toContain(PRESENTACION);
     expect(nota("2026-11-24T08:00:00-06:00", true)).not.toContain(PRESENTACION);

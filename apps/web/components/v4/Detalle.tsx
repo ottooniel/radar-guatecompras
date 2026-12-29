@@ -166,6 +166,11 @@ export function Detalle({
               <p className="strong">{cierre}</p>
             )
           )}
+          {abierta &&
+            ficha.cierrePublicado !== null &&
+            avisaPresentacion(ficha.modalidad) && (
+              <p className="t-sm">{AVISO_PRESENTACION}</p>
+            )}
           {detalle.vigenteVieja && (
             <p className="t-sm strong">
               Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma en
@@ -502,7 +507,7 @@ function textoEstado(estado: string | null): string {
 }
 
 function Cierre({
-  ficha: { cierre, cierrePublicado, modalidad },
+  ficha: { cierre, cierrePublicado },
   href,
   actualizacion,
   cerrada,
@@ -537,10 +542,6 @@ function Cierre({
                     ? "."
                     : `, cargados el ${fechaHoraCorta(actualizacion)}`
                 }${cerrada ? "" : " Puede cambiar: confírmala en Guatecompras antes de ofertar."}`}
-            {cierrePublicado !== null &&
-              !cerrada &&
-              avisaPresentacion(modalidad) &&
-              ` ${AVISO_PRESENTACION}`}
           </span>
         </>
       );
