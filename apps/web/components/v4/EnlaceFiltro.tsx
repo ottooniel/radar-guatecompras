@@ -7,10 +7,15 @@ import { useZonaOcupada } from "./Pendiente";
 
 const CAMPOS = ["q", "departamento", "excluir", "rubro", "unidad"];
 
+type OpcionesFiltro = {
+  modalidadesSiBusca?: readonly string[];
+  usarQDelEnlace?: boolean;
+};
+
 /** `href` con lo que dice ahora el formulario de búsqueda, enviado o no. */
 export function conLoEscrito(
   href: string,
-  modalidadesSiBusca?: readonly string[],
+  { modalidadesSiBusca, usarQDelEnlace }: OpcionesFiltro = {},
 ): string {
   const form = document.querySelector<HTMLFormElement>("form.bsq");
   if (form === null) {
@@ -28,6 +33,9 @@ export function conLoEscrito(
     }
   }
   const destino = new URLSearchParams(consulta);
+  if (usarQDelEnlace && destino.has("q")) {
+    search.set("q", destino.get("q")!);
+  }
   // Solo al crear una alerta desde «Todas»: el primer filtro activa las
   // cuatro modalidades y borrar el último recupera las predeterminadas.
   if (modalidadesSiBusca !== undefined) {
@@ -60,12 +68,13 @@ export function EnlaceFiltro({
   href,
   zona,
   modalidadesSiBusca,
+  usarQDelEnlace,
   ...resto
-}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & {
-  href: string;
-  zona?: string;
-  modalidadesSiBusca?: readonly string[];
-}) {
+}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> &
+  OpcionesFiltro & {
+    href: string;
+    zona?: string;
+  }) {
   const router = useRouter();
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada(zona ?? "", pendiente);
@@ -74,7 +83,10 @@ export function EnlaceFiltro({
       {...resto}
       href={href}
       onNavigate={(e) => {
-        const destino = conLoEscrito(href, modalidadesSiBusca);
+        const destino = conLoEscrito(href, {
+          modalidadesSiBusca,
+          usarQDelEnlace,
+        });
         if (destino !== href) {
           e.preventDefault();
           startTransition(() =>

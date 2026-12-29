@@ -794,7 +794,9 @@ function BuscarSueltas({
   }
   return (
     <p>
-      <Link
+      <EnlaceFiltro
+        zona="panel-compras"
+        usarQDelEnlace
         className="lnk"
         href={enlace({ ...busqueda, q, grupo: null }, busqueda.vista)}
         scroll={false}
@@ -802,7 +804,7 @@ function BuscarSueltas({
       >
         {`Buscar cualquiera de estas palabras: ${q}`}
         <Pendiente zona="panel-compras" />
-      </Link>
+      </EnlaceFiltro>
     </p>
   );
 }

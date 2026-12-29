@@ -207,6 +207,37 @@ test("con «o» y sin resultados, un enlace busca cualquiera de los productos", 
   );
 });
 
+test("ampliar conserva la exclusión sin aplicar y usa la consulta del enlace", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+supervision&orden=recientes");
+  const filtros = page.locator(".boton-filtros");
+  if (await filtros.isVisible()) await filtros.click();
+  const mas = page.locator(".mas summary");
+  await mas.click();
+  const excluir = page.getByLabel(/Sin estas palabras/);
+  await excluir.fill("supervision");
+  await mas.click();
+  if (await filtros.isVisible()) await filtros.click();
+  await page
+    .getByRole("link", {
+      name: "Buscar cualquiera de estas palabras: cloro, supervision",
+    })
+    .click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("q") === "cloro, supervision" &&
+      url.searchParams.get("excluir") === "supervision" &&
+      url.searchParams.get("orden") === "recientes" &&
+      !url.searchParams.has("grupo") &&
+      !url.searchParams.has("pagina"),
+  );
+  await expect(excluir).toHaveValue("supervision");
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "cloro, supervision",
+  );
+});
+
 test("una frase sin resultados ofrece buscar cualquiera de sus palabras", async ({
   page,
 }) => {
