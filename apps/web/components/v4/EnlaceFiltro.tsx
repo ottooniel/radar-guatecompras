@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition, type ComponentProps } from "react";
+import { useTransition, type ComponentProps, type MouseEvent } from "react";
 import { useZonaOcupada } from "./Pendiente";
 
 const CAMPOS = ["q", "departamento", "excluir", "rubro", "unidad"];
@@ -61,8 +61,8 @@ export function conLoEscrito(
 }
 
 /**
- * Un enlace de la bandeja que se lleva lo escrito y no enviado. Sin JavaScript
- * o en otra pestaña es el enlace de siempre, con la última búsqueda.
+ * Un enlace de la bandeja que se lleva lo escrito y no enviado, también al
+ * abrirlo en otra pestaña. Sin JavaScript lleva la última búsqueda.
  */
 export function EnlaceFiltro({
   href,
@@ -78,15 +78,21 @@ export function EnlaceFiltro({
   const router = useRouter();
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada(zona ?? "", pendiente);
+  const armado = () =>
+    conLoEscrito(href, { modalidadesSiBusca, usarQDelEnlace });
+  // En otra pestaña navega el navegador, con el `href` que tenga el enlace.
+  const armar = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = armado();
+  };
   return (
     <Link
       {...resto}
       href={href}
+      onClick={armar}
+      onAuxClick={armar}
+      onContextMenu={armar}
       onNavigate={(e) => {
-        const destino = conLoEscrito(href, {
-          modalidadesSiBusca,
-          usarQDelEnlace,
-        });
+        const destino = armado();
         if (destino !== href) {
           e.preventDefault();
           startTransition(() =>

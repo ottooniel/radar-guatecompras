@@ -118,6 +118,8 @@ export function FormularioAlerta({
   rubros: opciones,
   token,
   destinatarios = [],
+  volver = "/oportunidades",
+  porOmision = false,
 }: {
   inicial: Inicial;
   /** Rubros que hay en la base. */
@@ -125,6 +127,10 @@ export function FormularioAlerta({
   /** Token de editar; sin él se crea una alerta. */
   token?: string;
   destinatarios?: DestinatarioVisible[];
+  /** A dónde lleva «Cancelar». */
+  volver?: string;
+  /** Las modalidades marcadas las puso Radar, no la búsqueda. */
+  porOmision?: boolean;
 }) {
   const editando = token !== undefined;
   /** Sin JavaScript, el formulario llega aquí y la página vuelve con esto. */
@@ -481,6 +487,8 @@ export function FormularioAlerta({
         >
           <p className="hint" id="modalidades-h">
             Son las modalidades en las que todavía se puede ofertar.
+            {porOmision &&
+              " Marcamos las dos de montos menores; agrega las demás si te interesan."}
           </p>
           <div className="opciones">
             {MODALIDADES.map(({ patron, nombre }) => (
@@ -733,7 +741,7 @@ export function FormularioAlerta({
                   ? "Guardar cambios"
                   : "Crear alerta"}
             </button>
-            <Link className="lnk" href="/oportunidades">
+            <Link className="lnk" href={volver}>
               Cancelar
             </Link>
           </div>

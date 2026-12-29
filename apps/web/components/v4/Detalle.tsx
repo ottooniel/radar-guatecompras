@@ -82,7 +82,12 @@ export function Detalle({
           rubro: ficha.categoriaAprox,
         }).toString()}`;
   const unico = porProducto ? ficha.items[0] : undefined;
-  const comoEste = alertas ? enlaceComoEste(ficha) : null;
+  const comoEste = alertas
+    ? enlaceComoEste(
+        ficha,
+        `/oportunidades/${ficha.nog}${volver.href.replace(/^[^?]*/u, "")}`,
+      )
+    : null;
   const notaDep = notaDepartamento(
     comprador.nombre,
     comprador.unidadNombre,
@@ -440,7 +445,7 @@ export function notaDepartamento(
 }
 
 /** Suma la modalidad del concurso si la alerta nueva no la incluiría. */
-function enlaceComoEste(ficha: Ficha): string | null {
+function enlaceComoEste(ficha: Ficha, desde: string): string | null {
   const { unidadGcuc } = ficha.comprador;
   if (unidadGcuc === null) {
     return null;
@@ -456,6 +461,7 @@ function enlaceComoEste(ficha: Ficha): string | null {
       search.append("modalidad", modalidad);
     }
   }
+  search.set("desde", desde);
   return `/oportunidades/alerta?${search}`;
 }
 
