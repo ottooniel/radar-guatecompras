@@ -1022,24 +1022,29 @@ test("la vista previa no atribuye a los productos una frase repartida", async ({
   }
 });
 
-test("la coma de los miles y los signos de la búsqueda no traban la alerta", async ({
-  page,
-}) => {
+test("la coma de los miles no parte la frase", async ({ page }) => {
   const lista = etiquetas(page).getByRole("listitem");
-  await page.goto(
-    `/oportunidades/alerta?q=${encodeURIComponent('"vitamina B12" (5,000 mcg), alcohol 70%')}`,
-  );
-  await expect(lista).toHaveText(["vitamina B12 5,000 mcg", "alcohol 70"]);
+  await page.goto("/oportunidades/alerta?q=vitamina+B12+5,000+mcg");
+  await expect(lista).toHaveText(["vitamina B12 5,000 mcg"]);
   // Al escribir, la coma espera a saber si es de los miles.
   await vendo(page).focus();
   await page.keyboard.type("ampolla 1,000 mg, guantes talla 8, cloro,");
   await expect(lista).toHaveText([
     "vitamina B12 5,000 mcg",
-    "alcohol 70",
     "ampolla 1,000 mg",
     "guantes talla 8",
     "cloro",
   ]);
+});
+
+test("una frase con signos llega igual a la alerta y pide revisarla", async ({
+  page,
+}) => {
+  const q = "conector «Y» PVC";
+  await page.goto(`/oportunidades?q=${encodeURIComponent(q)}`);
+  await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([q]);
+  await expect(page.locator(".pv")).toContainText(`Revisa «${q}»`);
 });
 
 test.describe("sin JavaScript", () => {

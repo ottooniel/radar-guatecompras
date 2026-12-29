@@ -224,6 +224,19 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
+  it.each([
+    "conector «Y» PVC",
+    "papel (bond), alcohol 70%",
+    "vitamina B12 5,000 mcg y cloro",
+    "vendemos y ofrecemos cloro",
+    "Vendo: ofrecemos vendo cloro",
+    "talla 8,10",
+  ])("«%s» se separa igual en la bandeja y al enviar la alerta", (q) => {
+    const palabras = palabrasDeBusqueda(q);
+    // Sin JavaScript, la alerta llega como un solo texto y se vuelve a separar.
+    expect(palabrasDeTexto(palabras.join(", "))).toEqual(palabras);
+  });
+
   it("una frase guardada con «y» o coma sigue entera al editar", () => {
     const guardadas = ["cloro", "agua y jabón", "papel, bond"];
     const texto = guardadas.join(", ");

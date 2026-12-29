@@ -36,7 +36,7 @@ function separarFrases(texto: string): string[] {
         parte
           .replace(/\s+/gu, " ")
           .trim()
-          .replace(/^(?:(?:y\/o|y) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
+          .replace(/^(?:(?:y\/o|y) |(?:vendo|vendemos|ofrecemos)\b ?)+/iu, "")
           .trim(),
       )
       .filter((parte) => parte !== ""),
