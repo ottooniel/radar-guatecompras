@@ -117,6 +117,7 @@ describe("concurso de ejemplo", () => {
   const detalle = (dias = 12, ofertas = 12) =>
     ({
       meses: 5,
+      ficha: { items: [] as DetalleOportunidad["ficha"]["items"] },
       parecidas: { diasEvaluacion: { n: dias }, ofertas: { n: ofertas } },
     }) as DetalleOportunidad;
 
@@ -462,6 +463,30 @@ describe.skipIf(databaseUrl === undefined)("Inicio en caché", () => {
       expect(respuesta).toContain("<b>Q88,973</b>");
       expect(respuesta).toContain("<b>2 días</b>");
       expect(respuesta).not.toContain("Q82,000");
+    });
+
+    it("avisa cuántas comparadas usan otra unidad de medida que el concurso", async () => {
+      const medida = (texto: string, nogs: number[]) =>
+        obtenerPool().query(
+          "UPDATE items SET unit_name = $1 WHERE nog = ANY ($2::bigint[])",
+          [texto, nogs],
+        );
+      const comparadas = [31095348, 31098916, 31219187, 31932584, 31828140];
+      const ver = async () => {
+        cache.guardado.clear();
+        return pintar();
+      };
+      await medida("Ampolla", [32146396, ...comparadas]);
+      expect(await ver()).not.toContain("otra unidad de medida");
+      await medida("Caja", [31095348]);
+      expect(await ver()).toContain(
+        "1 de las 5 compras usa otra unidad de medida.",
+      );
+      // Todas iguales entre sí, pero distintas a la del concurso.
+      await medida("Caja", comparadas);
+      expect(await ver()).toContain(
+        "5 de las 5 compras usan otra unidad de medida.",
+      );
     });
 
     it("con menos de 5 por unidad y rubro no hay conversación", async () => {

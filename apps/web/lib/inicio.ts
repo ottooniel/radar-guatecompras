@@ -82,6 +82,8 @@ export interface EjemploInicio {
   compra: CompraAbierta;
   parecidas: ResumenParecidas;
   meses: number;
+  /** Unidad de medida de lo que pide el concurso. */
+  medida: string | null;
 }
 
 /** De cuántas de las más recientes se escoge el ejemplo. */
@@ -125,6 +127,16 @@ export async function elegirEjemplo(
 ): Promise<EjemploInicio | null> {
   const buenas = compras.filter((c) => pareceBuenEjemplo(c, ahora));
   const porProducto = (c: CompraAbierta) => c.parecidas?.base === "producto";
+  const ejemplo = (
+    compra: CompraAbierta,
+    { ficha, meses }: DetalleOportunidad,
+    parecidas: ResumenParecidas,
+  ): EjemploInicio => ({
+    compra,
+    parecidas,
+    meses,
+    medida: ficha.items[0]?.unidad ?? null,
+  });
   const candidatas = [
     ...buenas.filter(porProducto),
     ...buenas.filter((c) => !porProducto(c)),
@@ -137,7 +149,7 @@ export async function elegirEjemplo(
       parecidas.diasEvaluacion.n >= MINIMO_PARA_MEDIANA &&
       parecidas.ofertas.n >= MINIMO_PARA_MEDIANA
     ) {
-      return { compra, parecidas, meses: detalle.meses };
+      return ejemplo(compra, detalle, parecidas);
     }
   }
   const respaldo = compras.find(
@@ -152,7 +164,7 @@ export async function elegirEjemplo(
   }
   const detalle = await detallar(respaldo.nog);
   return detalle?.parecidas
-    ? { compra: respaldo, parecidas: detalle.parecidas, meses: detalle.meses }
+    ? ejemplo(respaldo, detalle, detalle.parecidas)
     : null;
 }
 

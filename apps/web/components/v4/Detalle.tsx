@@ -82,7 +82,12 @@ export function Detalle({
           rubro: ficha.categoriaAprox,
         }).toString()}`;
   const unico = porProducto ? ficha.items[0] : undefined;
-  const comoEste = alertas ? enlaceComoEste(ficha) : null;
+  const comoEste = alertas
+    ? enlaceComoEste(
+        ficha,
+        `/oportunidades/${ficha.nog}${volver.href.replace(/^[^?]*/u, "")}`,
+      )
+    : null;
   const notaDep = notaDepartamento(
     comprador.nombre,
     comprador.unidadNombre,
@@ -161,6 +166,11 @@ export function Detalle({
               <p className="strong">{cierre}</p>
             )
           )}
+          {abierta &&
+            ficha.cierrePublicado !== null &&
+            avisaPresentacion(ficha.modalidad) && (
+              <p className="t-sm">{AVISO_PRESENTACION}</p>
+            )}
           {detalle.vigenteVieja && (
             <p className="t-sm strong">
               Publicado hace más de {DIAS_PUBLICACION_ABIERTA} días: confirma en
@@ -440,7 +450,7 @@ export function notaDepartamento(
 }
 
 /** Suma la modalidad del concurso si la alerta nueva no la incluiría. */
-function enlaceComoEste(ficha: Ficha): string | null {
+function enlaceComoEste(ficha: Ficha, desde: string): string | null {
   const { unidadGcuc } = ficha.comprador;
   if (unidadGcuc === null) {
     return null;
@@ -456,6 +466,7 @@ function enlaceComoEste(ficha: Ficha): string | null {
       search.append("modalidad", modalidad);
     }
   }
+  search.set("desde", desde);
   return `/oportunidades/alerta?${search}`;
 }
 
@@ -496,7 +507,7 @@ function textoEstado(estado: string | null): string {
 }
 
 function Cierre({
-  ficha: { cierre, cierrePublicado, modalidad },
+  ficha: { cierre, cierrePublicado },
   href,
   actualizacion,
   cerrada,
@@ -531,10 +542,6 @@ function Cierre({
                     ? "."
                     : `, cargados el ${fechaHoraCorta(actualizacion)}`
                 }${cerrada ? "" : " Puede cambiar: confírmala en Guatecompras antes de ofertar."}`}
-            {cierrePublicado !== null &&
-              !cerrada &&
-              avisaPresentacion(modalidad) &&
-              ` ${AVISO_PRESENTACION}`}
           </span>
         </>
       );

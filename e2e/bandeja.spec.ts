@@ -686,7 +686,7 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
     page.getByRole("link", { name: "Crear alerta por correo" }),
   ).toHaveAttribute(
     "href",
-    "/oportunidades/alerta?q=supervision&modalidad=cotizacion",
+    /^\/oportunidades\/alerta\?q=supervision&modalidad=cotizacion&desde=/,
   );
 
   await page.goto("/oportunidades?q=mejoramiento&modalidad=licitacion");

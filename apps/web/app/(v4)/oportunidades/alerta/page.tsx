@@ -36,6 +36,12 @@ export default async function PaginaCrearAlerta({
   const search = await aSearchParams(searchParams);
   search.delete("vista");
   search.delete("pagina");
+  // De dónde vino, para volver sin perder la búsqueda. Solo rutas de aquí.
+  const desde = search.get("desde") ?? "";
+  search.delete("desde");
+  const volver = /^\/oportunidades(?:\/\d+)?(?:\?|$)/u.test(desde)
+    ? desde
+    : "/oportunidades";
   // De Inicio: el texto tal como se escribió. Manda sobre `q`.
   const vendes = search.get("vendes");
   if (vendes !== null) {
@@ -53,9 +59,11 @@ export default async function PaginaCrearAlerta({
   ]);
   return (
     <div className="alerta">
-      <Link className="volver" href="/oportunidades">
+      <Link className="volver" href={volver}>
         <Icono nombre="back" />
-        Volver a concursos abiertos
+        {volver.startsWith("/oportunidades/")
+          ? "Volver al concurso"
+          : "Volver a concursos abiertos"}
       </Link>
       <div className="ph">
         <h1 className="t-page">Crea tu alerta</h1>
@@ -64,6 +72,8 @@ export default async function PaginaCrearAlerta({
       {correo.ok ? (
         <FormularioAlerta
           rubros={opciones.rubros}
+          volver={volver}
+          porOmision={!b?.modalidades.length}
           inicial={{
             texto: vendes?.slice(0, MAX_TEXTO),
             palabras,

@@ -24,6 +24,7 @@ import {
   type Medida,
 } from "@/lib/parecidas";
 import { GraficaPlot } from "../GraficaPlot";
+import { conOtraMedida, textoOtraMedida } from "../Parecidas";
 import { PestanasPanel } from "../PestanasPanel";
 
 /** Lugar de una tarjeta mientras llegan las cifras del día. */
@@ -108,7 +109,11 @@ export async function TarjetaEjemplo({
   if (ejemplo === null) {
     return null;
   }
-  const { compra, parecidas, meses } = ejemplo;
+  const { compra, parecidas, meses, medida } = ejemplo;
+  const otraMedida = textoOtraMedida(
+    conOtraMedida(parecidas, medida),
+    parecidas.n,
+  );
   const { arriba, abajo } = quienEnDos(compra);
   const { monto, dias } = medidasDe(parecidas);
   return (
@@ -160,6 +165,7 @@ export async function TarjetaEjemplo({
           Según {textoBase(parecidas)}, adjudicadas {enPeriodo(meses)}.
           {parecidas.base === "producto" &&
             " Son montos totales de cada compra, no precios por unidad."}
+          {otraMedida && `${otraMedida}.`}
         </p>
         <Link className="in-lnk" href={`/oportunidades/${compra.nog}`}>
           Ver el concurso

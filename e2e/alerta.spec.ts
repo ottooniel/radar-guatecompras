@@ -808,7 +808,7 @@ test("al borrar el último filtro sin buscar, la alerta vuelve a las dos chicas"
   await esperarHidratacion(page, "form.ord");
   await page.getByLabel("Producto, servicio o NOG").clear();
   await page.getByRole("link", { name: "Crear alerta por correo" }).click();
-  await expect(page).toHaveURL("/oportunidades/alerta");
+  await expect(page).toHaveURL(/\/oportunidades\/alerta\?desde=[^&]*$/);
   await comprobarModalidades(page, MODALIDADES_CHICAS);
 });
 
@@ -1005,6 +1005,69 @@ test("Retroceso sostenido borra lo escrito y conserva las etiquetas", async ({
   await expect(lista).toHaveText(["cloro", "escobas"]);
   await page.keyboard.press("Backspace");
   await expect(lista).toHaveText(["cloro"]);
+});
+
+test("en otra pestaña, la alerta también lleva lo escrito sin buscar", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/oportunidades?q=mejoramiento");
+  await esperarHidratacion(page, "form.ord");
+  await page.getByLabel("Producto, servicio o NOG").fill("cloro");
+  const [otra] = await Promise.all([
+    context.waitForEvent("page"),
+    page
+      .getByRole("link", { name: "Crear alerta por correo" })
+      .click({ modifiers: ["ControlOrMeta"] }),
+  ]);
+  await expect(etiquetas(otra).getByRole("listitem")).toHaveText(["cloro"]);
+  await expect(page).toHaveURL(/\/oportunidades\?q=mejoramiento$/);
+});
+
+test("cancelar la alerta vuelve a la misma búsqueda o al mismo concurso", async ({
+  page,
+}) => {
+  const busqueda =
+    "/oportunidades?q=mejoramiento&departamento=Guatemala&modalidad=cotizacion&vista=todas&orden=recientes";
+  const conBusqueda = (url: URL) =>
+    url.searchParams.get("q") === "mejoramiento" &&
+    url.searchParams.get("departamento") === "Guatemala" &&
+    url.searchParams.get("modalidad") === "cotizacion" &&
+    url.searchParams.get("orden") === "recientes" &&
+    url.pathname === "/oportunidades";
+  for (const enlace of ["Cancelar", "Volver a concursos abiertos"]) {
+    await page.goto(busqueda);
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+    await page.getByRole("link", { name: enlace }).click();
+    await expect(page).toHaveURL(conBusqueda);
+  }
+  await page.goto("/oportunidades/32366973?q=mejoramiento&vista=todas");
+  await page
+    .getByRole("link", { name: "Recibir concursos como este por correo" })
+    .click();
+  await page.getByRole("link", { name: "Volver al concurso" }).click();
+  await expect(page).toHaveURL(
+    /\/oportunidades\/32366973\?q=mejoramiento&vista=todas$/,
+  );
+  // Un destino de fuera no se usa.
+  for (const desde of ["https://example.com", "//example.com", "/analisis"]) {
+    await page.goto(`/oportunidades/alerta?desde=${encodeURIComponent(desde)}`);
+    await expect(page.getByRole("link", { name: "Cancelar" })).toHaveAttribute(
+      "href",
+      "/oportunidades",
+    );
+  }
+});
+
+test("dice cuáles modalidades marcó Radar, solo si no las eligió la búsqueda", async ({
+  page,
+}) => {
+  const nota = page.getByText("Marcamos las dos de montos menores");
+  await page.goto("/oportunidades/alerta");
+  await expect(nota).toBeVisible();
+  await page.goto("/oportunidades/alerta?q=cloro&modalidad=licitacion");
+  await expect(etiquetas(page)).toHaveText("cloro");
+  await expect(nota).toHaveCount(0);
 });
 
 test("la vista previa no atribuye a los productos una frase repartida", async ({

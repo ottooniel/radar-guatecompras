@@ -426,7 +426,7 @@ describe("bandeja", () => {
     expect(html).toContain("Producto, servicio o NOG");
     expect(html).toContain("Departamento");
     expect(html).toMatch(
-      /href="\/oportunidades\/alerta">.*Crear alerta por correo/,
+      /href="\/oportunidades\/alerta\?desde=[^"&]*">.*Crear alerta por correo/,
     );
     expect(html).toContain("41 concursos abiertos en todo el país.");
     // La explicación del monto va una sola vez, al final.
@@ -453,7 +453,7 @@ describe("bandeja", () => {
     expect(html).toContain('name="excluir" value="piscina"');
 
     expect(html).toContain(
-      `href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina${TODAS}"`,
+      `href="/oportunidades/alerta?q=cloro&amp;departamento=Guatemala&amp;departamento=Sacatep%C3%A9quez&amp;excluir=piscina${TODAS}&amp;desde=`,
     );
     expect(html).toContain("Página 2 de 3");
     const base =
@@ -651,7 +651,7 @@ describe("bandeja", () => {
     it("sin parámetro, «Todas»; la subasta no tiene botón", () => {
       const html = pintar("q=cloro", { compras: [COMPRA] });
       expect(elegidas(html)).toEqual(["Todas"]);
-      const alerta = `href="/oportunidades/alerta?q=cloro${TODAS}"`;
+      const alerta = `href="/oportunidades/alerta?q=cloro${TODAS}&amp;desde=`;
       expect(html).toContain(alerta);
       expect(html.replace(alerta, "")).not.toContain("modalidad=subasta");
       expect(html).toContain(
@@ -705,7 +705,7 @@ describe("bandeja", () => {
       expect(html).toContain(`${base}nuevas&amp;orden=recientes&amp;por=20"`);
       expect(html).toContain(`href="/oportunidades/32146396${base}todas`);
       expect(html).toContain(
-        'href="/oportunidades/alerta?q=cloro&amp;modalidad=compra-directa"',
+        `href="/oportunidades/alerta?q=cloro&amp;modalidad=compra-directa&amp;desde=${encodeURIComponent("/oportunidades?q=cloro&modalidad=compra-directa&vista=todas&orden=recientes&por=20")}"`,
       );
     });
 

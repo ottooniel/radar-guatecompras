@@ -165,7 +165,7 @@ export function Bandeja({
       <Titulo
         actualizacion={actualizacion}
         total={vista === "guardadas" ? undefined : pagina.total}
-        accion={alertas && !alerta && <Recibir busqueda={busqueda} />}
+        accion={alertas && !alerta && <Recibir busqueda={propia} />}
       />
       {alerta ? (
         <EstaAlerta
@@ -429,7 +429,7 @@ function FiltroModalidad({
 }
 
 /** Precarga la alerta con los filtros actuales. */
-function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
+function Recibir({ busqueda }: { busqueda: Busqueda }) {
   const search = new URLSearchParams();
   const todas = busqueda.modalidades.length === 0;
   agregarFiltros(search, {
@@ -437,7 +437,8 @@ function Recibir({ busqueda }: { busqueda: BusquedaBandeja }) {
     modalidades:
       todas && hayBusqueda(busqueda) ? VALORES_MODALIDAD : busqueda.modalidades,
   });
-  const href = `/oportunidades/alerta${search.size > 0 ? `?${search.toString()}` : ""}`;
+  search.set("desde", `/oportunidades?${consulta(busqueda)}`);
+  const href = `/oportunidades/alerta?${search.toString()}`;
   return (
     <EnlaceFiltro
       className="btn btn-sec"
