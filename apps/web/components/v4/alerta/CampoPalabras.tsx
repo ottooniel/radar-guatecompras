@@ -1,11 +1,9 @@
 "use client";
 
-import {
-  MAX_TEXTO,
-  sinRepetidas,
-} from "@radar-guatecompras/core/alerta-borrador";
+import { sinRepetidas } from "@radar-guatecompras/core/alerta-borrador";
 import { useRef } from "react";
 import { Icono } from "../iconos";
+import { MAX_TEXTO_LISTA } from "./valores";
 
 /**
  * Palabras como etiquetas y un campo para sumar otra. Lo que sigue escrito en
@@ -80,7 +78,7 @@ export function CampoPalabras({
         type="text"
         autoComplete="off"
         enterKeyHint="done"
-        maxLength={MAX_TEXTO}
+        maxLength={MAX_TEXTO_LISTA}
         placeholder={ejemplo}
         value={texto}
         aria-invalid={error ? true : undefined}
@@ -88,7 +86,11 @@ export function CampoPalabras({
         onChange={(e) => {
           // La coma y no la tecla: los teclados de Android no dicen cuál fue.
           const escrito = e.target.value;
-          const coma = escrito.lastIndexOf(",");
+          // La de los miles no separa: «5,000». Si aún puede serlo, espera.
+          const coma =
+            [...escrito.matchAll(/,(?!(?<=\d,)(?:\d{3}(?!\d)|\d{0,2}$))/gu)].at(
+              -1,
+            )?.index ?? -1;
           if (coma === -1) {
             onCambio(palabras, escrito);
           } else {

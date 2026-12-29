@@ -7,7 +7,7 @@ import {
 import { textoCierre } from "@radar-guatecompras/core/cierre";
 import { buscarAbiertas } from "@radar-guatecompras/core/oportunidades";
 import { aTitulo } from "@radar-guatecompras/core/titulo";
-import type { VistaDeAlerta } from "@/components/v4/alerta/VistaPrevia";
+import type { RespuestaDeVista } from "@/components/v4/alerta/VistaPrevia";
 import { leerAhora } from "@/lib/ahora";
 import { modalidadDe, quien } from "@/lib/compras";
 import { obtenerPool } from "@/lib/db";
@@ -52,6 +52,9 @@ export async function POST(request: Request): Promise<Response> {
     if (request.signal.aborted) {
       return cancelada();
     }
+    if (abiertas.consultaVacia) {
+      return Response.json({ consultaVacia: true } satisfies RespuestaDeVista);
+    }
     const pasadas = await vistaPrevia(db, leido.data, ahora);
     return Response.json({
       total: pasadas.total,
@@ -68,7 +71,7 @@ export async function POST(request: Request): Promise<Response> {
         iguales: Math.max(c.casiIguales - 1, 0),
         enProductos: c.enTitulo ? [] : c.coincide,
       })),
-    } satisfies VistaDeAlerta);
+    } satisfies RespuestaDeVista);
   } catch (error) {
     if (request.signal.aborted) {
       return cancelada();

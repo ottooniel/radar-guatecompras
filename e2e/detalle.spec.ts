@@ -6,7 +6,7 @@ import { esperarHidratacion } from "./hidratacion";
 const ABIERTA = "25454005";
 /** En Evaluación, con 6 parecidas: no es oportunidad. */
 const EVALUACION = "31947042";
-const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
+const BUSQUEDA = "/oportunidades?q=mejoramiento%2C+vitamina%2C+supervision";
 
 for (const [nombre, nog] of [
   ["abierta", ABIERTA],
@@ -154,7 +154,7 @@ test("volver regresa a la misma búsqueda desde las tres pestañas", async ({
     await page.locator(".it-t a").first().click();
     await expect(page).toHaveURL(/\/oportunidades\/\d+\?/);
     await expect(volver).toHaveText(
-      "Volver a «mejoramiento vitamina supervision»",
+      "Volver a «mejoramiento, vitamina, supervision»",
     );
     await volver.click();
     await expect(page).toHaveURL(desde);

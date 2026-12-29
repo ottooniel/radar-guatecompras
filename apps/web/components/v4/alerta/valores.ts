@@ -1,9 +1,14 @@
 import {
+  MAX_LARGO_PALABRA,
+  MAX_PALABRAS,
   palabrasDeTexto,
   sinRepetidas,
   type Formulario,
   type Frecuencia,
 } from "@radar-guatecompras/core/alerta-borrador";
+
+export const AVISO_SIN_PRODUCTO =
+  "Escribe un producto o servicio, por ejemplo «escritorios»";
 
 /** Lo que lleva el formulario, tal como está en la pantalla. */
 export interface Valores {
@@ -25,12 +30,19 @@ export interface Valores {
 /** Las palabras que la alerta ya traía: una frase guardada sigue entera. */
 export type Guardadas = Pick<Valores, "palabras" | "excluir">;
 
-export const aTexto = (palabras: readonly string[]) => palabras.join(", ");
+const SEPARADOR = ", ";
+// Sin JavaScript, el campo contiene todas las etiquetas y los separadores.
+export const MAX_TEXTO_LISTA =
+  MAX_PALABRAS * MAX_LARGO_PALABRA + (MAX_PALABRAS - 1) * SEPARADOR.length;
+export const aTexto = (palabras: readonly string[]) => palabras.join(SEPARADOR);
 
-/** «No te avisamos de» se corta solo por comas: «agua y jabón» va entera. */
+/**
+ * «No te avisamos de» se corta solo por comas: «agua y jabón» va entera. La
+ * coma de los miles no corta, igual que en lo que vendes: «5,000 mcg».
+ */
 const porComas = (texto: string) =>
   texto
-    .split(",")
+    .split(/,(?!(?<=\d,)\d{3}(?!\d))/u)
     .map((parte) => parte.trim().replace(/\s+/gu, " "))
     .filter((parte) => parte !== "");
 
@@ -57,7 +69,8 @@ export function leerValores(datos: FormData): Valores {
   const correos = varios("correo");
   return {
     palabras: [],
-    texto: uno("vendo"),
+    // El mismo tope del campo: sin JavaScript, el servidor recibe cualquier largo.
+    texto: uno("vendo").slice(0, MAX_TEXTO_LISTA),
     excluir: [],
     textoExcluir: uno("excluir"),
     todoElPais: uno("donde") !== "departamentos",

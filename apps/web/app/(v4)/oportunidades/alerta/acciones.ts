@@ -26,8 +26,10 @@ import {
   configDeCorreo,
   mandarConfirmaciones,
 } from "@/lib/alertas";
+import { palabrasBuscables } from "@/lib/formulario-alerta";
 import { obtenerPool } from "@/lib/db";
 import {
+  AVISO_SIN_PRODUCTO,
   aFormulario,
   leerValores,
   type Valores,
@@ -49,6 +51,10 @@ export type Resultado =
   | { estado: "aviso"; mensaje: string };
 
 const aviso = (mensaje: string): Resultado => ({ estado: "aviso", mensaje });
+const sinProducto: Resultado = {
+  estado: "errores",
+  errores: { palabras: AVISO_SIN_PRODUCTO },
+};
 const FALLO = "No pudimos guardar. Tus datos siguen aquí: inténtalo de nuevo.";
 const ENLACE_MALO = "Este enlace ya no sirve.";
 
@@ -73,6 +79,10 @@ export async function crear(
   }
   try {
     const db = obtenerPool();
+    leido.data.palabras = await palabrasBuscables(leido.data.palabras);
+    if (leido.data.palabras.length === 0) {
+      return sinProducto;
+    }
     const ip = ipDeVisitante(await headers());
     const creada = await crearAlerta(
       db,
@@ -121,6 +131,10 @@ export async function editar(
       return aviso(ENLACE_MALO);
     }
     const db = obtenerPool();
+    leido.data.palabras = await palabrasBuscables(leido.data.palabras);
+    if (leido.data.palabras.length === 0) {
+      return sinProducto;
+    }
     const nuevos = await editarAlerta(db, antes.id, leido.data, new Date());
     const alerta = (await leerAlerta(db, antes.id))!;
     return {

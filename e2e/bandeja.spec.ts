@@ -5,7 +5,8 @@ import { crearCliente } from "../packages/etl/src/postgres";
 import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
-const BUSQUEDA = "/oportunidades?q=mejoramiento+vitamina+supervision";
+const BUSQUEDA = "/oportunidades?q=mejoramiento%2C+vitamina%2C+supervision";
+const SIN_RESULTADOS = "/oportunidades?q=cloro+supervision&modalidad=subasta";
 
 const titulos = (page: Page) => page.locator(".it-t a");
 /** Las pestañas son enlaces de navegación (aria-current), no role="tab". */
@@ -23,6 +24,7 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 for (const [nombre, ruta] of [
   ["inicio", "/oportunidades"],
   ["busqueda", BUSQUEDA],
+  ["sin-resultados", SIN_RESULTADOS],
   ["guardadas", "/oportunidades?vista=guardadas"],
   ["error", "/oportunidades?vista=otra"],
 ] as const) {
@@ -83,9 +85,11 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
     "page",
   );
   await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
-    "mejoramiento vitamina supervision",
+    "mejoramiento, vitamina, supervision",
   );
-  await expect(page.locator(".cuenta")).toContainText("en todo el país");
+  await expect(page.locator(".cuenta")).toContainText(
+    "con «mejoramiento», «vitamina» o «supervision» en todo el país",
+  );
   await expect(page.getByText("coincide por significado")).toHaveCount(0);
   await expect(page.locator(".stamp").first()).toContainText("Datos al 24 nov");
   // Con «Más relevantes», primero las que tienen la palabra en el título.
@@ -105,6 +109,156 @@ test("con búsqueda: abre en Abiertos, cuenta lo que se busca y separa por relev
   await pestana(page, /^Nuevos/).click();
   await expect(page).toHaveURL(/vista=nuevas/);
   await expect(titulos(page)).toHaveCount(4);
+});
+
+test("un verbo sin producto no deja la bandeja sin filtro", async ({
+  page,
+}) => {
+  for (const q of ["vendo", "vendemos", "ofrecemos"]) {
+    await abrir(page, "/oportunidades?q=" + q);
+    await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(q);
+    await expect(
+      page.getByText("No hay concursos abiertos con esta búsqueda."),
+    ).toBeVisible();
+    await expect(titulos(page)).toHaveCount(0);
+  }
+  await abrir(page, "/oportunidades");
+  await expect(titulos(page).first()).toBeVisible();
+});
+
+test("el resumen y las listas muestran solo las alternativas buscables", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=mejoramiento%2C+de");
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "mejoramiento, de",
+  );
+  await expect(page.locator(".cuenta")).toContainText(
+    "con «mejoramiento» en todo el país",
+  );
+  await expect(page.locator("ol.items").first()).toHaveAttribute(
+    "aria-label",
+    "Concursos con «mejoramiento» en el título",
+  );
+  await abrir(page, "/oportunidades?q=de%2C+la");
+  await expect(
+    page.getByText(/no tiene palabras que se puedan buscar/),
+  ).toBeVisible();
+  await expect(titulos(page)).toHaveCount(0);
+});
+
+test("una frase pide todas sus palabras, la coma separa alternativas y la alerta sale igual", async ({
+  page,
+}) => {
+  for (const [q, abiertos, etiquetas] of [
+    ["mejoramiento, calle", "5", ["mejoramiento", "calle"]],
+    ["mejoramiento y/o calle", "5", ["mejoramiento", "calle"]],
+    ["mejoramiento de calle", "2", ["mejoramiento de calle"]],
+  ] as const) {
+    await abrir(page, `/oportunidades?q=${encodeURIComponent(q)}`);
+    await expect(pestana(page, /^Abiertos/).locator(".n")).toHaveText(abiertos);
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+    await esperarHidratacion(page, "form.frm");
+    await expect(
+      page
+        .getByRole("list", { name: "Palabras de lo que vendes" })
+        .getByRole("listitem"),
+    ).toHaveText([...etiquetas]);
+    // Con las mismas modalidades, el mismo total que la bandeja.
+    await expect(page.locator(".pv-n b")).toHaveText(abiertos);
+  }
+});
+
+test("la bandeja y la alerta conservan especificaciones y separan la alternativa", async ({
+  page,
+}) => {
+  // «mejoramiento» tiene compras abiertas en el fixture y permite ver el resumen.
+  for (const frase of [
+    "sangre O para transfusión",
+    "compra de anillos O de caucho",
+    "guantes talla S o M de nitrilo",
+  ]) {
+    const q = frase + ", mejoramiento";
+    await abrir(page, "/oportunidades?q=" + encodeURIComponent(q));
+    await expect(page.locator(".cuenta")).toContainText(
+      `«${frase}» o «mejoramiento»`,
+    );
+    await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+    await esperarHidratacion(page, "form.frm");
+    await expect(
+      page
+        .getByRole("list", { name: "Palabras de lo que vendes" })
+        .getByRole("listitem"),
+    ).toHaveText([frase, "mejoramiento"]);
+  }
+});
+
+test("con «o» y sin resultados, un enlace busca cualquiera de los productos", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+o+supervision");
+  await page
+    .getByRole("link", {
+      name: "Buscar cualquiera de estas palabras: cloro, supervision",
+    })
+    .click();
+  await expect(page.locator(".cuenta")).toHaveText(
+    "20 concursos abiertos con «cloro» o «supervision» en todo el país.",
+  );
+});
+
+test("ampliar conserva la exclusión sin aplicar y usa la consulta del enlace", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+supervision&orden=recientes");
+  const filtros = page.locator(".boton-filtros");
+  if (await filtros.isVisible()) await filtros.click();
+  const mas = page.locator(".mas summary");
+  await mas.click();
+  const excluir = page.getByLabel(/Sin estas palabras/);
+  await excluir.fill("supervision");
+  await mas.click();
+  if (await filtros.isVisible()) await filtros.click();
+  await page
+    .getByRole("link", {
+      name: "Buscar cualquiera de estas palabras: cloro, supervision",
+    })
+    .click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("q") === "cloro, supervision" &&
+      url.searchParams.get("excluir") === "supervision" &&
+      url.searchParams.get("orden") === "recientes" &&
+      !url.searchParams.has("grupo") &&
+      !url.searchParams.has("pagina"),
+  );
+  await expect(excluir).toHaveValue("supervision");
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "cloro, supervision",
+  );
+});
+
+test("una frase sin resultados ofrece buscar cualquiera de sus palabras", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades?q=cloro+supervision&orden=recientes");
+  await expect(
+    page.getByText("No hay concursos abiertos con esta búsqueda."),
+  ).toBeVisible();
+  const ampliar = page.getByRole("link", {
+    name: "Buscar cualquiera de estas palabras: cloro, supervision",
+  });
+  expect((await ampliar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ampliar.click();
+  await expect(page).toHaveURL(
+    /\?q=cloro%2C\+supervision&vista=todas&orden=recientes$/,
+  );
+  await expect(page.locator(".cuenta")).toHaveText(
+    "20 concursos abiertos con «cloro» o «supervision» en todo el país.",
+  );
+  await expect(page.getByLabel("Producto, servicio o NOG")).toHaveValue(
+    "cloro, supervision",
+  );
 });
 
 test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
@@ -401,6 +555,7 @@ test("buscar con teclado: producto, departamento y Buscar, con el formulario car
 for (const ruta of [
   "/oportunidades",
   BUSQUEDA,
+  SIN_RESULTADOS,
   "/oportunidades?modalidad=cotizacion",
 ]) {
   test(`axe sin fallas: ${ruta}`, async ({ page }) => {
@@ -542,11 +697,16 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
 
 test("modalidad sin resultados: ofrece quitarla", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento&modalidad=subasta");
+  // La subasta solo tiene botón si hay alguna o si es la que se está viendo.
+  const filtro = page.getByRole("navigation", { name: "Modalidad" });
+  await expect(filtro.locator("[aria-current]")).toHaveText(/Subasta\s*0/);
+  await expect(filtro.getByRole("link", { name: "Todas" })).toBeVisible();
   await page
     .getByRole("link", { name: "Buscar en todas las modalidades" })
     .click();
   await expect(page).toHaveURL(/q=mejoramiento&vista=todas$/);
   await expect(titulos(page).first()).toBeVisible();
+  await expect(filtro.getByRole("link", { name: "Subasta" })).toHaveCount(0);
 });
 
 // Como la búsqueda: es un enlace y el servidor manda la lista ya filtrada.
@@ -561,6 +721,7 @@ test("modalidad: el servidor filtra sin JavaScript", async ({ request }) => {
 for (const ruta of [
   "/",
   "/oportunidades?modalidad=compra-directa",
+  SIN_RESULTADOS,
   "/oportunidades/alerta",
 ]) {
   test(`${ruta} no desborda a 320`, async ({ page }, info) => {

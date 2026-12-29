@@ -8,6 +8,8 @@ import {
   erroresDe,
   esquemaBorrador,
   esquemaCambios,
+  esquemaFiltros,
+  palabrasDeBusqueda,
   palabrasDeTexto,
   type BorradorValido,
   type Filtros,
@@ -93,6 +95,18 @@ describe("semanal solo sin compra directa", () => {
   });
 });
 
+it("solo una búsqueda en blanco puede quitar el filtro de productos", () => {
+  for (const q of ["vendo", "vendemos", "ofrecemos", ",", "Vendo:"]) {
+    expect(palabrasDeBusqueda(q)).toEqual([q]);
+  }
+  expect(palabrasDeBusqueda(null)).toEqual([]);
+  expect(palabrasDeBusqueda("  ")).toEqual([]);
+  expect(palabrasDeBusqueda("Vendo: cloro y jabón")).toEqual([
+    "cloro",
+    "jabón",
+  ]);
+});
+
 describe("palabrasDeTexto", () => {
   it("corta por comas, «y» y saltos de línea, sin repetir", () => {
     expect(
@@ -107,18 +121,55 @@ describe("palabrasDeTexto", () => {
     ]);
   });
 
-  it("no corta una frase larga: el límite lo dice el esquema", () => {
-    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
-    expect(palabrasDeTexto(`${larga}, cloro`)).toEqual([larga, "cloro"]);
-    const leido = esquemaBorrador.safeParse({
-      ...filtros({ palabras: [larga] }),
-      frecuencia: "diaria",
-      correos: ["a@example.com"],
-    });
-    expect(erroresDe(leido.error!)).toEqual({
-      palabras:
-        "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres",
-    });
+  it("«y/o» separa como la coma", () => {
+    for (const texto of ["cloro y/o escobas", "cloro, y/o escobas"]) {
+      expect(palabrasDeTexto(texto)).toEqual(["cloro", "escobas"]);
+    }
+  });
+
+  it.each([
+    "cloro o escobas",
+    "sangre O para transfusión",
+    "sangre tipo O positivo",
+    "compra de anillos O de caucho",
+    "guantes talla S o M de nitrilo",
+    "jeringa con o sin aguja",
+    "tubo de 3 o 4 pulgadas",
+    "perfil U de acero",
+    "vitamina E en cápsulas",
+    "suministro e instalación de cámaras",
+  ])("«%s» va entera: solo separan la coma y la «y»", (frase) => {
+    expect(palabrasDeTexto(frase)).toEqual([frase]);
+    expect(palabrasDeTexto(`cloro, ${frase} y retenes`)).toEqual([
+      "cloro",
+      frase,
+      "retenes",
+    ]);
+  });
+
+  it("una cadena de «y/o» no traba el servidor", () => {
+    const inicio = performance.now();
+    const frases = palabrasDeTexto("y/o ".repeat(1000) + "cloro");
+    expect(performance.now() - inicio).toBeLessThan(1000);
+    expect(frases.at(-1)).toBe("cloro");
+  });
+
+  it("conserva las frases de la bandeja al previsualizar, crear y editar", () => {
+    for (const larga of [
+      "mantenimiento correctivo de equipo de aire acondicionado",
+      "x".repeat(200),
+    ]) {
+      const palabras = palabrasDeTexto(larga);
+      const datos = {
+        ...filtros({ palabras }),
+        frecuencia: "diaria",
+        correos: ["a@example.com"],
+        quitar: [],
+      };
+      for (const esquema of [esquemaFiltros, esquemaBorrador, esquemaCambios]) {
+        expect(esquema.parse(datos).palabras).toEqual([larga]);
+      }
+    }
   });
 
   it("el aviso de símbolos dice cuál producto falla", () => {
@@ -140,7 +191,9 @@ describe("palabrasDeTexto", () => {
     );
     // Larga y con símbolos: basta con el primer aviso.
     expect(
-      motivo("mantenimiento correctivo de equipo (aire acondicionado)"),
+      motivo(
+        "mantenimiento correctivo de equipo (aire acondicionado)".repeat(4),
+      ),
     ).toMatch(/^Acorta «mantenimiento correctivo de…»/);
   });
 
@@ -150,6 +203,38 @@ describe("palabrasDeTexto", () => {
       "Cloro",
       "escobas",
     ]);
+  });
+
+  it("la coma de los miles no separa; las demás sí", () => {
+    expect(
+      palabrasDeTexto("vitamina B12 5,000 mcg, talla 8,10,5,0000,1,250,000"),
+    ).toEqual([
+      "vitamina B12 5,000 mcg",
+      "talla 8",
+      "10",
+      "5",
+      "0000",
+      "1,250,000",
+    ]);
+    expect(palabrasDeTexto("32146396,32483694, 5, 000")).toEqual([
+      "32146396",
+      "32483694",
+      "5",
+      "000",
+    ]);
+  });
+
+  it.each([
+    "conector «Y» PVC",
+    "papel (bond), alcohol 70%",
+    "vitamina B12 5,000 mcg y cloro",
+    "vendemos y ofrecemos cloro",
+    "Vendo: ofrecemos vendo cloro",
+    "talla 8,10",
+  ])("«%s» se separa igual en la bandeja y al enviar la alerta", (q) => {
+    const palabras = palabrasDeBusqueda(q);
+    // Sin JavaScript, la alerta llega como un solo texto y se vuelve a separar.
+    expect(palabrasDeTexto(palabras.join(", "))).toEqual(palabras);
   });
 
   it("una frase guardada con «y» o coma sigue entera al editar", () => {
@@ -323,6 +408,23 @@ describe.skipIf(databaseUrl === undefined)("alertas", () => {
       departamentos: [],
     });
     expect(amplia.total).toBeGreaterThan(60);
+  });
+
+  it("el nombre, que va en el asunto del correo, abrevia las frases largas", async () => {
+    const larga = "mantenimiento correctivo de equipo de aire acondicionado";
+    const { id } = await crearAlerta(
+      db,
+      esquemaBorrador.parse({
+        ...filtros({ palabras: ["cloro", larga] }),
+        frecuencia: "diaria",
+        correos: ["frase-larga@example.com"],
+      }),
+      new Date(),
+    );
+    expect(await leerAlerta(db, id)).toMatchObject({
+      nombre: "cloro, mantenimiento correctivo de equipo de ai…",
+      palabras: ["cloro", larga],
+    });
   });
 
   it("crear con 2 correos, confirmar uno y activar", async () => {

@@ -7,10 +7,19 @@ import { MODALIDADES_ABIERTAS } from "@radar-guatecompras/core/modalidades";
 import { firmar } from "@radar-guatecompras/core/tokens";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { confirmar } from "@/app/(v4)/alertas/confirmar/acciones";
-import { crear, editar } from "@/app/(v4)/oportunidades/alerta/acciones";
+import {
+  crear,
+  editar,
+  enviarSinJavaScript,
+} from "@/app/(v4)/oportunidades/alerta/acciones";
+import { MAX_TEXTO_LISTA } from "@/components/v4/alerta/valores";
 import { crearBaseConFixture } from "../../../test/base-fixture";
 import { cerrarPool, obtenerPool } from "./db";
-import { opcionesDeAlerta } from "./formulario-alerta";
+import {
+  consultaAmpliada,
+  opcionesDeAlerta,
+  palabrasBuscables,
+} from "./formulario-alerta";
 
 const databaseUrl = process.env.DATABASE_URL;
 const SECRETO = "secreto-de-prueba-de-mas-de-32-caracteres";
@@ -52,6 +61,64 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
     ]);
   });
 
+  it("solo ofrece ampliar si una frase tiene términos buscables distintos", async () => {
+    for (const frases of [
+      ["cloro"],
+      ["de oficina"],
+      ["cloro", "escobas"],
+      ["mi impresora"],
+      ["mi impresora", "cloro"],
+      ["impresora impresoras"],
+      ["cloro industrial", "cloro", "industriales"],
+      ["5", "5 5,000"],
+    ]) {
+      expect(await consultaAmpliada(frases)).toBeNull();
+    }
+    expect(await consultaAmpliada(["útiles de oficina"])).toBe(
+      "útiles, oficina",
+    );
+    expect(await consultaAmpliada(["papel bond - carta", "papel"])).toBe(
+      "papel, bond, carta",
+    );
+    expect(await consultaAmpliada(["mi impresora láser", "impresoras"])).toBe(
+      "impresora, láser",
+    );
+    const larga = Array.from({ length: 35 }, (_, i) => `pza${i}`).join(" ");
+    expect(larga.length).toBeLessThanOrEqual(200);
+    expect(await consultaAmpliada([larga])).toBeNull();
+  });
+
+  it("descarta alternativas vacías sin quitar palabras dentro de una frase", async () => {
+    expect(await palabrasBuscables(["de"])).toEqual([]);
+    expect(
+      await palabrasBuscables(["de la", "perfil U de acero", "para", "cloro"]),
+    ).toEqual(["perfil U de acero", "cloro"]);
+  });
+
+  it("impide crear o editar alertas sin términos buscables", async () => {
+    const creada = await crearAlerta(
+      obtenerPool(),
+      esquemaBorrador.parse(formulario),
+      new Date(),
+    );
+    const token = firmar(SECRETO, "editar", creada.id, new Date(), 1);
+    const vacio = { ...formulario, palabras: ["de", "la"] };
+    for (const r of [await crear(vacio, ""), await editar(token, vacio)]) {
+      expect(r).toMatchObject({
+        estado: "errores",
+        errores: { palabras: expect.any(String) },
+      });
+    }
+  });
+
+  it("sin JavaScript, el servidor lee las palabras hasta el tope del campo", async () => {
+    const datos = new FormData();
+    datos.set("vendo", "x".repeat(MAX_TEXTO_LISTA + 1));
+    const { resultado, valores } = await enviarSinJavaScript(null, datos);
+    expect(valores.texto).toHaveLength(MAX_TEXTO_LISTA);
+    expect(resultado.estado).toBe("errores");
+  });
+
   it("llamar a la acción con un enlace en las palabras da error", async () => {
     for (const malo of ["https://x.co", "Ingresa: banco.com", "a@b.gt"]) {
       for (const campo of ["palabras", "excluir"] as const) {
@@ -63,7 +130,7 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       }
     }
     const largas = await crear(
-      { ...formulario, palabras: ["x".repeat(41)] },
+      { ...formulario, palabras: ["x".repeat(201)] },
       "",
     );
     expect(largas.estado).toBe("errores");

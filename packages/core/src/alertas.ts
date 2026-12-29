@@ -18,7 +18,7 @@ import {
   type EnviarCorreos,
 } from "./correo";
 import { ocultarEnTitulo } from "./datos-personales";
-import { diaEnGuatemala } from "./formato";
+import { diaEnGuatemala, recortar as abreviar } from "./formato";
 import { MODALIDADES_ABIERTAS } from "./modalidades";
 import {
   baseDeCompras,
@@ -365,7 +365,11 @@ async function confirmacionesDeIp(
 }
 
 function nombreDe(palabras: readonly string[]): string {
-  const nombre = palabras.slice(0, 3).join(", ");
+  // Va en el asunto del correo: una frase puede tener 200 caracteres.
+  const nombre = palabras
+    .slice(0, 3)
+    .map((palabra) => abreviar(palabra))
+    .join(", ");
   return palabras.length > 3 ? `${nombre} y más` : nombre;
 }
 

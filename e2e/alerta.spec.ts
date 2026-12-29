@@ -127,10 +127,70 @@ test("con solo qué vendes y un correo: diaria, todo el país, directa y cotizac
   ]);
 });
 
+test("solo palabras comunes: dice por qué no se crea, hasta que se cambian", async ({
+  page,
+}) => {
+  await abrirFormulario(page, "/oportunidades/alerta?q=de%20la");
+  await expect(etiquetas(page).getByRole("listitem")).toHaveCount(0);
+  await vendo(page).fill("de la");
+  await vendo(page).press("Enter");
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  const mensaje = "Escribe un producto o servicio, por ejemplo «escritorios»";
+  await expect(page.locator(".pv-vacia")).toContainText(mensaje);
+  await expect(page.locator(".pv")).not.toContainText(
+    "Puedes crear la alerta igual",
+  );
+  await expect(page.locator(".mini")).toHaveCount(0);
+  await guardar(page).click();
+  const error = page.locator("#err-palabras");
+  await expect(error).toContainText(mensaje);
+  await vendo(page).fill("cloro");
+  await vendo(page).press("Enter");
+  await expect(error).toHaveCount(0);
+  await expect(page.locator(".pv-n")).toBeVisible();
+  await expect(page.locator(".pv")).not.toContainText(mensaje);
+});
+
+test("al editar también avisa antes de guardar una consulta sin palabras buscables", async ({
+  page,
+}) => {
+  await llenarAlerta(page);
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  const [alerta] = await consultar<{ id: string; version: number }>(
+    "SELECT id, enlaces_version AS version FROM alertas",
+  );
+  const token = firmar(
+    SECRETO,
+    "editar",
+    alerta!.id,
+    new Date(),
+    alerta!.version,
+  );
+  await abrirFormulario(page, `/oportunidades/alerta/editar?t=${token}`);
+  await etiquetas(page).getByRole("button").click();
+  await vendo(page).fill("de la");
+  await expect(page.locator(".pv-vacia")).toContainText(
+    "Escribe un producto o servicio",
+  );
+  await expect(page.locator(".pv")).not.toContainText(
+    "Puedes guardar los cambios igual",
+  );
+  await guardar(page).click();
+  await expect(page.locator("#err-palabras")).toContainText(
+    "Escribe un producto o servicio",
+  );
+  expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+    { palabras: ["escritorios"] },
+  ]);
+});
+
 test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async ({
   page,
 }, info) => {
-  await page.goto("/oportunidades?q=cloro%20escobas");
+  await page.goto("/oportunidades?q=cloro%2C%20escobas");
   await page
     .getByRole("link", { name: "Crear alerta por correo", exact: true })
     .click();
@@ -154,7 +214,7 @@ test("desde una búsqueda la caja llega escrita, y manda lo que se edita", async
   // Con compras en el fixture, para ver la vista previa llena.
   await abrirFormulario(
     page,
-    "/oportunidades/alerta?q=mantenimiento%20de%20escritorios",
+    "/oportunidades/alerta?q=mantenimiento%2C%20escritorios",
   );
   await expect(etiquetas(page).getByRole("listitem")).toHaveText([
     "mantenimiento",
@@ -318,12 +378,35 @@ test("con menos movimiento, la flecha de las opciones no se anima", async ({
   );
 });
 
+test("una frase larga de la bandeja se previsualiza y se guarda entera", async ({
+  page,
+}) => {
+  const frase = "mantenimiento correctivo de equipo de aire acondicionado";
+  await abrirFormulario(
+    page,
+    "/oportunidades/alerta?q=" + encodeURIComponent(frase),
+  );
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([frase]);
+  await expect(
+    page.locator(".pv-vacia").getByText(/Puedes crear la alerta igual/),
+  ).toBeVisible();
+  await sinDesborde(page);
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  expect(await consultar("SELECT palabras FROM alertas")).toEqual([
+    { palabras: [frase] },
+  ]);
+});
+
 const SIMBOLOS =
   "usa solo letras, números, espacios, comas, apóstrofos y guiones.";
 for (const [escrito, motivo] of [
   [
-    "mantenimiento correctivo de equipo de aire acondicionado",
-    "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 40 caracteres.",
+    "mantenimiento correctivo de equipo de aire acondicionado".repeat(4),
+    "Acorta «mantenimiento correctivo de…»: cada producto admite hasta 200 caracteres.",
   ],
   ["A/C", `Revisa «A/C»: ${SIMBOLOS}`],
   ["tubo 2.5 pulgadas", `Revisa «tubo 2.5 pulgadas»: ${SIMBOLOS}`],
@@ -924,6 +1007,93 @@ test("Retroceso sostenido borra lo escrito y conserva las etiquetas", async ({
   await expect(lista).toHaveText(["cloro"]);
 });
 
+test("la vista previa no atribuye a los productos una frase repartida", async ({
+  page,
+}) => {
+  // «obra» solo está en los títulos y «vial», en los productos.
+  for (const [q, texto] of [
+    ["obra vial", "En el título o los productos: «obra vial»"],
+    ["vial", "En los productos: «vial»"],
+  ] as const) {
+    await page.goto(`/oportunidades/alerta?q=${encodeURIComponent(q)}`);
+    await expect(
+      page.locator(".pv li").filter({ hasText: texto }).first(),
+    ).toBeVisible();
+  }
+});
+
+test("la vista previa no atribuye una cifra repartida solo a los productos", async ({
+  page,
+}) => {
+  await page.route("**/oportunidades/alerta/vista", (r) =>
+    r.fulfill({
+      json: {
+        total: 1,
+        porSemana: 1,
+        abiertos: 1,
+        concursos: [
+          {
+            nog: "32227582",
+            titulo: "Lote 5",
+            quien: "Municipalidad",
+            modalidad: "Cotización",
+            cierre: "Hoy",
+            iguales: 0,
+            enProductos: ["5,000"],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/oportunidades/alerta?q=5%2C000");
+  await expect(page.locator(".pv li")).toContainText(
+    "En el título o los productos: «5,000»",
+  );
+});
+
+test("la coma de los miles no parte la frase", async ({ page }) => {
+  const lista = etiquetas(page).getByRole("listitem");
+  await page.goto("/oportunidades/alerta?q=vitamina+B12+5,000+mcg");
+  await expect(lista).toHaveText(["vitamina B12 5,000 mcg"]);
+  // Al escribir, la coma espera a saber si es de los miles.
+  await vendo(page).focus();
+  await page.keyboard.type("ampolla 1,000 mg, guantes talla 8, cloro,");
+  await expect(lista).toHaveText([
+    "vitamina B12 5,000 mcg",
+    "ampolla 1,000 mg",
+    "guantes talla 8",
+    "cloro",
+  ]);
+  // En «No te avisamos de», lo que se ve escrito es lo que se guarda.
+  const excluir = page.locator("#excluir");
+  await excluir.focus();
+  await page.keyboard.type("talla 8,10 y 12, suero 5,000 mg");
+  await expect(
+    page
+      .getByRole("list", { name: "Palabras que no quieres recibir" })
+      .getByRole("listitem"),
+  ).toHaveText(["talla 8", "10 y 12"]);
+  await expect(excluir).toHaveValue("suero 5,000 mg");
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  expect(await consultar("SELECT excluir FROM alertas")).toEqual([
+    { excluir: ["talla 8", "10 y 12", "suero 5,000 mg"] },
+  ]);
+});
+
+test("una frase con signos llega igual a la alerta y pide revisarla", async ({
+  page,
+}) => {
+  const q = "conector «Y» PVC";
+  await page.goto(`/oportunidades?q=${encodeURIComponent(q)}`);
+  await page.getByRole("link", { name: "Crear alerta por correo" }).click();
+  await expect(etiquetas(page).getByRole("listitem")).toHaveText([q]);
+  await expect(page.locator(".pv")).toContainText(`Revisa «${q}»`);
+});
+
 test.describe("sin JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -942,6 +1112,12 @@ test.describe("sin JavaScript", () => {
       page.getByRole("checkbox", { name: "Escuintla" }),
     ).toBeChecked();
     await page.getByLabel("Tu correo").fill("uno@example.com");
+    await vendo(page).fill("de la");
+    await guardar(page).click();
+    await expect(
+      page.getByText("Escribe un producto o servicio"),
+    ).toBeVisible();
+    await vendo(page).fill("cloro, escobas");
     await guardar(page).click();
     await expect(
       page.getByRole("heading", { name: "Revisa tu correo" }),
@@ -957,6 +1133,49 @@ test.describe("sin JavaScript", () => {
         frecuencia: "diaria",
         n: 2,
       },
+    ]);
+  });
+
+  test("edita productos y exclusiones hasta el máximo sin truncar", async ({
+    page,
+  }) => {
+    const [alerta] = await consultar<{ id: string; version: number }>(
+      `INSERT INTO alertas (nombre, palabras, excluir, departamentos, rubros,
+         unidades, modalidades, frecuencia, estado)
+       SELECT 'x', array_agg(rpad('producto ' || n, 200, 'x') ORDER BY n),
+         array_agg(rpad('excluir ' || n, 200, 'z') ORDER BY n),
+         '{}', '{}', '{}', '{Cotización%}', 'diaria', 'activa'
+       FROM generate_series(1, 19) AS n
+       RETURNING id, enlaces_version AS version`,
+    );
+    await consultar(`INSERT INTO alerta_destinatarios (alerta_id, email, estado)
+       VALUES ('${alerta!.id}', 'uno@example.com', 'confirmado')`);
+    const token = firmar(
+      SECRETO,
+      "editar",
+      alerta!.id,
+      new Date(),
+      alerta!.version,
+    );
+    await page.goto(`/oportunidades/alerta/editar?t=${token}`);
+    const completar = async (
+      campo: ReturnType<typeof vendo>,
+      ultima: string,
+    ) => {
+      const texto = (await campo.inputValue()) + ", " + ultima.padEnd(200, "a");
+      expect(texto.length).toBe(4038);
+      await campo.fill(texto);
+      await expect(campo).toHaveValue(texto);
+      return texto.split(", ");
+    };
+    const palabras = await completar(vendo(page), "cloro");
+    const excluir = await completar(page.locator("#excluir"), "piscina");
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Guardamos los cambios" }),
+    ).toBeVisible();
+    expect(await consultar("SELECT palabras, excluir FROM alertas")).toEqual([
+      { palabras, excluir },
     ]);
   });
 

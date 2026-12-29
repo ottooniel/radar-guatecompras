@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { DEPARTAMENTOS } from "./lugares";
 import { incluyeCompraDirecta, MODALIDADES_ABIERTAS } from "./modalidades";
-import { MAX_RUBROS, MAX_UNIDADES } from "./parametros";
+import { MAX_LARGO_BUSQUEDA, MAX_RUBROS, MAX_UNIDADES } from "./parametros";
 
 export const FRECUENCIAS = ["diaria", "semanal"] as const;
 export type Frecuencia = (typeof FRECUENCIAS)[number];
@@ -17,7 +17,7 @@ export const PROMESAS: Record<Frecuencia, string> = {
   semanal: "Cada lunes te mandamos las compras publicadas en la semana.",
 };
 export const MAX_PALABRAS = 20;
-export const MAX_LARGO_PALABRA = 40;
+export const MAX_LARGO_PALABRA = MAX_LARGO_BUSQUEDA;
 /** Tope de la caja «¿Qué vendes?». */
 export const MAX_TEXTO = 900;
 /** Más de esto en 30 días: «La alerta trae demasiado». */
@@ -26,13 +26,17 @@ export const DEMASIADAS = 60;
 function separarFrases(texto: string): string[] {
   return sinRepetidas(
     texto
-      // Un punto entre dos números no separa: «tubo 2.5 pulgadas».
-      .split(/(?:[,;:\n]|(?<!\d)\.|\.(?!\d))+|\s+(?:y|e)\s+/iu)
+      // Un punto entre dos números no separa: «tubo 2.5 pulgadas». La coma de
+      // los miles tampoco: «5,000 mcg». Ni la «o»: no se distingue de
+      // «sangre O» ni de «talla S o M de nitrilo».
+      .split(
+        /(?:[;:\n]|,(?!(?<=\d,)\d{3}(?!\d))|(?<!\d)\.|\.(?!\d))+|\s+(?:y\/o|y)(?=\s)/iu,
+      )
       .map((parte) =>
         parte
           .replace(/\s+/gu, " ")
           .trim()
-          .replace(/^(?:(?:y|e) )?(?:(?:vendo|vendemos|ofrecemos)\b)?/iu, "")
+          .replace(/^(?:(?:y\/o|y) |(?:vendo|vendemos|ofrecemos)\b ?)+/iu, "")
           .trim(),
       )
       .filter((parte) => parte !== ""),
@@ -41,7 +45,7 @@ function separarFrases(texto: string): string[] {
 
 /**
  * «Vendo: cloro, escobas y bolsas para basura» → frases sueltas, sin repetir.
- * Se cortan por comas, «y», puntuación y saltos de línea.
+ * Se cortan por comas, «y», «y/o», puntuación y saltos de línea.
  *
  * `guardadas` son las frases que ya tenía la alerta: una como «agua y jabón»
  * sigue entera mientras esté escrita igual entre comas.
@@ -67,6 +71,15 @@ export function palabrasDeTexto(
       .split(corte)
       .flatMap((parte, i) => (i % 2 === 1 ? [parte] : separarFrases(parte))),
   );
+}
+
+/** En la bandeja, [] significa «sin filtro». Si solo se escribió «vendo»,
+ * se busca el texto original en vez de mostrar todos los concursos. */
+export function palabrasDeBusqueda(q: string | null | undefined): string[] {
+  const texto = q?.trim();
+  if (!texto) return [];
+  const palabras = palabrasDeTexto(texto);
+  return palabras.length ? palabras : [texto];
 }
 
 export function sinRepetidas(palabras: readonly string[]): string[] {

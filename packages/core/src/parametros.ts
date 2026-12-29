@@ -4,6 +4,7 @@ import { DEPARTAMENTOS } from "./lugares";
 import { VALORES_MODALIDAD, type ValorModalidad } from "./modalidades";
 
 export const TAMANO_PAGINA = 20;
+export const MAX_LARGO_BUSQUEDA = 200;
 export const LIMITE_API_MAX = 50;
 
 const CLAVES = [
@@ -267,7 +268,10 @@ function palabrasDe(campo: string) {
   return (
     z
       .string()
-      .max(200, `${mayuscula(campo)} admite hasta 200 caracteres`)
+      .max(
+        MAX_LARGO_BUSQUEDA,
+        `${mayuscula(campo)} admite hasta ${MAX_LARGO_BUSQUEDA} caracteres`,
+      )
       // Postgres no acepta el carácter nulo en texto.
       .refine((valor) => !valor.includes("\0"), `Revisa ${campo}`)
       .nullable()
