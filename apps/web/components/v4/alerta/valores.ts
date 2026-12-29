@@ -36,10 +36,13 @@ export const MAX_TEXTO_LISTA =
   MAX_PALABRAS * MAX_LARGO_PALABRA + (MAX_PALABRAS - 1) * SEPARADOR.length;
 export const aTexto = (palabras: readonly string[]) => palabras.join(SEPARADOR);
 
-/** «No te avisamos de» se corta solo por comas: «agua y jabón» va entera. */
+/**
+ * «No te avisamos de» se corta solo por comas: «agua y jabón» va entera. La
+ * coma de los miles no corta, igual que en lo que vendes: «5,000 mcg».
+ */
 const porComas = (texto: string) =>
   texto
-    .split(",")
+    .split(/,(?!(?<=\d,)\d{3}(?!\d))/u)
     .map((parte) => parte.trim().replace(/\s+/gu, " "))
     .filter((parte) => parte !== "");
 

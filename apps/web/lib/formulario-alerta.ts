@@ -44,22 +44,23 @@ export async function palabrasBuscables(
   return (await consultasBuscables(palabras)).map(({ palabra }) => palabra);
 }
 
-/** Solo se amplía si una misma frase exige dos términos distintos del diccionario. */
+/** Solo se amplía si algún término traería algo que ninguna frase trae ya. */
 export async function consultaAmpliada(
   frases: readonly string[],
 ): Promise<string | null> {
   const grupos = frases.map((frase) => frase.split(" "));
   if (!grupos.some((grupo) => grupo.length > 1)) return null;
   const filas = await consultasBuscables([...new Set(grupos.flat())]);
-  const consultas = new Map(
-    filas.map(({ palabra, consulta }) => [palabra, consulta]),
+  // Un término puede pedir varios lexemas: «5,000» es «5» y «000».
+  const lexemas = new Map(
+    filas.map(({ palabra, consulta }) => [palabra, consulta.split(" & ")]),
   );
-  const ampliar = grupos.some(
-    (grupo) =>
-      new Set(grupo.map((palabra) => consultas.get(palabra)).filter(Boolean))
-        .size > 1,
-  );
-  if (!ampliar) return null;
+  const pedidos = grupos
+    .map((grupo) => grupo.flatMap((palabra) => lexemas.get(palabra) ?? []))
+    .filter((pedido) => pedido.length > 0);
+  const yaEsta = (termino: string[]) =>
+    pedidos.some((pedido) => pedido.every((l) => termino.includes(l)));
+  if ([...lexemas.values()].every(yaEsta)) return null;
   const unicas = new Map<string, string>();
   for (const { palabra, consulta } of filas) {
     if (!unicas.has(consulta)) unicas.set(consulta, palabra);

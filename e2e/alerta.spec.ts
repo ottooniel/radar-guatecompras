@@ -1035,6 +1035,24 @@ test("la coma de los miles no parte la frase", async ({ page }) => {
     "guantes talla 8",
     "cloro",
   ]);
+  // En «No te avisamos de», lo que se ve escrito es lo que se guarda.
+  const excluir = page.locator("#excluir");
+  await excluir.focus();
+  await page.keyboard.type("talla 8,10 y 12, suero 5,000 mg");
+  await expect(
+    page
+      .getByRole("list", { name: "Palabras que no quieres recibir" })
+      .getByRole("listitem"),
+  ).toHaveText(["talla 8", "10 y 12"]);
+  await expect(excluir).toHaveValue("suero 5,000 mg");
+  await page.getByLabel("Tu correo").fill("uno@example.com");
+  await guardar(page).click();
+  await expect(
+    page.getByRole("heading", { name: "Revisa tu correo" }),
+  ).toBeVisible();
+  expect(await consultar("SELECT excluir FROM alertas")).toEqual([
+    { excluir: ["talla 8", "10 y 12", "suero 5,000 mg"] },
+  ]);
 });
 
 test("una frase con signos llega igual a la alerta y pide revisarla", async ({

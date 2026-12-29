@@ -69,6 +69,8 @@ describe.skipIf(databaseUrl === undefined)("acciones de alertas", () => {
       ["mi impresora"],
       ["mi impresora", "cloro"],
       ["impresora impresoras"],
+      ["cloro industrial", "cloro", "industriales"],
+      ["5", "5 5,000"],
     ]) {
       expect(await consultaAmpliada(frases)).toBeNull();
     }
