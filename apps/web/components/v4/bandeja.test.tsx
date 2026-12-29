@@ -521,28 +521,35 @@ describe("bandeja", () => {
       );
     });
 
-    it("una frase puede coincidir entre el título y los productos", () => {
-      const frase = "mantenimiento ascensores";
-      const completa = {
-        ...COMPRA,
-        titulo: "Mantenimiento de ascensores",
-        coincide: [frase],
-      };
-      const mixta = {
-        ...completa,
-        nog: "32227582",
-        titulo: "Mantenimiento del edificio",
-        enTitulo: false,
-      };
-      const html = pintar("q=" + frase, { compras: [completa, mixta] });
-      expect(html).toContain("Coincidencias en la lista de productos");
-      expect(html).toContain(
-        "Algunos términos también pueden aparecer en el título.",
-      );
-      expect(html).not.toContain(
-        "«mantenimiento ascensores» aparece en sus productos",
-      );
-    });
+    it.each([
+      [
+        "mantenimiento ascensores",
+        "Mantenimiento de ascensores",
+        "Mantenimiento del edificio",
+      ],
+      ["5,000", "Compra de 5,000 unidades", "Lote 5"],
+    ])(
+      "%s puede coincidir entre el título y los productos",
+      (frase, titulo, parcial) => {
+        const completa = {
+          ...COMPRA,
+          titulo,
+          coincide: [frase],
+        };
+        const mixta = {
+          ...completa,
+          nog: "32227582",
+          titulo: parcial,
+          enTitulo: false,
+        };
+        const html = pintar("q=" + frase, { compras: [completa, mixta] });
+        expect(html).toContain("Coincidencias en la lista de productos");
+        expect(html).toContain(
+          "Algunos términos también pueden aparecer en el título.",
+        );
+        expect(html).not.toContain("«" + frase + "» aparece en sus productos");
+      },
+    );
 
     const AMPLIAR = "Buscar cualquiera de estas palabras";
 

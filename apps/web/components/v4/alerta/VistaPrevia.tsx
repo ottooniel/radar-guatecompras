@@ -11,6 +11,7 @@ import { formatoEntero } from "@radar-guatecompras/core/formato";
 import { MODALIDADES } from "@radar-guatecompras/core/modalidades";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { puedeRepartirse } from "@/lib/coincidencias";
 import { AVISO_SIN_PRODUCTO } from "./valores";
 
 /** Lo que responde /oportunidades/alerta/vista. */
@@ -302,8 +303,7 @@ export function VistaPrevia({
                   )}
                   {c.enProductos.length > 0 && (
                     <p>
-                      {/* Una frase puede estar repartida entre los dos. */}
-                      {c.enProductos.some((p) => p.includes(" "))
+                      {c.enProductos.some(puedeRepartirse)
                         ? "En el título o los productos"
                         : "En los productos"}
                       : {Y.format(entreComillas(c.enProductos))}

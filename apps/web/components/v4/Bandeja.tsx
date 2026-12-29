@@ -20,6 +20,7 @@ import {
 import type { Respuesta } from "@radar-guatecompras/core/alertas";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { puedeRepartirse } from "@/lib/coincidencias";
 import { textoDatosAl } from "@/lib/fechas";
 import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
@@ -892,7 +893,7 @@ function ListaCompras({
   palabras: readonly string[];
   fila: (compra: CompraAbierta) => ReactNode;
 }) {
-  const hayFrases = palabras.some((palabra) => /\s/u.test(palabra));
+  const puedeSerMixta = palabras.some(puedeRepartirse);
   return (
     <>
       <ol
@@ -908,12 +909,12 @@ function ListaCompras({
       {productos.length > 0 && (
         <section className="aparte" aria-labelledby="titulo-aparte">
           <h2 className="t-sec" id="titulo-aparte">
-            {hayFrases
+            {puedeSerMixta
               ? "Coincidencias en la lista de productos"
               : `${entreComillas(palabras)} aparece en sus productos, no en el título`}
           </h2>
           <p className="t-sm mut">
-            {hayFrases
+            {puedeSerMixta
               ? "Algunos términos también pueden aparecer en el título."
               : `Pueden pedir ${O.format(palabras)} junto con otras cosas.`}{" "}
             Revisa la lista de productos en Guatecompras.

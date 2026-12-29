@@ -1022,6 +1022,35 @@ test("la vista previa no atribuye a los productos una frase repartida", async ({
   }
 });
 
+test("la vista previa no atribuye una cifra repartida solo a los productos", async ({
+  page,
+}) => {
+  await page.route("**/oportunidades/alerta/vista", (r) =>
+    r.fulfill({
+      json: {
+        total: 1,
+        porSemana: 1,
+        abiertos: 1,
+        concursos: [
+          {
+            nog: "32227582",
+            titulo: "Lote 5",
+            quien: "Municipalidad",
+            modalidad: "Cotización",
+            cierre: "Hoy",
+            iguales: 0,
+            enProductos: ["5,000"],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/oportunidades/alerta?q=5%2C000");
+  await expect(page.locator(".pv li")).toContainText(
+    "En el título o los productos: «5,000»",
+  );
+});
+
 test("la coma de los miles no parte la frase", async ({ page }) => {
   const lista = etiquetas(page).getByRole("listitem");
   await page.goto("/oportunidades/alerta?q=vitamina+B12+5,000+mcg");
