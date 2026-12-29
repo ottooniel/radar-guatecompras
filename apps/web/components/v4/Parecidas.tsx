@@ -51,13 +51,35 @@ function cantidadDe(
 }
 
 /** «Vial - 1 Unidad» y «Vial» son la misma medida. */
-export function claveMedida(medida: string | null | undefined): string {
+function claveMedida(medida: string | null | undefined): string {
   return (medida ?? "")
     .normalize("NFD")
     .replace(/[\p{M}\s]/gu, "")
     .toLocaleLowerCase("es")
     .replace(/-1unidad$/, "");
 }
+
+/**
+ * Cuántas compras comparadas usan otra unidad de medida que el concurso, sobre
+ * todas: la lista trae solo las más recientes.
+ */
+export function conOtraMedida(
+  { base, medidas }: ResumenParecidas,
+  delConcurso: string | null | undefined,
+): number {
+  const medida = claveMedida(delConcurso);
+  return base === "producto" && medida !== ""
+    ? medidas
+        .filter(({ medida: otra }) => !["", medida].includes(claveMedida(otra)))
+        .reduce((suma, { compras }) => suma + compras, 0)
+    : 0;
+}
+
+/** « 2 de las 12 compras usan otra unidad de medida», o nada. */
+export const textoOtraMedida = (otras: number, n: number): string =>
+  otras === 0
+    ? ""
+    : ` ${entero(otras)} de las ${entero(n)} compras ${otras === 1 ? "usa" : "usan"} otra unidad de medida`;
 
 export function Parecidas({
   parecidas,
@@ -142,16 +164,10 @@ export function Parecidas({
   }
   const { n } = parecidas;
   const porProducto = parecidas.base === "producto";
-  const medida = claveMedida(producto?.unidad);
-  // Sobre todas las comparadas: la lista trae solo las más recientes.
-  const conOtraMedida =
-    porProducto && medida !== ""
-      ? parecidas.medidas
-          .filter(
-            ({ medida: otra }) => !["", medida].includes(claveMedida(otra)),
-          )
-          .reduce((suma, { compras }) => suma + compras, 0)
-      : 0;
+  const otraMedida = textoOtraMedida(
+    conOtraMedida(parecidas, producto?.unidad),
+    n,
+  );
   const compras = n === 1 ? "1 compra" : `${entero(n)} compras`;
   const lista = parecidas.lista.slice(0, EN_TABLA);
   return (
@@ -182,8 +198,7 @@ export function Parecidas({
                 <span className="strong">
                   Esta compra: {cantidadDe(producto.cantidad, producto.unidad)}.
                 </span>
-                {conOtraMedida > 0 &&
-                  ` ${entero(conOtraMedida)} de las ${entero(n)} compras ${conOtraMedida === 1 ? "usa" : "usan"} otra unidad de medida: compara el alcance en cada una.`}
+                {otraMedida && `${otraMedida}: compara el alcance en cada una.`}
               </>
             )}
           </p>
