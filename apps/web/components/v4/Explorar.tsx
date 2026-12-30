@@ -77,6 +77,8 @@ export type TablaAnalisis =
   | {
       tipo: "cercanas";
       total: number;
+      /** Compras de todos los grupos: las filas del CSV sin el tope. */
+      compras: number;
       grupos: GrupoCercano[];
       limite: number;
     };
@@ -125,6 +127,14 @@ function UnidadYEntidad({
 
 const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
+
+/**
+ * Filtros del CSV y de su conteo: el rango de días, como en la tabla, solo
+ * cuenta en Procesos.
+ */
+export function filtrosDelCsv(filtros: FiltrosAnalisis): FiltrosAnalisis {
+  return filtros.pestana === "procesos" ? filtros : { ...filtros, dias: null };
+}
 
 /**
  * Notas del menú Descargar CSV: el tope si `total` (procesos con estos
@@ -283,7 +293,7 @@ export function Explorar({
   cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
-  /** Procesos que traería el CSV sin el tope (totalCsv). */
+  /** Procesos que traería el CSV sin el tope (totalCsv con filtrosDelCsv). */
   csv: number;
   ayuda?: AyudaSinResultados | null;
   /** Tamaño de página de la interfaz. */
@@ -308,7 +318,7 @@ export function Explorar({
     filtros.desde < primerMes;
   const conPeriodo = filtros.desde !== null || filtros.hasta !== null;
   const titulo = tituloDeBusqueda(filtros, fichas);
-  const consultaCsv = consultaAnalisis(filtros, {
+  const consultaCsv = consultaAnalisis(filtrosDelCsv(filtros), {
     pagina: null,
     pestana: null,
   });
@@ -724,9 +734,12 @@ function PaginacionAnalisis({
   tamano,
   enlace,
   procesos = 0,
+  compras = 0,
 }: {
   /** Procesos detrás de las filas: con más del tope, el CSV no los trae todos. */
   procesos?: number;
+  /** Lo mismo en «Compras cercanas»: su CSV cuenta compras. */
+  compras?: number;
   pagina: number;
   total: number;
   tamano: number;
@@ -759,7 +772,9 @@ function PaginacionAnalisis({
           Se muestran las primeras {formatoEntero(visibles)} filas.{" "}
           {procesos > MAX_FILAS_CSV
             ? `El CSV trae hasta ${numero(MAX_FILAS_CSV)} procesos: agrega filtros para verlos todos.`
-            : "Para ver todas, descarga el CSV."}
+            : compras > MAX_FILAS_CSV
+              ? `El CSV trae hasta ${numero(MAX_FILAS_CSV)} compras: agrega filtros para verlas todas.`
+              : "Para ver todas, descarga el CSV."}
         </p>
       )}
     </>
@@ -1190,10 +1205,14 @@ export function TablaCercanas({
   por?: number;
 }) {
   const volver = consultaAnalisis(filtros);
-  const csv = consultaAnalisis(filtros, { pagina: null, pestana: null });
+  const csv = consultaAnalisis(filtrosDelCsv(filtros), {
+    pagina: null,
+    pestana: null,
+  });
   const csvDe = (grupo: string | null) =>
     `/analisis/csv?${csv === "" ? "" : `${csv}&`}por=grupo${grupo === null ? "" : `&grupo=${encodeURIComponent(grupo)}`}`;
   const limite = `Q${LIMITE.toLocaleString("en-US")}`;
+  const cortado = tabla.compras > MAX_FILAS_CSV;
   return (
     <div className="cc">
       <p className="t-sm">
@@ -1335,12 +1354,17 @@ export function TablaCercanas({
                   , ordenados por suma, de mayor a menor.
                 </>
               )}{" "}
+              {cortado &&
+                `El CSV trae las primeras ${numero(MAX_FILAS_CSV)} compras de ${numero(tabla.compras)}. Agrega filtros para bajar el resto. `}
               <EnlaceCsv href={csvDe(null)}>
-                Descargar todos en CSV (una fila por compra)
+                Descargar{" "}
+                {cortado ? `las primeras ${numero(MAX_FILAS_CSV)}` : "todos"} en
+                CSV (una fila por compra)
               </EnlaceCsv>
             </span>
           </div>
           <PaginacionAnalisis
+            compras={tabla.compras}
             pagina={filtros.pagina}
             total={tabla.total}
             tamano={por}

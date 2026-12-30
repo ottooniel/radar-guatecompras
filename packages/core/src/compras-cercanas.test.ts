@@ -232,6 +232,37 @@ describe.skipIf(databaseUrl === undefined)(
       expect(deUno.map((l) => l.split(",")[2])).toEqual(NOGS_CAMIP);
     });
 
+    it.each(["", "ventana=7", `unidad=${CAMIP}`, "q=xyzzyinexistente"])(
+      "el total de compras de la página es el del archivo (%s)",
+      async (search) => {
+        const f = filtros(search);
+        // Un solo grupo en la página: el total cuenta también los que no se ven.
+        const { compras } = await gruposCercanos(pool, f, f.ventana, 1);
+        const csv = async (limite?: number) => {
+          let texto = "";
+          for await (const parte of csvComprasCercanas(
+            pool,
+            f,
+            null,
+            { corte: "hoy", filtros: "ninguno" },
+            { limite },
+          )) {
+            texto += parte;
+          }
+          return texto.trimEnd().split("\r\n");
+        };
+        expect((await csv()).slice(3)).toHaveLength(compras);
+        if (compras > 4) {
+          // Con el archivo cortado, su primera línea dice el mismo total.
+          const cortado = await csv(4);
+          expect(cortado.slice(3)).toHaveLength(4);
+          expect(cortado[0]).toContain(
+            `Se incluyen las primeras 4 de ${compras} compras`,
+          );
+        }
+      },
+    );
+
     it("existeGrupo: el grupo de CAMIP existe en las dos ventanas; otro, no", async () => {
       expect(await existeGrupo(pool, GRUPO_CAMIP, 0)).toBe(true);
       expect(await existeGrupo(pool, GRUPO_CAMIP, 7)).toBe(true);
