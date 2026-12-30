@@ -546,7 +546,12 @@ export interface PestanaAnalisis {
   activa: boolean;
 }
 
-function EtiquetaPestana({ corta, larga }: { corta: string; larga: string }) {
+/** Pestañas como enlaces: navegación con aria-current, no tablist. */
+export function PestanasAnalisis({
+  pestanas,
+}: {
+  pestanas: PestanaAnalisis[];
+}) {
   const [ancha, setAncha] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 620px)");
@@ -555,24 +560,6 @@ function EtiquetaPestana({ corta, larga }: { corta: string; larga: string }) {
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-  return (
-    <>
-      <span className="tl-s" aria-hidden={ancha ? true : undefined}>
-        {corta}
-      </span>
-      <span className="tl-w" aria-hidden={ancha ? undefined : true}>
-        {larga}
-      </span>
-    </>
-  );
-}
-
-/** Pestañas como enlaces: navegación con aria-current, no tablist. */
-export function PestanasAnalisis({
-  pestanas,
-}: {
-  pestanas: PestanaAnalisis[];
-}) {
   return (
     <nav className="tabs" aria-label="Agrupar resultados">
       {pestanas.map((p) => (
@@ -583,13 +570,42 @@ export function PestanasAnalisis({
           scroll={false}
           prefetch={false}
           aria-current={p.activa ? "page" : undefined}
+          // El espacio entre nombre y número es un margen: sin esto, NVDA
+          // junta los dos textos («Procesos28»).
+          aria-label={`${ancha ? p.larga : p.corta} ${p.n.toLocaleString("en-US")}`}
         >
           <Pendiente zona="resultados" />
-          <EtiquetaPestana corta={p.corta} larga={p.larga} />
+          <span className="tl-s">{p.corta}</span>
+          <span className="tl-w">{p.larga}</span>{" "}
           <span className="n">{p.n.toLocaleString("en-US")}</span>
         </Link>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Dice a los lectores de pantalla qué se muestra y cuántos hay al cambiar de
+ * pestaña o de ventana (`que`). Calla en la carga y con los demás filtros. Va
+ * siempre en la página, fuera de la zona con aria-busy: una región viva solo se
+ * anuncia si ya existía al cambiar su texto.
+ */
+export function AvisoPestana({
+  que,
+  cuantos,
+}: {
+  que: string;
+  cuantos: string;
+}) {
+  const [visto, setVisto] = useState({ que, cuantos, aviso: "" });
+  if (visto.que !== que || visto.cuantos !== cuantos) {
+    const aviso = visto.que === que ? "" : `${que}: ${cuantos}`;
+    setVisto({ que, cuantos, aviso });
+  }
+  return (
+    <p className="sr" role="status">
+      {visto.aviso}
+    </p>
   );
 }
 

@@ -44,6 +44,7 @@ import { paginasDe, tamanosDe, type TamanoUi } from "@/lib/pagina-ui";
 import {
   Acciones,
   AgregarFiltro,
+  AvisoPestana,
   EnlaceCsv,
   Histograma,
   Pregunta,
@@ -271,6 +272,43 @@ function enMeses(n: number): string {
   return n === 1 ? "en 1 mes" : `en ${n} meses`;
 }
 
+/**
+ * Lo que se anuncia al cambiar de pestaña o de ventana. Sin procesos con días
+ * (`conDias` 0), todas menos «Compras cercanas» son «Procesos» y cuentan `csv`.
+ */
+export function avisoDePestana(
+  filtros: FiltrosAnalisis,
+  tabla: TablaAnalisis,
+  conDias: number,
+  csv: number,
+): { que: string; cuantos: string } {
+  const contar = (n: number, uno: string, varios: string, cero = "ningún") =>
+    n === 0 ? `${cero} ${uno}` : `${numero(n)} ${n === 1 ? uno : varios}`;
+  if (tabla.tipo === "cercanas") {
+    return {
+      que:
+        filtros.ventana === 0
+          ? "Compras cercanas"
+          : "Compras cercanas, hasta 7 días entre una y otra",
+      cuantos: contar(tabla.total, "grupo", "grupos"),
+    };
+  }
+  if (conDias === 0 || tabla.tipo === "procesos") {
+    const n = tabla.tipo === "procesos" && conDias > 0 ? tabla.total : csv;
+    return { que: "Procesos", cuantos: contar(n, "proceso", "procesos") };
+  }
+  const { uno, varios } = GRUPO[filtros.pestana as keyof typeof GRUPO];
+  return {
+    que: `Por ${uno}`,
+    cuantos: contar(
+      tabla.agrupados.total,
+      uno,
+      varios,
+      uno === "unidad" ? "ninguna" : "ningún",
+    ),
+  };
+}
+
 /** Explorar en Análisis (A1-Explorar.dc.html), sin el resumen de IA (V4). */
 export function Explorar({
   filtros,
@@ -406,6 +444,7 @@ export function Explorar({
 
   return (
     <div className="exp">
+      <AvisoPestana {...avisoDePestana(filtros, tabla, resumen.n, csv)} />
       <section className="qh" aria-label="Pregunta">
         <div className="tw">
           <h1 className="t-page">Análisis de compras públicas</h1>
@@ -537,11 +576,8 @@ export function Explorar({
               {acciones}
             </>
           ) : (
-            !enCercanas && (
-              <div className="aviso" role="status">
-                {sinProcesos}
-              </div>
-            )
+            // Sin role="status": al llegar por la pestaña ya habla AvisoPestana.
+            !enCercanas && <div className="aviso">{sinProcesos}</div>
           )}
           {hayCercanas && tabla.tipo === "cercanas" && (
             <div id="panel-analisis">

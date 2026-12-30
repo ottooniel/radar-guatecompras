@@ -119,6 +119,111 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await expect(actual).toHaveCSS("font-weight", "600");
 });
 
+/**
+ * El nombre explícito (aria-label) de cada pestaña en el árbol de accesibilidad
+ * de Chromium. Sin él, el nombre calculado ya lleva el espacio, pero NVDA junta
+ * los textos sueltos «Procesos» y «28» y lee «Procesos28».
+ */
+async function nombresExplicitos(page: Page, navegacion: string) {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const nav = nodes.find(
+    (n) => n.role?.value === "navigation" && n.name?.value === navegacion,
+  );
+  return nodes
+    .filter((n) => n.role?.value === "link" && n.parentId === nav?.nodeId)
+    .map((n) =>
+      n.name?.sources?.some((s) => s.attribute === "aria-label" && s.value)
+        ? n.name.value
+        : `sin nombre explícito: ${n.name?.value}`,
+    );
+}
+
+test("el lector recibe el nombre y el número separados", async ({ page }) => {
+  await page.goto("/analisis?pestana=procesos");
+  const ancha = page.viewportSize()!.width >= 620;
+  await expect
+    .poll(() => nombresExplicitos(page, "Agrupar resultados"))
+    .toEqual(
+      ancha
+        ? [
+            "Procesos 28",
+            "Por unidad 18",
+            "Por proveedor 20",
+            "Por producto (código IGSS) 1",
+            "Compras cercanas 3",
+          ]
+        : [
+            "Procesos 28",
+            "Unidad 18",
+            "Proveedor 20",
+            "Producto 1",
+            "Cercanas 3",
+          ],
+    );
+  await page.goto("/oportunidades");
+  await expect
+    .poll(() => nombresExplicitos(page, "Qué concursos ver"))
+    .toEqual(["Abiertos 31", "Nuevos 4", "Guardados 0"]);
+});
+
+/** Marca la región del aviso para saber si el mismo nodo sigue en la página. */
+async function marcarAviso(page: Page) {
+  await esperarHidratacion(page, ".tabs");
+  const aviso = page.locator(".exp > .sr[role=status]");
+  await expect(aviso).toHaveCount(1);
+  // En la carga no dice nada.
+  await expect(aviso).toBeEmpty();
+  await aviso.evaluate((nodo) => nodo.setAttribute("data-marca", "1"));
+  return page.locator(".exp > .sr[role=status][data-marca]");
+}
+
+test("al cambiar de pestaña o de ventana avisa qué se muestra y cuántos hay", async ({
+  page,
+}) => {
+  await page.goto("/analisis?pestana=procesos");
+  const aviso = await marcarAviso(page);
+  // Con el servidor lento tampoco se cambia el nodo por el del esqueleto.
+  await page.route(/\/analisis\?.*_rsc=/, async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 600));
+    await ruta.continue();
+  });
+  for (const [i, texto] of [
+    [1, "Por unidad: 18 unidades"],
+    [2, "Por proveedor: 20 proveedores"],
+    [3, "Por producto: 1 producto"],
+    [4, "Compras cercanas: 3 grupos"],
+    [0, "Procesos: 28 procesos"],
+    [4, "Compras cercanas: 3 grupos"],
+  ] as const) {
+    await pestanas(page).nth(i).focus();
+    await page.keyboard.press("Enter");
+    await expect(aviso).toHaveText(texto);
+    await expect(pestanas(page).nth(i)).toBeFocused();
+  }
+  // Los mismos 3 grupos: el texto cambia igual, o no se anunciaría.
+  const siete = page.getByRole("link", { name: /^Hasta 7 días/ });
+  await siete.press("Enter");
+  await expect(aviso).toHaveText(
+    "Compras cercanas, hasta 7 días entre una y otra: 3 grupos",
+  );
+  await expect(siete).toBeFocused();
+  await page.getByRole("link", { name: "Mismo día" }).press("Enter");
+  await expect(aviso).toHaveText("Compras cercanas: 3 grupos");
+});
+
+test("el aviso de la pestaña no queda viejo ni habla al cambiar un filtro", async ({
+  page,
+}) => {
+  await page.goto("/analisis?unidad=312-2");
+  const aviso = await marcarAviso(page);
+  await pestanas(page).nth(4).click();
+  await expect(aviso).toHaveText("Compras cercanas: ningún grupo");
+  await page.getByRole("link", { name: "Quitar filtro Unidad" }).click();
+  await expect(pestanas(page).nth(4).locator(".n")).toHaveText("3");
+  await expect(aviso).toBeEmpty();
+});
+
 for (const [pestana, nombre] of [
   ["", "Procesos"],
   ["unidad", "Procesos por unidad"],
@@ -850,14 +955,17 @@ test.describe("compras cercanas sin días de evaluación (281-2)", () => {
       });
     await captura("cercanas-sin-dias");
 
+    const aviso = await marcarAviso(page);
     await pestanas(page).filter({ hasText: "Procesos" }).click();
     await expect(page).toHaveURL(/\/analisis\?unidad=281-2$/);
+    await expect(aviso).toHaveText("Procesos: 3 procesos");
     await expect(panel.locator("tbody")).toHaveCount(0);
     await expect(page.getByText("Hay 3 procesos adjudicados")).toBeVisible();
     await sinDesplazamiento(page);
     await captura("procesos-sin-dias");
     await pestanas(page).filter({ hasText: "ercanas" }).click();
     await expect(panel.locator("tbody")).toHaveCount(1);
+    await expect(aviso).toHaveText("Compras cercanas: 1 grupo");
   });
 
   test("con grupos solo a 7 días, se llega a ellos y «Mismo día» deja volver", async ({
