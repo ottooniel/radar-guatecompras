@@ -26,6 +26,7 @@ for (const [nombre, ruta] of [
   ["unidad", "/analisis?pestana=unidad"],
   ["pocos", "/analisis?unidad=281-2"],
   ["sin-resultados", "/analisis?desde=2025-01&hasta=2025-03"],
+  ["sin-dias", "/analisis?unidad=148-1"],
   ["cercanas", "/analisis?pestana=cercanas"],
   ["cercanas-7", "/analisis?pestana=cercanas&ventana=7"],
   ["cercanas-vacio", "/analisis?pestana=cercanas&unidad=312-2"],
@@ -225,6 +226,31 @@ test("sin resultados con varias palabras: ofrece la que sí da", async ({
   await page.getByRole("link", { name: "Prueba con «jeringas»" }).click();
   await expect(page).toHaveURL(/q=jeringas$/);
   await expect(page.locator(".kpi .t-fig").first()).toHaveText("1");
+});
+
+test("solo procesos sin días de evaluación: dice cuántos y deja descargar", async ({
+  page,
+}) => {
+  await page.goto("/analisis?unidad=148-1");
+  await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+    /^Hay 1 proceso adjudicado con estos filtros, sin días de evaluación\./,
+  );
+  await expect(page.getByText("No encontramos procesos")).toHaveCount(0);
+  await esperarHidratacion(page, ".dl");
+  await page.locator("summary", { hasText: "Descargar CSV" }).click();
+  await sinDesplazamiento(page);
+  const enlace = page.getByRole("link", { name: "Una fila por proceso" });
+  await expect(enlace).toHaveAttribute("href", "/analisis/csv?unidad=148-1");
+  const { violations } = await new AxeBuilder({ page })
+    .exclude("nextjs-portal")
+    .analyze();
+  expect(violations).toEqual([]);
+  const csv = await page.request.get("/analisis/csv?unidad=148-1");
+  expect(await csv.text()).toContain("32593244");
+  // Con un tramo de días el CSV tampoco trae nada: el aviso de siempre.
+  await page.goto("/analisis?unidad=148-1&dias=8-14");
+  await expect(page.getByText("No encontramos procesos")).toBeVisible();
+  await expect(page.getByText("Descargar CSV")).toHaveCount(0);
 });
 
 for (const ruta of [
