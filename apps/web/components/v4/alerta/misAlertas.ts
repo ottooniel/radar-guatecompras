@@ -12,18 +12,19 @@ export interface MiAlerta {
 }
 
 const CLAVE = "radar:alertas";
+/** Lo que se ve, en texto: useSyncExternalStore necesita un valor estable. */
 let copia: string | undefined;
+/** Lo último que se leyó o se escribió. */
+let escritas: readonly MiAlerta[] = [];
+/** Lo que no se pudo escribir: dura hasta cerrar la página o el próximo guardado. */
+let pendientes: readonly MiAlerta[] = [];
 const oyentes = new Set<() => void>();
 
 function leer(): string {
   if (copia === undefined) {
-    try {
-      copia = localStorage.getItem(CLAVE) ?? "[]";
-    } catch {
-      copia = "[]";
-    }
+    sincronizar();
   }
-  return copia;
+  return copia ?? "[]";
 }
 
 function aLista(crudo: string): MiAlerta[] {
@@ -43,21 +44,51 @@ function aLista(crudo: string): MiAlerta[] {
 }
 
 /** Agrega o actualiza; un `editar` ya guardado no se pierde. */
-export function guardarAlerta(nueva: MiAlerta): void {
-  const actuales = aLista(leer());
-  const antes = actuales.find((a) => a.id === nueva.id);
+function conAlerta(
+  lista: readonly MiAlerta[],
+  nueva: MiAlerta,
+): readonly MiAlerta[] {
+  const antes = lista.find((a) => a.id === nueva.id);
   const junta = { ...antes, ...nueva };
-  if (JSON.stringify(antes) === JSON.stringify(junta)) {
-    return;
-  }
-  copia = JSON.stringify(
-    [junta, ...actuales.filter((a) => a.id !== nueva.id)].slice(0, 20),
-  );
+  return JSON.stringify(antes) === JSON.stringify(junta)
+    ? lista
+    : [junta, ...lista.filter((a) => a.id !== nueva.id)].slice(0, 20);
+}
+
+/**
+ * Trae lo que haya escrito otra pestaña y le suma lo pendiente. Si el navegador
+ * no deja leer devuelve `false` y conserva lo que se veía.
+ */
+function sincronizar(): boolean {
+  let legible = true;
   try {
-    localStorage.setItem(CLAVE, copia);
+    escritas = aLista(localStorage.getItem(CLAVE) ?? "[]");
   } catch {
-    // Sin almacenamiento, queda solo en memoria.
+    legible = false;
   }
+  copia = JSON.stringify(pendientes.reduceRight(conAlerta, escritas));
+  return legible;
+}
+
+/**
+ * Guarda sobre lo que haya escrito ahora. Si no se puede leer tampoco se
+ * escribe: se perdería lo de otra pestaña.
+ */
+export function guardarAlerta(nueva: MiAlerta): void {
+  pendientes = conAlerta(pendientes, nueva);
+  if (sincronizar()) {
+    try {
+      localStorage.setItem(CLAVE, leer());
+      escritas = aLista(leer());
+      pendientes = [];
+    } catch {
+      // Queda pendiente, solo en memoria.
+    }
+  }
+  avisar();
+}
+
+function avisar(): void {
   for (const oyente of oyentes) {
     oyente();
   }
@@ -73,10 +104,25 @@ export function idDeToken(token: string): string {
   }
 }
 
+function alCambiarAlmacen(evento: StorageEvent): void {
+  if (evento.key === CLAVE || evento.key === null) {
+    sincronizar();
+    avisar();
+  }
+}
+
 function suscribir(oyente: () => void): () => void {
+  if (oyentes.size === 0) {
+    window.addEventListener("storage", alCambiarAlmacen);
+    // Mientras nadie escuchaba, otra pestaña pudo cambiar la lista.
+    sincronizar();
+  }
   oyentes.add(oyente);
   return () => {
     oyentes.delete(oyente);
+    if (oyentes.size === 0) {
+      window.removeEventListener("storage", alCambiarAlmacen);
+    }
   };
 }
 
