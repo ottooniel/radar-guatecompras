@@ -53,35 +53,22 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
-/**
- * Si el navegador deja escribir, aunque ahora falte espacio: lo dice la prueba
- * chica, una sola vez por página, o una escritura que funcionó.
- */
-let prueba: boolean | undefined;
-/**
- * Resultado del último intento de escribir la lista. La prueba chica puede
- * caber aunque la lista no, así que si ya hubo un intento real, ese manda.
- */
-let ultimoReal: boolean | undefined;
-
+/** Si el navegador deja escribir algo chico, aunque ahora falte espacio. */
 function probarAlmacen(): boolean {
-  if (prueba !== undefined) {
-    return prueba;
-  }
   try {
     const clave = `${CLAVE}:prueba`;
     localStorage.setItem(clave, "1");
     localStorage.removeItem(clave);
-    prueba = true;
+    return true;
   } catch (error) {
     // Con la cuota agotada tampoco cabe la prueba. Si ya hay algo escrito, es
     // falta de espacio, no bloqueo.
-    prueba =
+    return (
       error instanceof DOMException &&
       error.name === "QuotaExceededError" &&
-      localStorage.length > 0;
+      localStorage.length > 0
+    );
   }
-  return prueba;
 }
 
 /**
@@ -95,11 +82,11 @@ function probarAlmacen(): boolean {
  */
 export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
 
+/** Lo que dejó el último intento; si no ha habido, la prueba, una sola vez. */
+let estado: EstadoAlmacen | undefined;
+
 export function estadoAlmacen(): EstadoAlmacen {
-  if (!probarAlmacen()) {
-    return "bloqueado";
-  }
-  return ultimoReal === false ? "lleno" : "ok";
+  return (estado ??= probarAlmacen() ? "ok" : "bloqueado");
 }
 
 /**
@@ -121,12 +108,13 @@ export function alternarBusqueda(busqueda: BusquedaAnalisis): {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
     busquedas = siguientes;
-    guardo = prueba = true;
+    guardo = true;
+    estado = "ok";
   } catch {
     guardo = false;
-  }
-  if (!quita || guardo) {
-    ultimoReal = guardo;
+    if (!quita) {
+      estado = probarAlmacen() ? "lleno" : "bloqueado";
+    }
   }
   for (const oyente of oyentes) {
     oyente();

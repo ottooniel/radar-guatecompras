@@ -102,6 +102,31 @@ describe("búsquedas guardadas en el navegador", () => {
     expect(estadoAlmacen()).toBe("lleno");
   });
 
+  it("la nota explica el último intento, sin importar qué pasó antes", async () => {
+    let falla: string | null = null;
+    almacenamiento(() => {
+      if (falla !== null) {
+        throw new DOMException("no se pudo", falla);
+      }
+    });
+    const { alternarBusqueda, estadoAlmacen } = await cargar();
+    const pasos = [
+      ["SecurityError", "bloqueado"],
+      [null, "ok"],
+      ["SecurityError", "bloqueado"],
+      ["QuotaExceededError", "lleno"],
+      [null, "ok"],
+      ["QuotaExceededError", "lleno"],
+      ["SecurityError", "bloqueado"],
+    ] as const;
+    const notas = pasos.map(([error], i) => {
+      falla = error;
+      alternarBusqueda({ ...BUSQUEDA, consulta: `unidad=${i}` });
+      return estadoAlmacen();
+    });
+    expect(notas).toEqual(pasos.map(([, nota]) => nota));
+  });
+
   it("si quitar falla, la búsqueda sigue y la nota no cambia", async () => {
     let bloquear = false;
     almacenamiento((clave) => {
