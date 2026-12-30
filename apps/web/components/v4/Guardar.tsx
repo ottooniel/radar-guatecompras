@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_GUARDADAS } from "@radar-guatecompras/core/parametros";
 import { alternarGuardada, useGuardadas } from "./guardadas";
+
+/** Cierra el aviso a la vista: solo hay uno a la vez. */
+let cerrarAviso: (() => void) | undefined;
 
 export function Guardar({
   nog,
@@ -23,12 +26,37 @@ export function Guardar({
   // distinto de lo que dice el botón.
   const [anuncio, setAnuncio] = useState<ReactNode>("");
   const [visible, setVisible] = useState(false);
+  const caja = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!visible) {
+    const aviso = caja.current;
+    if (!visible || aviso === null) {
       return;
     }
-    const espera = setTimeout(() => setVisible(false), 12_000);
-    return () => clearTimeout(espera);
+    const cerrar = () => {
+      setVisible(false);
+      setAnuncio("");
+    };
+    cerrarAviso = cerrar;
+    // Como popover sale de `.rg`: en navegadores sin las reglas nuevas de
+    // `container-type`, un `fixed` queda al final de la página.
+    aviso.setAttribute("popover", "manual");
+    aviso.showPopover?.();
+    const espera = setTimeout(() => {
+      // Con el foco en su enlace, espera a que salga.
+      if (aviso.contains(document.activeElement)) {
+        aviso.addEventListener("focusout", cerrar, { once: true });
+      } else {
+        cerrar();
+      }
+    }, 12_000);
+    return () => {
+      clearTimeout(espera);
+      aviso.removeEventListener("focusout", cerrar);
+      aviso.removeAttribute("popover");
+      if (cerrarAviso === cerrar) {
+        cerrarAviso = undefined;
+      }
+    };
   }, [visible, anuncio]);
   return (
     <>
@@ -38,6 +66,7 @@ export function Guardar({
         aria-pressed={guardada}
         aria-label={`${texto}: ${titulo}`}
         onClick={() => {
+          cerrarAviso?.();
           const { guardo, salio } = alternarGuardada(nog);
           setVisible(!guardo || salio !== null);
           setAnuncio(
@@ -69,6 +98,7 @@ export function Guardar({
         {soloIcono ? null : texto}
       </button>
       <span
+        ref={caja}
         className={visible ? "t-sm aviso-guardar" : "sr"}
         aria-live="polite"
       >

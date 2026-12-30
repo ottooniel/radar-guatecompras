@@ -742,9 +742,8 @@ html {
 .rg .aviso-guardar {
   position: fixed;
   z-index: 45;
-  left: 16px;
-  right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  inset: auto 16px calc(80px + env(safe-area-inset-bottom));
+  width: auto;
   max-width: 480px;
   text-align: left;
   margin-inline: auto;

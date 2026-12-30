@@ -448,21 +448,32 @@ test("al guardar la 101 dice cuál salió", async ({ page }) => {
     );
   });
   await abrir(page, "/oportunidades");
-  await page
-    .getByRole("button", { name: /^Guardar:/ })
-    .first()
-    .click();
-  const aviso = page.getByText(/^Guardada\. Ya tenías 100/);
-  await expect(aviso).toBeVisible();
-  await expect(aviso.getByRole("link", { name: "NOG 100" })).toHaveAttribute(
+  // Como en navegadores anteriores: `.rg` atrapa lo que va fijo.
+  await page.addStyleTag({ content: ".rg { contain: layout }" });
+  const guardar = page.getByRole("button", { name: /^Guardar:/ });
+  const avisos = page.getByText(/^Guardada\. Ya tenías 100/);
+  await guardar.nth(2).click();
+  await expect(avisos.getByRole("link", { name: "NOG 100" })).toHaveAttribute(
     "href",
     "/oportunidades/100",
   );
+  // Otro, más arriba en la lista: queda solo su aviso.
+  await guardar.first().click();
+  await expect(avisos).toHaveCount(1);
+  const enlace = avisos.getByRole("link", { name: "NOG 99" });
+  await expect(enlace).toBeVisible();
+  await expect(avisos).toBeInViewport({ ratio: 1 });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     ),
   ).toBeLessThanOrEqual(0);
+  // A los 12 segundos sale, pero no con el foco en su enlace.
+  await enlace.focus();
+  await page.waitForTimeout(12_500);
+  await expect(enlace).toBeFocused();
+  await enlace.blur();
+  await expect(avisos).toHaveCount(0);
 });
 
 test("Orden marca el panel ocupado", async ({ page }) => {
