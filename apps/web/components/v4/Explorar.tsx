@@ -788,7 +788,7 @@ function Cifra({
   );
 }
 
-function SeccionHistograma({
+export function SeccionHistograma({
   filtros,
   histograma,
   mediana,
@@ -805,7 +805,9 @@ function SeccionHistograma({
     redonda !== null &&
     redonda >= t.desde &&
     (t.hasta === null || redonda <= t.hasta);
-  const elegido = tramoDe(filtros.dias);
+  // El rango solo filtra la tabla de procesos: en las demás pestañas no se
+  // anuncia. La URL lo guarda para cuando se vuelve a Procesos.
+  const elegido = filtros.pestana === "procesos" ? tramoDe(filtros.dias) : null;
   return (
     <section className="sh" aria-labelledby="h-hist">
       <div className="sh-r">
@@ -819,7 +821,7 @@ function SeccionHistograma({
       </div>
       <Histograma
         barras={histograma.map(({ tramo, n }) => {
-          const seleccionada = tramo.clave === filtros.dias;
+          const seleccionada = tramo.clave === elegido?.clave;
           const med = conMediana(tramo);
           return {
             href: enlace({
