@@ -69,6 +69,16 @@ describe("avisoTopeCercanas", () => {
     expect(avisoTopeCercanas(500, 500)).toBeNull();
     expect(avisoTopeCercanas(1234, 10)).toBeNull();
   });
+
+  it("con más de 50,000 compras, dice hasta dónde llega el CSV", () => {
+    expect(avisoTopeCercanas(1234, 500, 50_000)).toBe(
+      "Mostrando 500 de 1,234 grupos, ordenados por suma. El CSV los trae todos.",
+    );
+    expect(avisoTopeCercanas(1234, 500, 50_001)).toBe(
+      "Mostrando 500 de 1,234 grupos, ordenados por suma. El CSV trae las primeras 50,000 compras de 50,001. Agrega filtros para bajar el resto.",
+    );
+    expect(avisoTopeCercanas(500, 500, 50_001)).toBeNull();
+  });
 });
 
 describe("gruposParaFicha", () => {
