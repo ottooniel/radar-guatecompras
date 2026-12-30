@@ -452,7 +452,9 @@ export function Explorar({
       ) : (
         <div className="res" id="resultados">
           <section className="acts" aria-label="Acciones con estos resultados">
+            {/* `key`: con otra búsqueda, el aviso de la anterior sale. */}
             <Acciones
+              key={base}
               csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
               consulta={base}
               titulo={titulo}
