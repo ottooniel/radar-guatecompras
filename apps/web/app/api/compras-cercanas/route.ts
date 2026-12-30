@@ -34,7 +34,7 @@ export async function GET(request: Request): Promise<Response> {
     if (nog !== null) {
       return jsonCacheable({ nog, grupos: await gruposDeNog(pool, nog) });
     }
-    const { total, grupos } = await gruposCercanos(
+    const { total, compras, grupos } = await gruposCercanos(
       pool,
       filtros,
       filtros.ventana,
@@ -46,7 +46,7 @@ export async function GET(request: Request): Promise<Response> {
       ventana: filtros.ventana,
       total,
       mostrados: grupos.length,
-      aviso: avisoTopeCercanas(total, grupos.length),
+      aviso: avisoTopeCercanas(total, grupos.length, compras),
       grupos,
     });
   } catch (error) {

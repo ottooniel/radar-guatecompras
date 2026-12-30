@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cerrarPool } from "@/lib/db";
+import { cerrarPool, obtenerPool } from "@/lib/db";
 import { CACHE_PUBLICO } from "@/lib/http";
 import { crearBaseConFixture } from "../../../../../test/base-fixture";
 import { GET } from "./route";
@@ -73,4 +73,45 @@ describe.skipIf(databaseUrl === undefined)("GET /api/compras-cercanas", () => {
     expect(nog.status).toBe(400);
     expect(nog.headers.get("cache-control")).toBe("no-store");
   });
+
+  it("aviso: con 50,000 compras el CSV trae todos los grupos; con 50,001, no", async () => {
+    // Repite las 10 compras del mismo día hasta el tope del CSV.
+    try {
+      await obtenerPool().query(
+        `INSERT INTO compras_cercanas
+       SELECT ventana, grupo || '-copia' || i, nog, supplier_id, unit_gcuc,
+         buyer_nit, codigo_igss, department, categoria_aprox, fecha, monto
+       FROM compras_cercanas, generate_series(1, 4999) AS i
+       WHERE ventana = 0`,
+      );
+      const justo = (await pedir("?pagina=50")).json;
+      expect(justo).toMatchObject({ total: 15_000, mostrados: 500 });
+      expect(justo.aviso).toBe(
+        "Mostrando 500 de 15,000 grupos, ordenados por suma. El CSV los trae todos.",
+      );
+
+      await obtenerPool().query(
+        `INSERT INTO compras_cercanas
+       SELECT ventana, grupo || '-copia0', nog, supplier_id, unit_gcuc,
+         buyer_nit, codigo_igss, department, categoria_aprox, fecha, monto
+       FROM compras_cercanas WHERE ventana = 0 LIMIT 1`,
+      );
+      const pasado = (await pedir("?pagina=50")).json;
+      expect(pasado.aviso).toBe(
+        "Mostrando 500 de 15,001 grupos, ordenados por suma. El CSV trae las primeras 50,000 compras de 50,001. Agrega filtros para bajar el resto.",
+      );
+      // La respuesta no cambia de forma.
+      expect(Object.keys(pasado).sort()).toEqual([
+        "aviso",
+        "grupos",
+        "mostrados",
+        "total",
+        "ventana",
+      ]);
+    } finally {
+      await obtenerPool().query(
+        "DELETE FROM compras_cercanas WHERE grupo LIKE '%-copia%'",
+      );
+    }
+  }, 60_000);
 });
