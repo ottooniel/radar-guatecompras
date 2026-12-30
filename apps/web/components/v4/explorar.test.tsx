@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const {
+  Explorar,
   fichasDe,
   notasCsv,
   SeccionHistograma,
@@ -209,6 +210,59 @@ describe("menú Descargar CSV", () => {
     expect(notasCsv(38, 37)[0]).toMatch(/^El total incluye 1 proceso sin/);
     // Con un tramo de días el CSV trae menos que la página: no hay nota.
     expect(notasCsv(12, 38).join()).not.toContain("El total");
+  });
+});
+
+describe("sin procesos con días de evaluación", () => {
+  const cifra = {
+    n: 0,
+    mediana: null,
+    p25: null,
+    p75: null,
+    minimo: null,
+    maximo: null,
+  };
+  const pagina = (csv: number) =>
+    renderToStaticMarkup(
+      <Explorar
+        filtros={{ ...FILTROS, unidad: "148-1", pestana: "procesos" }}
+        opciones={{
+          entidades: [],
+          unidades: [],
+          modalidades: [],
+          rubros: [],
+          departamentos: [],
+          proveedores: [],
+          meses: ["2026-11"],
+        }}
+        resumen={{
+          n: 0,
+          dias: cifra,
+          ofertas: cifra,
+          monto: cifra,
+          grupos: { unidad: 0, proveedor: 0, producto: 0 },
+          consultaVacia: false,
+        }}
+        histograma={[]}
+        tabla={{ tipo: "procesos", total: 0, filas: [], limite: 10 }}
+        cercanas={0}
+        corte="24 de noviembre"
+        csv={csv}
+      />,
+    );
+
+  it("si el CSV trae alguno, dice cuántos y deja descargarlo", () => {
+    const uno = pagina(1);
+    expect(uno).toContain("Hay 1 proceso adjudicado con estos filtros");
+    expect(uno).toContain('href="/analisis/csv?unidad=148-1"');
+    expect(uno).not.toContain("No encontramos procesos");
+    expect(pagina(1_200)).toContain("Hay 1,200 procesos adjudicados con");
+  });
+
+  it("si el CSV tampoco trae nada, sigue el aviso de siempre", () => {
+    const html = pagina(0);
+    expect(html).toContain("No encontramos procesos con estos filtros.");
+    expect(html).not.toContain("Descargar CSV");
   });
 });
 

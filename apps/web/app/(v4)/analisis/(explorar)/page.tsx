@@ -122,7 +122,11 @@ async function Resultados({ search }: { search: URLSearchParams }) {
       cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
       csv={csv}
-      ayuda={await ayudaSinResultados(pool, filtros, opciones, resumen)}
+      ayuda={
+        csv > 0
+          ? null
+          : await ayudaSinResultados(pool, filtros, opciones, resumen)
+      }
       por={por}
     />
   );

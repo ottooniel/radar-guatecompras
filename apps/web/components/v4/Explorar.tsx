@@ -312,6 +312,27 @@ export function Explorar({
     pagina: null,
     pestana: null,
   });
+  const acciones = (
+    <section className="acts" aria-label="Acciones con estos resultados">
+      {/* `key`: con otra búsqueda, el aviso de la anterior sale. */}
+      <Acciones
+        key={base}
+        csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
+        consulta={base}
+        titulo={titulo}
+        corte={corte}
+        notas={notasCsv(csv, resumen.n)}
+        filas={csv}
+      />
+      {/* v4.2: el CSV ya trae la fecha de corte y los filtros. */}
+      {corte !== null && (
+        <p className="t-sm mut">
+          Datos al {corte}
+          {corte.endsWith(".") ? "" : "."}
+        </p>
+      )}
+    </section>
+  );
 
   return (
     <div className="exp">
@@ -395,6 +416,19 @@ export function Explorar({
             un producto o servicio, por ejemplo «medicamentos».
           </p>
         </div>
+      ) : resumen.n === 0 && csv > 0 ? (
+        <div className="res" id="resultados">
+          <p className="aviso strong" role="status">
+            Hay{" "}
+            {csv === 1
+              ? "1 proceso adjudicado"
+              : `${numero(csv)} procesos adjudicados`}{" "}
+            con estos filtros, sin días de evaluación. Las cifras y tablas de
+            esta página no {csv === 1 ? "lo" : "los"} cuentan. Descarga el CSV
+            para {csv === 1 ? "verlo" : "verlos"}.
+          </p>
+          {acciones}
+        </div>
       ) : resumen.n === 0 ? (
         <div className="aviso" role="status" id="resultados">
           <p className="strong">
@@ -451,25 +485,7 @@ export function Explorar({
         </div>
       ) : (
         <div className="res" id="resultados">
-          <section className="acts" aria-label="Acciones con estos resultados">
-            {/* `key`: con otra búsqueda, el aviso de la anterior sale. */}
-            <Acciones
-              key={base}
-              csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
-              consulta={base}
-              titulo={titulo}
-              corte={corte}
-              notas={notasCsv(csv, resumen.n)}
-              filas={csv}
-            />
-            {/* v4.2: el CSV ya trae la fecha de corte y los filtros. */}
-            {corte !== null && (
-              <p className="t-sm mut">
-                Datos al {corte}
-                {corte.endsWith(".") ? "" : "."}
-              </p>
-            )}
-          </section>
+          {acciones}
 
           {resumen.n < 5 && (
             <p className="aviso strong" role="status">
