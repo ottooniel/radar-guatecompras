@@ -1351,3 +1351,50 @@ test("si cambiar los enlaces no responde, a los 15 s lo dice", async ({
   const region = page.locator('[role="status"]', { has: aviso });
   await expect(region).toHaveCount(0);
 });
+
+test("dos pestañas: crear una alerta no borra la de la otra (#107)", async ({
+  page: a,
+  context,
+}, info) => {
+  test.skip(info.project.name !== "1440", "no depende del ancho");
+  const crear = async (page: Page, palabra: string) => {
+    await vendo(page).fill(palabra);
+    await page.getByLabel("Tu correo").fill(`${palabra}@example.com`);
+    await guardar(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Revisa tu correo" }),
+    ).toBeVisible();
+  };
+  const tuyas = (page: Page) => page.locator(".alertas .al-n");
+  const irABandeja = (page: Page) =>
+    page.getByRole("link", { name: "Ir a tu bandeja" }).click();
+
+  await abrirFormulario(a);
+  await a.evaluate(() => Object.assign(window, { sinRecargar: true }));
+  await crear(a, "escritorios");
+  const b = await context.newPage();
+  await abrirFormulario(b);
+  await crear(b, "sillas");
+  await irABandeja(b);
+  await expect(tuyas(b)).toHaveCount(2);
+  // En A se vuelve al formulario con el historial, sin recargar.
+  await irABandeja(a);
+  await expect(tuyas(a).first()).toBeVisible();
+  await a.goBack();
+  await esperarHidratacion(a, "form.frm");
+  await crear(a, "cloro");
+  expect(await a.evaluate(() => "sinRecargar" in window)).toBe(true);
+  expect(
+    await b.evaluate(() =>
+      (
+        JSON.parse(localStorage.getItem("radar:alertas")!) as {
+          nombre: string;
+        }[]
+      ).map((alerta) => alerta.nombre.toLowerCase()),
+    ),
+  ).toEqual(["cloro", "sillas", "escritorios"]);
+  // B se entera sola y lo conserva al recargar.
+  await expect(tuyas(b)).toHaveCount(3);
+  await b.reload();
+  await expect(tuyas(b)).toHaveCount(3);
+});
