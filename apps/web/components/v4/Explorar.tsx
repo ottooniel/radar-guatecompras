@@ -295,7 +295,12 @@ export function avisoDePestana(
   }
   if (conDias === 0 || tabla.tipo === "procesos") {
     const n = tabla.tipo === "procesos" && conDias > 0 ? tabla.total : csv;
-    return { que: "Procesos", cuantos: contar(n, "proceso", "procesos") };
+    return {
+      que: "Procesos",
+      // Sin ninguno ya habla «No encontramos procesos con estos filtros».
+      cuantos:
+        conDias === 0 && csv === 0 ? "" : contar(n, "proceso", "procesos"),
+    };
   }
   const { uno, varios } = GRUPO[filtros.pestana as keyof typeof GRUPO];
   return {
@@ -444,7 +449,16 @@ export function Explorar({
 
   return (
     <div className="exp">
-      <AvisoPestana {...avisoDePestana(filtros, tabla, resumen.n, csv)} />
+      <AvisoPestana
+        busqueda={consultaAnalisis(filtros, {
+          pestana: null,
+          ventana: null,
+          pagina: null,
+          // Sin días de evaluación, las pestañas quitan el rango.
+          ...(resumen.n === 0 && { dias: null }),
+        })}
+        {...avisoDePestana(filtros, tabla, resumen.n, csv)}
+      />
       <section className="qh" aria-label="Pregunta">
         <div className="tw">
           <h1 className="t-page">Análisis de compras públicas</h1>
@@ -576,8 +590,10 @@ export function Explorar({
               {acciones}
             </>
           ) : (
-            // Sin role="status": al llegar por la pestaña ya habla AvisoPestana.
-            !enCercanas && <div className="aviso">{sinProcesos}</div>
+            // En «Compras cercanas» espera vacío: así se anuncia al volver.
+            <div className={enCercanas ? "sr" : "aviso"} role="status">
+              {!enCercanas && sinProcesos}
+            </div>
           )}
           {hayCercanas && tabla.tipo === "cercanas" && (
             <div id="panel-analisis">

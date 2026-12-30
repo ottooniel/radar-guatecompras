@@ -222,6 +222,42 @@ test("el aviso de la pestaña no queda viejo ni habla al cambiar un filtro", asy
   await page.getByRole("link", { name: "Quitar filtro Unidad" }).click();
   await expect(pestanas(page).nth(4).locator(".n")).toHaveText("3");
   await expect(aviso).toBeEmpty();
+  // Filtros que además cambian de vista: habla su propio aviso.
+  await page.goto("/analisis?entidad=2342855&pestana=unidad");
+  const otro = await marcarAviso(page);
+  await page.getByRole("button", { name: /8–14 días/ }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "8 a 14 días" }),
+  ).toBeVisible();
+  await expect(otro).toBeEmpty();
+  await pestanas(page).nth(2).click();
+  await expect(otro).toHaveText(/^Por proveedor: \d+ proveedor(es)?$/);
+  await page.getByLabel("Qué buscas").fill("zzzz no existe");
+  await page.getByRole("button", { name: "Analizar" }).click();
+  await expect(page.getByText("No encontramos procesos")).toBeVisible();
+  await expect(otro).toBeEmpty();
+});
+
+test("el nombre de la pestaña es el que se ve en el punto de corte", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/analisis?pestana=procesos");
+  for (const [ancho, nombre] of [
+    [619, "Cercanas 3"],
+    [700, "Compras cercanas 3"],
+    [619, "Cercanas 3"],
+  ] as const) {
+    // Contenedor angosto en una ventana ancha, como con la barra de
+    // desplazamiento a la vista: el nombre sigue a lo que se ve.
+    await page.locator(".rg").evaluate((e, px) => {
+      (e as HTMLElement).style.width = `${px}px`;
+    }, ancho);
+    await expect(pestanas(page).nth(4)).toHaveAttribute("aria-label", nombre);
+    await expect(
+      pestanas(page).nth(4).locator("span:visible").first(),
+    ).toHaveText(nombre.replace(" 3", ""));
+  }
 });
 
 for (const [pestana, nombre] of [
@@ -966,6 +1002,40 @@ test.describe("compras cercanas sin días de evaluación (281-2)", () => {
     await pestanas(page).filter({ hasText: "ercanas" }).click();
     await expect(panel.locator("tbody")).toHaveCount(1);
     await expect(aviso).toHaveText("Compras cercanas: 1 grupo");
+  });
+
+  test("sin ningún proceso, «Procesos» lo anuncia una vez y en una región que ya estaba", async ({
+    page,
+  }) => {
+    // El periodo de los procesos es el de publicación; el de los grupos, el de
+    // adjudicación: puede haber grupos y ningún proceso.
+    await consultar(
+      `UPDATE compras_cercanas SET fecha = fecha + interval '1 month'
+       WHERE unit_gcuc = '281-2' AND ventana = 0`,
+    );
+    try {
+      await page.goto(
+        "/analisis?unidad=281-2&desde=2026-12&hasta=2026-12&pestana=cercanas",
+      );
+      const aviso = await marcarAviso(page);
+      const sinProcesos = page.locator("#resultados > [role=status]");
+      await expect(sinProcesos).toBeEmpty();
+      await sinProcesos.evaluate((nodo) =>
+        nodo.setAttribute("data-marca", "1"),
+      );
+      await pestanas(page).filter({ hasText: "Procesos" }).click();
+      await expect(
+        page.locator("#resultados > [role=status][data-marca]"),
+      ).toContainText("No encontramos procesos con estos filtros.");
+      await expect(aviso).toBeEmpty();
+      await pestanas(page).filter({ hasText: "ercanas" }).click();
+      await expect(aviso).toHaveText("Compras cercanas: 1 grupo");
+    } finally {
+      await consultar(
+        `UPDATE compras_cercanas SET fecha = fecha - interval '1 month'
+         WHERE unit_gcuc = '281-2' AND ventana = 0`,
+      );
+    }
   });
 
   test("con grupos solo a 7 días, se llega a ellos y «Mismo día» deja volver", async ({

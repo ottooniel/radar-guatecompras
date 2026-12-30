@@ -377,8 +377,9 @@ describe("sin procesos con días de evaluación", () => {
     const procesos = pagina(0, {}, { cercanas: 1 });
     expect(procesos).toContain("No encontramos procesos con estos filtros.");
     expect(procesos).toContain(PESTANAS);
-    // Al llegar por la pestaña habla su aviso: dos dirían lo mismo.
-    expect(procesos.match(/role="status"/g)).toHaveLength(1);
+    // La misma región en las dos pestañas, para que se anuncie al llegar.
+    expect(cercanas).toContain('<div class="sr" role="status"></div>');
+    expect(procesos).toContain('<div class="aviso" role="status"><p');
   });
 
   it("la región del aviso ya está en la carga, vacía", () => {
@@ -471,6 +472,8 @@ describe("aviso al cambiar de pestaña", () => {
     expect(decir("procesos", 0, sinDias)).toBe("Procesos: 3 procesos");
     expect(decir("unidad", 0, sinDias)).toBe("Procesos: 3 procesos");
     expect(decir("cercanas", 1, sinDias)).toBe("Compras cercanas: 1 grupo");
+    // Sin ninguno habla el aviso «No encontramos procesos».
+    expect(decir("procesos", 0, { conDias: 0, csv: 0 })).toBe("Procesos: ");
   });
 });
 

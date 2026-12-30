@@ -552,17 +552,23 @@ export function PestanasAnalisis({
 }: {
   pestanas: PestanaAnalisis[];
 }) {
-  // Hasta saber el ancho no hay aria-label: vale el nombre que se ve.
+  // Cuál se ve lo decide el CSS por el ancho del contenedor. Hasta saberlo no
+  // hay aria-label: vale el nombre que se ve.
+  const nav = useRef<HTMLElement>(null);
   const [ancha, setAncha] = useState<boolean | null>(null);
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 620px)");
-    const sync = () => setAncha(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    const larga = nav.current?.querySelector(".tl-w");
+    if (!nav.current || !larga) {
+      return;
+    }
+    const mirar = new ResizeObserver(() =>
+      setAncha(getComputedStyle(larga).display !== "none"),
+    );
+    mirar.observe(nav.current);
+    return () => mirar.disconnect();
   }, []);
   return (
-    <nav className="tabs" aria-label="Agrupar resultados">
+    <nav className="tabs" aria-label="Agrupar resultados" ref={nav}>
       {pestanas.map((p) => (
         <Link
           key={p.id}
@@ -591,21 +597,27 @@ export function PestanasAnalisis({
 
 /**
  * Dice a los lectores de pantalla qué se muestra y cuántos hay al cambiar de
- * pestaña o de ventana (`que`). Calla en la carga y con los demás filtros. Va
- * siempre en la página, fuera de la zona con aria-busy: una región viva solo se
- * anuncia si ya existía al cambiar su texto.
+ * pestaña o de ventana (`que`). Calla en la carga y si cambió la búsqueda: ahí
+ * hablan los avisos de los filtros. Va siempre en la página, fuera de la zona
+ * con aria-busy: una región viva solo se anuncia si ya existía al cambiar.
  */
-export function AvisoPestana({
-  que,
-  cuantos,
-}: {
+export function AvisoPestana(props: {
+  /** Los filtros, sin pestaña, ventana ni página. */
+  busqueda: string;
   que: string;
+  /** "" si otro aviso de la página ya lo dice. */
   cuantos: string;
 }) {
-  const [visto, setVisto] = useState({ que, cuantos, aviso: "" });
-  if (visto.que !== que || visto.cuantos !== cuantos) {
-    const aviso = visto.que === que ? "" : `${que}: ${cuantos}`;
-    setVisto({ que, cuantos, aviso });
+  const { busqueda, que, cuantos } = props;
+  const [visto, setVisto] = useState({ ...props, aviso: "" });
+  if (
+    visto.busqueda !== busqueda ||
+    visto.que !== que ||
+    visto.cuantos !== cuantos
+  ) {
+    const habla =
+      visto.busqueda === busqueda && visto.que !== que && cuantos !== "";
+    setVisto({ ...props, aviso: habla ? `${que}: ${cuantos}` : "" });
   }
   return (
     <p className="sr" role="status">
