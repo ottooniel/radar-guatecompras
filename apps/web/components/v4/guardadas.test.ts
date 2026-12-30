@@ -32,6 +32,11 @@ function almacenamiento() {
   return estado;
 }
 
+/** Otra pestaña: no pasa por este módulo ni avisa mientras nadie escucha. */
+function escribirEnOtra(nogs: string[]) {
+  localStorage.setItem("radar:guardadas", JSON.stringify(nogs));
+}
+
 /** Como al recargar: la memoria empieza vacía. */
 async function cargar() {
   vi.resetModules();
@@ -118,5 +123,97 @@ describe("concursos guardados en el navegador", () => {
     expect(leerGuardadas()).toHaveLength(100);
     expect(leerGuardadas()).not.toContain("1");
     expect(alternarGuardada("101")).toEqual({ guardo: true, salio: null });
+  });
+
+  it("lo que otra pestaña guardó sin que esta oyera no se pierde (#100)", async () => {
+    almacenamiento();
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    alternarGuardada("101");
+    escribirEnOtra(["102", "101"]);
+    expect(alternarGuardada("103").guardo).toBe(true);
+    expect((await cargar()).leerGuardadas()).toEqual(["103", "102", "101"]);
+    expect(leerGuardadas()).toEqual(["103", "102", "101"]);
+  });
+
+  it("al volver a escuchar lee lo que cambió mientras tanto (#100)", async () => {
+    almacenamiento();
+    vi.stubGlobal("window", { addEventListener: () => {} });
+    const {
+      alternarGuardada,
+      leerGuardadas,
+      useGuardadas: escuchar,
+    } = await cargar();
+    alternarGuardada("101");
+    escribirEnOtra(["102", "101"]);
+    escuchar();
+    expect(leerGuardadas()).toEqual(["102", "101"]);
+  });
+
+  it("el clic hace lo que decía el botón, aunque otra pestaña ya lo hubiera hecho", async () => {
+    const estado = almacenamiento();
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    alternarGuardada("101");
+    escribirEnOtra(["102", "101"]);
+    expect(alternarGuardada("102").guardo).toBe(true);
+    expect(leerGuardadas()).toEqual(["102", "101"]);
+    // Tampoco falla si no se puede escribir: ya estaba hecho.
+    escribirEnOtra(["101"]);
+    estado.lleno = true;
+    expect(alternarGuardada("102").guardo).toBe(true);
+    expect(leerGuardadas()).toEqual(["101"]);
+  });
+
+  it("si la lectura falla cuando otra pestaña guarda, no se pierde nada (#105)", async () => {
+    const estado = almacenamiento();
+    let alCambiar: (evento: { key: string }) => void = () => {};
+    vi.stubGlobal("window", {
+      addEventListener: (_: string, oyente: typeof alCambiar) => {
+        alCambiar = oyente;
+      },
+    });
+    const {
+      alternarGuardada,
+      leerGuardadas,
+      useGuardadas: escuchar,
+    } = await cargar();
+    escuchar();
+    alternarGuardada("101");
+    estado.ilegible = true;
+    escribirEnOtra(["102", "101"]);
+    alCambiar({ key: "radar:guardadas" });
+    expect(leerGuardadas()).toEqual(["101"]);
+    // Sin poder leer no se escribe encima: queda en memoria.
+    expect(alternarGuardada("103")).toEqual({ guardo: false, salio: null });
+    estado.ilegible = false;
+    expect(alternarGuardada("104").guardo).toBe(true);
+    expect((await cargar()).leerGuardadas()).toEqual([
+      "104",
+      "103",
+      "102",
+      "101",
+    ]);
+  });
+
+  it("si la primera lectura falla, guardar no borra lo que ya había (#105)", async () => {
+    const estado = almacenamiento();
+    escribirEnOtra(["102", "101"]);
+    estado.ilegible = true;
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    expect(leerGuardadas()).toEqual([]);
+    expect(alternarGuardada("103").guardo).toBe(false);
+    estado.ilegible = false;
+    alternarGuardada("104");
+    expect(leerGuardadas()).toEqual(["104", "103", "102", "101"]);
+  });
+
+  it("si la primera lectura falló, el clic en «Guardar» no quita una ya escrita", async () => {
+    const estado = almacenamiento();
+    escribirEnOtra(["102", "101"]);
+    estado.ilegible = true;
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    expect(leerGuardadas()).toEqual([]);
+    estado.ilegible = false;
+    expect(alternarGuardada("101").guardo).toBe(true);
+    expect((await cargar()).leerGuardadas()).toEqual(["101", "102"]);
   });
 });

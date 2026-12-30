@@ -316,6 +316,46 @@ test("tocar una barra filtra la tabla", async ({ page }) => {
   await expect(page).not.toHaveURL(/dias=/);
 });
 
+test("el rango de días solo se anuncia en Procesos y sigue al volver", async ({
+  page,
+}, info) => {
+  await page.goto("/analisis?entidad=2342855&dias=8-14");
+  await esperarHidratacion(page, ".tabs");
+  const aviso = page.getByRole("status").filter({ hasText: "8 a 14 días" });
+  const barra = page.getByRole("button", { name: /8–14 días/ });
+  const actual = pestanas(page).and(page.locator('[aria-current="page"]'));
+  await expect(aviso).toBeVisible();
+  for (const [i, nombre] of [
+    [1, "Unidad"],
+    [2, "Proveedor"],
+    [3, "Producto"],
+    [4, "Cercanas"],
+  ] as const) {
+    await pestanas(page).nth(i).click();
+    await expect(actual).toContainText(nombre);
+    await expect(aviso).toHaveCount(0);
+    await expect(barra).toHaveAttribute("aria-pressed", "false");
+    if (i === 1) {
+      await page.screenshot({
+        path: `e2e/resultados/capturas/explorar-dias-unidad-${info.project.name}.png`,
+        fullPage: true,
+        style: "nextjs-portal { display: none }",
+      });
+    }
+  }
+  await pestanas(page).nth(0).click();
+  await expect(aviso).toBeVisible();
+  await expect(barra).toHaveAttribute("aria-pressed", "true");
+  // Desde otra pestaña, la barra lleva a Procesos con el rango puesto.
+  await pestanas(page).nth(1).click();
+  await expect(aviso).toHaveCount(0);
+  await barra.click();
+  await expect(aviso).toBeVisible();
+  await page.getByRole("link", { name: "Quitar este filtro" }).click();
+  await expect(page).not.toHaveURL(/dias=/);
+  await expect(aviso).toHaveCount(0);
+});
+
 test("NOG de la tabla lleva a la ficha conservando los filtros", async ({
   page,
 }) => {

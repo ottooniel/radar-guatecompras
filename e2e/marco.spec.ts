@@ -102,6 +102,29 @@ test("Metodología desde Privacidad deja la sección debajo del encabezado", asy
   }).toPass({ timeout: 15000 });
 });
 
+// Chromium ya no dibuja ese marcador, pero conserva la regla que lo oculta en
+// Safari 18.0: se busca la que le toca al «Menú».
+test("«Menú» oculta el marcador nativo de Safari", async ({ page }) => {
+  await page.goto("/privacidad");
+  const display = await page.locator("header summary").evaluate((el) => {
+    const marcador = "::-webkit-details-marker";
+    return Array.from(document.styleSheets)
+      .flatMap((hoja) => Array.from(hoja.cssRules))
+      .filter((regla) => regla instanceof CSSStyleRule)
+      .filter((regla) =>
+        regla.selectorText
+          .split(",")
+          .some(
+            (s) =>
+              s.includes(marcador) &&
+              el.matches(s.replace(marcador, "").trim()),
+          ),
+      )
+      .map((regla) => regla.style.display);
+  });
+  expect(display).toContain("none");
+});
+
 test("Escape vuelve al menú a 320", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/");
