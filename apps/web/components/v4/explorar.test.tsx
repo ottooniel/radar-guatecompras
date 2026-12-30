@@ -1,5 +1,8 @@
 import { textoRango } from "@/lib/compras";
-import type { FiltrosAnalisis } from "@radar-guatecompras/core/analisis";
+import {
+  tramoDe,
+  type FiltrosAnalisis,
+} from "@radar-guatecompras/core/analisis";
 import type { GrupoCercano } from "@radar-guatecompras/core/compras-cercanas";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -11,6 +14,7 @@ vi.mock("next/navigation", () => ({
 const {
   fichasDe,
   notasCsv,
+  SeccionHistograma,
   TablaCercanas,
   TablaGrupos,
   TablaProcesos,
@@ -228,6 +232,26 @@ describe("histograma", () => {
     );
     expect(html.match(/class="hb cero"/g)).toHaveLength(1);
     expect(html.match(/class="hb"/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ["procesos", true],
+    ["unidad", false],
+    ["proveedor", false],
+    ["producto", false],
+    ["cercanas", false],
+  ] as const)("en «%s», anuncia el rango de días: %s", (pestana, anuncia) => {
+    const html = renderToStaticMarkup(
+      <SeccionHistograma
+        filtros={{ ...FILTROS, dias: "8-14", pestana }}
+        histograma={[{ tramo: tramoDe("8-14")!, n: 6 }]}
+        mediana={null}
+        enlace={() => "/analisis"}
+      />,
+    );
+    expect(html.includes("La tabla muestra solo procesos con")).toBe(anuncia);
+    expect(html.includes("Quitar este filtro")).toBe(anuncia);
+    expect(html).toContain(`aria-pressed="${anuncia}"`);
   });
 });
 
