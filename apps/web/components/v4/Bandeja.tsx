@@ -236,14 +236,15 @@ export function Bandeja({
               {filas === 1
                 ? "Queda 1 compra abierta de este grupo."
                 : `${numero(filas)} compras casi iguales: misma unidad, mismo día y mismo título salvo el número.`}{" "}
-              <Link
+              <EnlaceFiltro
+                zona="panel-compras"
                 className="lnk"
                 href={enlace({ ...propia, grupo: null }, vista)}
                 prefetch={false}
               >
                 Ver todos los concursos
                 <Pendiente zona="panel-compras" />
-              </Link>
+              </EnlaceFiltro>
             </p>
           )}
           {compras.length > 0 ? (
@@ -283,21 +284,26 @@ export function Bandeja({
                   : "Estos concursos ya cerraron."}
               </p>
               <p>
-                <Link
+                <EnlaceFiltro
+                  zona="panel-compras"
                   className="lnk"
                   href={enlace({ ...propia, grupo: null }, "todas")}
                 >
                   Ver todos los concursos
-                </Link>
+                </EnlaceFiltro>
               </p>
             </div>
           ) : total > 0 ? (
             <div className="empty">
               <p className="strong">Esta página no existe.</p>
               <p>
-                <Link className="lnk" href={enlace(propia, vista)}>
+                <EnlaceFiltro
+                  zona="panel-compras"
+                  className="lnk"
+                  href={enlace(propia, vista)}
+                >
                   Ir a la primera página
-                </Link>
+                </EnlaceFiltro>
               </p>
             </div>
           ) : cerradas > 0 ? null : (
@@ -766,7 +772,8 @@ function Vacio({
       </p>
       {pagina.total > 0 && (
         <p>
-          <Link
+          <EnlaceFiltro
+            zona="panel-compras"
             className="lnk"
             href={enlace({ ...busqueda, grupo: null }, "todas")}
             scroll={false}
@@ -774,7 +781,7 @@ function Vacio({
           >
             Ver todos los abiertos
             <Pendiente zona="panel-compras" />
-          </Link>
+          </EnlaceFiltro>
         </p>
       )}
       {pagina.total === 0 && <BuscarSueltas busqueda={busqueda} q={ampliada} />}
@@ -818,7 +825,8 @@ function QuitarModalidad({ busqueda }: { busqueda: Busqueda }) {
   }
   return (
     <p>
-      <Link
+      <EnlaceFiltro
+        zona="panel-compras"
         className="lnk"
         href={enlace(
           { ...busqueda, modalidades: [], grupo: null },
@@ -829,7 +837,7 @@ function QuitarModalidad({ busqueda }: { busqueda: Busqueda }) {
       >
         Buscar en todas las modalidades
         <Pendiente zona="panel-compras" />
-      </Link>
+      </EnlaceFiltro>
     </p>
   );
 }
@@ -945,6 +953,8 @@ function Paginas({
       total={total}
       tamano={tamano}
       zona="panel-compras"
+      // Guardados no depende de la búsqueda.
+      conBusqueda={busqueda.vista !== "guardadas"}
       anterior={
         busqueda.pagina > 1
           ? enlace(busqueda, busqueda.vista, busqueda.pagina - 1)
