@@ -503,6 +503,43 @@ test("si no se pudo quitar, lo dice 12 segundos desde el último intento", async
   await expect(quitar).toHaveAttribute("aria-pressed", "true");
 });
 
+test("lo que quedó solo en memoria sigue aunque otra pestaña cambie la lista", async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    localStorage.setItem(
+      "radar:guardadas",
+      JSON.stringify(Array.from({ length: 98 }, (_, i) => String(i + 1))),
+    );
+  });
+  const otra = await context.newPage();
+  await abrir(page, "/oportunidades");
+  await abrir(otra, "/oportunidades");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("cuota", "QuotaExceededError");
+    };
+  });
+  const cuenta = (n: number) =>
+    expect(pestana(page, new RegExp(`Guardados\\s*${n}$`))).toBeVisible();
+  const enMemoria = page.locator("li.it").first().getByRole("button");
+  const enOtra = (fila: number) =>
+    otra.locator("li.it").nth(fila).getByRole("button");
+  await enMemoria.click();
+  await cuenta(99);
+  await enOtra(1).click();
+  await cuenta(100);
+  await enOtra(1).click();
+  await cuenta(99);
+  await expect(enMemoria).toHaveAttribute("aria-pressed", "true");
+  // Con 100 escritas ya no cabe: nunca saca a una de esas.
+  await enOtra(1).click();
+  await enOtra(2).click();
+  await expect(enMemoria).toHaveAttribute("aria-pressed", "false");
+  await cuenta(100);
+});
+
 test("Orden marca el panel ocupado", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento");
   await page.route("**/oportunidades?**", async (ruta) => {
