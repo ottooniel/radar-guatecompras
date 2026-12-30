@@ -43,12 +43,18 @@ function aLista(crudo: string): MiAlerta[] {
   }
 }
 
-/** Agrega o actualiza; un `editar` ya guardado no se pierde. */
+/**
+ * Agrega o actualiza; un `editar` ya guardado no se pierde. Si los enlaces ya
+ * se cambiaron, los de antes no sirven y no reemplazan a los nuevos.
+ */
 function conAlerta(
   lista: readonly MiAlerta[],
   nueva: MiAlerta,
 ): readonly MiAlerta[] {
   const antes = lista.find((a) => a.id === nueva.id);
+  if (antes && versionDe(antes.ver) > versionDe(nueva.ver)) {
+    return lista;
+  }
   const junta = { ...antes, ...nueva };
   return JSON.stringify(antes) === JSON.stringify(junta)
     ? lista
@@ -63,6 +69,8 @@ function sincronizar(): boolean {
   let legible = true;
   try {
     escritas = aLista(localStorage.getItem(CLAVE) ?? "[]");
+    // Fuera lo que ya está escrito o quedó atrás.
+    pendientes = pendientes.filter((p) => conAlerta(escritas, p) !== escritas);
   } catch {
     legible = false;
   }
@@ -94,14 +102,25 @@ function avisar(): void {
   }
 }
 
-/** El id va en claro dentro del token; sirve para no repetir la alerta. */
-export function idDeToken(token: string): string {
+/** Van en claro dentro del token: propósito, id, vencimiento y versión. */
+function datosDeToken(token: string): string[] {
   try {
-    const datos = token.split(".")[0]!.replace(/-/g, "+").replace(/_/g, "/");
-    return atob(datos).split("|")[1] ?? token;
+    return atob(
+      token.split(".")[0]!.replace(/-/g, "+").replace(/_/g, "/"),
+    ).split("|");
   } catch {
-    return token;
+    return [];
   }
+}
+
+/** Sirve para no repetir la alerta. */
+export function idDeToken(token: string): string {
+  return datosDeToken(token)[1] ?? token;
+}
+
+/** Sube cada vez que se cambian los enlaces de la alerta. */
+function versionDe(token: string): number {
+  return Number(datosDeToken(token)[3] ?? 0);
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {

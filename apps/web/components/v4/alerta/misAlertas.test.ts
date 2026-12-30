@@ -33,6 +33,10 @@ const alerta = (id: string, mas: Partial<MiAlerta> = {}): MiAlerta => ({
   ...mas,
 });
 
+/** Con la forma de los de `firmar`: propósito, id, vencimiento y versión. */
+const enlace = (proposito: string, version: number) =>
+  `${btoa(`${proposito}|1||${version}`)}.firma`;
+
 /** Con `lleno`, el navegador no deja escribir; con `ilegible`, tampoco leer. */
 function navegador() {
   const datos = new Map<string, string>();
@@ -168,6 +172,41 @@ describe("«Tus alertas» en el navegador", () => {
       alerta("1", { nombre: "Otro nombre", editar: "nuevo" }),
       alerta("2"),
     ]);
+  });
+
+  it("un guardado pendiente no pisa los enlaces que otra pestaña cambió después", async () => {
+    const { estado, escribirEnOtra, escritas } = navegador();
+    const { guardarAlerta, ver } = await abrirPestana();
+    const vieja = alerta("1", { ver: enlace("ver", 0), editar: "viejo" });
+    const nueva = { ...vieja, ver: enlace("ver", 1), editar: "nuevo" };
+    guardarAlerta(vieja);
+    estado.lleno = true;
+    guardarAlerta({ ...vieja, nombre: "Otro nombre" });
+    escribirEnOtra(nueva);
+    estado.alCambiar({ key: CLAVE });
+    expect(ver()).toEqual([nueva]);
+    estado.lleno = false;
+    guardarAlerta(alerta("2"));
+    expect(escritas()).toEqual([alerta("2"), nueva]);
+    // Al revés sí: los enlaces cambiados aquí reemplazan a los de antes.
+    estado.ilegible = true;
+    const cambiada = { ...nueva, ver: enlace("ver", 2), editar: "último" };
+    guardarAlerta(cambiada);
+    estado.ilegible = false;
+    guardarAlerta(alerta("3"));
+    expect(escritas()).toEqual([alerta("3"), cambiada, alerta("2")]);
+  });
+
+  it("lo que ya estaba escrito no queda pendiente", async () => {
+    const { estado, escribirEnOtra, escritas } = navegador();
+    const { guardarAlerta } = await abrirPestana();
+    guardarAlerta(alerta("1"));
+    estado.lleno = true;
+    guardarAlerta(alerta("1"));
+    estado.lleno = false;
+    escribirEnOtra(alerta("1", { nombre: "Otro nombre" }));
+    guardarAlerta(alerta("2"));
+    expect(escritas()[1]).toEqual(alerta("1", { nombre: "Otro nombre" }));
   });
 
   it("guarda hasta 20: sale la más antigua y no vuelve", async () => {
