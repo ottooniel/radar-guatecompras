@@ -246,7 +246,10 @@ test("solo procesos sin días de evaluación: dice cuántos y deja descargar", a
     .analyze();
   expect(violations).toEqual([]);
   const csv = await page.request.get("/analisis/csv?unidad=148-1");
-  expect(await csv.text()).toContain("32593244");
+  // 2 filas de notas, los encabezados y el proceso: ninguno más.
+  const lineas = (await csv.text()).trim().split(/\r?\n/);
+  expect(lineas).toHaveLength(4);
+  expect(lineas[3]).toContain("32593244");
   // Con un tramo de días el CSV tampoco trae nada: el aviso de siempre.
   await page.goto("/analisis?unidad=148-1&dias=8-14");
   await expect(page.getByText("No encontramos procesos")).toBeVisible();
