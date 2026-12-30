@@ -5,12 +5,17 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** Con `estado.lleno`, el navegador no deja escribir. */
+/** Con `lleno`, el navegador no deja escribir; con `ilegible`, tampoco leer. */
 function almacenamiento() {
   const datos = new Map<string, string>();
-  const estado = { lleno: false };
+  const estado = { lleno: false, ilegible: false };
   vi.stubGlobal("localStorage", {
-    getItem: (clave: string) => datos.get(clave) ?? null,
+    getItem: (clave: string) => {
+      if (estado.ilegible) {
+        throw new DOMException("bloqueado", "SecurityError");
+      }
+      return datos.get(clave) ?? null;
+    },
     setItem: (clave: string, valor: string) => {
       if (estado.lleno) {
         throw new DOMException("cuota", "QuotaExceededError");
@@ -41,6 +46,27 @@ describe("concursos guardados en el navegador", () => {
     expect(leerGuardadas()).toEqual(["101"]);
     ({ alternarGuardada, leerGuardadas } = await cargar());
     expect(leerGuardadas()).toEqual(["101"]);
+  });
+
+  it("si tampoco se puede leer, una que estaba escrita no se quita", async () => {
+    const estado = almacenamiento();
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    alternarGuardada("101");
+    estado.lleno = estado.ilegible = true;
+    expect(alternarGuardada("101").guardo).toBe(false);
+    expect(leerGuardadas()).toEqual(["101"]);
+  });
+
+  it("con 100 y sin poder escribir, no entra otra ni sale ninguna", async () => {
+    const estado = almacenamiento();
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    for (let nog = 1; nog <= 100; nog++) {
+      alternarGuardada(String(nog));
+    }
+    const antes = leerGuardadas();
+    estado.lleno = true;
+    expect(alternarGuardada("101")).toEqual({ guardo: false, salio: "1" });
+    expect(leerGuardadas()).toEqual(antes);
   });
 
   it("al pasar de 100 sale la más antigua y dice cuál", async () => {

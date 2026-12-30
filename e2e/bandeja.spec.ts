@@ -476,6 +476,33 @@ test("al guardar la 101 dice cuál salió", async ({ page }) => {
   await expect(avisos).toHaveCount(0);
 });
 
+test("si no se pudo quitar, lo dice 12 segundos desde el último intento", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  await page
+    .getByRole("button", { name: /^Guardar:/ })
+    .first()
+    .click();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("cuota", "QuotaExceededError");
+    };
+  });
+  await page.clock.install();
+  const quitar = page.getByRole("button", { name: /^Guardada:/ });
+  const aviso = page.getByText(/^No se pudo quitar/);
+  await quitar.click();
+  await expect(aviso).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await quitar.click();
+  await page.clock.fastForward(11_000);
+  await expect(aviso).toBeVisible();
+  await page.clock.fastForward(2_000);
+  await expect(aviso).toHaveCount(0);
+  await expect(quitar).toHaveAttribute("aria-pressed", "true");
+});
+
 test("Orden marca el panel ocupado", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento");
   await page.route("**/oportunidades?**", async (ruta) => {

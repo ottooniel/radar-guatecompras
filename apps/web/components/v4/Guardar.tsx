@@ -8,6 +8,11 @@ import { alternarGuardada, useGuardadas } from "./guardadas";
 /** Cierra el aviso a la vista: solo hay uno a la vez. */
 let cerrarAviso: (() => void) | undefined;
 
+const SIN_ANUNCIO: { texto: ReactNode; visible: boolean } = {
+  texto: "",
+  visible: false,
+};
+
 export function Guardar({
   nog,
   titulo,
@@ -23,19 +28,16 @@ export function Guardar({
   const guardada = useGuardadas()?.includes(nog) ?? false;
   const texto = guardada ? "Guardada" : "Guardar";
   // Solo tras el clic, nunca al cargar: dónde quedó. Se ve si algo salió
-  // distinto de lo que dice el botón.
-  const [anuncio, setAnuncio] = useState<ReactNode>("");
-  const [visible, setVisible] = useState(false);
+  // distinto de lo que dice el botón. Cada clic deja un objeto nuevo: aunque
+  // diga lo mismo, los 12 segundos vuelven a empezar.
+  const [anuncio, setAnuncio] = useState(SIN_ANUNCIO);
   const caja = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const aviso = caja.current;
-    if (!visible || aviso === null) {
+    if (!anuncio.visible || aviso === null) {
       return;
     }
-    const cerrar = () => {
-      setVisible(false);
-      setAnuncio("");
-    };
+    const cerrar = () => setAnuncio(SIN_ANUNCIO);
     cerrarAviso = cerrar;
     // Como popover sale de `.rg`: en navegadores sin las reglas nuevas de
     // `container-type`, un `fixed` queda al final de la página.
@@ -57,7 +59,7 @@ export function Guardar({
         cerrarAviso = undefined;
       }
     };
-  }, [visible, anuncio]);
+  }, [anuncio]);
   return (
     <>
       <button
@@ -68,11 +70,13 @@ export function Guardar({
         onClick={() => {
           cerrarAviso?.();
           const { guardo, salio } = alternarGuardada(nog);
-          setVisible(!guardo || salio !== null);
-          setAnuncio(
-            !guardo ? (
+          setAnuncio({
+            visible: !guardo || salio !== null,
+            texto: !guardo ? (
               guardada ? (
                 "No se pudo quitar: este navegador no dejó guardar el cambio."
+              ) : salio !== null ? (
+                `No se pudo guardar: ya tienes ${MAX_GUARDADAS} y este navegador no dejó guardar el cambio. Quita una y vuelve a intentarlo.`
               ) : (
                 "Guardada solo hasta que recargues: este navegador no dejó guardarla. Copia el enlace si la quieres conservar."
               )
@@ -86,7 +90,7 @@ export function Guardar({
             ) : (
               "Guardada en la pestaña Guardados, solo en este navegador."
             ),
-          );
+          });
         }}
       >
         <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -99,10 +103,10 @@ export function Guardar({
       </button>
       <span
         ref={caja}
-        className={visible ? "t-sm aviso-guardar" : "sr"}
+        className={anuncio.visible ? "t-sm aviso-guardar" : "sr"}
         aria-live="polite"
       >
-        {anuncio}
+        {anuncio.texto}
       </span>
     </>
   );

@@ -8,11 +8,13 @@ const VACIAS: readonly string[] = [];
 
 /** Copia en memoria: si el almacenamiento falla, sirve hasta cerrar la página. */
 let guardadas: readonly string[] | undefined;
+/** Las que se sabe que están escritas: las demás viven solo en memoria. */
+let escritas: readonly string[] = VACIAS;
 const oyentes = new Set<() => void>();
 
 export function leerGuardadas(): readonly string[] {
   if (guardadas === undefined) {
-    guardadas = deAlmacen();
+    guardadas = escritas = deAlmacen();
   }
   return guardadas;
 }
@@ -35,8 +37,10 @@ function deAlmacen(): readonly string[] {
 
 /**
  * Guarda o quita. La más reciente primero; al pasar del tope sale la más
- * antigua (`salio`). Si el navegador no deja escribir (`guardo: false`), una
- * nueva queda en memoria hasta recargar y una que ya estaba escrita no se quita.
+ * antigua (`salio`). Si el navegador no deja escribir (`guardo: false`), una que
+ * ya estaba escrita no se quita y una nueva queda en memoria hasta recargar. Si
+ * además sacaría a otra (`salio`), no entra: esa se perdería sin aviso al
+ * escribir después.
  */
 export function alternarGuardada(nog: string): {
   guardo: boolean;
@@ -48,18 +52,20 @@ export function alternarGuardada(nog: string): {
     ? actuales.filter((otra) => otra !== nog)
     : [nog, ...actuales];
   const siguientes = todas.slice(0, MAX_GUARDADAS);
+  const salio = todas[MAX_GUARDADAS] ?? null;
   let guardo = true;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
+    escritas = siguientes;
   } catch {
     // Si solo estaba en memoria, quitarla de ahí basta.
-    guardo = quita && !deAlmacen().includes(nog);
+    guardo = quita && !escritas.includes(nog);
   }
-  if (guardo || !quita) {
+  if (guardo || (!quita && salio === null)) {
     guardadas = siguientes;
   }
   avisar();
-  return { guardo, salio: todas[MAX_GUARDADAS] ?? null };
+  return { guardo, salio };
 }
 
 function avisar(): void {
@@ -70,7 +76,7 @@ function avisar(): void {
 
 function alCambiarAlmacen(evento: StorageEvent): void {
   if (evento.key === CLAVE || evento.key === null) {
-    guardadas = deAlmacen();
+    guardadas = escritas = deAlmacen();
     avisar();
   }
 }
