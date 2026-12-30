@@ -129,6 +129,14 @@ const quetzales = (n: number) => redondo(String(Math.round(n)));
 const SIN = "Sin datos suficientes";
 
 /**
+ * Filtros del CSV y de su conteo: el rango de días, como en la tabla, solo
+ * cuenta en Procesos.
+ */
+export function filtrosDelCsv(filtros: FiltrosAnalisis): FiltrosAnalisis {
+  return filtros.pestana === "procesos" ? filtros : { ...filtros, dias: null };
+}
+
+/**
  * Notas del menú Descargar CSV: el tope si `total` (procesos con estos
  * filtros, también sin cierre deducido) pasa de MAX_FILAS_CSV, cuántos no
  * entran en las cifras de la página (`conDias`), el tamaño aproximado y qué son
@@ -285,7 +293,7 @@ export function Explorar({
   cercanas: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
-  /** Procesos que traería el CSV sin el tope (totalCsv). */
+  /** Procesos que traería el CSV sin el tope (totalCsv con filtrosDelCsv). */
   csv: number;
   ayuda?: AyudaSinResultados | null;
   /** Tamaño de página de la interfaz. */
@@ -310,7 +318,7 @@ export function Explorar({
     filtros.desde < primerMes;
   const conPeriodo = filtros.desde !== null || filtros.hasta !== null;
   const titulo = tituloDeBusqueda(filtros, fichas);
-  const consultaCsv = consultaAnalisis(filtros, {
+  const consultaCsv = consultaAnalisis(filtrosDelCsv(filtros), {
     pagina: null,
     pestana: null,
   });
@@ -1197,7 +1205,10 @@ export function TablaCercanas({
   por?: number;
 }) {
   const volver = consultaAnalisis(filtros);
-  const csv = consultaAnalisis(filtros, { pagina: null, pestana: null });
+  const csv = consultaAnalisis(filtrosDelCsv(filtros), {
+    pagina: null,
+    pestana: null,
+  });
   const csvDe = (grupo: string | null) =>
     `/analisis/csv?${csv === "" ? "" : `${csv}&`}por=grupo${grupo === null ? "" : `&grupo=${encodeURIComponent(grupo)}`}`;
   const limite = `Q${LIMITE.toLocaleString("en-US")}`;

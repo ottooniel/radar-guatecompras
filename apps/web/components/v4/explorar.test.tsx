@@ -228,10 +228,15 @@ describe("sin procesos con días de evaluación", () => {
     minimo: null,
     maximo: null,
   };
-  const pagina = (csv: number) =>
+  const pagina = (csv: number, cambios: Partial<FiltrosAnalisis> = {}) =>
     renderToStaticMarkup(
       <Explorar
-        filtros={{ ...FILTROS, unidad: "148-1", pestana: "procesos" }}
+        filtros={{
+          ...FILTROS,
+          unidad: "148-1",
+          pestana: "procesos",
+          ...cambios,
+        }}
         opciones={{
           entidades: [],
           unidades: [],
@@ -263,6 +268,18 @@ describe("sin procesos con días de evaluación", () => {
     expect(uno).toContain('href="/analisis/csv?unidad=148-1"');
     expect(uno).not.toContain("No encontramos procesos");
     expect(pagina(1_200)).toContain("Hay 1,200 procesos adjudicados con");
+  });
+
+  it.each([
+    ["procesos", "?unidad=148-1&amp;dias=8-14"],
+    ["unidad", "?unidad=148-1"],
+    ["proveedor", "?unidad=148-1"],
+    ["producto", "?unidad=148-1"],
+    ["cercanas", "?unidad=148-1"],
+  ] as const)("en «%s», el menú CSV baja %s", (pestana, consulta) => {
+    const html = pagina(1, { dias: "8-14", pestana });
+    expect(html).toContain(`href="/analisis/csv${consulta}"`);
+    expect(html).toContain(`href="/analisis/csv${consulta}&amp;por=adj`);
   });
 
   it("si el CSV tampoco trae nada, sigue el aviso de siempre", () => {
