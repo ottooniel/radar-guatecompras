@@ -671,7 +671,7 @@ test("crear con el teclado, confirmar y responder", async ({ page }, info) => {
 const casilla = (page: Page, name: string | RegExp) =>
   paso(page, "Qué concursos").getByRole("checkbox", { name });
 const DIARIO =
-  "Las compras directas suelen cerrar en 2 o 3 días. Por eso este aviso es diario.";
+  "Las compras directas suelen cerrar en 2 o 3 días. Por eso este aviso es diario: revísalo el mismo día, porque puede quedar solo uno para ofertar.";
 
 test("con compra directa el aviso es diario; sin ella se puede semanal", async ({
   page,
