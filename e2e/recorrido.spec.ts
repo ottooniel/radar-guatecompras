@@ -167,3 +167,60 @@ test("los enlaces internos del encabezado y el pie responden y las anclas llegan
     )
     .toBeGreaterThanOrEqual(64);
 });
+
+test("dos pestañas: guardar en una no borra lo de la otra (#100)", async ({
+  page: a,
+  context,
+}, info) => {
+  test.skip(info.project.name !== "1440", "no depende del ancho");
+  const b = await context.newPage();
+  const concursos = (page: Page) =>
+    page.locator("ol.items").getByRole("button", { name: /^Guardar:/ });
+  for (const page of [a, b]) {
+    await page.goto("/oportunidades");
+    await esperarHidratacion(page);
+  }
+  await concursos(a).first().click();
+  await irPorEncabezado(a, "Análisis");
+  await expect(
+    a.getByRole("link", { name: "Ver todos los procesos" }),
+  ).toBeVisible();
+  // En A ya no hay nada que oiga la lista de concursos.
+  await expect(
+    b.locator("ol.items").getByRole("button", { name: /^Guardada:/ }),
+  ).toHaveCount(1);
+  await concursos(b).first().click();
+  await irPorEncabezado(a, "Oportunidades");
+  await expect(
+    a.locator("ol.items").getByRole("button", { name: /^Guardada:/ }),
+  ).toHaveCount(2);
+  await concursos(a).first().click();
+  await b.reload();
+  await expect(
+    b.locator("ol.items").getByRole("button", { name: /^Guardada:/ }),
+  ).toHaveCount(3);
+
+  // Igual con las búsquedas de Análisis.
+  const busqueda = (n: number) => `/analisis?pestana=procesos&q=prueba${n}`;
+  const guardar = async (page: Page) => {
+    await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+    await expect(
+      page.getByRole("button", { name: "Guardar búsqueda" }),
+    ).toHaveCount(0);
+  };
+  await a.goto(busqueda(1));
+  await esperarHidratacion(a);
+  await guardar(a);
+  await irPorEncabezado(a, "Oportunidades");
+  await expect(concursos(a).first()).toBeVisible();
+  await b.goto(busqueda(2));
+  await esperarHidratacion(b);
+  await guardar(b);
+  await irPorEncabezado(a, "Análisis");
+  await a.getByRole("link", { name: "Ver todos los procesos" }).click();
+  await guardar(a);
+  await b.reload();
+  await esperarHidratacion(b);
+  await b.getByRole("button", { name: "Búsquedas guardadas" }).click();
+  await expect(b.locator("#menu-busquedas li")).toHaveCount(3);
+});
