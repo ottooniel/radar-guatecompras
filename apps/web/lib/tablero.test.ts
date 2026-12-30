@@ -12,6 +12,8 @@ const mock = vi.hoisted(() => ({
     return { rows: [{ valor: "Compra directa" }] };
   },
   fecha: "2026-11-24",
+  ahora: "2026-11-24T18:01:00Z",
+  abiertas: 3,
   cifras: vi.fn(async () => {
     await mock.query();
     return { entidades: [], modalidades: [{ clave: "Compra directa", n: 1 }] };
@@ -20,7 +22,7 @@ const mock = vi.hoisted(() => ({
 vi.mock("./actualizacion", () => ({
   leerActualizacionSegura: () => mock.fecha,
 }));
-vi.mock("./ahora", () => ({ leerAhora: () => new Date() }));
+vi.mock("./ahora", () => ({ leerAhora: () => new Date(mock.ahora) }));
 vi.mock("./db", () => ({
   obtenerPool: () => ({
     query: mock.query,
@@ -32,7 +34,7 @@ vi.mock("@radar-guatecompras/core/tablero-analisis", () => ({
 vi.mock("@radar-guatecompras/core/oportunidades", () => ({
   buscarAbiertas: async (db: typeof mock) => {
     await Promise.all([db.query(), db.query()]);
-    return { total: 3 };
+    return { total: mock.abiertas };
   },
 }));
 vi.mock("@radar-guatecompras/core/analisis", () => ({
@@ -73,4 +75,15 @@ it("reintenta al fallar y reutiliza solo la misma carga y modalidad", async () =
   mock.fecha = "2026-11-25";
   await leerTablero("Compra directa");
   expect(mock.cifras).toHaveBeenCalledTimes(5);
+});
+
+it("cuenta de nuevo los abiertos cada 10 minutos", async () => {
+  const abiertas = async () => (await leerTablero(null))?.abiertas;
+  mock.ahora = "2026-11-24T20:01:00Z";
+  expect(await abiertas()).toBe(3);
+  mock.abiertas = 2;
+  mock.ahora = "2026-11-24T20:09:00Z";
+  expect(await abiertas()).toBe(3);
+  mock.ahora = "2026-11-24T20:10:00Z";
+  expect(await abiertas()).toBe(2);
 });

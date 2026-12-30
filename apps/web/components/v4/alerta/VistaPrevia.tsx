@@ -321,7 +321,7 @@ export function VistaPrevia({
       <div className="pv-f">
         <p>
           {formulario.frecuencia === "diaria"
-            ? "Normalmente te avisamos dos días después de que se publica, con el plazo habitual de esa unidad para ofertar."
+            ? "Normalmente te avisamos al día siguiente de que se publica, con el plazo habitual de esa unidad para ofertar."
             : "Cada lunes te mandamos los publicados en la semana."}
         </p>
       </div>

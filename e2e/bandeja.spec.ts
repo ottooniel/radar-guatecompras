@@ -440,6 +440,106 @@ test("guardar una compra la deja en Guardadas, también al recargar", async ({
   await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
 });
 
+test("al guardar la 101 dice cuál salió", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "radar:guardadas",
+      JSON.stringify(Array.from({ length: 100 }, (_, i) => String(i + 1))),
+    );
+  });
+  await abrir(page, "/oportunidades");
+  // Como en navegadores anteriores: `.rg` atrapa lo que va fijo.
+  await page.addStyleTag({ content: ".rg { contain: layout }" });
+  const guardar = page.getByRole("button", { name: /^Guardar:/ });
+  const avisos = page.getByText(/^Guardada\. Ya tenías 100/);
+  await guardar.nth(2).click();
+  await expect(avisos.getByRole("link", { name: "NOG 100" })).toHaveAttribute(
+    "href",
+    "/oportunidades/100",
+  );
+  // Otro, más arriba en la lista: queda solo su aviso.
+  await guardar.first().click();
+  await expect(avisos).toHaveCount(1);
+  const enlace = avisos.getByRole("link", { name: "NOG 99" });
+  await expect(enlace).toBeVisible();
+  await expect(avisos).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  // A los 12 segundos sale, pero no con el foco en su enlace.
+  await enlace.focus();
+  await page.waitForTimeout(12_500);
+  await expect(enlace).toBeFocused();
+  await enlace.blur();
+  await expect(avisos).toHaveCount(0);
+});
+
+test("si no se pudo quitar, lo dice 12 segundos desde el último intento", async ({
+  page,
+}) => {
+  await abrir(page, "/oportunidades");
+  await page
+    .getByRole("button", { name: /^Guardar:/ })
+    .first()
+    .click();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("cuota", "QuotaExceededError");
+    };
+  });
+  await page.clock.install();
+  const quitar = page.getByRole("button", { name: /^Guardada:/ });
+  const aviso = page.getByText(/^No se pudo quitar/);
+  await quitar.click();
+  await expect(aviso).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await quitar.click();
+  await page.clock.fastForward(11_000);
+  await expect(aviso).toBeVisible();
+  await page.clock.fastForward(2_000);
+  await expect(aviso).toHaveCount(0);
+  await expect(quitar).toHaveAttribute("aria-pressed", "true");
+});
+
+test("lo que quedó solo en memoria sigue aunque otra pestaña cambie la lista", async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    localStorage.setItem(
+      "radar:guardadas",
+      JSON.stringify(Array.from({ length: 98 }, (_, i) => String(i + 1))),
+    );
+  });
+  const otra = await context.newPage();
+  await abrir(page, "/oportunidades");
+  await abrir(otra, "/oportunidades");
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("cuota", "QuotaExceededError");
+    };
+  });
+  const cuenta = (n: number) =>
+    expect(pestana(page, new RegExp(`Guardados\\s*${n}$`))).toBeVisible();
+  const enMemoria = page.locator("li.it").first().getByRole("button");
+  const enOtra = (fila: number) =>
+    otra.locator("li.it").nth(fila).getByRole("button");
+  await enMemoria.click();
+  await cuenta(99);
+  await enOtra(1).click();
+  await cuenta(100);
+  await enOtra(1).click();
+  await cuenta(99);
+  await expect(enMemoria).toHaveAttribute("aria-pressed", "true");
+  // Con 100 escritas ya no cabe: nunca saca a una de esas.
+  await enOtra(1).click();
+  await enOtra(2).click();
+  await expect(enMemoria).toHaveAttribute("aria-pressed", "false");
+  await cuenta(100);
+});
+
 test("Orden marca el panel ocupado", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento");
   await page.route("**/oportunidades?**", async (ruta) => {
@@ -472,6 +572,9 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
     .first()
     .click();
   await expect(pestana(page, /Guardados\s*1/)).toBeVisible();
+  await expect(
+    page.getByText(/^Guardada solo hasta que recargues/),
+  ).toBeVisible();
   expect(await titulos(page).count()).toBeLessThanOrEqual(10);
   expect(errores).toEqual([]);
 });

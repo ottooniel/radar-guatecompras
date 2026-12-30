@@ -233,6 +233,7 @@
 }
 .exp .acts .bt .aviso-busqueda {
   flex-basis: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Cuatro cifras, aquí y en el tablero (.indicadores): un marco y separadores

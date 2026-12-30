@@ -78,3 +78,61 @@ test("crear una alerta también se lleva lo escrito sin buscar", async ({
     /\/oportunidades\/alerta\?q=supervision&excluir=calle(?:&|$)/,
   );
 });
+
+test("cambiar de página aplica lo escrito y empieza en la primera", async ({
+  page,
+}) => {
+  const producto = page.getByLabel("Producto, servicio o NOG");
+  const paginas = page.getByRole("navigation", { name: "Páginas" });
+  const resumen = page.locator("#panel-compras .cuenta");
+  const abrir = async (url: string) => {
+    await page.goto(url);
+    await esperarHidratacion(page, "form.ord");
+  };
+  const parametros = (url: URL) =>
+    ["q", "pagina", "por"].map((clave) => url.searchParams.get(clave));
+
+  // Sin cambios, respeta la página.
+  await abrir("/oportunidades");
+  await paginas.getByRole("link", { name: "Siguiente" }).click();
+  await expect(page).toHaveURL((url) => parametros(url)[1] === "2");
+
+  // Con algo escrito, desde «Anterior».
+  await producto.fill("mejoramiento");
+  await paginas.getByRole("link", { name: "Anterior" }).click();
+  await expect(page).toHaveURL(
+    (url) => parametros(url).join() === "mejoramiento,,",
+  );
+  await expect(resumen).toContainText("mejoramiento");
+  await expect(producto).toHaveValue("mejoramiento");
+  await expect(
+    page.getByRole("link", { name: "Crear alerta por correo" }),
+  ).toHaveAttribute("href", /\?q=mejoramiento&/);
+  await page.goBack();
+  await expect(page).toHaveURL((url) => parametros(url)[1] === "2");
+  await expect(producto).toHaveValue("");
+
+  // «Siguiente», que también marca el panel ocupado, y «Por página».
+  await abrir("/oportunidades");
+  await producto.fill("mejoramiento");
+  await page.route("**/oportunidades?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
+  await paginas.getByRole("link", { name: "Siguiente" }).click();
+  await expect(page.locator("#panel-compras")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page).toHaveURL(
+    (url) => parametros(url).join() === "mejoramiento,,",
+  );
+  await abrir("/oportunidades");
+  await producto.fill("mejoramiento");
+  await paginas.getByRole("combobox").click();
+  await page.getByRole("option", { name: "20" }).click();
+  await expect(page).toHaveURL(
+    (url) => parametros(url).join() === "mejoramiento,,20",
+  );
+  await expect(resumen).toContainText("mejoramiento");
+});

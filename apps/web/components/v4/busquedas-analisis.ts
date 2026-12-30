@@ -14,7 +14,7 @@ export interface BusquedaAnalisis {
 }
 
 const CLAVE = "radar:analisis:busquedas";
-const MAXIMO = 30;
+export const MAX_BUSQUEDAS = 30;
 const VACIAS: readonly BusquedaAnalisis[] = [];
 
 /** Copia en memoria: si el almacenamiento falla, sirve hasta cerrar la página. */
@@ -39,7 +39,7 @@ function deAlmacen(): readonly BusquedaAnalisis[] {
   try {
     const valor: unknown = JSON.parse(localStorage.getItem(CLAVE) ?? "[]");
     return Array.isArray(valor)
-      ? valor.filter(esBusqueda).slice(0, MAXIMO)
+      ? valor.filter(esBusqueda).slice(0, MAX_BUSQUEDAS)
       : VACIAS;
   } catch {
     return VACIAS;
@@ -53,27 +53,22 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
-/** Resultado de la prueba chica, calculado una sola vez por página. */
-let prueba: boolean | undefined;
-/**
- * Resultado del último intento de escribir la lista. La prueba chica cabe
- * aunque la cuota esté llena, así que si ya hubo un intento real, ese manda.
- */
-let ultimoReal: boolean | undefined;
-
+/** Si el navegador deja escribir algo chico, aunque ahora falte espacio. */
 function probarAlmacen(): boolean {
-  if (prueba !== undefined) {
-    return prueba;
-  }
   try {
     const clave = `${CLAVE}:prueba`;
     localStorage.setItem(clave, "1");
     localStorage.removeItem(clave);
-    prueba = true;
-  } catch {
-    prueba = false;
+    return true;
+  } catch (error) {
+    // Con la cuota agotada tampoco cabe la prueba. Si ya hay algo escrito, es
+    // falta de espacio, no bloqueo.
+    return (
+      error instanceof DOMException &&
+      error.name === "QuotaExceededError" &&
+      localStorage.length > 0
+    );
   }
-  return prueba;
 }
 
 /**
@@ -87,38 +82,47 @@ function probarAlmacen(): boolean {
  */
 export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
 
+/** Lo que dejó el último intento; si no ha habido, la prueba, una sola vez. */
+let estado: EstadoAlmacen | undefined;
+
 export function estadoAlmacen(): EstadoAlmacen {
-  if (!probarAlmacen()) {
-    return "bloqueado";
-  }
-  return ultimoReal === false ? "lleno" : "ok";
+  return (estado ??= probarAlmacen() ? "ok" : "bloqueado");
 }
 
 /**
- * Guarda o quita `busqueda` (por su consulta). La más reciente primero.
- * Devuelve `false` si el navegador no dejó escribir: la lista no cambia.
+ * Guarda o quita `busqueda` (por su consulta). La más reciente primero; al
+ * pasar del tope sale la más antigua (`salio`, su título). `guardo` es `false`
+ * si el navegador no dejó escribir: la lista no cambia.
  */
-export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
+export function alternarBusqueda(busqueda: BusquedaAnalisis): {
+  guardo: boolean;
+  salio: string | null;
+} {
   const actuales = leerBusquedas();
-  const siguientes = actuales.some((b) => b.consulta === busqueda.consulta)
+  const quita = actuales.some((b) => b.consulta === busqueda.consulta);
+  const todas = quita
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
-    : [busqueda, ...actuales].slice(0, MAXIMO);
-  const agrega = siguientes.length > actuales.length;
+    : [busqueda, ...actuales];
+  const siguientes = todas.slice(0, MAX_BUSQUEDAS);
   let guardo: boolean;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
     busquedas = siguientes;
     guardo = true;
+    estado = "ok";
   } catch {
     guardo = false;
-  }
-  if (agrega || guardo) {
-    ultimoReal = guardo;
+    if (!quita) {
+      estado = probarAlmacen() ? "lleno" : "bloqueado";
+    }
   }
   for (const oyente of oyentes) {
     oyente();
   }
-  return guardo;
+  return {
+    guardo,
+    salio: guardo ? (todas[MAX_BUSQUEDAS]?.titulo ?? null) : null,
+  };
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {

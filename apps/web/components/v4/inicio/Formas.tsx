@@ -94,7 +94,7 @@ function Proveedores({
           {alertas && (
             <li>
               Un correo cuando se publique algo como lo que vendes. Normalmente
-              llega dos días después.
+              llega al día siguiente.
             </li>
           )}
         </ol>

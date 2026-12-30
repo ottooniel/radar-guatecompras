@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { conLoEscrito, EnlaceFiltro } from "./EnlaceFiltro";
 import { TAMANOS_UI, paginasDe } from "@/lib/pagina-ui";
 import { Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
@@ -15,6 +16,7 @@ export function Paginacion({
   siguiente,
   tamanos,
   zona,
+  conBusqueda = false,
 }: {
   pagina: number;
   total: number;
@@ -24,11 +26,16 @@ export function Paginacion({
   /** URL de cada tamaño de página. */
   tamanos: { valor: string; href: string }[];
   zona: string;
+  /** En la bandeja: se lleva lo escrito en la búsqueda y no enviado. */
+  conBusqueda?: boolean;
 }) {
   const router = useRouter();
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada(zona, pendiente);
   const paginas = paginasDe(total, tamano);
+  const Enlace = conBusqueda ? EnlaceFiltro : Link;
+  // Con lo escrito navega EnlaceFiltro: `Pendiente` no lo ve.
+  const ocupa = conBusqueda ? { zona } : {};
   if (total <= TAMANOS_UI[0] && tamano === TAMANOS_UI[0]) {
     return null;
   }
@@ -50,7 +57,9 @@ export function Paginacion({
             const destino = tamanos.find((t) => t.valor === valor)?.href;
             if (destino !== undefined) {
               startTransition(() => {
-                router.push(destino, { scroll: false });
+                router.push(conBusqueda ? conLoEscrito(destino) : destino, {
+                  scroll: false,
+                });
               });
             }
           }}
@@ -62,18 +71,18 @@ export function Paginacion({
       </p>
       <div className="pag-b">
         {anterior !== null ? (
-          <Link className="lnk" href={anterior} prefetch={false}>
+          <Enlace className="lnk" href={anterior} prefetch={false} {...ocupa}>
             ← Anterior
             <Pendiente zona={zona} />
-          </Link>
+          </Enlace>
         ) : (
           <span className="mut">← Anterior</span>
         )}
         {siguiente !== null ? (
-          <Link className="lnk" href={siguiente} prefetch={false}>
+          <Enlace className="lnk" href={siguiente} prefetch={false} {...ocupa}>
             Siguiente →
             <Pendiente zona={zona} />
-          </Link>
+          </Enlace>
         ) : (
           <span className="mut">Siguiente →</span>
         )}

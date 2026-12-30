@@ -583,7 +583,7 @@ export function FormularioAlerta({
             <p className="hint" id="frecuencia-h">
               Las compras directas suelen cerrar en 2 o 3 días.{" "}
               {frecuencia === "diaria"
-                ? "Por eso este aviso es diario."
+                ? "Por eso este aviso es diario: revísalo el mismo día, porque puede quedar solo uno para ofertar."
                 : "Elige el aviso diario o quita la compra directa."}
             </p>
           )}

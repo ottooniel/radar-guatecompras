@@ -433,6 +433,38 @@ test("si quitar una búsqueda falla, lo dice y sigue guardada", async ({
   ).toHaveAccessibleDescription("Se guardan solo en este navegador.");
 });
 
+test("al guardar la búsqueda 31 dice cuál salió, solo en esa búsqueda", async ({
+  page,
+}) => {
+  const larga = "A1".repeat(30);
+  await page.addInitScript((titulo) => {
+    localStorage.setItem(
+      "radar:analisis:busquedas",
+      JSON.stringify(
+        Array.from({ length: 30 }, (_, i) => ({
+          consulta: `unidad=${i + 1}`,
+          titulo: i === 29 ? titulo : `Unidad ${i + 1}`,
+          guardada: "2026-11-01T12:00:00Z",
+          corte: null,
+        })),
+      ),
+    );
+  }, larga);
+  await page.goto("/analisis?unidad=52-154");
+  await esperarHidratacion(page, "button[aria-pressed]");
+  await page.getByRole("button", { name: "Guardar búsqueda" }).click();
+  const aviso = page.getByText(/^Guardada\. Ya tenías 30/);
+  await expect(aviso).toBeVisible();
+  await expect(aviso).toContainText(`«${larga}»`);
+  await sinDesplazamiento(page);
+  await pestanas(page).filter({ hasText: "unidad" }).click();
+  await expect(page).toHaveURL(/pestana=unidad/);
+  await expect(
+    page.getByRole("button", { name: "Guardar búsqueda" }),
+  ).toBeVisible();
+  await expect(aviso).toHaveCount(0);
+});
+
 test("Escape cierra «Búsquedas guardadas» y devuelve el foco a su botón", async ({
   page,
 }) => {

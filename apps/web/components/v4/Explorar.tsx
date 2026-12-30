@@ -128,16 +128,24 @@ const SIN = "Sin datos suficientes";
 
 /**
  * Notas del menú Descargar CSV: el tope si `total` (procesos con estos
- * filtros, también sin cierre deducido) pasa de MAX_FILAS_CSV, el tamaño
- * aproximado y qué son las 2 líneas de arriba.
+ * filtros, también sin cierre deducido) pasa de MAX_FILAS_CSV, cuántos no
+ * entran en las cifras de la página (`conDias`), el tamaño aproximado y qué son
+ * las 2 líneas de arriba.
  */
-export function notasCsv(total: number): string[] {
+export function notasCsv(total: number, conDias = total): string[] {
+  const sinDias = total - conDias;
   const procesos = Math.min(total, MAX_FILAS_CSV);
   const mb = (procesos * BYTES_POR_PROCESO_CSV) / 1_000_000;
   return [
     ...(total > MAX_FILAS_CSV
       ? [
           `Trae los primeros ${numero(MAX_FILAS_CSV)} procesos de ${numero(total)}. Agrega filtros para bajar el resto.`,
+        ]
+      : []),
+    // Con el tope puede que no quepan (van al final): se habla del total.
+    ...(sinDias > 0
+      ? [
+          `El total incluye ${sinDias === 1 ? "1 proceso" : `${numero(sinDias)} procesos`} sin días de evaluación, que las cifras de esta página no cuentan.`,
         ]
       : []),
     mb < 1
@@ -444,12 +452,14 @@ export function Explorar({
       ) : (
         <div className="res" id="resultados">
           <section className="acts" aria-label="Acciones con estos resultados">
+            {/* `key`: con otra búsqueda, el aviso de la anterior sale. */}
             <Acciones
+              key={base}
               csv={`/analisis/csv${consultaCsv === "" ? "" : `?${consultaCsv}`}`}
               consulta={base}
               titulo={titulo}
               corte={corte}
-              notas={notasCsv(csv)}
+              notas={notasCsv(csv, resumen.n)}
               filas={csv}
             />
             {/* v4.2: el CSV ya trae la fecha de corte y los filtros. */}
@@ -472,7 +482,9 @@ export function Explorar({
             <div className="kpi">
               <span className="t-lbl">Procesos</span>
               <span className="t-fig">{numero(resumen.n)}</span>
-              <span className="t-sm mut">adjudicados {enMeses(meses)}</span>
+              <span className="t-sm mut">
+                adjudicados {enMeses(meses)}, con días de evaluación
+              </span>
             </div>
             <Cifra
               etiqueta="Días en evaluación, mediana"
@@ -550,6 +562,7 @@ export function Explorar({
                 />
               ) : (
                 <TablaGrupos
+                  procesos={csv}
                   filtros={filtros}
                   tabla={tabla}
                   enlace={enlace}
@@ -694,7 +707,10 @@ function PaginacionAnalisis({
   total,
   tamano,
   enlace,
+  procesos = 0,
 }: {
+  /** Procesos detrás de las filas: con más del tope, el CSV no los trae todos. */
+  procesos?: number;
   pagina: number;
   total: number;
   tamano: number;
@@ -724,8 +740,10 @@ function PaginacionAnalisis({
       />
       {visibles < total && (
         <p className="t-sm mut">
-          Se muestran las primeras {formatoEntero(visibles)} filas. Para ver
-          todas, descarga el CSV.
+          Se muestran las primeras {formatoEntero(visibles)} filas.{" "}
+          {procesos > MAX_FILAS_CSV
+            ? `El CSV trae hasta ${numero(MAX_FILAS_CSV)} procesos: agrega filtros para verlos todos.`
+            : "Para ver todas, descarga el CSV."}
         </p>
       )}
     </>
@@ -934,6 +952,7 @@ export function TablaProcesos({
         </span>
       </div>
       <PaginacionAnalisis
+        procesos={tabla.total}
         pagina={filtros.pagina}
         total={tabla.total}
         tamano={por}
@@ -973,7 +992,10 @@ export function TablaGrupos({
   tabla,
   enlace,
   por: tamano = 10,
+  procesos,
 }: {
+  /** Los que traería el CSV sin el tope. */
+  procesos?: number;
   filtros: FiltrosAnalisis;
   tabla: Extract<TablaAnalisis, { tipo: "grupos" }>;
   enlace: (c: Parameters<typeof consultaAnalisis>[1]) => string;
@@ -1128,6 +1150,7 @@ export function TablaGrupos({
         </span>
       </div>
       <PaginacionAnalisis
+        procesos={procesos}
         pagina={filtros.pagina}
         total={agrupados.total}
         tamano={tamano}
