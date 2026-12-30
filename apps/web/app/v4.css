@@ -621,6 +621,10 @@ html {
   font-weight: 600;
   cursor: pointer;
 }
+/* Safari 18.0: sin esto sale su triángulo junto a la flecha. */
+.menu-v7 summary::-webkit-details-marker {
+  display: none;
+}
 /* «MCP» mide 34 px. */
 .top > .nav a {
   justify-content: center;
