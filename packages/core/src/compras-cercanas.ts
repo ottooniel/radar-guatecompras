@@ -46,15 +46,24 @@ export const MAX_GRUPOS_CERCANOS = GRUPOS_POR_PAGINA * MAX_PAGINA;
 
 /**
  * Si no se pueden ver todos los grupos: «Mostrando 500 de N grupos,
- * ordenados por suma. El CSV los trae todos.». null si se ven todos.
+ * ordenados por suma. El CSV los trae todos.». Con más compras de las que
+ * caben en el CSV, dice hasta dónde llega. null si se ven todos. Quien pueda
+ * mostrar 500 grupos pasa `compras`; la página no llega (50 por vista) y
+ * avisa del corte aparte.
  */
 export function avisoTopeCercanas(
   total: number,
   mostrados: number,
+  compras = 0,
 ): string | null {
-  return total > mostrados && mostrados >= MAX_GRUPOS_CERCANOS
-    ? `Mostrando ${mostrados.toLocaleString("en-US")} de ${total.toLocaleString("en-US")} grupos, ordenados por suma. El CSV los trae todos.`
-    : null;
+  if (total <= mostrados || mostrados < MAX_GRUPOS_CERCANOS) {
+    return null;
+  }
+  const csv =
+    compras > MAX_FILAS_CSV
+      ? `El CSV trae las primeras ${MAX_FILAS_CSV.toLocaleString("en-US")} compras de ${compras.toLocaleString("en-US")}. Agrega filtros para bajar el resto.`
+      : "El CSV los trae todos.";
+  return `Mostrando ${mostrados.toLocaleString("en-US")} de ${total.toLocaleString("en-US")} grupos, ordenados por suma. ${csv}`;
 }
 
 /** NOG de cada grupo que se listan en la página; el resto, en el CSV. */
