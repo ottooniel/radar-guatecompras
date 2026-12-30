@@ -205,4 +205,15 @@ describe("concursos guardados en el navegador", () => {
     alternarGuardada("104");
     expect(leerGuardadas()).toEqual(["104", "103", "102", "101"]);
   });
+
+  it("si la primera lectura falló, el clic en «Guardar» no quita una ya escrita", async () => {
+    const estado = almacenamiento();
+    escribirEnOtra(["102", "101"]);
+    estado.ilegible = true;
+    const { alternarGuardada, leerGuardadas } = await cargar();
+    expect(leerGuardadas()).toEqual([]);
+    estado.ilegible = false;
+    expect(alternarGuardada("101").guardo).toBe(true);
+    expect((await cargar()).leerGuardadas()).toEqual(["101", "102"]);
+  });
 });

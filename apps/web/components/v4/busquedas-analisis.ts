@@ -59,7 +59,9 @@ function deAlmacen(): readonly BusquedaAnalisis[] | null {
  */
 function sincronizar(): boolean {
   const ahora = deAlmacen();
-  busquedas = ahora ?? busquedas;
+  // Sin lectura, fija lo que se ve: si no, el clic leería otra cosa y podría
+  // quitarla.
+  busquedas = ahora ?? busquedas ?? VACIAS;
   return ahora !== null;
 }
 

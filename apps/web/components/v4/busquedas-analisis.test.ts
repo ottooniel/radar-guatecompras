@@ -255,4 +255,17 @@ describe("búsquedas guardadas en el navegador", () => {
     expect(alternarBusqueda(C).guardo).toBe(true);
     expect(JSON.parse(datos.get(CLAVE)!)).toEqual([C, B, A]);
   });
+
+  it("si la primera lectura falló, el clic en «Guardar» no quita una ya escrita", async () => {
+    const datos = almacenamiento();
+    datos.set(CLAVE, JSON.stringify([B, A]));
+    const lectura = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError");
+    });
+    const { alternarBusqueda, leerBusquedas } = await cargar();
+    expect(leerBusquedas()).toEqual([]);
+    lectura.mockRestore();
+    expect(alternarBusqueda(A).guardo).toBe(true);
+    expect(JSON.parse(datos.get(CLAVE)!)).toEqual([A, B]);
+  });
 });

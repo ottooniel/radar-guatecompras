@@ -49,6 +49,8 @@ function deAlmacen(): readonly string[] | null {
 function sincronizar(): boolean {
   const ahora = deAlmacen();
   if (ahora === null) {
+    // Fija lo que se ve: si no, el clic leería otra cosa y podría quitarla.
+    guardadas ??= VACIAS;
     return false;
   }
   const soloAqui = (guardadas ?? VACIAS).filter(
