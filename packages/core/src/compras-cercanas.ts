@@ -160,6 +160,7 @@ p AS (
 )
 SELECT
   (SELECT count(*)::int FROM g) AS total,
+  (SELECT coalesce(sum(n), 0)::int FROM g) AS compras,
   coalesce((
     SELECT json_agg(r ORDER BY r.orden_suma DESC, r.id)
     FROM (
@@ -268,22 +269,24 @@ function parametros(filtros: FiltrosAnalisis, ventana: Ventana): unknown[] {
 
 /**
  * Los `limite` grupos de mayor suma con los filtros de Explorar (sin el
- * tramo de días, que no aplica), y cuántos hay. `limite` sale de la página,
- * como en las tablas agrupadas.
+ * tramo de días, que no aplica), cuántos hay y cuántas compras suman: las filas
+ * del CSV sin el tope. `limite` sale de la página, como en las tablas agrupadas.
  */
 export async function gruposCercanos(
   db: Pool,
   filtros: FiltrosAnalisis,
   ventana: Ventana,
   limite: number,
-): Promise<{ total: number; grupos: GrupoCercano[] }> {
-  const { rows } = await db.query<{ total: number; grupos: FilaGrupo[] }>(
-    SQL_GRUPOS_CERCANOS,
-    [...parametros(filtros, ventana), limite],
-  );
+): Promise<{ total: number; compras: number; grupos: GrupoCercano[] }> {
+  const { rows } = await db.query<{
+    total: number;
+    compras: number;
+    grupos: FilaGrupo[];
+  }>(SQL_GRUPOS_CERCANOS, [...parametros(filtros, ventana), limite]);
   const fila = rows[0];
   return {
     total: fila?.total ?? 0,
+    compras: fila?.compras ?? 0,
     grupos: (fila?.grupos ?? []).map(aGrupo),
   };
 }

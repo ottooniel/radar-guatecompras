@@ -74,7 +74,13 @@ const pintar = (grupos: GrupoCercano[]) =>
   renderToStaticMarkup(
     <TablaCercanas
       filtros={FILTROS}
-      tabla={{ tipo: "cercanas", total: grupos.length, grupos, limite: 10 }}
+      tabla={{
+        tipo: "cercanas",
+        total: grupos.length,
+        compras: 2,
+        grupos,
+        limite: 10,
+      }}
       enlace={() => "/analisis"}
     />,
   );
@@ -222,10 +228,15 @@ describe("sin procesos con días de evaluación", () => {
     minimo: null,
     maximo: null,
   };
-  const pagina = (csv: number) =>
+  const pagina = (csv: number, cambios: Partial<FiltrosAnalisis> = {}) =>
     renderToStaticMarkup(
       <Explorar
-        filtros={{ ...FILTROS, unidad: "148-1", pestana: "procesos" }}
+        filtros={{
+          ...FILTROS,
+          unidad: "148-1",
+          pestana: "procesos",
+          ...cambios,
+        }}
         opciones={{
           entidades: [],
           unidades: [],
@@ -257,6 +268,18 @@ describe("sin procesos con días de evaluación", () => {
     expect(uno).toContain('href="/analisis/csv?unidad=148-1"');
     expect(uno).not.toContain("No encontramos procesos");
     expect(pagina(1_200)).toContain("Hay 1,200 procesos adjudicados con");
+  });
+
+  it.each([
+    ["procesos", "?unidad=148-1&amp;dias=8-14"],
+    ["unidad", "?unidad=148-1"],
+    ["proveedor", "?unidad=148-1"],
+    ["producto", "?unidad=148-1"],
+    ["cercanas", "?unidad=148-1"],
+  ] as const)("en «%s», el menú CSV baja %s", (pestana, consulta) => {
+    const html = pagina(1, { dias: "8-14", pestana });
+    expect(html).toContain(`href="/analisis/csv${consulta}"`);
+    expect(html).toContain(`href="/analisis/csv${consulta}&amp;por=adj`);
   });
 
   it("si el CSV tampoco trae nada, sigue el aviso de siempre", () => {
@@ -310,13 +333,14 @@ describe("histograma", () => {
 });
 
 describe("paginación de Análisis", () => {
-  const pagina50 = (total: number) =>
+  const pagina50 = (total: number, compras = total * 2) =>
     renderToStaticMarkup(
       <TablaCercanas
         filtros={{ ...FILTROS, pagina: 50 }}
         tabla={{
           tipo: "cercanas",
           total,
+          compras,
           grupos: [grupo("G1", "HOSPITAL GENERAL")],
           limite: 10,
         }}
@@ -348,6 +372,28 @@ describe("paginación de Análisis", () => {
     expect(procesos(50_001)).toContain(
       "El CSV trae hasta 50,000 procesos: agrega filtros para verlos todos.",
     );
+  });
+
+  it("Compras cercanas avisa del corte en 50,000 compras antes de bajar", () => {
+    const cabe = pagina50(1234, 50_000);
+    expect(cabe).toContain("Descargar todos en CSV (una fila por compra)");
+    expect(cabe).toContain("Para ver todas, descarga el CSV.");
+    expect(cabe).not.toContain("El CSV trae");
+    const html = pagina50(1234, 50_001);
+    const aviso = html.indexOf(
+      "El CSV trae las primeras 50,000 compras de 50,001. Agrega filtros para bajar el resto.",
+    );
+    expect(aviso).toBeGreaterThan(-1);
+    expect(aviso).toBeLessThan(
+      html.indexOf(
+        "Descargar las primeras 50,000 en CSV (una fila por compra)",
+      ),
+    );
+    expect(html).toContain(
+      "El CSV trae hasta 50,000 compras: agrega filtros para verlas todas.",
+    );
+    expect(html).not.toContain("Descargar todos");
+    expect(html).not.toContain("Para ver todas");
   });
 
   it("si todo cabe, no hay nota", () => {

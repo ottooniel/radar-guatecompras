@@ -26,6 +26,7 @@ import type { Metadata } from "next";
 import {
   Explorar,
   ExplorarInvalido,
+  filtrosDelCsv,
   type AyudaSinResultados,
   type TablaAnalisis,
 } from "@/components/v4/Explorar";
@@ -91,6 +92,7 @@ async function Resultados({ search }: { search: URLSearchParams }) {
               (r): TablaAnalisis => ({
                 tipo: "cercanas",
                 total: r.total,
+                compras: r.compras,
                 grupos: r.grupos.slice(desde, desde + por),
                 limite: por,
               }),
@@ -110,7 +112,7 @@ async function Resultados({ search }: { search: URLSearchParams }) {
         ? null
         : contarGruposCercanos(pool, filtros, ventana),
       leerActualizacionSegura(),
-      totalCsv(pool, filtros),
+      totalCsv(pool, filtrosDelCsv(filtros)),
     ]);
   return (
     <Explorar

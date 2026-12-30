@@ -254,6 +254,67 @@ test("solo procesos sin días de evaluación: dice cuántos y deja descargar", a
   await page.goto("/analisis?unidad=148-1&dias=8-14");
   await expect(page.getByText("No encontramos procesos")).toBeVisible();
   await expect(page.getByText("Descargar CSV")).toHaveCount(0);
+  // En las demás pestañas el rango no cuenta, tampoco para el CSV.
+  await page.goto("/analisis?unidad=148-1&dias=8-14&pestana=unidad");
+  await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+    /^Hay 1 proceso adjudicado con estos filtros, sin días de evaluación\./,
+  );
+  await expect(page.locator(".dl-m a").first()).toHaveAttribute(
+    "href",
+    "/analisis/csv?unidad=148-1",
+  );
+});
+
+test("el CSV usa el rango de días solo en Procesos, como la tabla", async ({
+  page,
+}, info) => {
+  const filas = async (href: string) => {
+    const csv = await page.request.get(href);
+    // Sin las 2 filas de notas ni los encabezados.
+    return (await csv.text()).trim().split(/\r?\n/).length - 3;
+  };
+  // Con el menú cerrado, el enlace no tiene rol.
+  const enlace = page.locator(".dl-m a", { hasText: "Una fila por proceso" });
+  const sinDias = "/analisis/csv?entidad=2342855";
+  const conDias = `${sinDias}&dias=8-14`;
+  expect(await filas(conDias)).toBeLessThan(await filas(sinDias));
+  await page.goto("/analisis?entidad=2342855&dias=8-14");
+  await esperarHidratacion(page, ".tabs");
+  await expect(enlace).toHaveAttribute("href", conDias);
+  await expect(page.locator(".procs tbody tr")).toHaveCount(
+    await filas(conDias),
+  );
+  const cifra = page.locator(".kpi .t-fig").first();
+  for (const [i, nombre] of [
+    [1, "unidad"],
+    [2, "proveedor"],
+    [3, "producto"],
+    [4, "cercanas"],
+  ] as const) {
+    await pestanas(page).nth(i).click();
+    await expect(page).toHaveURL(new RegExp(`dias=8-14.*pestana=${nombre}`));
+    await expect(enlace).toHaveAttribute("href", sinDias);
+    // Archivo, conteo y notas hablan de lo mismo: las cifras más los que no
+    // tienen días de evaluación.
+    const sin = (await filas(sinDias)) - Number(await cifra.innerText());
+    const nota = page.locator(".dl-m p", { hasText: "El total incluye" });
+    await expect(nota).toHaveCount(sin > 0 ? 1 : 0);
+    if (sin > 0) await expect(nota).toContainText(`incluye ${sin} proceso`);
+    if (i === 1) {
+      await page.locator("summary", { hasText: "Descargar CSV" }).click();
+      await sinDesplazamiento(page);
+      await page.screenshot({
+        path: `e2e/resultados/capturas/explorar-csv-unidad-${info.project.name}.png`,
+        style: "nextjs-portal { display: none }",
+      });
+      await page.keyboard.press("Escape");
+    }
+  }
+  await expect(
+    page.getByRole("link", { name: /^Descargar todos en CSV/ }),
+  ).toHaveAttribute("href", `${sinDias}&por=grupo`);
+  await pestanas(page).nth(0).click();
+  await expect(enlace).toHaveAttribute("href", conDias);
 });
 
 for (const ruta of [
