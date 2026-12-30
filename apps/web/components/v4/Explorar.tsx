@@ -77,6 +77,8 @@ export type TablaAnalisis =
   | {
       tipo: "cercanas";
       total: number;
+      /** Compras de todos los grupos: las filas del CSV sin el tope. */
+      compras: number;
       grupos: GrupoCercano[];
       limite: number;
     };
@@ -724,9 +726,12 @@ function PaginacionAnalisis({
   tamano,
   enlace,
   procesos = 0,
+  compras = 0,
 }: {
   /** Procesos detrás de las filas: con más del tope, el CSV no los trae todos. */
   procesos?: number;
+  /** Lo mismo en «Compras cercanas»: su CSV cuenta compras. */
+  compras?: number;
   pagina: number;
   total: number;
   tamano: number;
@@ -759,7 +764,9 @@ function PaginacionAnalisis({
           Se muestran las primeras {formatoEntero(visibles)} filas.{" "}
           {procesos > MAX_FILAS_CSV
             ? `El CSV trae hasta ${numero(MAX_FILAS_CSV)} procesos: agrega filtros para verlos todos.`
-            : "Para ver todas, descarga el CSV."}
+            : compras > MAX_FILAS_CSV
+              ? `El CSV trae hasta ${numero(MAX_FILAS_CSV)} compras: agrega filtros para verlas todas.`
+              : "Para ver todas, descarga el CSV."}
         </p>
       )}
     </>
@@ -1194,6 +1201,7 @@ export function TablaCercanas({
   const csvDe = (grupo: string | null) =>
     `/analisis/csv?${csv === "" ? "" : `${csv}&`}por=grupo${grupo === null ? "" : `&grupo=${encodeURIComponent(grupo)}`}`;
   const limite = `Q${LIMITE.toLocaleString("en-US")}`;
+  const cortado = tabla.compras > MAX_FILAS_CSV;
   return (
     <div className="cc">
       <p className="t-sm">
@@ -1335,12 +1343,17 @@ export function TablaCercanas({
                   , ordenados por suma, de mayor a menor.
                 </>
               )}{" "}
+              {cortado &&
+                `El CSV trae las primeras ${numero(MAX_FILAS_CSV)} compras de ${numero(tabla.compras)}. Agrega filtros para bajar el resto. `}
               <EnlaceCsv href={csvDe(null)}>
-                Descargar todos en CSV (una fila por compra)
+                Descargar{" "}
+                {cortado ? `las primeras ${numero(MAX_FILAS_CSV)}` : "todos"} en
+                CSV (una fila por compra)
               </EnlaceCsv>
             </span>
           </div>
           <PaginacionAnalisis
+            compras={tabla.compras}
             pagina={filtros.pagina}
             total={tabla.total}
             tamano={por}

@@ -91,6 +91,7 @@ async function Resultados({ search }: { search: URLSearchParams }) {
               (r): TablaAnalisis => ({
                 tipo: "cercanas",
                 total: r.total,
+                compras: r.compras,
                 grupos: r.grupos.slice(desde, desde + por),
                 limite: por,
               }),
