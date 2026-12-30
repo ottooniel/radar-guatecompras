@@ -440,6 +440,31 @@ test("guardar una compra la deja en Guardadas, también al recargar", async ({
   await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
 });
 
+test("al guardar la 101 dice cuál salió", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "radar:guardadas",
+      JSON.stringify(Array.from({ length: 100 }, (_, i) => String(i + 1))),
+    );
+  });
+  await abrir(page, "/oportunidades");
+  await page
+    .getByRole("button", { name: /^Guardar:/ })
+    .first()
+    .click();
+  const aviso = page.getByText(/^Guardada\. Ya tenías 100/);
+  await expect(aviso).toBeVisible();
+  await expect(aviso.getByRole("link", { name: "NOG 100" })).toHaveAttribute(
+    "href",
+    "/oportunidades/100",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
 test("Orden marca el panel ocupado", async ({ page }) => {
   await abrir(page, "/oportunidades?q=mejoramiento");
   await page.route("**/oportunidades?**", async (ruta) => {
@@ -472,6 +497,9 @@ test("la página sirve aunque falle el almacenamiento", async ({ page }) => {
     .first()
     .click();
   await expect(pestana(page, /Guardados\s*1/)).toBeVisible();
+  await expect(
+    page.getByText(/^Guardada solo hasta que recargues/),
+  ).toBeVisible();
   expect(await titulos(page).count()).toBeLessThanOrEqual(10);
   expect(errores).toEqual([]);
 });

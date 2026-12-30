@@ -14,7 +14,7 @@ export interface BusquedaAnalisis {
 }
 
 const CLAVE = "radar:analisis:busquedas";
-const MAXIMO = 30;
+export const MAX_BUSQUEDAS = 30;
 const VACIAS: readonly BusquedaAnalisis[] = [];
 
 /** Copia en memoria: si el almacenamiento falla, sirve hasta cerrar la página. */
@@ -39,7 +39,7 @@ function deAlmacen(): readonly BusquedaAnalisis[] {
   try {
     const valor: unknown = JSON.parse(localStorage.getItem(CLAVE) ?? "[]");
     return Array.isArray(valor)
-      ? valor.filter(esBusqueda).slice(0, MAXIMO)
+      ? valor.filter(esBusqueda).slice(0, MAX_BUSQUEDAS)
       : VACIAS;
   } catch {
     return VACIAS;
@@ -95,15 +95,20 @@ export function estadoAlmacen(): EstadoAlmacen {
 }
 
 /**
- * Guarda o quita `busqueda` (por su consulta). La más reciente primero.
- * Devuelve `false` si el navegador no dejó escribir: la lista no cambia.
+ * Guarda o quita `busqueda` (por su consulta). La más reciente primero; al
+ * pasar del tope sale la más antigua (`salio`, su título). `guardo` es `false`
+ * si el navegador no dejó escribir: la lista no cambia.
  */
-export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
+export function alternarBusqueda(busqueda: BusquedaAnalisis): {
+  guardo: boolean;
+  salio: string | null;
+} {
   const actuales = leerBusquedas();
-  const siguientes = actuales.some((b) => b.consulta === busqueda.consulta)
+  const quita = actuales.some((b) => b.consulta === busqueda.consulta);
+  const todas = quita
     ? actuales.filter((b) => b.consulta !== busqueda.consulta)
-    : [busqueda, ...actuales].slice(0, MAXIMO);
-  const agrega = siguientes.length > actuales.length;
+    : [busqueda, ...actuales];
+  const siguientes = todas.slice(0, MAX_BUSQUEDAS);
   let guardo: boolean;
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
@@ -112,13 +117,16 @@ export function alternarBusqueda(busqueda: BusquedaAnalisis): boolean {
   } catch {
     guardo = false;
   }
-  if (agrega || guardo) {
+  if (!quita || guardo) {
     ultimoReal = guardo;
   }
   for (const oyente of oyentes) {
     oyente();
   }
-  return guardo;
+  return {
+    guardo,
+    salio: guardo ? (todas[MAX_BUSQUEDAS]?.titulo ?? null) : null,
+  };
 }
 
 function alCambiarAlmacen(evento: StorageEvent): void {

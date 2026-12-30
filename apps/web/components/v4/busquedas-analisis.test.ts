@@ -52,7 +52,7 @@ describe("búsquedas guardadas en el navegador", () => {
     });
     const { alternarBusqueda, estadoAlmacen } = await cargar();
     expect(estadoAlmacen()).toBe("bloqueado");
-    expect(alternarBusqueda(BUSQUEDA)).toBe(false);
+    expect(alternarBusqueda(BUSQUEDA).guardo).toBe(false);
     expect(estadoAlmacen()).toBe("bloqueado");
   });
 
@@ -64,7 +64,7 @@ describe("búsquedas guardadas en el navegador", () => {
     });
     const { alternarBusqueda, leerBusquedas, estadoAlmacen } = await cargar();
     expect(estadoAlmacen()).toBe("ok");
-    expect(alternarBusqueda(BUSQUEDA)).toBe(false);
+    expect(alternarBusqueda(BUSQUEDA).guardo).toBe(false);
     expect(leerBusquedas()).toEqual([]);
     expect(estadoAlmacen()).toBe("lleno");
   });
@@ -77,11 +77,46 @@ describe("búsquedas guardadas en el navegador", () => {
       }
     });
     const { alternarBusqueda, leerBusquedas, estadoAlmacen } = await cargar();
-    expect(alternarBusqueda(BUSQUEDA)).toBe(true);
+    expect(alternarBusqueda(BUSQUEDA).guardo).toBe(true);
     expect(estadoAlmacen()).toBe("ok");
     bloquear = true;
-    expect(alternarBusqueda(BUSQUEDA)).toBe(false);
+    expect(alternarBusqueda(BUSQUEDA).guardo).toBe(false);
     expect(leerBusquedas()).toEqual([BUSQUEDA]);
     expect(estadoAlmacen()).toBe("ok");
+  });
+
+  it("al pasar de 30 dice cuál salió, y si no cupo la nota dice «lleno»", async () => {
+    let bloquear = false;
+    almacenamiento((clave) => {
+      if (bloquear && clave === "radar:analisis:busquedas") {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+    });
+    const { alternarBusqueda, leerBusquedas, estadoAlmacen } = await cargar();
+    const numero = (n: number) => ({
+      ...BUSQUEDA,
+      consulta: `unidad=${n}`,
+      titulo: `Unidad ${n}`,
+    });
+    for (let n = 1; n <= 30; n++) {
+      expect(alternarBusqueda(numero(n))).toEqual({
+        guardo: true,
+        salio: null,
+      });
+    }
+    bloquear = true;
+    expect(alternarBusqueda(numero(31))).toEqual({
+      guardo: false,
+      salio: null,
+    });
+    expect(estadoAlmacen()).toBe("lleno");
+    expect(leerBusquedas()).toHaveLength(30);
+    bloquear = false;
+    expect(alternarBusqueda(numero(31))).toEqual({
+      guardo: true,
+      salio: "Unidad 1",
+    });
+    expect(estadoAlmacen()).toBe("ok");
+    expect(leerBusquedas()).toHaveLength(30);
   });
 });

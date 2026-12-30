@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { MAX_GUARDADAS } from "@radar-guatecompras/core/parametros";
 import { alternarGuardada, useGuardadas } from "./guardadas";
 
 export function Guardar({
@@ -17,8 +19,17 @@ export function Guardar({
 }) {
   const guardada = useGuardadas()?.includes(nog) ?? false;
   const texto = guardada ? "Guardada" : "Guardar";
-  // Solo tras el clic, nunca al cargar: dónde quedó.
-  const [anuncio, setAnuncio] = useState("");
+  // Solo tras el clic, nunca al cargar: dónde quedó. Se ve si algo salió
+  // distinto de lo que dice el botón.
+  const [anuncio, setAnuncio] = useState<ReactNode>("");
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const espera = setTimeout(() => setVisible(false), 12_000);
+    return () => clearTimeout(espera);
+  }, [visible, anuncio]);
   return (
     <>
       <button
@@ -27,11 +38,25 @@ export function Guardar({
         aria-pressed={guardada}
         aria-label={`${texto}: ${titulo}`}
         onClick={() => {
-          alternarGuardada(nog);
+          const { guardo, salio } = alternarGuardada(nog);
+          setVisible(!guardo || salio !== null);
           setAnuncio(
-            guardada
-              ? ""
-              : "Guardada en la pestaña Guardados, solo en este navegador.",
+            !guardo ? (
+              guardada ? (
+                "No se pudo quitar: este navegador no dejó guardar el cambio."
+              ) : (
+                "Guardada solo hasta que recargues: este navegador no dejó guardarla. Copia el enlace si la quieres conservar."
+              )
+            ) : guardada ? (
+              ""
+            ) : salio !== null ? (
+              <>
+                Guardada. Ya tenías {MAX_GUARDADAS}: salió la más antigua,{" "}
+                <Link href={`/oportunidades/${salio}`}>NOG {salio}</Link>.
+              </>
+            ) : (
+              "Guardada en la pestaña Guardados, solo en este navegador."
+            ),
           );
         }}
       >
@@ -43,7 +68,10 @@ export function Guardar({
         </svg>
         {soloIcono ? null : texto}
       </button>
-      <span className="sr" aria-live="polite">
+      <span
+        className={visible ? "t-sm aviso-guardar" : "sr"}
+        aria-live="polite"
+      >
         {anuncio}
       </span>
     </>

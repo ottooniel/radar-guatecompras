@@ -33,18 +33,33 @@ function deAlmacen(): readonly string[] {
   }
 }
 
-/** La más reciente primero; al pasar del tope sale la más antigua. */
-export function alternarGuardada(nog: string): void {
+/**
+ * Guarda o quita. La más reciente primero; al pasar del tope sale la más
+ * antigua (`salio`). Si el navegador no deja escribir (`guardo: false`), una
+ * nueva queda en memoria hasta recargar y una que ya estaba escrita no se quita.
+ */
+export function alternarGuardada(nog: string): {
+  guardo: boolean;
+  salio: string | null;
+} {
   const actuales = leerGuardadas();
-  guardadas = actuales.includes(nog)
+  const quita = actuales.includes(nog);
+  const todas = quita
     ? actuales.filter((otra) => otra !== nog)
-    : [nog, ...actuales].slice(0, MAX_GUARDADAS);
+    : [nog, ...actuales];
+  const siguientes = todas.slice(0, MAX_GUARDADAS);
+  let guardo = true;
   try {
-    localStorage.setItem(CLAVE, JSON.stringify(guardadas));
+    localStorage.setItem(CLAVE, JSON.stringify(siguientes));
   } catch {
-    // Sin almacenamiento, queda solo en memoria.
+    // Si solo estaba en memoria, quitarla de ahí basta.
+    guardo = quita && !deAlmacen().includes(nog);
+  }
+  if (guardo || !quita) {
+    guardadas = siguientes;
   }
   avisar();
+  return { guardo, salio: todas[MAX_GUARDADAS] ?? null };
 }
 
 function avisar(): void {

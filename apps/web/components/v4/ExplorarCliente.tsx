@@ -17,7 +17,11 @@ import {
   textoVisible,
   usaCualquiera,
 } from "@/lib/consulta-or";
-import { alternarBusqueda, useBusquedas } from "./busquedas-analisis";
+import {
+  alternarBusqueda,
+  MAX_BUSQUEDAS,
+  useBusquedas,
+} from "./busquedas-analisis";
 import { Icono } from "./iconos";
 import { Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
@@ -667,7 +671,7 @@ export function Acciones({
   const [copiado, setCopiado] = useState<boolean | null>(null);
   const [aviso, avisar] = useAvisoCsv();
   const [anuncio, setAnuncio] = useState("");
-  const [falloVisible, setFalloVisible] = useState(false);
+  const [avisoVisible, setAvisoVisible] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const elegir = () => {
     cerrar(true);
@@ -740,14 +744,14 @@ export function Acciones({
         aria-pressed={guardada}
         onClick={() => {
           const quitando = guardada;
-          const guardo = alternarBusqueda({
+          const { guardo, salio } = alternarBusqueda({
             consulta,
             titulo,
             corte,
             guardada: new Date().toISOString(),
           });
           if (!guardo) {
-            setFalloVisible(true);
+            setAvisoVisible(true);
             setAnuncio(
               quitando
                 ? "No se pudo quitar. Sigue en Búsquedas guardadas."
@@ -755,11 +759,13 @@ export function Acciones({
             );
             return;
           }
-          setFalloVisible(false);
+          setAvisoVisible(salio !== null);
           setAnuncio(
             quitando
               ? ""
-              : "Está en Búsquedas guardadas, solo en este navegador, en la barra de Análisis.",
+              : salio !== null
+                ? `Guardada. Ya tenías ${MAX_BUSQUEDAS}: salió la más antigua, «${salio}».`
+                : "Está en Búsquedas guardadas, solo en este navegador, en la barra de Análisis.",
           );
         }}
       >
@@ -767,7 +773,7 @@ export function Acciones({
         {guardada ? "Búsqueda guardada" : "Guardar búsqueda"}
       </button>
       <span
-        className={falloVisible ? "t-sm err aviso-busqueda" : "sr"}
+        className={avisoVisible ? "t-sm err aviso-busqueda" : "sr"}
         aria-live="polite"
       >
         {anuncio}
