@@ -22,7 +22,8 @@ const {
   TablaProcesos,
   tituloDeBusqueda,
 } = await import("./Explorar");
-const { Histograma, Pregunta } = await import("./ExplorarCliente");
+const { Histograma, PestanasAnalisis, Pregunta } =
+  await import("./ExplorarCliente");
 const { UnidadDelTablero } = await import("./Tablero");
 
 const FILTROS = {
@@ -385,6 +386,25 @@ describe("sin procesos con días de evaluación", () => {
       expect(html).toContain('<p class="sr" role="status"></p>');
     }
   });
+});
+
+it("sin JavaScript la pestaña no lleva un nombre que no se ve", () => {
+  const html = renderToStaticMarkup(
+    <PestanasAnalisis
+      pestanas={[
+        {
+          id: "cercanas",
+          href: "/analisis",
+          corta: "Cercanas",
+          larga: "Compras cercanas",
+          n: 3,
+          activa: false,
+        },
+      ]}
+    />,
+  );
+  expect(html).not.toMatch(/<a[^>]*aria-label/);
+  expect(html).toContain('</span> <span class="n">3</span>');
 });
 
 describe("aviso al cambiar de pestaña", () => {

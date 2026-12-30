@@ -552,7 +552,8 @@ export function PestanasAnalisis({
 }: {
   pestanas: PestanaAnalisis[];
 }) {
-  const [ancha, setAncha] = useState(false);
+  // Hasta saber el ancho no hay aria-label: vale el nombre que se ve.
+  const [ancha, setAncha] = useState<boolean | null>(null);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 620px)");
     const sync = () => setAncha(mq.matches);
@@ -572,7 +573,11 @@ export function PestanasAnalisis({
           aria-current={p.activa ? "page" : undefined}
           // El espacio entre nombre y número es un margen: sin esto, NVDA
           // junta los dos textos («Procesos28»).
-          aria-label={`${ancha ? p.larga : p.corta} ${p.n.toLocaleString("en-US")}`}
+          aria-label={
+            ancha === null
+              ? undefined
+              : `${ancha ? p.larga : p.corta} ${p.n.toLocaleString("en-US")}`
+          }
         >
           <Pendiente zona="resultados" />
           <span className="tl-s">{p.corta}</span>
