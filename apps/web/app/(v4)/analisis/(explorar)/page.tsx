@@ -114,6 +114,7 @@ async function Resultados({ search }: { search: URLSearchParams }) {
       leerActualizacionSegura(),
       totalCsv(pool, filtrosDelCsv(filtros)),
     ]);
+  const enVentana = tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0);
   return (
     <Explorar
       filtros={filtros}
@@ -121,7 +122,13 @@ async function Resultados({ search }: { search: URLSearchParams }) {
       resumen={resumen}
       histograma={histograma}
       tabla={tabla}
-      cercanas={tabla.tipo === "cercanas" ? tabla.total : (cercanas ?? 0)}
+      cercanas={enVentana}
+      cercanasOtraVentana={
+        // Solo si la página se quedaría sin tablas: ahí decide si hay salida.
+        resumen.n > 0 || resumen.consultaVacia || enVentana > 0
+          ? 0
+          : await contarGruposCercanos(pool, filtros, ventana === 0 ? 7 : 0)
+      }
       corte={actualizacion === null ? null : formatoFecha(actualizacion)}
       csv={csv}
       ayuda={

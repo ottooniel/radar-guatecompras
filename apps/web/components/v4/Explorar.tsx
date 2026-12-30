@@ -279,6 +279,7 @@ export function Explorar({
   histograma,
   tabla,
   cercanas,
+  cercanasOtraVentana = 0,
   corte,
   csv,
   ayuda = null,
@@ -291,6 +292,8 @@ export function Explorar({
   tabla: TablaAnalisis;
   /** Grupos de «Compras cercanas» con estos filtros: el conteo de la pestaña. */
   cercanas: number;
+  /** Los que hay con la otra ventana, si con esta no hay ninguno. */
+  cercanasOtraVentana?: number;
   /** Fecha de los datos («24 de noviembre»), o null. */
   corte: string | null;
   /** Procesos que traería el CSV sin el tope (totalCsv con filtrosDelCsv). */
@@ -343,6 +346,63 @@ export function Explorar({
       )}
     </section>
   );
+  const sinProcesos = (
+    <>
+      <p className="strong">
+        No encontramos procesos con estos filtros.{" "}
+        {conPeriodo
+          ? "Quita el periodo o usa una palabra más general."
+          : "Quita un filtro o usa una palabra más general."}
+      </p>
+      {ayuda !== null &&
+        (ayuda.palabras.length > 0 || ayuda.entidad !== null) && (
+          <ul className="sug">
+            {ayuda.palabras.map((p) => (
+              <li key={p}>
+                <Link
+                  className="lnk"
+                  href={enlace({ q: p, pagina: null, dias: null })}
+                >
+                  Prueba con «{p}»
+                </Link>
+              </li>
+            ))}
+            {ayuda.entidad !== null && (
+              <li>
+                <Link
+                  className="lnk"
+                  href={enlace({
+                    q: null,
+                    entidad: ayuda.entidad.valor,
+                    pagina: null,
+                    dias: null,
+                  })}
+                >
+                  Filtrar por entidad: {ayuda.entidad.texto}
+                </Link>
+              </li>
+            )}
+          </ul>
+        )}
+      {conPeriodo && (
+        <p>
+          <Link
+            className="btn btn-sec"
+            href={enlace({
+              desde: null,
+              hasta: null,
+              pagina: null,
+              dias: null,
+            })}
+          >
+            Quitar periodo
+          </Link>
+        </p>
+      )}
+    </>
+  );
+  const enCercanas = filtros.pestana === "cercanas";
+  const hayCercanas = cercanas + cercanasOtraVentana > 0;
 
   return (
     <div className="exp">
@@ -426,72 +486,77 @@ export function Explorar({
             un producto o servicio, por ejemplo «medicamentos».
           </p>
         </div>
-      ) : resumen.n === 0 && csv > 0 ? (
+      ) : resumen.n === 0 && (csv > 0 || hayCercanas) ? (
         <div className="res" id="resultados">
-          <p className="aviso strong" role="status">
-            Hay{" "}
-            {csv === 1
-              ? "1 proceso adjudicado"
-              : `${numero(csv)} procesos adjudicados`}{" "}
-            con estos filtros, sin días de evaluación. Las cifras y tablas de
-            esta página no {csv === 1 ? "lo" : "los"} cuentan. Descarga el CSV
-            para {csv === 1 ? "verlo" : "verlos"}.
-          </p>
-          {acciones}
+          {/* Los grupos no dependen de los días de evaluación. Las otras
+              pestañas estarían vacías: aquí todas son «Procesos». El rango de
+              días no va en los enlaces: ningún proceso los tiene. */}
+          {hayCercanas && (
+            <PestanasAnalisis
+              pestanas={[
+                {
+                  id: "procesos",
+                  corta: "Procesos",
+                  larga: "Procesos",
+                  n: csv,
+                  activa: !enCercanas,
+                  href: enlace({ pestana: null, pagina: null, dias: null }),
+                },
+                {
+                  id: "cercanas",
+                  corta: "Cercanas",
+                  larga: "Compras cercanas",
+                  n: enCercanas ? cercanas : cercanas || cercanasOtraVentana,
+                  activa: enCercanas,
+                  href: enlace({
+                    pestana: "cercanas",
+                    pagina: null,
+                    dias: null,
+                    ...(!enCercanas &&
+                      cercanas === 0 && {
+                        ventana: filtros.ventana === 0 ? "7" : null,
+                      }),
+                  }),
+                },
+              ]}
+            />
+          )}
+          {csv > 0 ? (
+            <>
+              <p className="aviso strong" role="status">
+                Hay{" "}
+                {csv === 1
+                  ? "1 proceso adjudicado"
+                  : `${numero(csv)} procesos adjudicados`}{" "}
+                con estos filtros, sin días de evaluación. Las cifras y tablas
+                de esta página no {csv === 1 ? "lo" : "los"} cuentan
+                {hayCercanas &&
+                  ", salvo «Compras cercanas», que no usa esos días"}
+                . Descarga el CSV para {csv === 1 ? "verlo" : "verlos"}.
+              </p>
+              {acciones}
+            </>
+          ) : (
+            !enCercanas && (
+              <div className="aviso" role="status">
+                {sinProcesos}
+              </div>
+            )
+          )}
+          {hayCercanas && tabla.tipo === "cercanas" && (
+            <div id="panel-analisis">
+              <TablaCercanas
+                filtros={filtros}
+                tabla={tabla}
+                enlace={enlace}
+                por={por}
+              />
+            </div>
+          )}
         </div>
       ) : resumen.n === 0 ? (
         <div className="aviso" role="status" id="resultados">
-          <p className="strong">
-            No encontramos procesos con estos filtros.{" "}
-            {conPeriodo
-              ? "Quita el periodo o usa una palabra más general."
-              : "Quita un filtro o usa una palabra más general."}
-          </p>
-          {ayuda !== null &&
-            (ayuda.palabras.length > 0 || ayuda.entidad !== null) && (
-              <ul className="sug">
-                {ayuda.palabras.map((p) => (
-                  <li key={p}>
-                    <Link
-                      className="lnk"
-                      href={enlace({ q: p, pagina: null, dias: null })}
-                    >
-                      Prueba con «{p}»
-                    </Link>
-                  </li>
-                ))}
-                {ayuda.entidad !== null && (
-                  <li>
-                    <Link
-                      className="lnk"
-                      href={enlace({
-                        q: null,
-                        entidad: ayuda.entidad.valor,
-                        pagina: null,
-                        dias: null,
-                      })}
-                    >
-                      Filtrar por entidad: {ayuda.entidad.texto}
-                    </Link>
-                  </li>
-                )}
-              </ul>
-            )}
-          {conPeriodo && (
-            <p>
-              <Link
-                className="btn btn-sec"
-                href={enlace({
-                  desde: null,
-                  hasta: null,
-                  pagina: null,
-                  dias: null,
-                })}
-              >
-                Quitar periodo
-              </Link>
-            </p>
-          )}
+          {sinProcesos}
         </div>
       ) : (
         <div className="res" id="resultados">
