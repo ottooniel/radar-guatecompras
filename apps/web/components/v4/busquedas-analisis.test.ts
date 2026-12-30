@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BusquedaAnalisis } from "./busquedas-analisis";
 
+// Sin React: suscribirse basta para oír lo que cambia en otra pestaña.
+vi.mock("react", () => ({
+  useSyncExternalStore: (suscribir: (oyente: () => void) => void) =>
+    suscribir(() => {}),
+}));
+
 const BUSQUEDA: BusquedaAnalisis = {
   consulta: "unidad=52-154",
   titulo: "Unidad 52-154",
@@ -176,5 +182,90 @@ describe("búsquedas guardadas en el navegador", () => {
     });
     expect(estadoAlmacen()).toBe("ok");
     expect(leerBusquedas()).toHaveLength(30);
+  });
+
+  const CLAVE = "radar:analisis:busquedas";
+  const [A, B, C] = ["a", "b", "c"].map((consulta) => ({
+    ...BUSQUEDA,
+    consulta,
+  })) as [BusquedaAnalisis, BusquedaAnalisis, BusquedaAnalisis];
+
+  it("lo que otra pestaña guardó sin que esta oyera no se pierde (#100)", async () => {
+    const datos = almacenamiento();
+    vi.stubGlobal("window", { addEventListener: () => {} });
+    const {
+      alternarBusqueda,
+      leerBusquedas,
+      useBusquedas: escuchar,
+    } = await cargar();
+    alternarBusqueda(A);
+    datos.set(CLAVE, JSON.stringify([B, A]));
+    expect(alternarBusqueda(C).guardo).toBe(true);
+    expect(JSON.parse(datos.get(CLAVE)!)).toEqual([C, B, A]);
+    // Al volver a escuchar también se lee.
+    datos.set(CLAVE, JSON.stringify([B]));
+    escuchar();
+    expect(leerBusquedas()).toEqual([B]);
+  });
+
+  it("el clic hace lo que decía el botón, aunque otra pestaña ya lo hubiera hecho", async () => {
+    let bloquear = false;
+    const datos = almacenamiento(() => {
+      if (bloquear) {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+    });
+    const { alternarBusqueda, leerBusquedas } = await cargar();
+    alternarBusqueda(A);
+    datos.set(CLAVE, JSON.stringify([B, A]));
+    expect(alternarBusqueda(B).guardo).toBe(true);
+    expect(leerBusquedas()).toEqual([B, A]);
+    datos.set(CLAVE, JSON.stringify([A]));
+    bloquear = true;
+    expect(alternarBusqueda(B).guardo).toBe(true);
+    expect(leerBusquedas()).toEqual([A]);
+  });
+
+  it("si la lectura falla, conserva la lista y no escribe encima (#105)", async () => {
+    const datos = almacenamiento();
+    let alCambiar: (evento: { key: string }) => void = () => {};
+    vi.stubGlobal("window", {
+      addEventListener: (_: string, oyente: typeof alCambiar) => {
+        alCambiar = oyente;
+      },
+    });
+    const {
+      alternarBusqueda,
+      estadoAlmacen,
+      leerBusquedas,
+      useBusquedas: escuchar,
+    } = await cargar();
+    escuchar();
+    alternarBusqueda(A);
+    datos.set(CLAVE, JSON.stringify([B, A]));
+    const lectura = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError");
+    });
+    alCambiar({ key: CLAVE });
+    expect(leerBusquedas()).toEqual([A]);
+    expect(alternarBusqueda(C)).toEqual({ guardo: false, salio: null });
+    expect(estadoAlmacen()).toBe("bloqueado");
+    expect(JSON.parse(datos.get(CLAVE)!)).toEqual([B, A]);
+    lectura.mockRestore();
+    expect(alternarBusqueda(C).guardo).toBe(true);
+    expect(JSON.parse(datos.get(CLAVE)!)).toEqual([C, B, A]);
+  });
+
+  it("si la primera lectura falló, el clic en «Guardar» no quita una ya escrita", async () => {
+    const datos = almacenamiento();
+    datos.set(CLAVE, JSON.stringify([B, A]));
+    const lectura = vi.spyOn(localStorage, "getItem").mockImplementation(() => {
+      throw new DOMException("bloqueado", "SecurityError");
+    });
+    const { alternarBusqueda, leerBusquedas } = await cargar();
+    expect(leerBusquedas()).toEqual([]);
+    lectura.mockRestore();
+    expect(alternarBusqueda(A).guardo).toBe(true);
+    expect(JSON.parse(datos.get(CLAVE)!)).toEqual([A, B]);
   });
 });

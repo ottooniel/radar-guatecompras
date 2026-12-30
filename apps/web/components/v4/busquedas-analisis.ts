@@ -35,9 +35,16 @@ function esBusqueda(valor: unknown): valor is BusquedaAnalisis {
   );
 }
 
-function deAlmacen(): readonly BusquedaAnalisis[] {
+/** `null` si el navegador no deja leer: no se sabe qué hay escrito. */
+function deAlmacen(): readonly BusquedaAnalisis[] | null {
+  let crudo: string | null;
   try {
-    const valor: unknown = JSON.parse(localStorage.getItem(CLAVE) ?? "[]");
+    crudo = localStorage.getItem(CLAVE);
+  } catch {
+    return null;
+  }
+  try {
+    const valor: unknown = JSON.parse(crudo ?? "[]");
     return Array.isArray(valor)
       ? valor.filter(esBusqueda).slice(0, MAX_BUSQUEDAS)
       : VACIAS;
@@ -46,11 +53,23 @@ function deAlmacen(): readonly BusquedaAnalisis[] {
   }
 }
 
+/**
+ * Trae lo que haya escrito otra pestaña. Si no se puede leer devuelve `false` y
+ * conserva la copia en memoria.
+ */
+function sincronizar(): boolean {
+  const ahora = deAlmacen();
+  // Sin lectura, fija lo que se ve: si no, el clic leería otra cosa y podría
+  // quitarla.
+  busquedas = ahora ?? busquedas ?? VACIAS;
+  return ahora !== null;
+}
+
 export function leerBusquedas(): readonly BusquedaAnalisis[] {
   if (busquedas === undefined) {
-    busquedas = deAlmacen();
+    sincronizar();
   }
-  return busquedas;
+  return busquedas ?? VACIAS;
 }
 
 /** Si el navegador deja escribir algo chico, aunque ahora falte espacio. */
@@ -90,31 +109,36 @@ export function estadoAlmacen(): EstadoAlmacen {
 }
 
 /**
- * Guarda o quita `busqueda` (por su consulta). La más reciente primero; al
- * pasar del tope sale la más antigua (`salio`, su título). `guardo` es `false`
- * si el navegador no dejó escribir: la lista no cambia.
+ * Guarda o quita `busqueda` (por su consulta), según lo que se veía al hacer
+ * clic, sobre lo que haya escrito ahora. La más reciente primero; al pasar del
+ * tope sale la más antigua (`salio`, su título). `guardo` es `false` si el
+ * navegador no dejó leer o escribir: la lista no cambia. Sin leer no se escribe:
+ * se perdería lo de otra pestaña.
  */
 export function alternarBusqueda(busqueda: BusquedaAnalisis): {
   guardo: boolean;
   salio: string | null;
 } {
-  const actuales = leerBusquedas();
-  const quita = actuales.some((b) => b.consulta === busqueda.consulta);
-  const todas = quita
-    ? actuales.filter((b) => b.consulta !== busqueda.consulta)
-    : [busqueda, ...actuales];
+  const esta = () =>
+    leerBusquedas().some((b) => b.consulta === busqueda.consulta);
+  const quita = esta();
+  const legible = sincronizar();
+  const otras = leerBusquedas().filter((b) => b.consulta !== busqueda.consulta);
+  const todas = quita ? otras : [busqueda, ...otras];
   const siguientes = todas.slice(0, MAX_BUSQUEDAS);
-  let guardo: boolean;
-  try {
-    localStorage.setItem(CLAVE, JSON.stringify(siguientes));
-    busquedas = siguientes;
-    guardo = true;
-    estado = "ok";
-  } catch {
-    guardo = false;
-    if (!quita) {
-      estado = probarAlmacen() ? "lleno" : "bloqueado";
+  if (legible) {
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(siguientes));
+      busquedas = siguientes;
+      estado = "ok";
+    } catch {
+      // `busquedas` no cambia.
     }
+  }
+  // Aunque no se haya podido escribir, vale si otra pestaña ya hizo lo mismo.
+  const guardo = esta() !== quita;
+  if (!guardo && !quita) {
+    estado = legible && probarAlmacen() ? "lleno" : "bloqueado";
   }
   for (const oyente of oyentes) {
     oyente();
@@ -127,7 +151,7 @@ export function alternarBusqueda(busqueda: BusquedaAnalisis): {
 
 function alCambiarAlmacen(evento: StorageEvent): void {
   if (evento.key === CLAVE || evento.key === null) {
-    busquedas = deAlmacen();
+    sincronizar();
     for (const oyente of oyentes) {
       oyente();
     }
@@ -137,6 +161,8 @@ function alCambiarAlmacen(evento: StorageEvent): void {
 function suscribir(oyente: () => void): () => void {
   if (oyentes.size === 0) {
     window.addEventListener("storage", alCambiarAlmacen);
+    // Mientras nadie escuchaba, otra pestaña pudo cambiar la lista.
+    sincronizar();
   }
   oyentes.add(oyente);
   return () => {
