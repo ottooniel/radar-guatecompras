@@ -76,10 +76,13 @@ function avisar(): void {
 
 function alCambiarAlmacen(evento: StorageEvent): void {
   if (evento.key === CLAVE || evento.key === null) {
-    const soloAqui = leerGuardadas().filter((nog) => !escritas.includes(nog));
-    escritas = deAlmacen();
-    // Las que solo están en memoria siguen si caben: no sacan a una escrita.
-    guardadas = [...new Set([...soloAqui, ...escritas])].slice(-MAX_GUARDADAS);
+    const ahora = deAlmacen();
+    const soloAqui = leerGuardadas().filter(
+      (nog) => !escritas.includes(nog) && !ahora.includes(nog),
+    );
+    // Entra todo lo escrito y, si cabe, lo que solo está en memoria.
+    guardadas = [...soloAqui.slice(0, MAX_GUARDADAS - ahora.length), ...ahora];
+    escritas = ahora;
     avisar();
   }
 }

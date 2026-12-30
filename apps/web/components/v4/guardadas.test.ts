@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Sin React: suscribirse basta para oír lo que cambia en otra pestaña.
+vi.mock("react", () => ({
+  useSyncExternalStore: (suscribir: (oyente: () => void) => void) =>
+    suscribir(() => {}),
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
@@ -67,6 +73,38 @@ describe("concursos guardados en el navegador", () => {
     estado.lleno = true;
     expect(alternarGuardada("101")).toEqual({ guardo: false, salio: "1" });
     expect(leerGuardadas()).toEqual(antes);
+  });
+
+  it("si otra pestaña cambia la lista, entra todo lo escrito y, si cabe, lo de memoria", async () => {
+    const estado = almacenamiento();
+    let alCambiar: (evento: { key: string }) => void = () => {};
+    vi.stubGlobal("window", {
+      addEventListener: (_: string, oyente: typeof alCambiar) => {
+        alCambiar = oyente;
+      },
+    });
+    const enOtra = (nogs: string[]) => {
+      estado.lleno = false;
+      localStorage.setItem("radar:guardadas", JSON.stringify(nogs));
+      estado.lleno = true;
+      alCambiar({ key: "radar:guardadas" });
+    };
+    const {
+      alternarGuardada,
+      leerGuardadas,
+      useGuardadas: escuchar,
+    } = await cargar();
+    escuchar();
+    const viejas = Array.from({ length: 97 }, (_, i) => String(i + 1));
+    enOtra(viejas);
+    for (const nog of ["201", "202", "203"]) {
+      expect(alternarGuardada(nog)).toEqual({ guardo: false, salio: null });
+    }
+    // La 203 ya quedó escrita. De las otras cabe una: la más reciente.
+    enOtra(["301", "203", ...viejas]);
+    expect(leerGuardadas()).toEqual(["202", "301", "203", ...viejas]);
+    enOtra(["302", "301", "203", ...viejas]);
+    expect(leerGuardadas()).toEqual(["302", "301", "203", ...viejas]);
   });
 
   it("al pasar de 100 sale la más antigua y dice cuál", async () => {
