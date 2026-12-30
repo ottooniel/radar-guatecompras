@@ -112,10 +112,18 @@ test("cambiar de página aplica lo escrito y empieza en la primera", async ({
   await expect(page).toHaveURL((url) => parametros(url)[1] === "2");
   await expect(producto).toHaveValue("");
 
-  // «Siguiente» y «Por página».
+  // «Siguiente», que también marca el panel ocupado, y «Por página».
   await abrir("/oportunidades");
   await producto.fill("mejoramiento");
+  await page.route("**/oportunidades?**", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 800));
+    await ruta.continue();
+  });
   await paginas.getByRole("link", { name: "Siguiente" }).click();
+  await expect(page.locator("#panel-compras")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
   await expect(page).toHaveURL(
     (url) => parametros(url).join() === "mejoramiento,,",
   );

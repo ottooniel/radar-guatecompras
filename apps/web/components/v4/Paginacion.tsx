@@ -34,6 +34,8 @@ export function Paginacion({
   useZonaOcupada(zona, pendiente);
   const paginas = paginasDe(total, tamano);
   const Enlace = conBusqueda ? EnlaceFiltro : Link;
+  // Con lo escrito navega EnlaceFiltro: `Pendiente` no lo ve.
+  const ocupa = conBusqueda ? { zona } : {};
   if (total <= TAMANOS_UI[0] && tamano === TAMANOS_UI[0]) {
     return null;
   }
@@ -69,7 +71,7 @@ export function Paginacion({
       </p>
       <div className="pag-b">
         {anterior !== null ? (
-          <Enlace className="lnk" href={anterior} prefetch={false}>
+          <Enlace className="lnk" href={anterior} prefetch={false} {...ocupa}>
             ← Anterior
             <Pendiente zona={zona} />
           </Enlace>
@@ -77,7 +79,7 @@ export function Paginacion({
           <span className="mut">← Anterior</span>
         )}
         {siguiente !== null ? (
-          <Enlace className="lnk" href={siguiente} prefetch={false}>
+          <Enlace className="lnk" href={siguiente} prefetch={false} {...ocupa}>
             Siguiente →
             <Pendiente zona={zona} />
           </Enlace>
