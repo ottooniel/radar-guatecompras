@@ -197,6 +197,15 @@ describe("menú Descargar CSV", () => {
     expect(notasCsv(50_000)[0]).not.toMatch(/^Trae/);
     expect(notasCsv(38)[0]).toBe("Pesa menos de 1 MB.");
   });
+
+  it("dice cuántos procesos del total no cuentan las cifras", () => {
+    expect(notasCsv(110_460, 104_360)[1]).toBe(
+      "El total incluye 6,100 procesos sin días de evaluación, que las cifras de esta página no cuentan.",
+    );
+    expect(notasCsv(38, 37)[0]).toMatch(/^El total incluye 1 proceso sin/);
+    // Con un tramo de días el CSV trae menos que la página: no hay nota.
+    expect(notasCsv(12, 38).join()).not.toContain("El total");
+  });
 });
 
 describe("histograma", () => {
@@ -243,6 +252,23 @@ describe("paginación de Análisis", () => {
     expect(html).not.toMatch(/<a[^>]*>Siguiente →/);
     expect(html).toContain(
       "Se muestran las primeras 500 filas. Para ver todas, descarga el CSV.",
+    );
+  });
+
+  it("con más de 50,000 procesos no promete que el CSV los trae todos", () => {
+    const procesos = (total: number) =>
+      renderToStaticMarkup(
+        <TablaProcesos
+          filtros={{ ...FILTROS, pestana: "procesos", pagina: 50 }}
+          tabla={{ tipo: "procesos", total, filas: [], limite: 10 }}
+          enlace={() => "/analisis"}
+        />,
+      );
+    for (const total of [49_999, 50_000]) {
+      expect(procesos(total)).toContain("Para ver todas, descarga el CSV.");
+    }
+    expect(procesos(50_001)).toContain(
+      "El CSV trae hasta 50,000 procesos: agrega filtros para verlos todos.",
     );
   });
 

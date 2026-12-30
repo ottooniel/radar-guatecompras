@@ -39,8 +39,13 @@ export function registrarErrorTablero(origen: string, error: unknown) {
 }
 
 const diario = { revalidate: 86400 };
+/**
+ * El turno de 10 minutos cambia la clave, como en Inicio: `revalidate` solo
+ * serviría primero el conteo viejo tras un rato sin visitas.
+ */
 const contarAbiertas = unstable_cache(
-  async (modalidad: string | null) => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async (modalidad: string | null, _turno: number) => {
     const db = obtenerPool();
     const abiertas = await buscarAbiertas(enSerie(db), {
       pagina: 1,
@@ -96,7 +101,10 @@ export async function leerTablero(modalidad: string | null) {
   );
   if (modalidad !== null && !lista.includes(modalidad)) return null;
   const datos = modalidad ? await cargar(fecha, modalidad) : completo;
-  const abiertas = await contarAbiertas(modalidad);
+  const abiertas = await contarAbiertas(
+    modalidad,
+    Math.floor(leerAhora().getTime() / 600_000),
+  );
   return { ...datos, lista, abiertas };
 }
 export type DatosTablero = NonNullable<Awaited<ReturnType<typeof leerTablero>>>;
