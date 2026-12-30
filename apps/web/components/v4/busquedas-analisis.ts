@@ -53,11 +53,14 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
   return busquedas;
 }
 
-/** Resultado de la prueba chica, calculado una sola vez por página. */
+/**
+ * Si el navegador deja escribir, aunque ahora falte espacio: la prueba chica,
+ * una sola vez por página.
+ */
 let prueba: boolean | undefined;
 /**
- * Resultado del último intento de escribir la lista. La prueba chica cabe
- * aunque la cuota esté llena, así que si ya hubo un intento real, ese manda.
+ * Resultado del último intento de escribir la lista. La prueba chica puede
+ * caber aunque la lista no, así que si ya hubo un intento real, ese manda.
  */
 let ultimoReal: boolean | undefined;
 
@@ -70,8 +73,13 @@ function probarAlmacen(): boolean {
     localStorage.setItem(clave, "1");
     localStorage.removeItem(clave);
     prueba = true;
-  } catch {
-    prueba = false;
+  } catch (error) {
+    // Con la cuota agotada tampoco cabe la prueba. Si ya hay algo escrito, es
+    // falta de espacio, no bloqueo.
+    prueba =
+      error instanceof DOMException &&
+      error.name === "QuotaExceededError" &&
+      localStorage.length > 0;
   }
   return prueba;
 }
@@ -88,7 +96,7 @@ function probarAlmacen(): boolean {
 export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
 
 export function estadoAlmacen(): EstadoAlmacen {
-  if (!probarAlmacen()) {
+  if (!ultimoReal && !probarAlmacen()) {
     return "bloqueado";
   }
   return ultimoReal === false ? "lleno" : "ok";

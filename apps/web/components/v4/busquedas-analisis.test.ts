@@ -16,6 +16,9 @@ afterEach(() => {
 function almacenamiento(alEscribir?: (clave: string, valor: string) => void) {
   const datos = new Map<string, string>();
   vi.stubGlobal("localStorage", {
+    get length() {
+      return datos.size;
+    },
     getItem: (clave: string) => datos.get(clave) ?? null,
     setItem: (clave: string, valor: string) => {
       alEscribir?.(clave, valor);
@@ -67,6 +70,30 @@ describe("búsquedas guardadas en el navegador", () => {
     expect(alternarBusqueda(BUSQUEDA).guardo).toBe(false);
     expect(leerBusquedas()).toEqual([]);
     expect(estadoAlmacen()).toBe("lleno");
+  });
+
+  it.each([
+    ["con una ya escrita, falta espacio", [BUSQUEDA], "ok", "lleno"],
+    ["sin nada escrito, está bloqueado", [], "bloqueado", "bloqueado"],
+  ])("si no cabe ni la prueba, %s", async (_, escritas, antes, alFallar) => {
+    let agotada = true;
+    const datos = almacenamiento(() => {
+      if (agotada) {
+        throw new DOMException("cuota", "QuotaExceededError");
+      }
+    });
+    if (escritas.length > 0) {
+      datos.set("radar:analisis:busquedas", JSON.stringify(escritas));
+    }
+    const { alternarBusqueda, estadoAlmacen } = await cargar();
+    const otra = { ...BUSQUEDA, consulta: "unidad=52-155" };
+    expect(estadoAlmacen()).toBe(antes);
+    expect(alternarBusqueda(otra).guardo).toBe(false);
+    expect(estadoAlmacen()).toBe(alFallar);
+    // Con espacio otra vez, sin recargar.
+    agotada = false;
+    expect(alternarBusqueda(otra).guardo).toBe(true);
+    expect(estadoAlmacen()).toBe("ok");
   });
 
   it("si quitar falla, la búsqueda sigue y la nota no cambia", async () => {
