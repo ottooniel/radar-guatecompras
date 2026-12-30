@@ -94,6 +94,12 @@ describe("búsquedas guardadas en el navegador", () => {
     agotada = false;
     expect(alternarBusqueda(otra).guardo).toBe(true);
     expect(estadoAlmacen()).toBe("ok");
+    // Ya se pudo escribir: si vuelve a fallar, falta espacio.
+    agotada = true;
+    expect(
+      alternarBusqueda({ ...BUSQUEDA, consulta: "unidad=52-156" }).guardo,
+    ).toBe(false);
+    expect(estadoAlmacen()).toBe("lleno");
   });
 
   it("si quitar falla, la búsqueda sigue y la nota no cambia", async () => {

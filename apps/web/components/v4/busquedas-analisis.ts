@@ -54,8 +54,8 @@ export function leerBusquedas(): readonly BusquedaAnalisis[] {
 }
 
 /**
- * Si el navegador deja escribir, aunque ahora falte espacio: la prueba chica,
- * una sola vez por página.
+ * Si el navegador deja escribir, aunque ahora falte espacio: lo dice la prueba
+ * chica, una sola vez por página, o una escritura que funcionó.
  */
 let prueba: boolean | undefined;
 /**
@@ -96,7 +96,7 @@ function probarAlmacen(): boolean {
 export type EstadoAlmacen = "ok" | "bloqueado" | "lleno";
 
 export function estadoAlmacen(): EstadoAlmacen {
-  if (!ultimoReal && !probarAlmacen()) {
+  if (!probarAlmacen()) {
     return "bloqueado";
   }
   return ultimoReal === false ? "lleno" : "ok";
@@ -121,7 +121,7 @@ export function alternarBusqueda(busqueda: BusquedaAnalisis): {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(siguientes));
     busquedas = siguientes;
-    guardo = true;
+    guardo = prueba = true;
   } catch {
     guardo = false;
   }
