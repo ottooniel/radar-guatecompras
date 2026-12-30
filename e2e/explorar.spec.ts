@@ -1,3 +1,5 @@
+import { crearCliente } from "../packages/etl/src/postgres";
+import { urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -775,6 +777,115 @@ test("compras cercanas: el selector de ventana cambia la URL y los grupos", asyn
   await expect(page.locator("#panel-analisis")).toContainText(
     "Esto es un indicador, no una acusación.",
   );
+});
+
+test.describe("compras cercanas sin días de evaluación (281-2)", () => {
+  async function consultar(sql: string, valores: unknown[] = []) {
+    const db = crearCliente(urlBase());
+    await db.connect();
+    try {
+      return (await db.query(sql, valores)).rows;
+    } finally {
+      await db.end();
+    }
+  }
+  let procesos: string;
+  let mismoDia: string;
+
+  test.beforeAll(async () => {
+    [{ procesos }] = await consultar(
+      `SELECT json_agg(json_build_object('nog', nog, 'dias', dias_evaluacion,
+         'cierre', cierre_ofertas))::text AS procesos
+       FROM tenders WHERE unit_gcuc = '281-2'`,
+    );
+    [{ mismoDia }] = await consultar(
+      `SELECT json_agg(c)::text AS "mismoDia" FROM compras_cercanas AS c
+       WHERE unit_gcuc = '281-2' AND ventana = 0`,
+    );
+    await consultar(
+      `UPDATE tenders SET dias_evaluacion = NULL, cierre_ofertas = NULL
+       WHERE unit_gcuc = '281-2'`,
+    );
+  });
+  test.afterAll(async () => {
+    await consultar(
+      `UPDATE tenders AS t
+       SET dias_evaluacion = v.dias, cierre_ofertas = v.cierre
+       FROM json_to_recordset($1::json)
+         AS v(nog bigint, dias int, cierre timestamptz)
+       WHERE t.nog = v.nog`,
+      [procesos],
+    );
+  });
+
+  test("muestra los grupos y su CSV, y las pestañas van y vuelven", async ({
+    page,
+  }, info) => {
+    const panel = page.locator("#panel-analisis");
+    await page.goto("/analisis?unidad=281-2&pestana=cercanas&dias=8-14");
+    await expect(panel.locator("tbody")).toHaveCount(1);
+    await expect(panel).toContainText("Q179,721.00");
+    await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+      /^Hay 3 procesos adjudicados con estos filtros, sin días de evaluación\..*salvo «Compras cercanas»/,
+    );
+    await expect(page.locator(".kpis, .sh")).toHaveCount(0);
+    const enlace = panel.getByRole("link", { name: /Descargar todos en CSV/ });
+    await expect(enlace).toHaveAttribute(
+      "href",
+      "/analisis/csv?unidad=281-2&por=grupo",
+    );
+    const csv = await page.request.get("/analisis/csv?unidad=281-2&por=grupo");
+    // 2 filas de notas, los encabezados y las 2 compras.
+    expect((await csv.text()).trim().split(/\r?\n/)).toHaveLength(5);
+    await sinDesplazamiento(page);
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations).toEqual([]);
+    const captura = (nombre: string) =>
+      page.screenshot({
+        path: `e2e/resultados/capturas/explorar-${nombre}-${info.project.name}.png`,
+        fullPage: true,
+        style: "nextjs-portal { display: none }",
+      });
+    await captura("cercanas-sin-dias");
+
+    await pestanas(page).filter({ hasText: "Procesos" }).click();
+    await expect(page).toHaveURL(/\/analisis\?unidad=281-2$/);
+    await expect(panel.locator("tbody")).toHaveCount(0);
+    await expect(page.getByText("Hay 3 procesos adjudicados")).toBeVisible();
+    await sinDesplazamiento(page);
+    await captura("procesos-sin-dias");
+    await pestanas(page).filter({ hasText: "ercanas" }).click();
+    await expect(panel.locator("tbody")).toHaveCount(1);
+  });
+
+  test("con grupos solo a 7 días, se llega a ellos y «Mismo día» deja volver", async ({
+    page,
+  }) => {
+    await consultar(
+      "DELETE FROM compras_cercanas WHERE unit_gcuc = '281-2' AND ventana = 0",
+    );
+    try {
+      const panel = page.locator("#panel-analisis");
+      await page.goto("/analisis?unidad=281-2");
+      await pestanas(page).filter({ hasText: "ercanas" }).click();
+      await expect(page).toHaveURL(/ventana=7/);
+      await expect(panel.locator("tbody")).toHaveCount(1);
+      await panel.getByRole("link", { name: "Mismo día" }).click();
+      await expect(panel).toContainText(
+        "Con estos filtros no hay compras cercanas",
+      );
+      await panel.getByRole("link", { name: /Hasta 7 días/ }).click();
+      await expect(panel.locator("tbody")).toHaveCount(1);
+    } finally {
+      await consultar(
+        `INSERT INTO compras_cercanas
+         SELECT * FROM json_populate_recordset(NULL::compras_cercanas, $1::json)`,
+        [mismoDia],
+      );
+    }
+  });
 });
 
 test("compras cercanas: los NOG del grupo llevan a la ficha y al CSV", async ({

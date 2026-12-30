@@ -228,7 +228,11 @@ describe("sin procesos con días de evaluación", () => {
     minimo: null,
     maximo: null,
   };
-  const pagina = (csv: number, cambios: Partial<FiltrosAnalisis> = {}) =>
+  const pagina = (
+    csv: number,
+    cambios: Partial<FiltrosAnalisis> = {},
+    grupos: { cercanas?: number; otraVentana?: number } = {},
+  ) =>
     renderToStaticMarkup(
       <Explorar
         filtros={{
@@ -255,8 +259,21 @@ describe("sin procesos con días de evaluación", () => {
           consultaVacia: false,
         }}
         histograma={[]}
-        tabla={{ tipo: "procesos", total: 0, filas: [], limite: 10 }}
-        cercanas={0}
+        tabla={
+          cambios.pestana === "cercanas"
+            ? {
+                tipo: "cercanas",
+                total: grupos.cercanas ?? 0,
+                compras: 2,
+                grupos: grupos.cercanas
+                  ? [grupo("G1", "HOSPITAL GENERAL")]
+                  : [],
+                limite: 10,
+              }
+            : { tipo: "procesos", total: 0, filas: [], limite: 10 }
+        }
+        cercanas={grupos.cercanas ?? 0}
+        cercanasOtraVentana={grupos.otraVentana}
         corte="24 de noviembre"
         csv={csv}
       />,
@@ -286,6 +303,78 @@ describe("sin procesos con días de evaluación", () => {
     const html = pagina(0);
     expect(html).toContain("No encontramos procesos con estos filtros.");
     expect(html).not.toContain("Descargar CSV");
+  });
+
+  const SELECTOR = 'aria-label="Días entre una compra y otra"';
+  const PESTANAS = 'aria-label="Agrupar resultados"';
+
+  it("sin ningún grupo, el aviso va solo: ni pestañas ni selector", () => {
+    for (const pestana of ["procesos", "cercanas"] as const) {
+      for (const csv of [0, 3]) {
+        const html = pagina(csv, { pestana });
+        expect(html).not.toContain(PESTANAS);
+        expect(html).not.toContain(SELECTOR);
+      }
+      expect(pagina(3, { pestana })).toContain(
+        "Las cifras y tablas de esta página no los cuentan. Descarga",
+      );
+    }
+  });
+
+  it("con grupos, Compras cercanas los muestra con su selector y su CSV", () => {
+    const html = pagina(3, { pestana: "cercanas" }, { cercanas: 1 });
+    expect(html).toContain("Hay 3 procesos adjudicados con estos filtros");
+    expect(html).toContain(
+      "no los cuentan, salvo «Compras cercanas», que no usa esos días.",
+    );
+    expect(html).toContain("Hospital General");
+    expect(html).toContain(SELECTOR);
+    expect(html).toContain('href="/analisis/csv?unidad=148-1&amp;por=grupo"');
+    // Ni cifras, ni medianas, ni histograma vacíos.
+    expect(html).not.toContain("Cifras principales");
+    expect(html).not.toContain("mediana</span>");
+  });
+
+  it("las pestañas llevan a los grupos y de vuelta, sin el rango de días", () => {
+    const ida = pagina(3, { dias: "8-14" }, { cercanas: 1 });
+    expect(ida).toContain('href="/analisis?unidad=148-1&amp;pestana=cercanas"');
+    expect(ida).not.toContain(SELECTOR);
+    const vuelta = pagina(
+      3,
+      { dias: "8-14", pestana: "cercanas" },
+      { cercanas: 1 },
+    );
+    expect(vuelta).toMatch(
+      /<a class="tab"[^>]*href="\/analisis\?unidad=148-1"/,
+    );
+  });
+
+  it("desde Unidad, la pestaña marcada es Procesos", () => {
+    const html = pagina(3, { pestana: "unidad" }, { cercanas: 1 });
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(
+      /aria-current="page"[^>]*href="\/analisis\?unidad=148-1"/,
+    );
+  });
+
+  it("si solo hay grupos con la otra ventana, no se pierde la salida", () => {
+    const procesos = pagina(3, {}, { otraVentana: 2 });
+    expect(procesos).toContain(
+      'href="/analisis?unidad=148-1&amp;pestana=cercanas&amp;ventana=7"',
+    );
+    const cercanas = pagina(3, { pestana: "cercanas" }, { otraVentana: 2 });
+    expect(cercanas).toContain(SELECTOR);
+    expect(cercanas).toContain("Con estos filtros no hay compras cercanas");
+  });
+
+  it("con grupos y sin procesos, cada pestaña dice solo lo suyo", () => {
+    const cercanas = pagina(0, { pestana: "cercanas" }, { cercanas: 1 });
+    expect(cercanas).toContain("Hospital General");
+    expect(cercanas).not.toContain("No encontramos procesos");
+    expect(cercanas).not.toContain("Descargar CSV");
+    const procesos = pagina(0, {}, { cercanas: 1 });
+    expect(procesos).toContain("No encontramos procesos con estos filtros.");
+    expect(procesos).toContain(PESTANAS);
   });
 });
 
