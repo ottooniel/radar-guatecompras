@@ -83,7 +83,7 @@ export function Paginacion({
         {paginas.toLocaleString("en-US")}
       </p>
       <p className="sr" role="status">
-        <Anuncio texto={visto.aviso} />
+        <Anuncio key={pagina} texto={visto.aviso} zona={zona} />
       </p>
       <div className="pag-b">
         {anterior !== null ? (

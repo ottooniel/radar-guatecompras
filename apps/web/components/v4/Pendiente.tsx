@@ -72,16 +72,22 @@ export function PasarFoco({ a }: { a: string }) {
 }
 
 /**
- * El texto de una región viva. Llega 200 ms después: ya sin aria-busy, que hace
- * callar al lector, y aparte del cambio anterior (Chrome junta los de 150 ms:
- * si la región se vacía y vuelve a decir lo mismo en ese rato, no suena). Con
- * otro `key` se repite aunque el texto sea igual.
+ * El texto de una región viva. Llega 200 ms después, aparte del cambio anterior:
+ * Chrome junta los de 150 ms, y si la región se vacía y vuelve a decir lo mismo
+ * en ese rato, no suena. Dentro de `zona`, espera además a que se desocupe: con
+ * aria-busy el lector calla. Con otro `key` se repite aunque el texto sea igual.
  */
-export function Anuncio({ texto }: { texto: string }) {
+export function Anuncio({ texto, zona }: { texto: string; zona?: string }) {
   const [dicho, setDicho] = useState("");
   useEffect(() => {
-    const espera = setTimeout(() => setDicho(texto), 200);
-    return () => clearTimeout(espera);
-  }, [texto]);
+    const espera = setInterval(() => {
+      if (zona && document.getElementById(zona)?.hasAttribute("aria-busy")) {
+        return;
+      }
+      clearInterval(espera);
+      setDicho(texto);
+    }, 200);
+    return () => clearInterval(espera);
+  }, [texto, zona]);
   return dicho;
 }

@@ -15,6 +15,22 @@ test.beforeEach(({}, info) => {
 const siguiente = (page: Page) => page.getByRole("link", { name: "Siguiente" });
 const anterior = (page: Page) => page.getByRole("link", { name: "Anterior" });
 
+/** En cuanto se ve la página 2, y antes de que se oiga, vuelve a la 1. */
+const volverDesdeLa2 = (page: Page, con: "Atrás" | "Anterior") =>
+  page.evaluate((conAtras) => {
+    const numero = document.querySelector(".pag-n")!;
+    new MutationObserver((_, vigia) => {
+      if (numero.textContent!.startsWith("Página 2 ")) {
+        vigia.disconnect();
+        if (conAtras) {
+          history.back();
+        } else {
+          document.querySelector<HTMLElement>(".pag-b a")!.click();
+        }
+      }
+    }).observe(numero, { childList: true, subtree: true, characterData: true });
+  }, con === "Atrás");
+
 async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
   await esperarHidratacion(page, ".pag a");
@@ -53,6 +69,41 @@ for (const [vista, ruta, paginas] of [
       await expect(anterior(page)).toBeFocused();
     }
     await expect(anterior(page)).toBeDisabled();
+  });
+
+  test(`${vista}: quien vuelve antes del aviso oye en qué página quedó`, async ({
+    page,
+  }) => {
+    await abrir(page, ruta);
+    const primera = `Página 1 de ${paginas}`;
+    await seOye(
+      page,
+      () => siguiente(page).press("Enter"),
+      `Página 2 de ${paginas}`,
+    );
+    await seOye(page, () => anterior(page).press("Enter"), primera);
+    // La región ya decía «Página 1»: tiene que volver a decirlo.
+    await volverDesdeLa2(page, "Atrás");
+    await seOye(page, () => siguiente(page).press("Enter"), primera);
+  });
+
+  test(`${vista}: con otra página en camino, la anterior no se dice a medias`, async ({
+    page,
+  }) => {
+    await abrir(page, ruta);
+    // Mientras llega la 1, la lista tiene aria-busy.
+    await page.route(/_rsc=/, async (pedido) => {
+      if (!pedido.request().url().includes("pagina=2")) {
+        await new Promise((listo) => setTimeout(listo, 600));
+      }
+      await pedido.continue();
+    });
+    await volverDesdeLa2(page, "Anterior");
+    await seOye(
+      page,
+      () => siguiente(page).press("Enter"),
+      `Página 1 de ${paginas}`,
+    );
   });
 }
 
