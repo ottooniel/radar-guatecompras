@@ -1,8 +1,9 @@
 import { crearCliente } from "../packages/etl/src/postgres";
+import { escuchar, seOye } from "./avisos";
 import { urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function sinDesplazamiento(page: Page) {
   await page.evaluate(() => document.fonts.ready);
@@ -233,30 +234,333 @@ test("al cambiar de pestaña o de ventana avisa qué se muestra y cuántos hay",
   await expect(aviso).toHaveText("Compras cercanas: 3 grupos");
 });
 
-test("el aviso de la pestaña no queda viejo ni habla al cambiar un filtro", async ({
+test("al cambiar un filtro no queda el aviso de la pestaña: se oye solo el resultado", async ({
   page,
 }) => {
   await page.goto("/analisis?unidad=312-2");
   const aviso = await marcarAviso(page);
-  await pestanas(page).nth(4).click();
-  await expect(aviso).toHaveText("Compras cercanas: ningún grupo");
-  await page.getByRole("link", { name: "Quitar filtro Unidad" }).click();
+  await escuchar(page);
+  await seOye(
+    page,
+    () => pestanas(page).nth(4).click(),
+    "Compras cercanas: ningún grupo",
+  );
+  await seOye(
+    page,
+    () => page.getByRole("link", { name: "Quitar filtro Unidad" }).click(),
+    "Hay 3 grupos de compras cercanas.",
+  );
   await expect(pestanas(page).nth(4).locator(".n")).toHaveText("3");
-  await expect(aviso).toBeEmpty();
-  // Filtros que además cambian de vista: habla su propio aviso.
+  await expect(aviso).toHaveText("Hay 3 grupos de compras cercanas.");
+  // Filtros que además cambian de vista: habla el filtro, no la pestaña.
   await page.goto("/analisis?entidad=2342855&pestana=unidad");
   const otro = await marcarAviso(page);
-  await page.getByRole("button", { name: /8–14 días/ }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "8 a 14 días" }),
-  ).toBeVisible();
-  await expect(otro).toBeEmpty();
-  await pestanas(page).nth(2).click();
-  await expect(otro).toHaveText(/^Por proveedor: \d+ proveedor(es)?$/);
+  await escuchar(page);
+  await seOye(
+    page,
+    () => page.getByRole("button", { name: /8–14 días/ }).click(),
+    "La tabla muestra solo procesos con 8 a 14 días: 1 proceso.",
+  );
+  await seOye(
+    page,
+    () => pestanas(page).nth(2).click(),
+    "Por proveedor: 5 proveedores",
+  );
   await page.getByLabel("Qué buscas").fill("zzzz no existe");
-  await page.getByRole("button", { name: "Analizar" }).click();
-  await expect(page.getByText("No encontramos procesos")).toBeVisible();
-  await expect(otro).toBeEmpty();
+  await seOye(
+    page,
+    () => page.getByRole("button", { name: "Analizar" }).click(),
+    "No encontramos procesos con estos filtros. Quita un filtro o usa una palabra más general.",
+  );
+  await expect(otro).toHaveText(/^No encontramos procesos/);
+});
+
+// ─── Avisos y foco al filtrar (#126) ────────────────────────────────────────
+
+test.describe("cada filtro se anuncia una vez y no pierde el foco", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "1440", "no depende del ancho");
+  });
+
+  const masFiltro = (page: Page) =>
+    page.getByRole("button", { name: "Filtro", exact: true });
+  const enlace = (page: Page, name: string | RegExp) =>
+    page.getByRole("main").getByRole("link", { name });
+  const campo = (page: Page) => page.getByLabel("Qué buscas");
+  const barra = (page: Page) => page.getByRole("button", { name: /8–14 días/ });
+  const buscar = async (page: Page, texto: string) => {
+    await campo(page).fill(texto);
+    await campo(page).press("Enter");
+  };
+  const sinFoco = (page: Page) =>
+    page.evaluate(() => document.activeElement === document.body);
+  const abrir = async (page: Page, ruta: string) => {
+    await page.goto(ruta);
+    await esperarHidratacion(page, ".caja-q");
+    await escuchar(page);
+  };
+
+  test("tabla, «+ Filtro», fichas, búsqueda y barra de días", async ({
+    page,
+  }) => {
+    await abrir(page, "/analisis?pestana=unidad");
+    await seOye(
+      page,
+      () => page.locator("#panel-analisis tbody a").first().press("Enter"),
+      "Hay 6 procesos.",
+    );
+    await expect(masFiltro(page)).toBeFocused();
+    // Quedan los mismos 6: se dice otra vez.
+    await masFiltro(page).press("Enter");
+    await page.getByLabel("Filtrar por").click();
+    await page.getByRole("option", { name: "Publicado desde (mes)" }).click();
+    await page.getByLabel("Valor").click();
+    await page.getByRole("option", { name: "nov 2026" }).click();
+    await seOye(
+      page,
+      () => page.getByRole("button", { name: "Agregar" }).press("Enter"),
+      "Hay 6 procesos.",
+    );
+    await expect(page.getByLabel("Filtrar por")).toBeFocused();
+    await seOye(
+      page,
+      () => enlace(page, "Quitar filtro Periodo").press("Enter"),
+      "Hay 6 procesos.",
+    );
+    await expect(masFiltro(page)).toBeFocused();
+    await seOye(
+      page,
+      () => enlace(page, "Quitar filtro Unidad").press("Enter"),
+      "Hay 28 procesos.",
+    );
+    await expect(masFiltro(page)).toBeFocused();
+
+    await seOye(page, () => buscar(page, "adquisicion"), "Hay 9 procesos.");
+    await expect(campo(page)).toBeFocused();
+    const conRango =
+      "La tabla muestra solo procesos con 8 a 14 días: ningún proceso.";
+    await seOye(page, () => barra(page).press("Enter"), conRango);
+    await expect(barra(page)).toBeFocused();
+    await seOye(page, () => barra(page).press("Enter"), "Hay 9 procesos.");
+    await expect(barra(page)).toBeFocused();
+    await seOye(page, () => barra(page).press("Enter"), conRango);
+    const quitarDias = enlace(page, "Quitar este filtro");
+    await quitarDias.focus();
+    const alto = await page.evaluate(() => window.scrollY);
+    await seOye(page, () => quitarDias.press("Enter"), "Hay 9 procesos.");
+    await expect(barra(page)).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(alto);
+    await campo(page).fill("");
+    const analizar = page.getByRole("button", { name: "Analizar" });
+    await seOye(page, () => analizar.press("Enter"), "Hay 28 procesos.");
+    await expect(analizar).toBeFocused();
+  });
+
+  const POCOS =
+    "con estos filtros. Mostramos cada uno; la mediana aparece desde 5.";
+  const quitar = (nombre: string) => (page: Page) =>
+    enlace(page, nombre).press("Enter");
+  for (const [caso, ruta, accion, textos, foco] of [
+    [
+      "palabras comunes",
+      "/analisis?pestana=procesos",
+      (page) => buscar(page, "de la"),
+      [
+        "«de la» son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo «medicamentos».",
+      ],
+      campo,
+    ],
+    [
+      "nada, con una sugerencia",
+      "/analisis?pestana=procesos",
+      (page) => buscar(page, "guantes jeringas"),
+      [
+        "No encontramos procesos con estos filtros. Quita un filtro o usa una palabra más general.",
+        "Prueba con «jeringas».",
+      ],
+      campo,
+    ],
+    [
+      "la sugerencia",
+      "/analisis?q=guantes+jeringas",
+      quitar("Prueba con «jeringas»"),
+      [`Solo hay 1 proceso ${POCOS}`],
+      masFiltro,
+    ],
+    [
+      "«Quitar periodo»",
+      "/analisis?q=jeringas&desde=2026-10&hasta=2026-10",
+      quitar("Quitar periodo"),
+      [`Solo hay 1 proceso ${POCOS}`],
+      masFiltro,
+    ],
+    [
+      "sin días de evaluación",
+      "/analisis?unidad=148-1&desde=2026-11",
+      quitar("Quitar filtro Periodo"),
+      [
+        "Hay 1 proceso adjudicado con estos filtros, sin días de evaluación. Las cifras y tablas de esta página no lo cuentan. Descarga el CSV para verlo.",
+      ],
+      masFiltro,
+    ],
+    [
+      "periodo de antes de los datos",
+      "/analisis?unidad=52-154&desde=2026-01",
+      quitar("Quitar filtro Unidad"),
+      [
+        "Hay 28 procesos.",
+        "Radar guarda los últimos 1 mes, desde nov 2026. Para antes, descarga los archivos del OCDS de Guatecompras.",
+      ],
+      masFiltro,
+    ],
+    [
+      "un grupo de compras cercanas",
+      "/analisis?unidad=281-2&desde=2026-11&pestana=cercanas",
+      quitar("Quitar filtro Periodo"),
+      ["Hay 1 grupo de compras cercanas.", `Solo hay 3 procesos ${POCOS}`],
+      masFiltro,
+    ],
+    [
+      "ninguna compra cercana",
+      "/analisis?unidad=312-2&desde=2026-11&pestana=cercanas",
+      quitar("Quitar filtro Periodo"),
+      [
+        "Con estos filtros no hay compras cercanas que sumen más de Q90,000.",
+        `Solo hay 2 procesos ${POCOS}`,
+      ],
+      masFiltro,
+    ],
+  ] as [
+    string,
+    string,
+    (page: Page) => Promise<void>,
+    string[],
+    (page: Page) => Locator,
+  ][]) {
+    test(`caso especial: ${caso}`, async ({ page }) => {
+      await abrir(page, ruta);
+      await seOye(page, () => accion(page), textos.join(" "));
+      await expect(foco(page)).toBeFocused();
+    });
+  }
+
+  test("desde el tablero: el resultado se anuncia y el foco sigue en su control", async ({
+    page,
+  }) => {
+    const resultado = "Hay 9 procesos.";
+    await abrir(page, "/analisis");
+    await seOye(page, () => buscar(page, "adquisicion"), resultado);
+    await expect(campo(page)).toBeFocused();
+    await expect(campo(page)).toHaveValue("adquisicion");
+
+    // Volver a una búsqueda ya hecha no habla ni mueve el foco.
+    await page.goBack();
+    await expect(enlace(page, "Ver todos los procesos")).toBeVisible();
+    await page.goForward();
+    await expect(page.locator(".kpis")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.locator(".exp > .sr[role=status]")).toBeEmpty();
+    expect(await sinFoco(page)).toBe(true);
+
+    await abrir(page, "/analisis");
+    await campo(page).fill("adquisicion");
+    const analizar = page.getByRole("button", { name: "Analizar" });
+    await seOye(page, () => analizar.press("Enter"), resultado);
+    await expect(analizar).toBeFocused();
+  });
+
+  test("no mueve el foco si la persona ya está en otro lado ni con Atrás", async ({
+    page,
+  }) => {
+    await abrir(page, "/analisis?unidad=52-154&desde=2026-11");
+    let llega = () => {};
+    const respuesta = new Promise<void>((listo) => {
+      llega = listo;
+    });
+    await page.route(/_rsc=/, async (ruta) => {
+      await respuesta;
+      await ruta.continue();
+    });
+    // Se va a otro control mientras carga.
+    await enlace(page, "Quitar filtro Periodo").press("Enter");
+    await expect(page.locator("#resultados")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await campo(page).focus();
+    llega();
+    await expect(enlace(page, "Quitar filtro Periodo")).toHaveCount(0);
+    await expect(campo(page)).toBeFocused();
+    await page.unroute(/_rsc=/);
+    // Un clic en blanco también es irse.
+    await enlace(page, "Quitar filtro Unidad").click();
+    await page.locator("h1").click();
+    await expect(enlace(page, "Quitar filtro Unidad")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await expect(masFiltro(page)).not.toBeFocused();
+    // Con Atrás, la ficha enfocada desaparece sin que nadie la pulse.
+    await buscar(page, "adquisicion");
+    await enlace(page, "Quitar filtro Palabras").focus();
+    await page.goBack();
+    await expect(enlace(page, "Quitar filtro Palabras")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await sinFoco(page)).toBe(true);
+  });
+
+  test("con el ratón, el foco llega sin anillo", async ({ page }) => {
+    await abrir(page, "/analisis?unidad=52-154&dias=8-14");
+    await enlace(page, "Quitar este filtro").click();
+    await expect(barra(page)).toBeFocused();
+    await expect(barra(page)).toHaveCSS("outline-style", "none");
+    await enlace(page, "Quitar filtro Unidad").click();
+    await expect(masFiltro(page)).toBeFocused();
+    await expect(masFiltro(page)).toHaveCSS("outline-style", "none");
+  });
+
+  test("el buscador sigue a la búsqueda aunque ya no se vuelva a montar", async ({
+    page,
+  }) => {
+    await abrir(page, "/analisis?pestana=procesos");
+    const todas = page.getByRole("button", { name: "Todas las palabras" });
+    const cualquiera = page.getByRole("button", { name: /^Cualquiera de/ });
+    const ayuda = page.getByRole("note");
+    await cualquiera.click();
+    await page.getByRole("button", { name: "¿Cómo buscar?" }).click();
+    await expect(ayuda).toBeVisible();
+    await buscar(page, "jeringas,  adquisicion");
+    await expect(page).toHaveURL(/q=jeringas\+OR\+adquisicion/);
+    await expect(campo(page)).toHaveValue("jeringas, adquisicion");
+    await expect(cualquiera).toHaveAttribute("aria-pressed", "true");
+    await expect(ayuda).toHaveCount(0);
+    await enlace(page, "Quitar filtro Palabras").click();
+    await expect(campo(page)).toHaveValue("");
+    await expect(todas).toHaveAttribute("aria-pressed", "true");
+    await page.goBack();
+    await expect(campo(page)).toHaveValue("jeringas, adquisicion");
+    await expect(cualquiera).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test("en el teléfono, al buscar el foco pasa a «Analizar» y se cierra el teclado", async ({
+  browser,
+}, info) => {
+  test.skip(info.project.name !== "390", "solo en pantallas táctiles");
+  const contexto = await browser.newContext({
+    baseURL: info.project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await contexto.newPage();
+  for (const ruta of ["/analisis", "/analisis?pestana=procesos"]) {
+    await page.goto(ruta);
+    await esperarHidratacion(page, ".caja-q");
+    await page.getByLabel("Qué buscas").fill("adquisicion");
+    await page.getByLabel("Qué buscas").press("Enter");
+    await expect(page.locator(".kpis")).toContainText("9");
+    await expect(page.getByRole("button", { name: "Analizar" })).toBeFocused();
+  }
+  await contexto.close();
 });
 
 test("el nombre de la pestaña es el que se ve en el punto de corte", async ({
@@ -396,7 +700,7 @@ test("solo procesos sin días de evaluación: dice cuántos y deja descargar", a
   page,
 }) => {
   await page.goto("/analisis?unidad=148-1");
-  await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+  await expect(page.locator("#resultados .aviso")).toHaveText(
     /^Hay 1 proceso adjudicado con estos filtros, sin días de evaluación\./,
   );
   await expect(page.getByText("No encontramos procesos")).toHaveCount(0);
@@ -420,7 +724,7 @@ test("solo procesos sin días de evaluación: dice cuántos y deja descargar", a
   await expect(page.getByText("Descargar CSV")).toHaveCount(0);
   // En las demás pestañas el rango no cuenta, tampoco para el CSV.
   await page.goto("/analisis?unidad=148-1&dias=8-14&pestana=unidad");
-  await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+  await expect(page.locator("#resultados .aviso")).toHaveText(
     /^Hay 1 proceso adjudicado con estos filtros, sin días de evaluación\./,
   );
   await expect(page.locator(".dl-m a").first()).toHaveAttribute(
@@ -530,9 +834,7 @@ test("tocar una barra filtra la tabla", async ({ page }) => {
   const barra = page.getByRole("button", { name: /8–14 días/ });
   await barra.click();
   await expect(page).toHaveURL(/dias=8-14/);
-  await expect(
-    page.getByRole("status").filter({ hasText: "8 a 14 días" }),
-  ).toBeVisible();
+  await expect(page.locator(".selrow")).toContainText("8 a 14 días");
   await expect(page.getByRole("button", { name: /8–14 días/ })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -546,7 +848,7 @@ test("el rango de días solo se anuncia en Procesos y sigue al volver", async ({
 }, info) => {
   await page.goto("/analisis?entidad=2342855&dias=8-14");
   await esperarHidratacion(page, ".tabs");
-  const aviso = page.getByRole("status").filter({ hasText: "8 a 14 días" });
+  const aviso = page.locator(".selrow").filter({ hasText: "8 a 14 días" });
   const barra = page.getByRole("button", { name: /8–14 días/ });
   const actual = pestanas(page).and(page.locator('[aria-current="page"]'));
   await expect(aviso).toBeVisible();
@@ -987,7 +1289,7 @@ test.describe("compras cercanas sin días de evaluación (281-2)", () => {
     await page.goto("/analisis?unidad=281-2&pestana=cercanas&dias=8-14");
     await expect(panel.locator("tbody")).toHaveCount(1);
     await expect(panel).toContainText("Q179,721.00");
-    await expect(page.locator("#resultados [role=status]").first()).toHaveText(
+    await expect(page.locator("#resultados .aviso")).toHaveText(
       /^Hay 3 procesos adjudicados con estos filtros, sin días de evaluación\..*salvo «Compras cercanas»/,
     );
     await expect(page.locator(".kpis, .sh")).toHaveCount(0);
@@ -1025,7 +1327,7 @@ test.describe("compras cercanas sin días de evaluación (281-2)", () => {
     await expect(aviso).toHaveText("Compras cercanas: 1 grupo");
   });
 
-  test("sin ningún proceso, «Procesos» lo anuncia una vez y en una región que ya estaba", async ({
+  test("sin ningún proceso, «Procesos» lo anuncia una vez, en la región de siempre", async ({
     page,
   }) => {
     // El periodo de los procesos es el de publicación; el de los grupos, el de
@@ -1039,18 +1341,21 @@ test.describe("compras cercanas sin días de evaluación (281-2)", () => {
         "/analisis?unidad=281-2&desde=2026-12&hasta=2026-12&pestana=cercanas",
       );
       const aviso = await marcarAviso(page);
-      const sinProcesos = page.locator("#resultados > [role=status]");
-      await expect(sinProcesos).toBeEmpty();
-      await sinProcesos.evaluate((nodo) =>
-        nodo.setAttribute("data-marca", "1"),
+      await escuchar(page);
+      const texto =
+        "No encontramos procesos con estos filtros. Quita el periodo o usa una palabra más general.";
+      await seOye(
+        page,
+        () => pestanas(page).filter({ hasText: "Procesos" }).click(),
+        texto,
       );
-      await pestanas(page).filter({ hasText: "Procesos" }).click();
-      await expect(
-        page.locator("#resultados > [role=status][data-marca]"),
-      ).toContainText("No encontramos procesos con estos filtros.");
-      await expect(aviso).toBeEmpty();
-      await pestanas(page).filter({ hasText: "ercanas" }).click();
-      await expect(aviso).toHaveText("Compras cercanas: 1 grupo");
+      await expect(aviso).toHaveText(texto);
+      await expect(page.locator("#resultados .aviso")).toContainText(texto);
+      await seOye(
+        page,
+        () => pestanas(page).filter({ hasText: "ercanas" }).click(),
+        "Compras cercanas: 1 grupo",
+      );
     } finally {
       await consultar(
         `UPDATE compras_cercanas SET fecha = fecha - interval '1 month'
