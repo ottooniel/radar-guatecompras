@@ -156,3 +156,53 @@ test("si cambia algo más que la página, «Página X de Y» no suena", async ({
   await page.waitForTimeout(500);
   expect(await paginasOidas()).toEqual([]);
 });
+
+const pestanaActiva = (page: Page) =>
+  page.locator('nav.tabs [aria-current="page"]');
+
+/** Retiene lo que pide el cliente, para mover el foco mientras carga. */
+const lento = (page: Page) =>
+  page.route(/_rsc=/, async (pedido) => {
+    await new Promise((listo) => setTimeout(listo, 600));
+    await pedido.continue();
+  });
+
+for (const [nombre, ruta, enlace] of [
+  ["Siguiente", "/oportunidades", siguiente],
+  ["Anterior", "/oportunidades?pagina=2", anterior],
+] as const) {
+  test(`«${nombre}» con texto sin enviar no pierde el foco (#132)`, async ({
+    page,
+  }) => {
+    const producto = page.getByLabel("Producto, servicio o NOG");
+    // Los resultados caben en una página: el paginador se quita.
+    await abrir(page, ruta);
+    await producto.fill("mejoramiento");
+    await seOye(
+      page,
+      () => enlace(page).press("Enter"),
+      "5 concursos abiertos con «mejoramiento» en todo el país.",
+    );
+    await expect(page.locator(".pag")).toHaveCount(0);
+    await expect(pestanaActiva(page)).toBeFocused();
+
+    // No caben: el foco sigue en el paginador, aunque ya no lleve a ningún lado.
+    await abrir(page, ruta);
+    await page.getByText("Más filtros").click();
+    await page.getByLabel(/Sin estas palabras/).fill("zzzxq");
+    await enlace(page).press("Enter");
+    await expect(page).toHaveURL(/excluir=zzzxq/);
+    await expect(page.locator(".pag-n")).toHaveText(/^Página 1 de 2/);
+    await expect(enlace(page)).toBeFocused();
+
+    // Quien pasa a otro control mientras carga se queda en él.
+    await abrir(page, ruta);
+    await lento(page);
+    await producto.fill("mejoramiento");
+    await enlace(page).press("Enter");
+    await page.getByRole("combobox", { name: "Orden" }).focus();
+    await expect(page.locator(".pag")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("combobox", { name: "Orden" })).toBeFocused();
+  });
+}

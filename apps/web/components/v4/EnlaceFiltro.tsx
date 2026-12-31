@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition, type ComponentProps, type MouseEvent } from "react";
-import { useZonaOcupada } from "./Pendiente";
+import { Navegando, useZonaOcupada } from "./Pendiente";
 
 const CAMPOS = ["q", "departamento", "excluir", "rubro", "unidad"];
 
@@ -71,6 +71,7 @@ export function EnlaceFiltro({
   zona,
   modalidadesSiBusca,
   usarQDelEnlace,
+  children,
   ...resto
 }: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> &
   OpcionesFiltro & {
@@ -102,6 +103,8 @@ export function EnlaceFiltro({
           );
         }
       }}
-    />
+    >
+      <Navegando value={pendiente}>{children}</Navegando>
+    </Link>
   );
 }
