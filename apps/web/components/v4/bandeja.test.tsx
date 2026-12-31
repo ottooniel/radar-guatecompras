@@ -717,10 +717,8 @@ describe("bandeja", () => {
       );
       expect(html).not.toContain('class="fmod"');
       for (const vista of ["todas", "nuevas"]) {
-        expect(html).toMatch(
-          new RegExp(
-            `class="tab"[^>]* href="/oportunidades\\?modalidad=cotizacion&amp;vista=${vista}&amp;por=20"`,
-          ),
+        expect(html).toContain(
+          `class="tab" href="/oportunidades?modalidad=cotizacion&amp;vista=${vista}&amp;por=20"`,
         );
       }
     });

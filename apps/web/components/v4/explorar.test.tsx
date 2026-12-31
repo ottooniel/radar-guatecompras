@@ -389,7 +389,7 @@ describe("sin procesos con días de evaluación", () => {
   });
 });
 
-it("sin JavaScript la pestaña no lleva un nombre que no se ve", () => {
+it("el número de la pestaña trae su separación desde el servidor", () => {
   const html = renderToStaticMarkup(
     <PestanasAnalisis
       pestanas={[
@@ -405,7 +405,7 @@ it("sin JavaScript la pestaña no lleva un nombre que no se ve", () => {
     />,
   );
   expect(html).not.toMatch(/<a[^>]*aria-label/);
-  expect(html).toContain('</span> <span class="n">3</span>');
+  expect(html).toContain('<span class="n">\u00a03</span>');
 });
 
 describe("aviso al cambiar de pestaña", () => {

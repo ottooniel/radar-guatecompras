@@ -93,7 +93,7 @@ test("las cinco pestañas muestran su conteo", async ({ page }) => {
       page.viewportSize()!.width,
     );
     await expect(pestana.locator(".n")).toBeVisible();
-    await expect(pestana.locator(".n")).toHaveText(/^\d[\d,]*$/);
+    await expect(pestana.locator(".n")).toHaveText(/^\s\d[\d,]*$/);
   }
 });
 
@@ -120,50 +120,71 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
 });
 
 /**
- * El nombre explícito (aria-label) de cada pestaña en el árbol de accesibilidad
- * de Chromium. Sin él, el nombre calculado ya lleva el espacio, pero NVDA junta
- * los textos sueltos «Procesos» y «28» y lee «Procesos28».
+ * Lo que recibe un lector de cada pestaña: los textos sueltos (hojas) del árbol
+ * de accesibilidad de Chromium, juntos. NVDA los une sin espacio, así que la
+ * separación tiene que venir dentro de uno de ellos.
  */
-async function nombresExplicitos(page: Page, navegacion: string) {
+async function textosSueltos(page: Page, navegacion: string) {
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const porId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const hojas = (id: string): string => {
+    const nodo = porId.get(id);
+    return nodo?.role?.value === "StaticText"
+      ? String(nodo.name?.value)
+      : (nodo?.childIds ?? []).map(hojas).join("");
+  };
   const nav = nodes.find(
     (n) => n.role?.value === "navigation" && n.name?.value === navegacion,
   );
   return nodes
     .filter((n) => n.role?.value === "link" && n.parentId === nav?.nodeId)
-    .map((n) =>
-      n.name?.sources?.some((s) => s.attribute === "aria-label" && s.value)
-        ? n.name.value
-        : `sin nombre explícito: ${n.name?.value}`,
-    );
+    .map((n) => hojas(n.nodeId).replace(/\u00a0/g, " "));
 }
 
 test("el lector recibe el nombre y el número separados", async ({ page }) => {
+  // Desde el HTML del servidor: NVDA arma su copia antes de hidratar y no
+  // siempre se entera de lo que cambia después.
+  for (const [ruta, cuantos] of [
+    ["/analisis?pestana=procesos", 5],
+    // «Guardados» no lleva número: vive en el navegador.
+    ["/oportunidades", 2],
+  ] as const) {
+    const html = await (await page.request.get(ruta)).text();
+    const numeros = [
+      ...html.matchAll(/<a class="tab".*?<span class="n">([^<]*)<\/span>/g),
+    ].map((m) => m[1]);
+    expect(numeros).toHaveLength(cuantos);
+    for (const numero of numeros) {
+      expect(numero).toMatch(/^\s\d[\d,]*$/);
+    }
+  }
+
   await page.goto("/analisis?pestana=procesos");
-  const ancha = page.viewportSize()!.width >= 620;
-  await expect
-    .poll(() => nombresExplicitos(page, "Agrupar resultados"))
-    .toEqual(
-      ancha
-        ? [
-            "Procesos 28",
-            "Por unidad 18",
-            "Por proveedor 20",
-            "Por producto (código IGSS) 1",
-            "Compras cercanas 3",
-          ]
-        : [
-            "Procesos 28",
-            "Unidad 18",
-            "Proveedor 20",
-            "Producto 1",
-            "Cercanas 3",
-          ],
-    );
+  await esperarHidratacion(page, ".tabs");
+  const nombres =
+    page.viewportSize()!.width >= 620
+      ? [
+          "Procesos 28",
+          "Por unidad 18",
+          "Por proveedor 20",
+          "Por producto (código IGSS) 1",
+          "Compras cercanas 3",
+        ]
+      : [
+          "Procesos 28",
+          "Unidad 18",
+          "Proveedor 20",
+          "Producto 1",
+          "Cercanas 3",
+        ];
+  expect(await textosSueltos(page, "Agrupar resultados")).toEqual(nombres);
+  for (const [i, nombre] of nombres.entries()) {
+    await expect(pestanas(page).nth(i)).toHaveAccessibleName(nombre);
+  }
   await page.goto("/oportunidades");
   await expect
-    .poll(() => nombresExplicitos(page, "Qué concursos ver"))
+    .poll(() => textosSueltos(page, "Qué concursos ver"))
     .toEqual(["Abiertos 31", "Nuevos 4", "Guardados 0"]);
 });
 
@@ -253,7 +274,7 @@ test("el nombre de la pestaña es el que se ve en el punto de corte", async ({
     await page.locator(".rg").evaluate((e, px) => {
       (e as HTMLElement).style.width = `${px}px`;
     }, ancho);
-    await expect(pestanas(page).nth(4)).toHaveAttribute("aria-label", nombre);
+    await expect(pestanas(page).nth(4)).toHaveAccessibleName(nombre);
     await expect(
       pestanas(page).nth(4).locator("span:visible").first(),
     ).toHaveText(nombre.replace(" 3", ""));

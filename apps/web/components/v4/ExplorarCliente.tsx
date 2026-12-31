@@ -23,6 +23,7 @@ import {
   useBusquedas,
 } from "./busquedas-analisis";
 import { Icono } from "./iconos";
+import { NumeroPestana } from "./NumeroPestana";
 import { Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
@@ -552,23 +553,8 @@ export function PestanasAnalisis({
 }: {
   pestanas: PestanaAnalisis[];
 }) {
-  // Cuál se ve lo decide el CSS por el ancho del contenedor. Hasta saberlo no
-  // hay aria-label: vale el nombre que se ve.
-  const nav = useRef<HTMLElement>(null);
-  const [ancha, setAncha] = useState<boolean | null>(null);
-  useEffect(() => {
-    const larga = nav.current?.querySelector(".tl-w");
-    if (!nav.current || !larga) {
-      return;
-    }
-    const mirar = new ResizeObserver(() =>
-      setAncha(getComputedStyle(larga).display !== "none"),
-    );
-    mirar.observe(nav.current);
-    return () => mirar.disconnect();
-  }, []);
   return (
-    <nav className="tabs" aria-label="Agrupar resultados" ref={nav}>
+    <nav className="tabs" aria-label="Agrupar resultados">
       {pestanas.map((p) => (
         <Link
           key={p.id}
@@ -577,18 +563,11 @@ export function PestanasAnalisis({
           scroll={false}
           prefetch={false}
           aria-current={p.activa ? "page" : undefined}
-          // El espacio entre nombre y número es un margen: sin esto, NVDA
-          // junta los dos textos («Procesos28»).
-          aria-label={
-            ancha === null
-              ? undefined
-              : `${ancha ? p.larga : p.corta} ${p.n.toLocaleString("en-US")}`
-          }
         >
           <Pendiente zona="resultados" />
           <span className="tl-s">{p.corta}</span>
-          <span className="tl-w">{p.larga}</span>{" "}
-          <span className="n">{p.n.toLocaleString("en-US")}</span>
+          <span className="tl-w">{p.larga}</span>
+          <NumeroPestana n={p.n} />
         </Link>
       ))}
     </nav>

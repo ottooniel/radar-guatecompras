@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { EnlaceFiltro } from "./EnlaceFiltro";
 import { useGuardadas } from "./guardadas";
+import { NumeroPestana } from "./NumeroPestana";
 import { Pendiente } from "./Pendiente";
 
 export interface Pestana {
@@ -62,19 +63,11 @@ export function Pestanas({
             scroll={false}
             prefetch={false}
             aria-current={vista === activa ? "page" : undefined}
-            // Como en Análisis: sin esto, NVDA junta el nombre y el número.
-            aria-label={
-              cuenta === undefined
-                ? undefined
-                : `${texto} ${cuenta.toLocaleString("en-US")}`
-            }
           >
             <Pendiente zona="panel-compras" />
             {texto}
-            <span className="tx">{extra}</span>{" "}
-            {cuenta !== undefined && (
-              <span className="n">{cuenta.toLocaleString("en-US")}</span>
-            )}
+            <span className="tx">{extra}</span>
+            {cuenta !== undefined && <NumeroPestana n={cuenta} />}
           </EnlaceFiltro>
         );
       })}

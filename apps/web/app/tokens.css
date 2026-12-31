@@ -85,7 +85,8 @@
 .tab{min-height:44px;padding:0 12px;border:0;background:none;color:var(--ink-2);font-weight:500;font-size:15px;position:relative;white-space:nowrap;border-radius:8px 8px 0 0}
 .tab:hover{color:var(--ink)}
 .rg .tab:focus-visible{outline-offset:-3px}
-.tab .n{color:var(--ink-3);margin-left:6px;font-weight:500;font-variant-numeric:tabular-nums}
+/* word-spacing: anula el espacio duro de NumeroPestana (.293em en Atkinson 500). */
+.tab .n{color:var(--ink-3);margin-left:6px;word-spacing:-.293em;font-weight:500;font-variant-numeric:tabular-nums}
 .tab[aria-selected=true]{color:var(--ink);font-weight:600}
 .tab[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--accent)}
 
