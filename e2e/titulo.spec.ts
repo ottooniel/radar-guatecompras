@@ -41,7 +41,8 @@ test.beforeEach(async ({ page }, info) => {
 
 /**
  * Apunta el título en cada cambio y todo anuncio de página, desde antes de que
- * cargue: el de Next y el de AnuncioDeRuta. Si hablan los dos, salen dos.
+ * cargue: el de Next y el de AnuncioDeRuta. Si hablan los dos, salen dos. Lo
+ * dicho con un error en pantalla queda marcado: no es el aviso de una página.
  */
 function apuntar(propia: string) {
   window.registro = { titulos: [], anuncios: [] };
@@ -58,7 +59,10 @@ function apuntar(propia: string) {
       const oir = () => {
         // Vaciar la región no se oye.
         if (region.textContent) {
-          window.registro.anuncios.push(region.textContent);
+          const error = document.querySelector(".estado-alerta");
+          window.registro.anuncios.push(
+            (error ? "con error: " : "") + region.textContent,
+          );
         }
       };
       oir();
@@ -419,12 +423,10 @@ test("si la ficha falla, se anuncia cuando el reintento la abre", async ({
   });
   await abrir(page, OPORTUNIDADES.ruta);
   await conTituloTarde(page, () => page.locator(".it-t a").first().click());
+  await expect(page).toHaveTitle(/^(?!Oportunidades).+ - Radar Guatecompras$/);
   await expect(page.locator(".estado-alerta")).toBeVisible();
-  await expect(page).not.toHaveTitle(OPORTUNIDADES.titulo);
-  await page.waitForTimeout(300);
-  await expect(page.locator(".estado-alerta")).toBeVisible();
-  expect((await leerRegistro(page)).anuncios).toEqual([]);
   await expect(page.locator(".estado-alerta")).toBeHidden();
+  // Uno desde el clic, y no mientras se veía el error.
   await llegoAFicha(page, /\/\d+(\?|$)/);
 });
 
@@ -475,7 +477,7 @@ test("el HTML del servidor trae un solo título, y el de compartir no cambia", a
 }) => {
   for (const { ruta, titulo } of [ANALISIS, OPORTUNIDADES]) {
     const html = await (await request.get(ruta)).text();
-    expect(html.match(/<title.*?<\/title>/g)).toEqual([
+    expect(html.match(/<title.*?<\/title>/gs)).toEqual([
       `<title>${titulo}</title>`,
     ]);
     expect(html).toContain(`<meta property="og:title" content="${titulo}"`);
@@ -485,7 +487,7 @@ test("el HTML del servidor trae un solo título, y el de compartir no cambia", a
     const html = await (await request.get(ruta)).text();
     // Los SVG de la página también llevan <title>.
     const sinSvg = html.replace(/<svg.*?<\/svg>/gs, "");
-    expect(sinSvg.match(/<title.*?<\/title>/g)).toEqual([
+    expect(sinSvg.match(/<title.*?<\/title>/gs)).toEqual([
       expect.stringMatching(/ - Radar Guatecompras<\/title>$/),
     ]);
   }
