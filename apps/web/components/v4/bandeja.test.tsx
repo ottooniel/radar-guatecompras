@@ -14,7 +14,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
+// El de verdad; así se ve además con qué frase lo llama la página.
+vi.mock("./AvisoBandeja", async (importar) => {
+  const real = await importar<typeof import("./AvisoBandeja")>();
+  return { AvisoBandeja: vi.fn(real.AvisoBandeja) };
+});
 
+import { AvisoBandeja } from "./AvisoBandeja";
 import { Bandeja } from "./Bandeja";
 import { FilaCompra, FilaGrupo, MontoTipico } from "./FilaCompra";
 
@@ -764,6 +770,114 @@ describe("bandeja", () => {
     expect(pintar("vista=guardadas&nog=1,2", {}, vacia)).toContain(
       "2 concursos guardados ya no están abiertos.",
     );
+  });
+
+  describe("el aviso para lectores de pantalla", () => {
+    /** Lo que recibe el aviso y el texto de la página, con espacios normales. */
+    function aviso(...args: Parameters<typeof pintar>) {
+      const plano = (texto: string) => texto.replaceAll("\u00a0", " ");
+      const html = pintar(...args);
+      const props = vi.mocked(AvisoBandeja).mock.lastCall![0];
+      return { ...props, frase: plano(props.frase), pantalla: plano(html) };
+    }
+    const filas = (n: number): CompraAbierta[] =>
+      Array.from({ length: n }, (_, i) => ({ ...COMPRA, nog: String(i + 1) }));
+
+    it("la región va vacía y antes del panel, que lleva aria-busy", () => {
+      expect(pintar("", { compras: [COMPRA] })).toContain(
+        '<div class="sr" role="status"><p></p></div><div id="panel-compras">',
+      );
+    });
+
+    it.each<[string, string, Partial<PaginaAbiertas>]>([
+      ["1 concurso abierto en todo el país.", "", { total: 1 }],
+      ["2,471 concursos abiertos en todo el país.", "", { total: 2471 }],
+      [
+        "1 concurso nuevo de cotización en Guatemala y Petén.",
+        "vista=nuevas&modalidad=cotizacion&departamento=Guatemala&departamento=Petén",
+        { nuevas: 1 },
+      ],
+      [
+        "No hay concursos abiertos con esta búsqueda.",
+        "vista=todas&modalidad=subasta",
+        { total: 0 },
+      ],
+      ["No hay concursos abiertos en los datos cargados.", "", { total: 0 }],
+      [
+        "«de la» no tiene palabras que se puedan buscar.",
+        "vista=todas&q=de la",
+        { total: 0, consultaVacia: true },
+      ],
+      [
+        "No hubo concursos nuevos de cloro en cotización desde ayer a las 7:00 a. m. El día anterior llegó 1.",
+        "q=cloro&modalidad=cotizacion&vista=nuevas",
+        { nuevasDiaAnterior: 1 },
+      ],
+      [
+        "1,200 compras casi iguales: misma unidad, mismo día y mismo título salvo el número.",
+        "grupo=30576954",
+        { filas: 1200, compras: filas(2) },
+      ],
+      [
+        "Queda 1 compra abierta de este grupo.",
+        "grupo=30576954",
+        { filas: 1, compras: filas(1) },
+      ],
+      ["Estos concursos ya cerraron.", "grupo=30576954", {}],
+    ])("«%s», como en la pantalla", (frase, consulta, pagina) => {
+      const dicho = aviso(consulta, pagina);
+      expect(dicho.frase).toBe(frase);
+      expect(dicho.pantalla).toContain(frase);
+      expect(dicho.nogs).toBeNull();
+    });
+
+    it.each([
+      ["Todavía no guardas concursos.", "", 0],
+      ["1 concurso guardado abierto.", "7", 1],
+      ["2 concursos guardados abiertos.", "7,8", 2],
+      ["1 concurso guardado ya no está abierto.", "7", 0],
+      [
+        "2 concursos guardados abiertos. 2 concursos guardados ya no están abiertos.",
+        "7,8,9,10",
+        2,
+      ],
+    ])("Guardados: «%s»", (frase, nogs, total) => {
+      const dicho = aviso(
+        `vista=guardadas&nog=${nogs}`,
+        {},
+        {
+          ...PAGINA,
+          total,
+          compras: filas(total),
+        },
+      );
+      expect(dicho.frase).toBe(frase);
+      expect(dicho.nogs).toEqual(nogs === "" ? [] : nogs.split(","));
+    });
+
+    it("la clave cambia con lo que se busca, no con el orden ni la página", () => {
+      const clave = (consulta: string, por = 10) =>
+        aviso("q=cloro&vista=" + consulta, {}, null, true, { por }).clave;
+      const base = clave("todas");
+      expect(clave("todas&orden=recientes")).toBe(base);
+      expect(clave("todas&pagina=3")).toBe(base);
+      expect(clave("todas", 50)).toBe(base);
+      // «Orden» manda los rubros como están en el formulario, no en la URL.
+      const [salud, obra] = [
+        "&rubro=Salud e insumos hospitalarios",
+        "&rubro=Construcción y materiales afines",
+      ];
+      expect(clave("todas" + salud + obra)).toBe(clave("todas" + obra + salud));
+      const otras = [
+        "nuevas",
+        "todas&modalidad=cotizacion",
+        "todas&departamento=Petén",
+        "todas&excluir=piscina",
+        "todas" + salud,
+        "todas&grupo=30576954",
+      ];
+      expect(new Set([base, ...otras.map((c) => clave(c))]).size).toBe(7);
+    });
   });
 
   it("solo palabras comunes", () => {
