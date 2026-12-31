@@ -77,7 +77,10 @@ function retrasarTitulo() {
   };
 }
 
-/** Abre la página y apunta desde ahí el título en cada cambio y todo anuncio. */
+/**
+ * Abre la página y apunta desde ahí el título en cada cambio y todo anuncio.
+ * Devuelve cuántos <title> tiene: ir y volver no debe sumar ni dejar otro.
+ */
 async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
   await esperarHidratacion(page, ".tabs");
@@ -95,6 +98,7 @@ async function abrir(page: Page, ruta: string) {
       window.registro.anuncios.push(nodo.textContent);
     }).observe(nodo, todo);
   });
+  return (await titulos(page)).length;
 }
 
 /** Lo apuntado desde la última lectura. */
@@ -179,8 +183,7 @@ for (const [vista, pasos] of [
   test(`${vista.ruta}: cambiar lo que se ve no vacía el título ni lo anuncia`, async ({
     page,
   }) => {
-    await abrir(page, vista.ruta);
-    const cuantos = (await titulos(page)).length;
+    const cuantos = await abrir(page, vista.ruta);
     const enSilencio = async (paso: string) => {
       await expect.poll(async () => (await titulos(page)).length).toBe(cuantos);
       await sinAviso(page, vista, paso);
@@ -213,11 +216,9 @@ for (const [vista, pasos] of [
 }
 
 /** Se anunció una vez, con el título o el h1 de aquí, y no queda otro título. */
-async function llegoA(page: Page, { titulo, h1 }: Vista) {
+async function llegoA(page: Page, { titulo, h1 }: Vista, cuantos: number) {
   await expect(page.locator("h1")).toHaveText(h1);
-  await expect
-    .poll(async () => [...new Set(await titulos(page))])
-    .toEqual([titulo]);
+  await expect.poll(() => titulos(page)).toEqual(Array(cuantos).fill(titulo));
   const { anuncios } = await leerRegistro(page);
   expect(anuncios).toHaveLength(1);
   expect([titulo, h1]).toContain(anuncios[0]);
@@ -230,18 +231,18 @@ for (const [de, a, nombre, cambio, ficha] of [
   test(`de ${de.ruta} a ${a.ruta} y de vuelta: se anuncia cada una`, async ({
     page,
   }) => {
-    await abrir(page, de.ruta);
+    const cuantos = await abrir(page, de.ruta);
     await conTituloTarde(page, () =>
       page
         .getByRole("banner")
         .getByRole("link", { name: nombre, exact: true })
         .click(),
     );
-    await llegoA(page, a);
+    await llegoA(page, a, cuantos);
     await page.goBack();
-    await llegoA(page, de);
+    await llegoA(page, de, cuantos);
     await page.goForward();
-    await llegoA(page, a);
+    await llegoA(page, a, cuantos);
     // También en la vista a la que se llegó sin recargar.
     await conTituloTarde(page, () => enlace(cambio)(page));
     await sinAviso(page, a, "primer cambio en la vista a la que se llegó");
@@ -250,7 +251,7 @@ for (const [de, a, nombre, cambio, ficha] of [
   test(`de ${de.ruta} a una ficha y de vuelta: no queda el título de la lista`, async ({
     page,
   }) => {
-    await abrir(page, de.ruta);
+    const cuantos = await abrir(page, de.ruta);
     await conTituloTarde(page, () => page.locator(ficha).first().click());
     await expect(page.locator(".migas")).toBeVisible();
     await expect.poll(async () => (await titulos(page)).length).toBe(1);
@@ -261,7 +262,7 @@ for (const [de, a, nombre, cambio, ficha] of [
     expect(anuncios).not.toContain(de.titulo);
     expect(anuncios).not.toContain(de.h1);
     await page.goBack();
-    await llegoA(page, de);
+    await llegoA(page, de, cuantos);
   });
 }
 
