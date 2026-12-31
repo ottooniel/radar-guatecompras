@@ -771,9 +771,12 @@ test("modalidad: se filtra con el teclado y no se pierde al buscar, ordenar ni v
   for (const texto of await primeros.allInnerTexts()) {
     expect(texto).toBe("Cotización");
   }
-  const n = await pestana(page, /^Abiertos/)
-    .locator(".n")
-    .innerText();
+  // El número empieza con un espacio duro, para los lectores de pantalla.
+  const n = (
+    await pestana(page, /^Abiertos/)
+      .locator(".n")
+      .innerText()
+  ).trim();
   await expect(page.locator(".cuenta")).toHaveText(
     new RegExp(`^${n} concursos? abiertos? de cotización con «mejoramiento»`),
   );
