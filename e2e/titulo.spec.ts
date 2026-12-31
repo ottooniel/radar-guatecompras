@@ -81,6 +81,8 @@ function retrasarTitulo() {
 async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
   await esperarHidratacion(page, ".tabs");
+  // Con un clic antes de esto, el <title> del servidor se quedaría (#122).
+  await esperarHidratacion(page, "head > title");
   await page.locator("next-route-announcer").waitFor({ state: "attached" });
   await page.evaluate(() => {
     window.registro = { titulos: [], anuncios: [] };
@@ -254,7 +256,7 @@ for (const [de, a, nombre, cambio, ficha] of [
     await expect.poll(async () => (await titulos(page)).length).toBe(1);
     await expect(page).not.toHaveTitle(de.titulo);
     // En una ficha, el título y el h1 llegan después que el esqueleto y ese
-    // clic no se anuncia, antes ni después de #119. Aquí: que no diga la lista.
+    // clic no se anuncia (#121). Aquí: que no diga la lista.
     const { anuncios } = await leerRegistro(page);
     expect(anuncios).not.toContain(de.titulo);
     expect(anuncios).not.toContain(de.h1);
