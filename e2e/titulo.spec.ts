@@ -1,13 +1,18 @@
 /**
  * Al cambiar los parámetros de la URL, Next quita el <title> y pone otro igual.
- * Si su anunciador mira en medio, dice en voz alta el h1 (#119). Pasaba a veces:
- * aquí el título llega siempre tarde.
+ * Si su anunciador mira en medio, dice en voz alta el h1 (#119). Al abrir una
+ * ficha mira antes de que haya título o h1, y calla (#121). Aquí el título
+ * llega siempre tarde.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { crearCliente } from "../packages/etl/src/postgres";
+import { urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
 declare global {
   interface Window {
+    fichaTarde?: boolean;
+    fichaFalla?: boolean;
     filas: { retrasadas: number; entregadas: number };
     registro: { titulos: string[]; anuncios: string[] };
   }
@@ -24,13 +29,55 @@ const OPORTUNIDADES = {
   h1: "Concursos abiertos",
 };
 type Vista = typeof ANALISIS;
+/** La de AnuncioDeRuta. */
+const REGION = "body > [aria-live]";
+const FICHAS = ["/oportunidades/25454005", "/analisis/proceso/29921414"];
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name !== "1440", "no depende del ancho");
   await page.addInitScript(retrasarTitulo);
+  await page.addInitScript(apuntar, REGION);
 });
 
-/** En cada respuesta de Next, la fila que trae el <title> llega 300 ms después. */
+/**
+ * Apunta el título en cada cambio y todo anuncio de página, desde antes de que
+ * cargue: el de Next y el de AnuncioDeRuta. Si hablan los dos, salen dos. Lo
+ * dicho con un error en pantalla queda marcado: no es el aviso de una página.
+ */
+function apuntar(propia: string) {
+  window.registro = { titulos: [], anuncios: [] };
+  const todo = { childList: true, subtree: true, characterData: true };
+  const regiones = new Set<Node>();
+  new MutationObserver(() => {
+    window.registro.titulos.push(document.title);
+    for (const region of [
+      document.querySelector("next-route-announcer")?.shadowRoot,
+      document.querySelector(propia),
+    ]) {
+      if (!region || regiones.has(region)) continue;
+      regiones.add(region);
+      const oir = () => {
+        // Vaciar la región no se oye.
+        if (region.textContent) {
+          const error = document.querySelector(".estado-alerta");
+          window.registro.anuncios.push(
+            (error ? "con error: " : "") + region.textContent,
+          );
+        }
+      };
+      oir();
+      new MutationObserver(oir).observe(region, todo);
+    }
+  }).observe(document, todo);
+}
+
+/**
+ * En cada respuesta de Next, la fila que trae el <title> llega 300 ms después.
+ * Con `fichaTarde`, la que trae la ficha llega 300 ms después de esa: primero
+ * se ve el esqueleto, que no tiene h1, como en producción. Si además está
+ * `fichaFalla`, la primera vez llega un error en vez de la ficha, y antes que
+ * el título.
+ */
 function retrasarTitulo() {
   window.filas = { retrasadas: 0, entregadas: 0 };
   const pedir = window.fetch;
@@ -40,8 +87,11 @@ function retrasarTitulo() {
     if (respuesta.body === null || !tipo?.includes("text/x-component")) {
       return respuesta;
     }
+    const tarde = window.fichaTarde
+      ? /[0-9a-f]+:\[(?:\["\$","title"|"\$","div",null,\{"className":"(?:concurso|proc)").*\n/g
+      : /[0-9a-f]+:\[\["\$","title".*\n/g;
     let resto = "";
-    let fila = "";
+    const filas: string[] = [];
     const cuerpo = respuesta.body
       .pipeThrough(new TextDecoderStream())
       .pipeThrough(
@@ -51,16 +101,27 @@ function retrasarTitulo() {
             const fin = resto.lastIndexOf("\n") + 1;
             const lineas = resto.slice(0, fin);
             resto = resto.slice(fin);
-            const hallada = /[0-9a-f]+:\[\["\$","title".*\n/.exec(lineas)?.[0];
-            if (hallada !== undefined) {
-              fila = hallada;
-              window.filas.retrasadas++;
-            }
-            control.enqueue(lineas.replace(hallada ?? "", ""));
+            const halladas = lineas.match(tarde) ?? [];
+            filas.push(...halladas);
+            window.filas.retrasadas += halladas.length;
+            control.enqueue(lineas.replace(tarde, ""));
           },
           async flush(control) {
             control.enqueue(resto);
-            if (fila !== "") {
+            const ficha = filas.findIndex((f) => !f.includes('["$","title"'));
+            if (window.fichaFalla && ficha >= 0) {
+              window.fichaFalla = false;
+              const [fila] = filas.splice(ficha, 1);
+              const error = {
+                digest: "1",
+                env: "Server",
+                name: "Error",
+                message: "",
+                stack: [],
+              };
+              filas.unshift(fila!.replace(/:.*/, `:E${JSON.stringify(error)}`));
+            }
+            for (const fila of filas) {
               await new Promise((listo) => setTimeout(listo, 300));
               control.enqueue(fila);
               window.filas.entregadas++;
@@ -78,8 +139,8 @@ function retrasarTitulo() {
 }
 
 /**
- * Abre la página y apunta desde ahí el título en cada cambio y todo anuncio.
- * Devuelve cuántos <title> tiene: ir y volver no debe sumar ni dejar otro.
+ * Abre la página y olvida lo apuntado al cargar. Devuelve cuántos <title>
+ * tiene: ir y volver no debe sumar ni dejar otro.
  */
 async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
@@ -87,17 +148,7 @@ async function abrir(page: Page, ruta: string) {
   // Con un clic antes de esto, el <title> del servidor se quedaría (#122).
   await esperarHidratacion(page, "head > title");
   await page.locator("next-route-announcer").waitFor({ state: "attached" });
-  await page.evaluate(() => {
-    window.registro = { titulos: [], anuncios: [] };
-    const todo = { childList: true, subtree: true, characterData: true };
-    new MutationObserver(() => {
-      window.registro.titulos.push(document.title);
-    }).observe(document, todo);
-    const nodo = document.querySelector("next-route-announcer")!.shadowRoot!;
-    new MutationObserver(() => {
-      window.registro.anuncios.push(nodo.textContent);
-    }).observe(nodo, todo);
-  });
+  await leerRegistro(page);
   return (await titulos(page)).length;
 }
 
@@ -216,12 +267,31 @@ for (const [vista, pasos] of [
 }
 
 /** Se anunció una vez, con el título o el h1 de aquí, y no queda otro título. */
-async function llegoA(page: Page, { titulo, h1 }: Vista, cuantos: number) {
+async function llegoA(
+  page: Page,
+  { titulo, h1 }: Omit<Vista, "ruta">,
+  cuantos: number,
+) {
   await expect(page.locator("h1")).toHaveText(h1);
   await expect.poll(() => titulos(page)).toEqual(Array(cuantos).fill(titulo));
+  // Margen para el anuncio, y para que se vea si hay otro.
+  await page.waitForTimeout(300);
   const { anuncios } = await leerRegistro(page);
-  expect(anuncios).toHaveLength(1);
+  expect(anuncios, page.url()).toHaveLength(1);
   expect([titulo, h1]).toContain(anuncios[0]);
+  // Ni queda el texto de la página anterior.
+  for (const texto of await page.locator(REGION).allTextContents()) {
+    expect(["", titulo]).toContain(texto);
+  }
+}
+
+/** Igual, en una ficha: su título sale de los datos. */
+async function llegoAFicha(page: Page, url: RegExp | string) {
+  await expect(page).toHaveURL(url);
+  await expect(page.locator("h1")).toBeVisible();
+  await expect.poll(async () => (await titulos(page)).length).toBe(1);
+  const h1 = await page.locator("h1").innerText();
+  await llegoA(page, { titulo: await page.title(), h1 }, 1);
 }
 
 for (const [de, a, nombre, cambio, ficha] of [
@@ -248,33 +318,177 @@ for (const [de, a, nombre, cambio, ficha] of [
     await sinAviso(page, a, "primer cambio en la vista a la que se llegó");
   });
 
-  test(`de ${de.ruta} a una ficha y de vuelta: no queda el título de la lista`, async ({
+  for (const fichaTarde of [false, true]) {
+    test(`de ${de.ruta} a una ficha y de vuelta${fichaTarde ? ", con esqueleto" : ""}: se anuncia cada una`, async ({
+      page,
+    }) => {
+      await page.addInitScript((tarde) => {
+        window.fichaTarde = tarde;
+      }, fichaTarde);
+      const cuantos = await abrir(page, de.ruta);
+      await conTituloTarde(page, () => page.locator(ficha).first().click());
+      await llegoAFicha(page, /\/\d+(\?|$)/);
+      await expect(page).not.toHaveTitle(de.titulo);
+      await page.goBack();
+      await llegoA(page, de, cuantos);
+      await page.goForward();
+      await llegoAFicha(page, /\/\d+(\?|$)/);
+    });
+  }
+}
+
+for (const fichaTarde of [false, true]) {
+  test(`de una ficha a otra y de vuelta${fichaTarde ? ", con esqueleto" : ""}: se anuncia cada una`, async ({
     page,
   }) => {
-    const cuantos = await abrir(page, de.ruta);
-    await conTituloTarde(page, () => page.locator(ficha).first().click());
-    await expect(page.locator(".migas")).toBeVisible();
-    await expect.poll(async () => (await titulos(page)).length).toBe(1);
-    await expect(page).not.toHaveTitle(de.titulo);
-    // En una ficha, el título y el h1 llegan después que el esqueleto y ese
-    // clic no se anuncia (#121). Aquí: que no diga la lista.
-    const { anuncios } = await leerRegistro(page);
-    expect(anuncios).not.toContain(de.titulo);
-    expect(anuncios).not.toContain(de.h1);
-    await page.goBack();
-    await llegoA(page, de, cuantos);
+    await page.addInitScript((tarde) => {
+      window.fichaTarde = tarde;
+    }, fichaTarde);
+    await abrir(page, "/oportunidades/25454005#datos");
+    const urls = [page.url()];
+    for (const [clic, url] of [
+      // Las dos fichas de un NOG llevan el mismo título: con Atrás y Adelante
+      // Next no ve cambio, y calla.
+      [enlace("Ver ficha en Análisis"), /proceso\/25454005$/],
+      [enlace("Ver como oportunidad"), /oportunidades\/25454005$/],
+      [
+        (page: Page) => page.locator(".par a.clamp").first().click(),
+        /proceso\/(?!25454005)\d+$/,
+      ],
+      [
+        (page: Page) => page.locator(".cc-l a").first().click(),
+        /proceso\/\d+$/,
+      ],
+    ] as const) {
+      await conTituloTarde(page, () => clic(page));
+      await expect(page).not.toHaveURL(urls.at(-1)!);
+      await llegoAFicha(page, url);
+      urls.push(page.url());
+    }
+    for (const url of urls.slice(0, -1).reverse()) {
+      await page.goBack();
+      await llegoAFicha(page, url);
+    }
+    for (const url of urls.slice(1)) {
+      await page.goForward();
+      await llegoAFicha(page, url);
+    }
   });
 }
+
+test("si se queda el título de la lista (#122), se anuncia el de la ficha", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.fichaTarde = true;
+  });
+  await abrir(page, OPORTUNIDADES.ruta);
+  // Como al salir apenas carga: nadie quita el <title> que mandó el servidor.
+  await page.evaluate(() => {
+    const viejo = document.querySelector("head > title");
+    const quitar = document.head.removeChild.bind(document.head);
+    document.head.removeChild = <T extends Node>(nodo: T) =>
+      nodo === (viejo as Node | null) ? nodo : quitar(nodo);
+  });
+  await conTituloTarde(page, () => page.locator(".it-t a").first().click());
+  await expect(page.locator("h1")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await titulos(page)).toContain(OPORTUNIDADES.titulo);
+  const { anuncios } = await leerRegistro(page);
+  expect(anuncios).toEqual([await page.title()]);
+  expect(anuncios).not.toContain(OPORTUNIDADES.titulo);
+});
+
+test("salir de una ficha antes de que llegue su título no la anuncia", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.fichaTarde = true;
+  });
+  const cuantos = await abrir(page, OPORTUNIDADES.ruta);
+  await page.locator(".it-t a").first().click();
+  await expect(page.locator(".sk-carga")).toBeVisible();
+  await page.goBack();
+  await page.waitForFunction(
+    () => window.filas.entregadas === window.filas.retrasadas,
+  );
+  await llegoA(page, OPORTUNIDADES, cuantos);
+});
+
+test("si la ficha falla, se anuncia cuando el reintento la abre", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.fichaTarde = window.fichaFalla = true;
+  });
+  await abrir(page, OPORTUNIDADES.ruta);
+  await conTituloTarde(page, () => page.locator(".it-t a").first().click());
+  await expect(page).toHaveTitle(/^(?!Oportunidades).+ - Radar Guatecompras$/);
+  await expect(page.locator(".estado-alerta")).toBeVisible();
+  await expect(page.locator(".estado-alerta")).toBeHidden();
+  // Uno desde el clic, y no mientras se veía el error.
+  await llegoAFicha(page, /\/\d+(\?|$)/);
+});
+
+/** Ya cargó, y no anunció nada desde el principio. */
+async function cargoCallada(page: Page) {
+  await expect(page).toHaveTitle(/ - Radar Guatecompras$/);
+  await page.locator("next-route-announcer").waitFor({ state: "attached" });
+  // Margen para el anuncio.
+  await page.waitForTimeout(300);
+  expect((await leerRegistro(page)).anuncios, page.url()).toEqual([]);
+}
+
+test("cargar o recargar una ficha no anuncia nada", async ({ page }) => {
+  for (const ruta of FICHAS) {
+    await page.goto(ruta);
+    await cargoCallada(page);
+    await page.reload();
+    await cargoCallada(page);
+  }
+});
+
+test("tampoco si el título llega con la página ya hidratada", async ({
+  page,
+}) => {
+  const db = crearCliente(urlBase());
+  await db.connect();
+  try {
+    for (const cargar of [
+      () => page.goto(FICHAS[1]!, { waitUntil: "commit" }),
+      () => page.reload({ waitUntil: "commit" }),
+    ]) {
+      // El título del proceso espera a esta tabla; el esqueleto, no.
+      await db.query("BEGIN");
+      await db.query("LOCK TABLE bids IN ACCESS EXCLUSIVE MODE");
+      await cargar();
+      await page.locator("next-route-announcer").waitFor({ state: "attached" });
+      await expect(page).toHaveTitle("");
+      await db.query("COMMIT");
+      await cargoCallada(page);
+    }
+  } finally {
+    await db.end();
+  }
+});
 
 test("el HTML del servidor trae un solo título, y el de compartir no cambia", async ({
   request,
 }) => {
   for (const { ruta, titulo } of [ANALISIS, OPORTUNIDADES]) {
     const html = await (await request.get(ruta)).text();
-    expect(html.match(/<title.*?<\/title>/g)).toEqual([
+    expect(html.match(/<title.*?<\/title>/gs)).toEqual([
       `<title>${titulo}</title>`,
     ]);
     expect(html).toContain(`<meta property="og:title" content="${titulo}"`);
     expect(html).toContain(`<meta name="twitter:title" content="${titulo}"`);
+  }
+  for (const ruta of FICHAS) {
+    const html = await (await request.get(ruta)).text();
+    // Los SVG de la página también llevan <title>.
+    const sinSvg = html.replace(/<svg.*?<\/svg>/gs, "");
+    expect(sinSvg.match(/<title.*?<\/title>/gs)).toEqual([
+      expect.stringMatching(/ - Radar Guatecompras<\/title>$/),
+    ]);
   }
 });

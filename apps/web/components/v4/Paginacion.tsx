@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { conLoEscrito, EnlaceFiltro } from "./EnlaceFiltro";
 import { TAMANOS_UI, paginasDe } from "@/lib/pagina-ui";
-import { Pendiente, useZonaOcupada } from "./Pendiente";
+import { Anuncio, PasarFoco, Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
 export function Paginacion({
@@ -33,6 +33,19 @@ export function Paginacion({
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada(zona, pendiente);
   const paginas = paginasDe(total, tamano);
+  // Se anuncia si cambió la página y nada más: con otros filtros u otro tamaño
+  // habla la vista. `tamanos` trae los filtros sin la página.
+  const filtros = tamanos[0]?.href;
+  const [visto, setVisto] = useState({ pagina, filtros, tamano, aviso: "" });
+  if (
+    visto.pagina !== pagina ||
+    visto.filtros !== filtros ||
+    visto.tamano !== tamano
+  ) {
+    const soloPagina = visto.filtros === filtros && visto.tamano === tamano;
+    const aviso = `Página ${pagina.toLocaleString("en-US")} de ${paginas.toLocaleString("en-US")}`;
+    setVisto({ pagina, filtros, tamano, aviso: soloPagina ? aviso : "" });
+  }
   const Enlace = conBusqueda ? EnlaceFiltro : Link;
   // Con lo escrito navega EnlaceFiltro: `Pendiente` no lo ve.
   const ocupa = conBusqueda ? { zona } : {};
@@ -69,22 +82,43 @@ export function Paginacion({
         Página {pagina.toLocaleString("en-US")} de{" "}
         {paginas.toLocaleString("en-US")}
       </p>
+      <p className="sr" role="status">
+        <Anuncio key={pagina} texto={visto.aviso} zona={zona} />
+      </p>
       <div className="pag-b">
         {anterior !== null ? (
           <Enlace className="lnk" href={anterior} prefetch={false} {...ocupa}>
             ← Anterior
             <Pendiente zona={zona} />
+            <PasarFoco a={`${zona}-anterior`} />
           </Enlace>
         ) : (
-          <span className="mut">← Anterior</span>
+          <span
+            className="mut"
+            id={`${zona}-anterior`}
+            role="link"
+            aria-disabled="true"
+            tabIndex={-1}
+          >
+            ← Anterior
+          </span>
         )}
         {siguiente !== null ? (
           <Enlace className="lnk" href={siguiente} prefetch={false} {...ocupa}>
             Siguiente →
             <Pendiente zona={zona} />
+            <PasarFoco a={`${zona}-siguiente`} />
           </Enlace>
         ) : (
-          <span className="mut">Siguiente →</span>
+          <span
+            className="mut"
+            id={`${zona}-siguiente`}
+            role="link"
+            aria-disabled="true"
+            tabIndex={-1}
+          >
+            Siguiente →
+          </span>
         )}
       </div>
     </nav>

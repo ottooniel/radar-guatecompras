@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
@@ -24,8 +25,15 @@ import {
 } from "./busquedas-analisis";
 import { Icono } from "./iconos";
 import { NumeroPestana } from "./NumeroPestana";
-import { Pendiente, useZonaOcupada } from "./Pendiente";
+import { Anuncio, Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
+
+/**
+ * La búsqueda que va del tablero a los resultados, donde toda la página se
+ * monta de nuevo: qué se buscó y el id de lo que tenía el foco. En los
+ * resultados se anuncia, el foco vuelve ahí y queda en null.
+ */
+let llegada: { q: string; foco: string } | null = null;
 
 /**
  * «Qué buscas»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
@@ -45,11 +53,40 @@ export function Pregunta({
   const campo = useRef<HTMLTextAreaElement>(null);
   const ayudaCaja = useRef<HTMLSpanElement>(null);
   const ayudaBoton = useRef<HTMLButtonElement>(null);
+  const analizar = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada("resultados", pendiente);
   const [cualquiera, setCualquiera] = useState(usaCualquiera(q));
   const [ayuda, setAyuda] = useState(false);
+  // Con otra búsqueda sigue montado, para no perder el foco: se pone al día.
+  const [vista, setVista] = useState(q);
+  if (vista !== q) {
+    setVista(q);
+    setCualquiera(usaCualquiera(q));
+    setAyuda(false);
+  }
+  const escrita = useRef(q);
+  useLayoutEffect(() => {
+    // No al montarse: puede haber algo escrito antes de hidratar.
+    if (campo.current !== null && escrita.current !== q) {
+      campo.current.value = textoVisible(q);
+    }
+    escrita.current = q;
+  }, [q]);
+  useLayoutEffect(() => {
+    if (pendiente) {
+      return () => {
+        if (llegada !== null) {
+          llegada.foco = document.activeElement?.id ?? "";
+        }
+      };
+    }
+    if (llegada?.q === q && document.activeElement === document.body) {
+      document.getElementById(llegada.foco)?.focus({ preventScroll: true });
+    }
+    llegada = null;
+  }, [pendiente, q]);
   useEffect(() => {
     if (!ayuda) {
       return;
@@ -74,9 +111,8 @@ export function Pregunta({
       document.removeEventListener("click", cerrar);
     };
   }, [ayuda]);
-  const urlDeConsulta = () => {
+  const urlDeConsulta = (consulta: string) => {
     const search = new URLSearchParams();
-    const consulta = consultaDeTerminos(campo.current?.value ?? "", cualquiera);
     if (consulta !== "") {
       search.set("q", consulta);
     }
@@ -88,8 +124,15 @@ export function Pregunta({
   };
   const enviar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
+    // En una pantalla táctil, con el foco en el campo el teclado taparía los
+    // resultados.
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      analizar.current?.focus({ preventScroll: true });
+    }
+    const consulta = consultaDeTerminos(campo.current?.value ?? "", cualquiera);
+    llegada = { q: consulta, foco: "" };
     startTransition(() => {
-      router.push(urlDeConsulta());
+      router.push(urlDeConsulta(consulta));
     });
   };
   return (
@@ -119,7 +162,12 @@ export function Pregunta({
             }
           }}
         />
-        <button type="submit" className="btn btn-pri">
+        <button
+          type="submit"
+          className="btn btn-pri"
+          id="analizar"
+          ref={analizar}
+        >
           <Icono nombre="search" />
           Analizar
         </button>
@@ -378,6 +426,8 @@ export function AgregarFiltro({
       <button
         type="button"
         className="btn btn-gh"
+        // Recibe el foco de los enlaces de filtro que desaparecen (PasarFoco).
+        id="mas-filtro"
         aria-expanded={abierto}
         aria-controls={`${id}-f`}
         onClick={() => setAbierto(!abierto)}
@@ -473,6 +523,7 @@ export function AgregarFiltro({
 }
 
 export interface Barra {
+  id: string;
   href: string;
   seleccionada: boolean;
   mediana: boolean;
@@ -497,6 +548,7 @@ export function Histograma({ barras }: { barras: Barra[] }) {
       {barras.map((b) => (
         <button
           key={b.etiqueta}
+          id={b.id}
           type="button"
           className={`hb${b.mediana ? " med" : ""}${b.n === 0 ? " cero" : ""}`}
           style={{ "--v": b.v.toFixed(3) } as React.CSSProperties}
@@ -575,32 +627,45 @@ export function PestanasAnalisis({
 }
 
 /**
- * Dice a los lectores de pantalla qué se muestra y cuántos hay al cambiar de
- * pestaña o de ventana (`que`). Calla en la carga y si cambió la búsqueda: ahí
- * hablan los avisos de los filtros. Va siempre en la página, fuera de la zona
+ * La única voz de los resultados para los lectores de pantalla: al cambiar un
+ * filtro dice `resultado`, y al cambiar de pestaña o de ventana, qué se muestra
+ * y cuántos hay. Calla en la carga. Va siempre en la página, fuera de la zona
  * con aria-busy: una región viva solo se anuncia si ya existía al cambiar.
  */
-export function AvisoPestana(props: {
+export function AvisoPestana({
+  busqueda,
+  que,
+  cuantos,
+  resultado = "",
+}: {
   /** Los filtros, sin pestaña, ventana ni página. */
   busqueda: string;
   que: string;
-  /** "" si otro aviso de la página ya lo dice. */
+  /** "" si no hay nada que contar: se dice `resultado`. */
   cuantos: string;
+  /** Sin él, calla al cambiar un filtro. */
+  resultado?: string;
 }) {
-  const { busqueda, que, cuantos } = props;
-  const [visto, setVisto] = useState({ ...props, aviso: "" });
-  if (
-    visto.busqueda !== busqueda ||
-    visto.que !== que ||
-    visto.cuantos !== cuantos
-  ) {
-    const habla =
-      visto.busqueda === busqueda && visto.que !== que && cuantos !== "";
-    setVisto({ ...props, aviso: habla ? `${que}: ${cuantos}` : "" });
+  const ahora = { busqueda, que, cuantos };
+  const [visto, setVisto] = useState({
+    ...ahora,
+    aviso:
+      llegada?.q === (new URLSearchParams(busqueda).get("q") ?? "")
+        ? resultado
+        : "",
+  });
+  const otraBusqueda = visto.busqueda !== busqueda;
+  const otraVista = visto.que !== que;
+  if (otraBusqueda || otraVista || visto.cuantos !== cuantos) {
+    const deVista = cuantos === "" ? resultado : `${que}: ${cuantos}`;
+    setVisto({
+      ...ahora,
+      aviso: otraBusqueda ? resultado : otraVista ? deVista : "",
+    });
   }
   return (
     <p className="sr" role="status">
-      {visto.aviso}
+      <Anuncio key={`${visto.busqueda} ${visto.que}`} texto={visto.aviso} />
     </p>
   );
 }

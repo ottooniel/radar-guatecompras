@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const {
+  avisoDeFiltros,
   avisoDePestana,
   Explorar,
   fichasDe,
@@ -377,13 +378,17 @@ describe("sin procesos con días de evaluación", () => {
     const procesos = pagina(0, {}, { cercanas: 1 });
     expect(procesos).toContain("No encontramos procesos con estos filtros.");
     expect(procesos).toContain(PESTANAS);
-    // La misma región en las dos pestañas, para que se anuncie al llegar.
-    expect(cercanas).toContain('<div class="sr" role="status"></div>');
-    expect(procesos).toContain('<div class="aviso" role="status"><p');
   });
 
-  it("la región del aviso ya está en la carga, vacía", () => {
-    for (const html of [pagina(0), pagina(3, {}, { cercanas: 1 })]) {
+  it("hay una sola región viva: ya está en la carga, vacía", () => {
+    for (const html of [
+      pagina(0),
+      pagina(3, {}, { cercanas: 1 }),
+      pagina(0, {}, { cercanas: 1 }),
+      pagina(0, { pestana: "cercanas" }, { cercanas: 1 }),
+      pagina(0, { desde: "2026-01" }),
+    ]) {
+      expect(html.match(/role="status"/g)).toHaveLength(1);
       expect(html).toContain('<p class="sr" role="status"></p>');
     }
   });
@@ -472,8 +477,110 @@ describe("aviso al cambiar de pestaña", () => {
     expect(decir("procesos", 0, sinDias)).toBe("Procesos: 3 procesos");
     expect(decir("unidad", 0, sinDias)).toBe("Procesos: 3 procesos");
     expect(decir("cercanas", 1, sinDias)).toBe("Compras cercanas: 1 grupo");
-    // Sin ninguno habla el aviso «No encontramos procesos».
+    // Sin ninguno se dice «No encontramos procesos con estos filtros».
     expect(decir("procesos", 0, { conDias: 0, csv: 0 })).toBe("Procesos: ");
+  });
+});
+
+describe("aviso al cambiar un filtro", () => {
+  const decir = (
+    n: number,
+    cambios: Partial<FiltrosAnalisis> = {},
+    {
+      total = n,
+      csv = n,
+      hayCercanas = false,
+      consultaVacia = false,
+    }: {
+      total?: number;
+      csv?: number;
+      hayCercanas?: boolean;
+      consultaVacia?: boolean;
+    } = {},
+  ) => {
+    const filtros = {
+      ...FILTROS,
+      pestana: "procesos",
+      ...cambios,
+    } as FiltrosAnalisis;
+    const { cuenta, especial } = avisoDeFiltros(
+      filtros,
+      filtros.pestana === "procesos"
+        ? { tipo: "procesos", total, filas: [], limite: 10 }
+        : filtros.pestana === "cercanas"
+          ? { tipo: "cercanas", total, compras: 0, grupos: [], limite: 10 }
+          : {
+              tipo: "grupos",
+              agrupados: { total, grupos: [], sinGrupo: 0 },
+              limite: 10,
+            },
+      { n, consultaVacia },
+      csv,
+      hayCercanas,
+    );
+    return [cuenta, especial].filter((texto) => texto !== "").join(" ");
+  };
+  const POCOS =
+    "con estos filtros. Mostramos cada uno; la mediana aparece desde 5.";
+  const NINGUNO =
+    "No encontramos procesos con estos filtros. Quita un filtro o usa una palabra más general.";
+
+  it("dice los procesos de «Procesos», no las filas de la pestaña", () => {
+    for (const pestana of ["unidad", "proveedor", "producto"] as const) {
+      expect(decir(1_200, { pestana }, { total: 18 })).toBe(
+        "Hay 1,200 procesos.",
+      );
+      expect(decir(1, { pestana })).toBe(`Solo hay 1 proceso ${POCOS}`);
+    }
+    expect(decir(5)).toBe("Hay 5 procesos.");
+    expect(decir(4)).toBe(`Solo hay 4 procesos ${POCOS}`);
+    expect(decir(0)).toBe(NINGUNO);
+  });
+
+  it("con una barra de días, los de la tabla; en las demás pestañas no filtra", () => {
+    const dias = { dias: "8-14" } as const;
+    const tabla = "La tabla muestra solo procesos con 8 a 14 días:";
+    expect(decir(9, dias, { total: 0 })).toBe(`${tabla} ningún proceso.`);
+    expect(decir(9, dias, { total: 1 })).toBe(`${tabla} 1 proceso.`);
+    expect(decir(9_000, dias, { total: 1_200 })).toBe(
+      `${tabla} 1,200 procesos.`,
+    );
+    expect(decir(2, dias, { total: 1 })).toBe(
+      `${tabla} 1 proceso. Solo hay 2 procesos ${POCOS}`,
+    );
+    expect(decir(9, { ...dias, pestana: "unidad" })).toBe("Hay 9 procesos.");
+  });
+
+  it("en «Compras cercanas», los grupos", () => {
+    const cercanas = { pestana: "cercanas" } as const;
+    const grupos = (total: number, n = 9, csv = n) =>
+      decir(n, cercanas, { total, csv, hayCercanas: true });
+    expect(grupos(0)).toBe(
+      "Con estos filtros no hay compras cercanas que sumen más de Q90,000.",
+    );
+    expect(grupos(1)).toBe("Hay 1 grupo de compras cercanas.");
+    expect(grupos(1_200)).toBe("Hay 1,200 grupos de compras cercanas.");
+    expect(grupos(1, 3)).toBe(
+      `Hay 1 grupo de compras cercanas. Solo hay 3 procesos ${POCOS}`,
+    );
+    expect(grupos(1, 0, 1)).toBe(
+      "Hay 1 grupo de compras cercanas. Hay 1 proceso adjudicado con estos filtros, sin días de evaluación. Las cifras y tablas de esta página no lo cuentan, salvo «Compras cercanas», que no usa esos días. Descarga el CSV para verlo.",
+    );
+    expect(grupos(1, 0)).toBe("Hay 1 grupo de compras cercanas.");
+    // Sin grupos ni procesos la tabla no sale: habla el aviso de siempre.
+    expect(decir(0, cercanas)).toBe(NINGUNO);
+  });
+
+  it("sin cifras, lo que dice la página en su lugar", () => {
+    expect(decir(0, {}, { csv: 1_200 })).toBe(
+      "Hay 1,200 procesos adjudicados con estos filtros, sin días de evaluación. Las cifras y tablas de esta página no los cuentan. Descarga el CSV para verlos.",
+    );
+    expect(decir(0, { hasta: "2026-10" })).toBe(
+      "No encontramos procesos con estos filtros. Quita el periodo o usa una palabra más general.",
+    );
+    expect(decir(0, { q: "de la" }, { consultaVacia: true })).toBe(
+      "«de la» son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo «medicamentos».",
+    );
   });
 });
 
@@ -485,6 +592,7 @@ describe("histograma", () => {
 
   it("una semana con 0 procesos lleva la clase cero; la de 1, no", () => {
     const barra = (n: number) => ({
+      id: `s${n}`,
       etiqueta: `s${n}`,
       n,
       v: n / 2,
