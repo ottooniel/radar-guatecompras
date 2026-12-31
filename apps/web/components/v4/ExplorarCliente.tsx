@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link, { useLinkStatus } from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -9,8 +9,10 @@ import {
   useRef,
   useState,
   useTransition,
+  type ComponentProps,
   type FormEvent,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from "react";
 import {
@@ -28,12 +30,81 @@ import { NumeroPestana } from "./NumeroPestana";
 import { Anuncio, Pendiente, useZonaOcupada } from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
+/** El control de los resultados que recibe el foco si el suyo desaparece. */
+const MAS_FILTRO = "mas-filtro";
+
 /**
- * La búsqueda que va del tablero a los resultados, donde toda la página se
- * monta de nuevo: qué se buscó y el id de lo que tenía el foco. En los
- * resultados se anuncia, el foco vuelve ahí y queda en null.
+ * La búsqueda o el enlace que va del tablero a los resultados, donde toda la
+ * página se monta de nuevo: los parámetros que abre y el id de lo que debe
+ * tener el foco ("" si no lo tenía nada). En los resultados se anuncia, el foco
+ * va ahí y queda en null.
  */
-let llegada: { q: string; foco: string } | null = null;
+type Llegada = { destino: string; foco: string };
+let llegada: Llegada | null = null;
+
+const parametrosDe = (href: string) =>
+  new URLSearchParams(href.split("?")[1]).toString();
+
+/**
+ * Olvida la llegada si la persona se fue antes de ver los resultados. Va en el
+ * layout: sigue montado mientras se ve el esqueleto.
+ */
+export function OlvidarLlegada() {
+  const search = useSearchParams().toString();
+  useEffect(() => {
+    if (llegada?.destino !== search) {
+      llegada = null;
+    }
+  }, [search]);
+  useEffect(
+    () => () => {
+      llegada = null;
+    },
+    [],
+  );
+  return null;
+}
+
+/**
+ * Dentro del enlace pulsado: si deja de navegar y sigue ahí, se pulsó otra cosa.
+ * Olvida solo la suya: una búsqueda posterior puede abrir lo mismo.
+ */
+function OlvidarSiSeCancela({ suya }: { suya: RefObject<Llegada | null> }) {
+  const { pending } = useLinkStatus();
+  useEffect(() => {
+    if (!pending && suya.current !== null && llegada === suya.current) {
+      llegada = null;
+    }
+  }, [pending, suya]);
+  return null;
+}
+
+/**
+ * Un enlace del tablero a los resultados. `onNavigate` no corre al abrirlo en
+ * otra pestaña.
+ */
+export function EnlaceAResultados({
+  href,
+  children,
+  ...resto
+}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & {
+  href: string;
+}) {
+  const suya = useRef<Llegada>(null);
+  return (
+    <Link
+      {...resto}
+      href={href}
+      onNavigate={() => {
+        llegada = { destino: parametrosDe(href), foco: "" };
+        suya.current = llegada;
+      }}
+    >
+      {children}
+      <OlvidarSiSeCancela suya={suya} />
+    </Link>
+  );
+}
 
 /**
  * «Qué buscas»: Enter envía, Mayúsculas + Enter hace salto de línea. Es un
@@ -55,6 +126,7 @@ export function Pregunta({
   const ayudaBoton = useRef<HTMLButtonElement>(null);
   const analizar = useRef<HTMLButtonElement>(null);
   const router = useRouter();
+  const search = useSearchParams().toString();
   const [pendiente, startTransition] = useTransition();
   useZonaOcupada("resultados", pendiente);
   const [cualquiera, setCualquiera] = useState(usaCualquiera(q));
@@ -75,18 +147,28 @@ export function Pregunta({
     escrita.current = q;
   }, [q]);
   useLayoutEffect(() => {
-    if (pendiente) {
-      return () => {
-        if (llegada !== null) {
-          llegada.foco = document.activeElement?.id ?? "";
-        }
-      };
+    if (!pendiente) {
+      if (
+        llegada?.destino === search &&
+        llegada.foco !== "" &&
+        document.activeElement === document.body
+      ) {
+        const destino =
+          document.getElementById(llegada.foco) ??
+          document.getElementById(MAS_FILTRO);
+        destino?.focus({ preventScroll: true });
+      }
+      llegada = null;
     }
-    if (llegada?.q === q && document.activeElement === document.body) {
-      document.getElementById(llegada.foco)?.focus({ preventScroll: true });
-    }
-    llegada = null;
-  }, [pendiente, q]);
+    return () => {
+      // React corre esto antes de quitar el tablero.
+      const foco = document.activeElement;
+      if (llegada !== null) {
+        llegada.foco =
+          foco === null || foco === document.body ? "" : foco.id || MAS_FILTRO;
+      }
+    };
+  }, [pendiente, search]);
   useEffect(() => {
     if (!ayuda) {
       return;
@@ -130,9 +212,10 @@ export function Pregunta({
       analizar.current?.focus({ preventScroll: true });
     }
     const consulta = consultaDeTerminos(campo.current?.value ?? "", cualquiera);
-    llegada = { q: consulta, foco: "" };
+    const href = urlDeConsulta(consulta);
+    llegada = { destino: parametrosDe(href), foco: "" };
     startTransition(() => {
-      router.push(urlDeConsulta(consulta));
+      router.push(href);
     });
   };
   return (
@@ -427,7 +510,7 @@ export function AgregarFiltro({
         type="button"
         className="btn btn-gh"
         // Recibe el foco de los enlaces de filtro que desaparecen (PasarFoco).
-        id="mas-filtro"
+        id={MAS_FILTRO}
         aria-expanded={abierto}
         aria-controls={`${id}-f`}
         onClick={() => setAbierto(!abierto)}
@@ -647,12 +730,10 @@ export function AvisoPestana({
   resultado?: string;
 }) {
   const ahora = { busqueda, que, cuantos };
+  const search = useSearchParams().toString();
   const [visto, setVisto] = useState({
     ...ahora,
-    aviso:
-      llegada?.q === (new URLSearchParams(busqueda).get("q") ?? "")
-        ? resultado
-        : "",
+    aviso: llegada?.destino === search ? resultado : "",
   });
   const otraBusqueda = visto.busqueda !== busqueda;
   const otraVista = visto.que !== que;
