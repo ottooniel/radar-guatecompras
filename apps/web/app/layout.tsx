@@ -1,5 +1,6 @@
 import { alertasAbiertas, leerSitioUrl } from "@/lib/env";
 import { DisponibilidadAlertas } from "@/components/v4/AlertasPie";
+import { AnuncioDeRuta } from "@/components/v4/AnuncioDeRuta";
 import type { Metadata } from "next";
 import { Archivo, Atkinson_Hyperlegible_Next } from "next/font/google";
 import type { ReactNode } from "react";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <DisponibilidadAlertas abiertas={alertasAbiertas()}>
           {children}
         </DisponibilidadAlertas>
+        <AnuncioDeRuta />
       </body>
     </html>
   );
