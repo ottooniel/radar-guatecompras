@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { EnlaceFiltro } from "./EnlaceFiltro";
 import { useGuardadas } from "./guardadas";
+import { NumeroPestana } from "./NumeroPestana";
 import { Pendiente } from "./Pendiente";
 
 export interface Pestana {
@@ -66,9 +67,7 @@ export function Pestanas({
             <Pendiente zona="panel-compras" />
             {texto}
             <span className="tx">{extra}</span>
-            {cuenta !== undefined && (
-              <span className="n">{cuenta.toLocaleString("en-US")}</span>
-            )}
+            {cuenta !== undefined && <NumeroPestana n={cuenta} />}
           </EnlaceFiltro>
         );
       })}

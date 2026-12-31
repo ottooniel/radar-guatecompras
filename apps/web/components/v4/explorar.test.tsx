@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const {
+  avisoDePestana,
   Explorar,
   fichasDe,
   notasCsv,
@@ -21,7 +22,8 @@ const {
   TablaProcesos,
   tituloDeBusqueda,
 } = await import("./Explorar");
-const { Histograma, Pregunta } = await import("./ExplorarCliente");
+const { Histograma, PestanasAnalisis, Pregunta } =
+  await import("./ExplorarCliente");
 const { UnidadDelTablero } = await import("./Tablero");
 
 const FILTROS = {
@@ -375,6 +377,103 @@ describe("sin procesos con días de evaluación", () => {
     const procesos = pagina(0, {}, { cercanas: 1 });
     expect(procesos).toContain("No encontramos procesos con estos filtros.");
     expect(procesos).toContain(PESTANAS);
+    // La misma región en las dos pestañas, para que se anuncie al llegar.
+    expect(cercanas).toContain('<div class="sr" role="status"></div>');
+    expect(procesos).toContain('<div class="aviso" role="status"><p');
+  });
+
+  it("la región del aviso ya está en la carga, vacía", () => {
+    for (const html of [pagina(0), pagina(3, {}, { cercanas: 1 })]) {
+      expect(html).toContain('<p class="sr" role="status"></p>');
+    }
+  });
+});
+
+it("el número de la pestaña trae su separación desde el servidor", () => {
+  const html = renderToStaticMarkup(
+    <PestanasAnalisis
+      pestanas={[
+        {
+          id: "cercanas",
+          href: "/analisis",
+          corta: "Cercanas",
+          larga: "Compras cercanas",
+          n: 3,
+          activa: false,
+        },
+      ]}
+    />,
+  );
+  expect(html).not.toMatch(/<a[^>]*aria-label/);
+  expect(html).toContain('<span class="n">\u00a03</span>');
+});
+
+describe("aviso al cambiar de pestaña", () => {
+  const decir = (
+    pestana: FiltrosAnalisis["pestana"],
+    total: number,
+    { ventana = 0 as FiltrosAnalisis["ventana"], conDias = 1, csv = 0 } = {},
+  ) => {
+    const { que, cuantos } = avisoDePestana(
+      { ...FILTROS, pestana, ventana },
+      pestana === "procesos"
+        ? { tipo: "procesos", total, filas: [], limite: 10 }
+        : pestana === "cercanas"
+          ? { tipo: "cercanas", total, compras: 0, grupos: [], limite: 10 }
+          : {
+              tipo: "grupos",
+              agrupados: { total, grupos: [], sinGrupo: 0 },
+              limite: 10,
+            },
+      conDias,
+      csv,
+    );
+    return `${que}: ${cuantos}`;
+  };
+
+  it.each([
+    ["procesos", "Procesos: ", "ningún proceso", "1 proceso", "1,200 procesos"],
+    ["unidad", "Por unidad: ", "ninguna unidad", "1 unidad", "1,200 unidades"],
+    [
+      "proveedor",
+      "Por proveedor: ",
+      "ningún proveedor",
+      "1 proveedor",
+      "1,200 proveedores",
+    ],
+    [
+      "producto",
+      "Por producto: ",
+      "ningún producto",
+      "1 producto",
+      "1,200 productos",
+    ],
+    [
+      "cercanas",
+      "Compras cercanas: ",
+      "ningún grupo",
+      "1 grupo",
+      "1,200 grupos",
+    ],
+  ] as const)("en «%s»: cero, uno y varios", (pestana, que, cero, uno, mil) => {
+    expect(decir(pestana, 0)).toBe(que + cero);
+    expect(decir(pestana, 1)).toBe(que + uno);
+    expect(decir(pestana, 1_200)).toBe(que + mil);
+  });
+
+  it("con la otra ventana lo dice: el mismo número también se anuncia", () => {
+    expect(decir("cercanas", 4, { ventana: 7 })).toBe(
+      "Compras cercanas, hasta 7 días entre una y otra: 4 grupos",
+    );
+  });
+
+  it("sin días de evaluación, «Procesos» cuenta lo que dice su pestaña", () => {
+    const sinDias = { conDias: 0, csv: 3 };
+    expect(decir("procesos", 0, sinDias)).toBe("Procesos: 3 procesos");
+    expect(decir("unidad", 0, sinDias)).toBe("Procesos: 3 procesos");
+    expect(decir("cercanas", 1, sinDias)).toBe("Compras cercanas: 1 grupo");
+    // Sin ninguno habla el aviso «No encontramos procesos».
+    expect(decir("procesos", 0, { conDias: 0, csv: 0 })).toBe("Procesos: ");
   });
 });
 
