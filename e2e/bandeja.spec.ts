@@ -1423,6 +1423,42 @@ test.describe("al cambiar lo que se ve, dice una vez qué se muestra y cuántos 
     await soloDijo(page, dichos);
   });
 
+  test("salir de Guardados antes de que llegue su lista también dice qué se muestra", async ({
+    page,
+  }) => {
+    await abrirYMarcar(page);
+    await pestana(page, /^Guardados/).press("Enter");
+    const dichos = ["Todavía no guardas concursos."];
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await pestana(page, /^Abiertos/).press("Enter");
+    dichos.push(ABIERTOS);
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await page
+      .getByRole("button", { name: /^Guardar:/ })
+      .first()
+      .press("Enter");
+    dichos.push(GUARDADA);
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    let soltar = () => {};
+    const retenida = new Promise<void>((listo) => (soltar = listo));
+    await page.route(/vista=guardadas&nog=/, async (ruta) => {
+      await retenida;
+      await ruta.continue();
+    });
+    const pedida = page.waitForRequest(/vista=guardadas&nog=/);
+    await page.goBack();
+    await pedida;
+    await expect(pestana(page, /^Guardados/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await pestana(page, /^Abiertos/).press("Enter");
+    dichos.push(ABIERTOS);
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    soltar();
+    await soloDijo(page, dichos);
+  });
+
   test("Guardados al cargar calla; al volver cuenta también los que cerraron", async ({
     page,
   }) => {

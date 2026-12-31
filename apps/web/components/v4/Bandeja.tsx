@@ -245,7 +245,11 @@ export function Bandeja({
           )}
         </div>
         <AvisoBandeja
-          clave={enlace({ ...propia, ordenExplicito: false, por: 10 }, vista)}
+          // Ordenada: los formularios pueden mandar los rubros en otro orden.
+          clave={enlace({ ...propia, ordenExplicito: false, por: 10 }, vista)
+            .split(/[?&]/)
+            .sort()
+            .join("&")}
           frase={frase}
           nogs={guardadas === null ? null : busqueda.nogs}
         />

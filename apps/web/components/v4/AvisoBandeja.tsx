@@ -21,12 +21,20 @@ export function AvisoBandeja({
   nogs: string[] | null;
 }) {
   const guardadas = useGuardadas();
-  const [visto, setVisto] = useState({ clave, frase, aviso: "" });
-  // Al volver a «Guardados» la página puede traer la lista de antes: calla
+  // Al volver a «Guardados» la página puede traer la lista de antes: `null`
   // hasta que `Pestanas` pida la de ahora.
-  const alDia = nogs === null || nogs.join() === guardadas?.join();
-  if (alDia && (visto.clave !== clave || visto.frase !== frase)) {
-    setVisto({ clave, frase, aviso: visto.clave === clave ? "" : frase });
+  const actual =
+    nogs === null || nogs.join() === guardadas?.join() ? frase : null;
+  const [visto, setVisto] = useState<{
+    clave: string;
+    /** `null`: ya cambió lo que se busca y falta decirlo. */
+    frase: string | null;
+    aviso: string;
+  }>({ clave, frase, aviso: "" });
+  const cambio = visto.clave !== clave;
+  if (cambio || (actual !== null && actual !== visto.frase)) {
+    const habla = cambio || visto.frase === null;
+    setVisto({ clave, frase: actual, aviso: habla ? (actual ?? "") : "" });
   }
   return (
     <div className="sr" role="status">

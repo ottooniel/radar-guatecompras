@@ -862,14 +862,21 @@ describe("bandeja", () => {
       expect(clave("todas&orden=recientes")).toBe(base);
       expect(clave("todas&pagina=3")).toBe(base);
       expect(clave("todas", 50)).toBe(base);
+      // «Orden» manda los rubros como están en el formulario, no en la URL.
+      const [salud, obra] = [
+        "&rubro=Salud e insumos hospitalarios",
+        "&rubro=Construcción y materiales afines",
+      ];
+      expect(clave("todas" + salud + obra)).toBe(clave("todas" + obra + salud));
       const otras = [
         "nuevas",
         "todas&modalidad=cotizacion",
         "todas&departamento=Petén",
         "todas&excluir=piscina",
+        "todas" + salud,
         "todas&grupo=30576954",
       ];
-      expect(new Set([base, ...otras.map((c) => clave(c))]).size).toBe(6);
+      expect(new Set([base, ...otras.map((c) => clave(c))]).size).toBe(7);
     });
   });
 
