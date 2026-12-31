@@ -138,6 +138,19 @@ export function Pregunta({
     setCualquiera(usaCualquiera(q));
     setAyuda(false);
   }
+  // Al hidratar, React repone el texto del servidor y el cursor se iría al
+  // principio. Un campo ya editado no cambia con eso, y escribir en él su mismo
+  // texto lo marca como editado sin mover el cursor. Va en el render: después
+  // habría un rato en que se escribiría en otro lugar.
+  useState(() => {
+    if (typeof document !== "undefined") {
+      const nodo = document.querySelector<HTMLTextAreaElement>("textarea#q");
+      const texto = nodo?.value;
+      if (nodo && texto !== undefined) {
+        nodo.value = texto;
+      }
+    }
+  });
   const escrita = useRef(q);
   useLayoutEffect(() => {
     // No al montarse: puede haber algo escrito antes de hidratar.
@@ -231,7 +244,10 @@ export function Pregunta({
           ref={campo}
           rows={1}
           maxLength={200}
-          defaultValue={textoVisible(q)}
+          // En una lista, aunque sea un solo texto: al hidratar, React compara el
+          // que mandó el servidor con este por identidad y, si son iguales, lo
+          // vuelve a escribir encima de lo que ya se escribió (initTextarea).
+          defaultValue={[textoVisible(q)]}
           placeholder={placeholder}
           aria-describedby="q-h q-n"
           enterKeyHint="search"

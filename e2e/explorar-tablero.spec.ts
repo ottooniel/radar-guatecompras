@@ -5,6 +5,13 @@ import { escuchar } from "./avisos";
 import { urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
+declare global {
+  interface Window {
+    vistos: string[];
+    cursores: string[];
+  }
+}
+
 test("tablero, anchos, accesibilidad y entrada a Explorar", async ({
   page,
 }) => {
@@ -514,5 +521,123 @@ test.describe("al abrir resultados con un enlace del tablero", () => {
     }
     await volver.press("Enter");
     await expect(modalidad(page)).toBeFocused();
+  });
+});
+
+// ─── Lo escrito antes de que cargue el JavaScript (#133) ────────────────────
+
+test.describe("lo escrito antes de hidratar", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "1440", "no depende del ancho");
+  });
+
+  const campo = (page: Page) => page.getByLabel("Qué buscas");
+  /** Abre sin su JavaScript; lo que devuelve lo deja cargar. */
+  const abrirSinJs = async (page: Page, ruta: string) => {
+    let soltar = () => {};
+    const espera = new Promise<void>((listo) => {
+      soltar = listo;
+    });
+    await page.route(/\/_next\/static\/.*\.js/, async (r) => {
+      await espera;
+      await r.continue().catch(() => undefined);
+    });
+    // Cada valor que se ve en el campo, cuadro a cuadro.
+    await page.addInitScript(() => {
+      window.vistos = [];
+      // Dónde queda el cursor justo después de que React repone el texto.
+      window.cursores = [];
+      const campos = HTMLTextAreaElement.prototype;
+      const original = Object.getOwnPropertyDescriptor(campos, "defaultValue")!;
+      Object.defineProperty(campos, "defaultValue", {
+        ...original,
+        set(this: HTMLTextAreaElement, valor: string) {
+          original.set!.call(this, valor);
+          window.cursores.push(
+            `${this.selectionStart}-${this.selectionEnd} ${this.selectionDirection}`,
+          );
+        },
+      });
+      const mirar = () => {
+        const valor = document.querySelector<HTMLTextAreaElement>("#q")?.value;
+        if (valor !== undefined && valor !== window.vistos.at(-1)) {
+          window.vistos.push(valor);
+        }
+        requestAnimationFrame(mirar);
+      };
+      mirar();
+    });
+    await page.goto(ruta, { waitUntil: "commit" });
+    await expect(campo(page)).toBeVisible();
+    return async () => {
+      soltar();
+      await esperarHidratacion(page, ".caja-q");
+      await page.waitForTimeout(300);
+    };
+  };
+
+  for (const [caso, texto, final] of [
+    ["otro texto", "adquisicion", /q=adquisicion/],
+    ["nada", "", /pestana=procesos/],
+  ] as const) {
+    test(`se conserva ${caso} y Enter busca eso`, async ({ page }) => {
+      const errores: string[] = [];
+      page.on("console", (m) => {
+        if (m.type() === "error") errores.push(m.text());
+      });
+      page.on("pageerror", (e) => errores.push(e.message));
+      const cargar = await abrirSinJs(page, "/analisis?q=compra");
+      await expect(campo(page)).toHaveValue("compra");
+      await campo(page).fill(texto);
+      await campo(page).evaluate((nodo: HTMLTextAreaElement) =>
+        nodo.setSelectionRange(3, 3),
+      );
+      await page.evaluate(() => (window.vistos = []));
+      await cargar();
+      await expect(campo(page)).toHaveValue(texto);
+      expect(await page.evaluate(() => window.vistos)).toEqual([texto]);
+      expect(await page.evaluate(() => window.cursores[0])).toBe(
+        texto === "" ? "0-0 forward" : "3-3 forward",
+      );
+      await expect(campo(page)).toBeFocused();
+      expect(
+        await campo(page).evaluate((n: HTMLTextAreaElement) => n.selectionEnd),
+      ).toBe(Math.min(3, texto.length));
+      expect(errores).toEqual([]);
+      await campo(page).press("Enter");
+      await expect(page).toHaveURL(final);
+      await expect(campo(page)).toHaveValue(texto);
+      // Quitar la búsqueda o volver sigue poniendo al día el campo.
+      await page.goBack();
+      await expect(campo(page)).toHaveValue("compra");
+      await page.getByRole("link", { name: "Quitar filtro Palabras" }).click();
+      await expect(campo(page)).toHaveValue("");
+    });
+  }
+
+  test("sin escribir nada queda el texto de la búsqueda, y el cursor donde estaba", async ({
+    page,
+  }) => {
+    const cargar = await abrirSinJs(page, "/analisis?q=guantes+OR+jeringas");
+    await campo(page).focus();
+    await campo(page).evaluate((nodo: HTMLTextAreaElement) =>
+      nodo.setSelectionRange(3, 5, "backward"),
+    );
+    await cargar();
+    await expect(campo(page)).toHaveValue("guantes, jeringas");
+    expect(await page.evaluate(() => window.vistos)).toEqual([
+      "guantes, jeringas",
+    ]);
+    expect(
+      await campo(page).evaluate((n: HTMLTextAreaElement) => [
+        n.selectionStart,
+        n.selectionEnd,
+        n.selectionDirection,
+      ]),
+    ).toEqual([3, 5, "backward"]);
+    expect(await page.evaluate(() => window.cursores[0])).toBe("3-5 backward");
+    // Con otra búsqueda, sin haber escrito, también se pone al día.
+    await page.getByRole("link", { name: "Quitar filtro Palabras" }).click();
+    await expect(campo(page)).toHaveValue("");
   });
 });
