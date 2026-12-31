@@ -1420,6 +1420,8 @@ test.describe("al cambiar lo que se ve, dice una vez qué se muestra y cuántos 
     await expect(guardados).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: /^Guardada:/ }).press("Enter");
     await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
+    dichos.push("No quedan concursos guardados.");
+    await expect.poll(() => oido(page)).toEqual(dichos);
     await soloDijo(page, dichos);
   });
 

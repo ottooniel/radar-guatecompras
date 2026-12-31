@@ -23,7 +23,7 @@ import {
 import { GraficaPlot } from "./GraficaPlot";
 import { Guardar } from "./Guardar";
 import { enPeriodo } from "@/lib/parecidas";
-import { Pendiente } from "./Pendiente";
+import { PasarFoco, Pendiente } from "./Pendiente";
 
 /**
  * Un concurso de la bandeja (Bandeja62.dc.html). Solo lo que distingue una
@@ -36,6 +36,7 @@ export function FilaCompra({
   ahora,
   volver = "",
   pie,
+  enGuardados = false,
 }: {
   compra: CompraAbierta;
   meses: number;
@@ -44,6 +45,8 @@ export function FilaCompra({
   volver?: string;
   /** Bajo la compra: «¿Te sirve?» en la bandeja de una alerta. */
   pie?: ReactNode;
+  /** En la pestaña «Guardados»: al quitarla, la fila se va. */
+  enGuardados?: boolean;
 }) {
   const titulo = aTitulo(compra.titulo) || "Título no publicado";
   // El detalle consulta si el NOG existe antes del esqueleto: sin esto, en
@@ -113,6 +116,7 @@ export function FilaCompra({
           titulo={titulo}
           clase="btn btn-gh btn-ic"
           soloIcono
+          enGuardados={enGuardados}
         />
       </div>
     </li>
@@ -274,6 +278,7 @@ export function FilaGrupo({
       <Link className="btn btn-sec" href={href} prefetch={false}>
         Ver los {n}
         <Pendiente zona="panel-compras" />
+        <PasarFoco />
       </Link>
     </li>
   );

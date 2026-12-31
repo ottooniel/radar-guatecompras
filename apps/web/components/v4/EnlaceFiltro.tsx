@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition, type ComponentProps, type MouseEvent } from "react";
-import { Navegando, useZonaOcupada } from "./Pendiente";
+import { Navegando, PasarFoco, useZonaOcupada } from "./Pendiente";
 
 const CAMPOS = ["q", "departamento", "excluir", "rubro", "unidad"];
 
@@ -104,7 +104,11 @@ export function EnlaceFiltro({
         }
       }}
     >
-      <Navegando value={pendiente}>{children}</Navegando>
+      <Navegando value={pendiente}>
+        {children}
+        {/* Después de `children`: si traen su PasarFoco, manda el suyo. */}
+        {zona !== undefined && <PasarFoco />}
+      </Navegando>
     </Link>
   );
 }
