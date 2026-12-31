@@ -24,6 +24,7 @@ import { puedeRepartirse } from "@/lib/coincidencias";
 import { textoDatosAl } from "@/lib/fechas";
 import { paginasDe, tamanosDe } from "@/lib/pagina-ui";
 import { SinConfirmar, TusAlertas } from "./alerta/TusAlertas";
+import { AvisoBandeja } from "./AvisoBandeja";
 import { Departamento } from "./Departamento";
 import { EnlaceFiltro } from "./EnlaceFiltro";
 import { FilaCompra, FilaGrupo } from "./FilaCompra";
@@ -124,6 +125,30 @@ export function Bandeja({
     busqueda.departamentos.length === 0
       ? "todo el país"
       : LISTA.format(busqueda.departamentos);
+  const conteo = cuenta(busqueda, palabras, total, zona);
+  const notaGrupo = !enGrupo
+    ? null
+    : compras.length > 0
+      ? filas === 1
+        ? "Queda 1 compra abierta de este grupo."
+        : `${numero(filas)} compras casi iguales: misma unidad, mismo día y mismo título salvo el número.`
+      : busqueda.pagina > 1
+        ? null
+        : grupoAbierto
+          ? "Ningún concurso de este grupo está en esta búsqueda."
+          : "Estos concursos ya cerraron.";
+  const yaCerraron =
+    cerradas === 0
+      ? ""
+      : cerradas === 1
+        ? "1 concurso guardado ya no está abierto."
+        : `${numero(cerradas)} concursos guardados ya no están abiertos.`;
+  // Lo que dice la pantalla de esta lista: es lo que se anuncia al cambiarla.
+  const frase =
+    guardadas !== null
+      ? cuentaGuardados(total, yaCerraron)
+      : (notaGrupo ??
+        (total > 0 ? conteo : sinResultados(busqueda, palabras, pagina)));
   // Con «Más relevantes» separamos las coincidencias que necesitan los productos.
   const separar =
     guardadas === null &&
@@ -219,23 +244,22 @@ export function Bandeja({
             />
           )}
         </div>
+        <AvisoBandeja
+          clave={enlace({ ...propia, ordenExplicito: false, por: 10 }, vista)}
+          frase={frase}
+          nogs={guardadas === null ? null : busqueda.nogs}
+        />
         <div id="panel-compras">
           {guardadas !== null ? (
             <p className="cuenta t-sm mut">
               Se guardan solo en este navegador.
             </p>
           ) : (
-            total > 0 && (
-              <p className="cuenta t-sm mut">
-                {cuenta(busqueda, palabras, total, zona)}
-              </p>
-            )
+            total > 0 && <p className="cuenta t-sm mut">{conteo}</p>
           )}
-          {enGrupo && compras.length > 0 && (
+          {notaGrupo !== null && compras.length > 0 && (
             <p className="t-sm grp-nota">
-              {filas === 1
-                ? "Queda 1 compra abierta de este grupo."
-                : `${numero(filas)} compras casi iguales: misma unidad, mismo día y mismo título salvo el número.`}{" "}
+              {notaGrupo}{" "}
               <EnlaceFiltro
                 zona="panel-compras"
                 className="lnk"
@@ -276,13 +300,9 @@ export function Bandeja({
                 />
               )}
             </>
-          ) : enGrupo && busqueda.pagina === 1 ? (
+          ) : notaGrupo !== null ? (
             <div className="empty">
-              <p className="strong">
-                {grupoAbierto
-                  ? "Ningún concurso de este grupo está en esta búsqueda."
-                  : "Estos concursos ya cerraron."}
-              </p>
+              <p className="strong">{notaGrupo}</p>
               <p>
                 <EnlaceFiltro
                   zona="panel-compras"
@@ -308,19 +328,13 @@ export function Bandeja({
             </div>
           ) : cerradas > 0 ? null : (
             <Vacio
+              frase={frase}
               ampliada={ampliada}
               busqueda={propia}
-              palabras={palabras}
               pagina={pagina}
             />
           )}
-          {cerradas > 0 && (
-            <p className="more t-sm mut">
-              {cerradas === 1
-                ? "1 concurso guardado ya no está abierto."
-                : `${numero(cerradas)} concursos guardados ya no están abiertos.`}
-            </p>
-          )}
+          {cerradas > 0 && <p className="more t-sm mut">{yaCerraron}</p>}
           {guardadas === null && compras.length > 0 && (
             <Paginas busqueda={propia} total={filas} tamano={tamano} />
           )}
@@ -367,6 +381,45 @@ function cuenta(
   const de = busqueda.modalidades.length === 0 ? "" : ` de ${cortas(busqueda)}`;
   const con = palabras.length === 0 ? "" : ` con ${entreComillas(palabras)}`;
   return `${numero(total)} ${sustantivo}${de}${con} en ${zona}.`;
+}
+
+/** «Guardados» no da el conteo en la lista: está en su pestaña. */
+function cuentaGuardados(total: number, yaCerraron: string): string {
+  const abiertos =
+    total === 0
+      ? ""
+      : total === 1
+        ? "1 concurso guardado abierto."
+        : `${numero(total)} concursos guardados abiertos.`;
+  return (
+    [abiertos, yaCerraron].filter(Boolean).join(" ") ||
+    "Todavía no guardas concursos."
+  );
+}
+
+function sinResultados(
+  busqueda: BusquedaBandeja,
+  palabras: readonly string[],
+  pagina: PaginaAbiertas,
+): string {
+  if (pagina.consultaVacia) {
+    return `«${busqueda.q}» no tiene palabras que se puedan buscar.`;
+  }
+  if (busqueda.vista === "todas") {
+    return hayBusqueda(busqueda)
+      ? "No hay concursos abiertos con esta búsqueda."
+      : "No hay concursos abiertos en los datos cargados.";
+  }
+  const de =
+    (palabras.length === 0 ? "" : ` de ${O.format(palabras)}`) +
+    (busqueda.modalidades.length === 0 ? "" : ` en ${cortas(busqueda)}`);
+  const antes =
+    pagina.nuevasDiaAnterior === 0
+      ? "tampoco llegaron"
+      : pagina.nuevasDiaAnterior === 1
+        ? "llegó 1"
+        : `llegaron ${numero(pagina.nuevasDiaAnterior)}`;
+  return `No hubo concursos nuevos${de} desde ayer a las 7:00\u00a0a.\u00a0m. El día anterior ${antes}.`;
 }
 
 /** «compra directa y cotización» */
@@ -710,20 +763,20 @@ function FormBusqueda({
 }
 
 function Vacio({
+  frase,
   ampliada,
   busqueda,
-  palabras,
   pagina,
 }: {
+  frase: string;
   busqueda: Busqueda;
-  palabras: readonly string[];
   ampliada: string | null;
   pagina: PaginaAbiertas;
 }) {
   if (busqueda.vista === "guardadas") {
     return (
       <div className="empty">
-        <p className="strong">Todavía no guardas concursos.</p>
+        <p className="strong">{frase}</p>
         <p className="t-sm mut">
           Usa «Guardar» en un concurso para tenerlo a mano aquí.
         </p>
@@ -733,9 +786,7 @@ function Vacio({
   if (pagina.consultaVacia) {
     return (
       <div className="empty">
-        <p className="strong">
-          «{busqueda.q}» no tiene palabras que se puedan buscar.
-        </p>
+        <p className="strong">{frase}</p>
         <p className="t-sm mut">
           Usa el nombre de un producto o servicio, por ejemplo «escritorios».
         </p>
@@ -746,30 +797,16 @@ function Vacio({
   if (busqueda.vista === "todas") {
     return (
       <div className="empty">
-        <p className="strong">
-          {hayBusqueda(busqueda)
-            ? "No hay concursos abiertos con esta búsqueda."
-            : "No hay concursos abiertos en los datos cargados."}
-        </p>
+        <p className="strong">{frase}</p>
         <BuscarSueltas busqueda={busqueda} q={ampliada} />
         <QuitarModalidad busqueda={busqueda} />
         {hayBusqueda(busqueda) && <AccionesVacio />}
       </div>
     );
   }
-  const de =
-    (palabras.length === 0 ? "" : ` de ${O.format(palabras)}`) +
-    (busqueda.modalidades.length === 0 ? "" : ` en ${cortas(busqueda)}`);
   return (
     <div className="empty">
-      <p className="strong">
-        No hubo concursos nuevos{de} desde ayer a las 7:00&nbsp;a.&nbsp;m.{" "}
-        {pagina.nuevasDiaAnterior === 0
-          ? "El día anterior tampoco llegaron."
-          : pagina.nuevasDiaAnterior === 1
-            ? "El día anterior llegó 1."
-            : `El día anterior llegaron ${numero(pagina.nuevasDiaAnterior)}.`}
-      </p>
+      <p className="strong">{frase}</p>
       {pagina.total > 0 && (
         <p>
           <EnlaceFiltro

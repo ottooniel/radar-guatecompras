@@ -5,6 +5,12 @@ import { crearCliente } from "../packages/etl/src/postgres";
 import { SECRETO, urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
+declare global {
+  interface Window {
+    dichos: { de: "lista" | "otra" | "Next"; texto: string }[];
+  }
+}
+
 const BUSQUEDA = "/oportunidades?q=mejoramiento%2C+vitamina%2C+supervision";
 const SIN_RESULTADOS = "/oportunidades?q=cloro+supervision&modalidad=subasta";
 
@@ -306,7 +312,9 @@ test("las pestañas son navegación: Tab las recorre y Enter navega", async ({
   await expect(guardadas).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(guardadas).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
+  await expect(
+    page.locator("#panel-compras").getByText("Todavía no guardas concursos."),
+  ).toBeVisible();
   // La activa conserva su estilo (mismo que en tokens.css).
   await expect(guardadas).toHaveCSS("font-weight", "600");
   await expect(nuevas).toHaveCSS("font-weight", "500");
@@ -1046,6 +1054,21 @@ test.describe("«¿Te sirve?» en la bandeja de una alerta", () => {
     );
   });
 
+  test("al cambiar de pestaña dice cuántos hay con sus palabras", async ({
+    page,
+  }) => {
+    await page.addInitScript(oirAvisos);
+    await abrirAlerta(page);
+    const dichos = [
+      "3 concursos nuevos con «mejoramiento» en todo el país.",
+      "5 concursos abiertos con «mejoramiento» en todo el país.",
+    ];
+    await pestana(page, /^Nuevos/).press("Enter");
+    await expect.poll(() => oido(page)).toEqual(dichos.slice(0, 1));
+    await pestana(page, /^Abiertos/).press("Enter");
+    await expect.poll(() => oido(page)).toEqual(dichos);
+  });
+
   test("sin conexión, la página no se cae", async ({ page, context }) => {
     await abrirAlerta(page);
     const f = fila(page);
@@ -1208,4 +1231,216 @@ test("al cambiar el orden, el grupo sigue solo si los filtros no cambiaron", asy
   await expect(page).toHaveURL(/[?&]q=mejoramiento/);
   await expect(page).not.toHaveURL(/grupo=/);
   await expect(titulos(page)).not.toHaveCount(0);
+});
+
+/**
+ * Apunta lo que diría un lector de pantalla desde que la página empieza a
+ * cargar: lo que entra en una región viva y lo que dice el anunciador de Next.
+ * Lo que se quita no se anuncia, y dentro de aria-busy puede perderse.
+ */
+function oirAvisos() {
+  const VIVA = "[role=status], [role=alert], [aria-live]";
+  const todo = { childList: true, characterData: true, subtree: true };
+  window.dichos = [];
+  new MutationObserver((cambios) => {
+    for (const { type, target, addedNodes } of cambios) {
+      const nuevos = Array.from(addedNodes).filter((n) => n instanceof Element);
+      const next = nuevos.find((n) => n.matches("next-route-announcer"));
+      if (next) {
+        const raiz = next.shadowRoot!;
+        new MutationObserver(() => {
+          window.dichos.push({ de: "Next", texto: raiz.textContent });
+        }).observe(raiz, todo);
+      }
+      const region = (
+        target instanceof Element ? target : target.parentElement
+      )?.closest(VIVA);
+      const hablan = !region
+        ? nuevos
+            .flatMap((n) => [n, ...Array.from(n.querySelectorAll(VIVA))])
+            .filter((n) => n.matches(VIVA))
+        : type === "characterData" || addedNodes.length > 0
+          ? [region]
+          : [];
+      for (const r of hablan) {
+        if (r.textContent && !r.closest("[aria-busy=true]")) {
+          window.dichos.push({
+            de: r.matches(".list > *") ? "lista" : "otra",
+            texto: r.textContent,
+          });
+        }
+      }
+    }
+  }).observe(document, todo);
+}
+
+/** Todo lo dicho hasta ahora, en orden: un aviso doble o de más también sale. */
+const oido = (page: Page, de?: "lista") =>
+  page.evaluate(
+    (de) => window.dichos.filter((d) => !de || d.de === de).map((d) => d.texto),
+    de,
+  );
+
+test.describe("al cambiar lo que se ve, dice una vez qué se muestra y cuántos hay", () => {
+  const ABIERTOS = "31 concursos abiertos en todo el país.";
+  const GUARDADA = "Guardada en la pestaña Guardados, solo en este navegador.";
+
+  test.beforeEach(async ({ page }, info) => {
+    test.skip(info.project.name !== "1440", "no depende del ancho");
+    await page.addInitScript(oirAvisos);
+  });
+
+  /** Abre la página y marca la región: tiene que ser siempre el mismo nodo. */
+  async function abrirYMarcar(page: Page, ruta = "/oportunidades") {
+    await abrir(page, ruta);
+    const region = page.locator(".list > [role=status]");
+    await expect(region).toHaveCount(1);
+    await expect(region).toBeEmpty();
+    await region.evaluate((nodo) => nodo.setAttribute("data-marca", "1"));
+  }
+
+  /** Un aviso doble llegaría después: espera y vuelve a mirar. */
+  async function soloDijo(page: Page, dichos: string[]) {
+    await page.waitForTimeout(500);
+    expect(await oido(page)).toEqual(dichos);
+    await expect(page.locator(".list > [role=status]")).toHaveCount(1);
+    await expect(page.locator(".list > [data-marca]")).toHaveCount(1);
+  }
+
+  const modalidad = (page: Page, nombre: string) =>
+    page
+      .getByRole("navigation", { name: "Modalidad" })
+      .getByRole("link", { name: nombre });
+
+  test("pestaña, modalidad y departamento: la frase de la pantalla, y el foco no se mueve", async ({
+    page,
+  }) => {
+    await abrirYMarcar(page);
+    // Con el servidor lento tampoco se cambia la región por la del esqueleto.
+    await page.route("**/oportunidades?*", async (ruta) => {
+      await new Promise((listo) => setTimeout(listo, 300));
+      await ruta.continue();
+    });
+    const departamento = page.getByLabel("Departamento");
+    const NADA = "No hay concursos abiertos con esta búsqueda.";
+    const dichos: string[] = [];
+    for (const [control, opcion, frase] of [
+      [pestana(page, /^Nuevos/), "", "4 concursos nuevos en todo el país."],
+      [pestana(page, /^Abiertos/), "", ABIERTOS],
+      [
+        modalidad(page, "Cotización"),
+        "",
+        "25 concursos abiertos de cotización en todo el país.",
+      ],
+      [modalidad(page, "Todas"), "", ABIERTOS],
+      [departamento, "Guatemala", "24 concursos abiertos en Guatemala."],
+      [departamento, "Petén", NADA],
+      // La misma frase otra vez: también se anuncia.
+      [modalidad(page, "Licitación"), "", NADA],
+      [
+        pestana(page, /^Nuevos/),
+        "",
+        "No hubo concursos nuevos en licitación desde ayer a las 7:00\u00a0a.\u00a0m. El día anterior tampoco llegaron.",
+      ],
+    ] as const) {
+      if (opcion === "") {
+        await control.press("Enter");
+      } else {
+        await control.click();
+        await page.getByRole("option", { name: opcion, exact: true }).click();
+      }
+      dichos.push(frase);
+      await expect.poll(() => oido(page)).toEqual(dichos);
+      await expect(page.locator("#panel-compras")).toContainText(frase);
+      await expect(control).toBeFocused();
+    }
+    await page.goBack();
+    await soloDijo(page, [...dichos, NADA]);
+  });
+
+  test("al ordenar o pasar de página calla; al filtrar desde la página 2 dice el conteo", async ({
+    page,
+  }) => {
+    await abrirYMarcar(page);
+    // Solo la de la lista: las páginas pueden tener su propio aviso (#126).
+    const lista = () => oido(page, "lista");
+    await page.getByRole("combobox", { name: "Orden" }).click();
+    await page.getByRole("option", { name: "Más recientes" }).click();
+    await expect(page).toHaveURL(/orden=recientes/);
+    await page.getByRole("link", { name: "Siguiente →" }).press("Enter");
+    await expect(page.locator(".pag-n")).toHaveText(/^Página 2 de/);
+    await modalidad(page, "Cotización").press("Enter");
+    const dichos = ["25 concursos abiertos de cotización en todo el país."];
+    await expect.poll(lista).toEqual(dichos);
+    await modalidad(page, "Todas").press("Enter");
+    dichos.push(ABIERTOS);
+    await expect.poll(lista).toEqual(dichos);
+    await page.getByRole("combobox", { name: "Por página" }).click();
+    await page.getByRole("option", { name: "20", exact: true }).click();
+    await expect(page.locator(".pag-n")).toHaveText("Página 1 de 1");
+    await page.waitForTimeout(500);
+    expect(await lista()).toEqual(dichos);
+  });
+
+  test("un grupo de casi iguales: qué se muestra al abrirlo y al cerrarlo", async ({
+    page,
+  }) => {
+    await abrirYMarcar(page);
+    const grupo =
+      "20 compras casi iguales: misma unidad, mismo día y mismo título salvo el número.";
+    await page.getByRole("link", { name: "Ver los 20" }).press("Enter");
+    await expect.poll(() => oido(page)).toEqual([grupo]);
+    await expect(page.locator("#panel-compras")).toContainText(grupo);
+    await page
+      .getByRole("link", { name: "Ver todos los concursos" })
+      .press("Enter");
+    await expect.poll(() => oido(page)).toEqual([grupo, ABIERTOS]);
+    await soloDijo(page, [grupo, ABIERTOS]);
+  });
+
+  test("Guardados: el número final, sin repetir lo que dice Guardar", async ({
+    page,
+  }) => {
+    await abrirYMarcar(page);
+    const guardados = pestana(page, /^Guardados/);
+    const guardar = page.getByRole("button", { name: /^Guardar:/ });
+    await guardados.press("Enter");
+    const dichos = ["Todavía no guardas concursos."];
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await pestana(page, /^Abiertos/).press("Enter");
+    dichos.push(ABIERTOS);
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await guardar.first().press("Enter");
+    dichos.push(GUARDADA);
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    // Atrás trae la lista de antes, vacía: espera a la de ahora.
+    await page.goBack();
+    dichos.push("1 concurso guardado abierto.");
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await expect(guardados).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: /^Guardada:/ }).press("Enter");
+    await expect(page.getByText("Todavía no guardas concursos.")).toBeVisible();
+    await soloDijo(page, dichos);
+  });
+
+  test("Guardados al cargar calla; al volver cuenta también los que cerraron", async ({
+    page,
+  }) => {
+    // El 1 no existe: para la bandeja ya no está abierto.
+    await page.addInitScript(() => {
+      localStorage.setItem("radar:guardadas", '["25454005","32146396","1"]');
+    });
+    await abrirYMarcar(page, "/oportunidades?vista=guardadas");
+    await expect(titulos(page)).toHaveCount(2);
+    await soloDijo(page, []);
+    await pestana(page, /^Abiertos/).press("Enter");
+    await expect.poll(() => oido(page)).toEqual([ABIERTOS]);
+    await pestana(page, /^Guardados/).press("Enter");
+    const dichos = [
+      ABIERTOS,
+      "2 concursos guardados abiertos. 1 concurso guardado ya no está abierto.",
+    ];
+    await expect.poll(() => oido(page)).toEqual(dichos);
+    await soloDijo(page, dichos);
+  });
 });
