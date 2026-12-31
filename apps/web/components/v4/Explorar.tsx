@@ -54,7 +54,7 @@ import {
 import { Icono } from "./iconos";
 import { IrAlAncla } from "./IrAlAncla";
 import { Paginacion } from "./Paginacion";
-import { Pendiente } from "./Pendiente";
+import { PasarFoco, Pendiente } from "./Pendiente";
 import { TablaDesplazable } from "./TablaDesplazable";
 import { TooltipTitulo } from "./TooltipTitulo";
 import {
@@ -93,8 +93,11 @@ export interface AyudaSinResultados {
 }
 
 const numero = (n: number) => n.toLocaleString("en-US");
+const contar = (n: number, uno: string, varios: string, cero = "ningún") =>
+  n === 0 ? `${cero} ${uno}` : `${numero(n)} ${n === 1 ? uno : varios}`;
 /** Columna de las compras cerca del límite: «Entre Q85,000 y Q90,000». */
 const ENTRE = `Entre Q${UMBRAL_MIN_GTQ.toLocaleString("en-US")} y Q${LIMITE.toLocaleString("en-US")}`;
+const SIN_CERCANAS = `Con estos filtros no hay compras cercanas que sumen más de Q${LIMITE.toLocaleString("en-US")}.`;
 
 /** Unidad y, debajo, la entidad si el nombre no la repite. */
 function UnidadYEntidad({
@@ -119,7 +122,10 @@ function UnidadYEntidad({
       {href === undefined ? (
         <span className="u1">{arriba}</span>
       ) : (
-        <Link href={href}>{arriba}</Link>
+        <Link href={href}>
+          {arriba}
+          <PasarFoco a="mas-filtro" />
+        </Link>
       )}
       {abajo !== null && <span className="t-sm mut ent">{abajo}</span>}
     </>
@@ -282,8 +288,6 @@ export function avisoDePestana(
   conDias: number,
   csv: number,
 ): { que: string; cuantos: string } {
-  const contar = (n: number, uno: string, varios: string, cero = "ningún") =>
-    n === 0 ? `${cero} ${uno}` : `${numero(n)} ${n === 1 ? uno : varios}`;
   if (tabla.tipo === "cercanas") {
     return {
       que:
@@ -297,7 +301,7 @@ export function avisoDePestana(
     const n = tabla.tipo === "procesos" && conDias > 0 ? tabla.total : csv;
     return {
       que: "Procesos",
-      // Sin ninguno ya habla «No encontramos procesos con estos filtros».
+      // Sin ninguno se dice «No encontramos procesos con estos filtros».
       cuantos:
         conDias === 0 && csv === 0 ? "" : contar(n, "proceso", "procesos"),
     };
@@ -312,6 +316,53 @@ export function avisoDePestana(
       uno === "unidad" ? "ninguna" : "ningún",
     ),
   };
+}
+
+/**
+ * Lo que se anuncia al cambiar un filtro. `cuenta`: cuántos procesos quedan, o
+ * grupos en «Compras cercanas»; "" si eso ya lo dice `especial`, el aviso que
+ * la página muestra en vez de las cifras o, con menos de 5 procesos, sobre
+ * ellas.
+ */
+export function avisoDeFiltros(
+  filtros: FiltrosAnalisis,
+  tabla: TablaAnalisis,
+  { n, consultaVacia }: Pick<ResumenAnalisis, "n" | "consultaVacia">,
+  csv: number,
+  hayCercanas: boolean,
+): { cuenta: string; especial: string } {
+  if (consultaVacia) {
+    return {
+      cuenta: "",
+      especial: `«${filtros.q}» son palabras comunes que no se pueden buscar. Escribe un producto o servicio, por ejemplo «medicamentos».`,
+    };
+  }
+  // Con grupos, la tabla sale aunque no haya procesos con días de evaluación.
+  const enGrupos = tabla.tipo === "cercanas" && (n > 0 || hayCercanas);
+  const tramo = tabla.tipo === "procesos" ? tramoDe(filtros.dias) : null;
+  let cuenta = "";
+  if (enGrupos) {
+    cuenta =
+      tabla.total === 0
+        ? SIN_CERCANAS
+        : `Hay ${contar(tabla.total, "grupo", "grupos")} de compras cercanas.`;
+  } else if (n > 0 && tabla.tipo === "procesos" && tramo !== null) {
+    cuenta = `La tabla muestra solo procesos con ${textoTramo(tramo)} días: ${contar(tabla.total, "proceso", "procesos")}.`;
+  } else if (n >= 5) {
+    cuenta = `Hay ${numero(n)} procesos.`;
+  }
+  let especial = "";
+  if (n > 0) {
+    if (n < 5) {
+      especial = `Solo hay ${contar(n, "proceso", "procesos")} con estos filtros. Mostramos cada uno; la mediana aparece desde 5.`;
+    }
+  } else if (csv > 0) {
+    const uno = csv === 1;
+    especial = `Hay ${contar(csv, "proceso adjudicado", "procesos adjudicados")} con estos filtros, sin días de evaluación. Las cifras y tablas de esta página no ${uno ? "lo" : "los"} cuentan${hayCercanas ? ", salvo «Compras cercanas», que no usa esos días" : ""}. Descarga el CSV para ${uno ? "verlo" : "verlos"}.`;
+  } else if (!enGrupos) {
+    especial = `No encontramos procesos con estos filtros. ${filtros.desde !== null || filtros.hasta !== null ? "Quita el periodo" : "Quita un filtro"} o usa una palabra más general.`;
+  }
+  return { cuenta, especial };
 }
 
 /** Explorar en Análisis (A1-Explorar.dc.html), sin el resumen de IA (V4). */
@@ -358,10 +409,13 @@ export function Explorar({
   };
   const meses = mesesEn(filtros, opciones.meses);
   const primerMes = opciones.meses[0];
+  // Termina en el enlace a Guatecompras.
   const fuera =
     filtros.desde !== null &&
     primerMes !== undefined &&
-    filtros.desde < primerMes;
+    filtros.desde < primerMes
+      ? `Radar guarda los últimos ${contar(opciones.meses.length, "mes", "meses")}, desde ${mesCorto(primerMes)}. Para antes, descarga los archivos del OCDS de `
+      : null;
   const conPeriodo = filtros.desde !== null || filtros.hasta !== null;
   const titulo = tituloDeBusqueda(filtros, fichas);
   const consultaCsv = consultaAnalisis(filtrosDelCsv(filtros), {
@@ -389,44 +443,52 @@ export function Explorar({
       )}
     </section>
   );
-  const sinProcesos = (
-    <>
-      <p className="strong">
-        No encontramos procesos con estos filtros.{" "}
-        {conPeriodo
-          ? "Quita el periodo o usa una palabra más general."
-          : "Quita un filtro o usa una palabra más general."}
-      </p>
-      {ayuda !== null &&
-        (ayuda.palabras.length > 0 || ayuda.entidad !== null) && (
-          <ul className="sug">
-            {ayuda.palabras.map((p) => (
-              <li key={p}>
-                <Link
-                  className="lnk"
-                  href={enlace({ q: p, pagina: null, dias: null })}
-                >
-                  Prueba con «{p}»
-                </Link>
-              </li>
-            ))}
-            {ayuda.entidad !== null && (
-              <li>
-                <Link
-                  className="lnk"
-                  href={enlace({
+  const enCercanas = filtros.pestana === "cercanas";
+  const hayCercanas = cercanas + cercanasOtraVentana > 0;
+  const { cuenta, especial } = avisoDeFiltros(
+    filtros,
+    tabla,
+    resumen,
+    csv,
+    hayCercanas,
+  );
+  const sugerencias =
+    ayuda === null || especial === ""
+      ? []
+      : [
+          ...ayuda.palabras.map((q) => ({
+            texto: `Prueba con «${q}»`,
+            href: enlace({ q, pagina: null, dias: null }),
+          })),
+          ...(ayuda.entidad === null
+            ? []
+            : [
+                {
+                  texto: `Filtrar por entidad: ${ayuda.entidad.texto}`,
+                  href: enlace({
                     q: null,
                     entidad: ayuda.entidad.valor,
                     pagina: null,
                     dias: null,
-                  })}
-                >
-                  Filtrar por entidad: {ayuda.entidad.texto}
-                </Link>
-              </li>
-            )}
-          </ul>
-        )}
+                  }),
+                },
+              ]),
+        ];
+  const sinProcesos = (
+    <>
+      <p className="strong">{especial}</p>
+      {sugerencias.length > 0 && (
+        <ul className="sug">
+          {sugerencias.map((s) => (
+            <li key={s.href}>
+              <Link className="lnk" href={s.href}>
+                {s.texto}
+                <PasarFoco a="mas-filtro" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {conPeriodo && (
         <p>
           <Link
@@ -439,13 +501,12 @@ export function Explorar({
             })}
           >
             Quitar periodo
+            <PasarFoco a="mas-filtro" />
           </Link>
         </p>
       )}
     </>
   );
-  const enCercanas = filtros.pestana === "cercanas";
-  const hayCercanas = cercanas + cercanasOtraVentana > 0;
 
   return (
     <div className="exp">
@@ -458,13 +519,20 @@ export function Explorar({
           ...(resumen.n === 0 && { dias: null }),
         })}
         {...avisoDePestana(filtros, tabla, resumen.n, csv)}
+        resultado={[
+          cuenta,
+          especial,
+          ...sugerencias.map((s) => `${s.texto}.`),
+          fuera === null ? "" : `${fuera}Guatecompras.`,
+        ]
+          .filter((texto) => texto !== "")
+          .join(" ")}
       />
       <section className="qh" aria-label="Pregunta">
         <div className="tw">
           <h1 className="t-page">Análisis de compras públicas</h1>
         </div>
         <Pregunta
-          key={filtros.q ?? ""}
           q={filtros.q ?? ""}
           placeholder={`Ej.: ${EJEMPLO_BUSQUEDA}`}
           ocultos={CLAVES_FILTRO.filter((c) => c !== "q").flatMap((c) => {
@@ -494,6 +562,7 @@ export function Explorar({
               >
                 <Icono nombre="x" />
                 <Pendiente zona="resultados" />
+                <PasarFoco a="mas-filtro" />
               </Link>
             </span>
           ))}
@@ -518,12 +587,11 @@ export function Explorar({
         </div>
       </section>
 
-      {fuera && primerMes !== undefined && (
-        <div className="aviso" role="status">
+      {/* Los avisos no son regiones vivas: los dice AvisoPestana. */}
+      {fuera !== null && (
+        <div className="aviso">
           <p>
-            Radar guarda los últimos {opciones.meses.length}{" "}
-            {opciones.meses.length === 1 ? "mes" : "meses"}, desde{" "}
-            {mesCorto(primerMes)}. Para antes, descarga los archivos del OCDS de{" "}
+            {fuera}
             <a href="https://ocds.guatecompras.gt/descarga-datos">
               Guatecompras
             </a>
@@ -533,11 +601,8 @@ export function Explorar({
       )}
 
       {resumen.consultaVacia ? (
-        <div className="aviso" role="status" id="resultados">
-          <p>
-            «{filtros.q}» son palabras comunes que no se pueden buscar. Escribe
-            un producto o servicio, por ejemplo «medicamentos».
-          </p>
+        <div className="aviso" id="resultados">
+          <p>{especial}</p>
         </div>
       ) : resumen.n === 0 && (csv > 0 || hayCercanas) ? (
         <div className="res" id="resultados">
@@ -576,24 +641,11 @@ export function Explorar({
           )}
           {csv > 0 ? (
             <>
-              <p className="aviso strong" role="status">
-                Hay{" "}
-                {csv === 1
-                  ? "1 proceso adjudicado"
-                  : `${numero(csv)} procesos adjudicados`}{" "}
-                con estos filtros, sin días de evaluación. Las cifras y tablas
-                de esta página no {csv === 1 ? "lo" : "los"} cuentan
-                {hayCercanas &&
-                  ", salvo «Compras cercanas», que no usa esos días"}
-                . Descarga el CSV para {csv === 1 ? "verlo" : "verlos"}.
-              </p>
+              <p className="aviso strong">{especial}</p>
               {acciones}
             </>
           ) : (
-            // En «Compras cercanas» espera vacío: así se anuncia al volver.
-            <div className={enCercanas ? "sr" : "aviso"} role="status">
-              {!enCercanas && sinProcesos}
-            </div>
+            !enCercanas && <div className="aviso">{sinProcesos}</div>
           )}
           {hayCercanas && tabla.tipo === "cercanas" && (
             <div id="panel-analisis">
@@ -607,19 +659,14 @@ export function Explorar({
           )}
         </div>
       ) : resumen.n === 0 ? (
-        <div className="aviso" role="status" id="resultados">
+        <div className="aviso" id="resultados">
           {sinProcesos}
         </div>
       ) : (
         <div className="res" id="resultados">
           {acciones}
 
-          {resumen.n < 5 && (
-            <p className="aviso strong" role="status">
-              Solo hay {resumen.n === 1 ? "1 proceso" : `${resumen.n} procesos`}{" "}
-              con estos filtros. Mostramos cada uno; la mediana aparece desde 5.
-            </p>
-          )}
+          {especial !== "" && <p className="aviso strong">{especial}</p>}
 
           <section className="kpis tarjeta" aria-label="Cifras principales">
             <div className="kpi">
@@ -972,6 +1019,7 @@ export function SeccionHistograma({
           const seleccionada = tramo.clave === elegido?.clave;
           const med = conMediana(tramo);
           return {
+            id: `dias-${tramo.clave}`,
             href: enlace({
               dias: seleccionada ? null : tramo.clave,
               pestana: null,
@@ -989,7 +1037,7 @@ export function SeccionHistograma({
         })}
       />
       {elegido !== null && (
-        <p className="selrow" role="status">
+        <p className="selrow">
           <span>
             La tabla muestra solo procesos con{" "}
             <b className="strong">{textoTramo(elegido)} días</b>.
@@ -1002,6 +1050,7 @@ export function SeccionHistograma({
           >
             Quitar este filtro
             <Pendiente zona="resultados" />
+            <PasarFoco a={`dias-${elegido.clave}`} />
           </Link>
         </p>
       )}
@@ -1251,6 +1300,7 @@ export function TablaGrupos({
                   <td className="t">
                     <Link href={filtrar(x.clave)}>
                       {aProveedorNombre(x.nombre) || x.clave}
+                      <PasarFoco a="mas-filtro" />
                     </Link>
                   </td>
                   <td className="r num" data-l="Adjudicados">
@@ -1268,7 +1318,10 @@ export function TablaGrupos({
               ) : (
                 <tr key={x.clave}>
                   <td>
-                    <Link href={filtrar(x.clave)}>{x.clave}</Link>
+                    <Link href={filtrar(x.clave)}>
+                      {x.clave}
+                      <PasarFoco a="mas-filtro" />
+                    </Link>
                   </td>
                   <td className="t">
                     {aTitulo(x.nombre) || "Título no publicado"}
@@ -1364,9 +1417,7 @@ export function TablaCercanas({
         ))}
       </div>
       {tabla.total === 0 ? (
-        <p className="cap">
-          Con estos filtros no hay compras cercanas que sumen más de {limite}.
-        </p>
+        <p className="cap">{SIN_CERCANAS}</p>
       ) : (
         <>
           <TablaDesplazable etiqueta="Compras cercanas">
