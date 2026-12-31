@@ -2,19 +2,27 @@
  * Al cambiar los parámetros de la URL, Next quita el <title> y pone otro igual.
  * Si su anunciador mira en medio, dice en voz alta el h1 (#119). Al abrir una
  * ficha mira antes de que haya título o h1, y calla (#121). Aquí el título
- * llega siempre tarde.
+ * llega siempre tarde. Y si la página falla y el reintento la abre, tampoco
+ * vuelve a mirar (#127): esas pruebas cortan de verdad la base.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { crearCliente } from "../packages/etl/src/postgres";
 import { urlBase } from "./entorno";
 import { esperarHidratacion } from "./hidratacion";
 
+interface Registro {
+  titulos: string[];
+  anuncios: string[];
+  /** El título y el h1 al decir cada anuncio: después el h1 puede cortarse. */
+  vistos: string[][];
+}
+
 declare global {
   interface Window {
     fichaTarde?: boolean;
-    fichaFalla?: boolean;
+    fichaFalla?: boolean | "tarde";
     filas: { retrasadas: number; entregadas: number };
-    registro: { titulos: string[]; anuncios: string[] };
+    registro: Registro;
   }
 }
 
@@ -45,7 +53,7 @@ test.beforeEach(async ({ page }, info) => {
  * dicho con un error en pantalla queda marcado: no es el aviso de una página.
  */
 function apuntar(propia: string) {
-  window.registro = { titulos: [], anuncios: [] };
+  window.registro = { titulos: [], anuncios: [], vistos: [] };
   const todo = { childList: true, subtree: true, characterData: true };
   const regiones = new Set<Node>();
   new MutationObserver(() => {
@@ -60,6 +68,10 @@ function apuntar(propia: string) {
         // Vaciar la región no se oye.
         if (region.textContent) {
           const error = document.querySelector(".estado-alerta");
+          window.registro.vistos.push([
+            document.title,
+            document.querySelector("h1")?.textContent ?? "sin h1",
+          ]);
           window.registro.anuncios.push(
             (error ? "con error: " : "") + region.textContent,
           );
@@ -76,7 +88,7 @@ function apuntar(propia: string) {
  * Con `fichaTarde`, la que trae la ficha llega 300 ms después de esa: primero
  * se ve el esqueleto, que no tiene h1, como en producción. Si además está
  * `fichaFalla`, la primera vez llega un error en vez de la ficha, y antes que
- * el título.
+ * el título; con "tarde", 300 ms después de él.
  */
 function retrasarTitulo() {
   window.filas = { retrasadas: 0, entregadas: 0 };
@@ -110,6 +122,7 @@ function retrasarTitulo() {
             control.enqueue(resto);
             const ficha = filas.findIndex((f) => !f.includes('["$","title"'));
             if (window.fichaFalla && ficha >= 0) {
+              const alFinal = window.fichaFalla === "tarde";
               window.fichaFalla = false;
               const [fila] = filas.splice(ficha, 1);
               const error = {
@@ -119,7 +132,11 @@ function retrasarTitulo() {
                 message: "",
                 stack: [],
               };
-              filas.unshift(fila!.replace(/:.*/, `:E${JSON.stringify(error)}`));
+              filas.splice(
+                alFinal ? filas.length : 0,
+                0,
+                fila!.replace(/:.*/, `:E${JSON.stringify(error)}`),
+              );
             }
             for (const fila of filas) {
               await new Promise((listo) => setTimeout(listo, 300));
@@ -156,7 +173,7 @@ async function abrir(page: Page, ruta: string) {
 const leerRegistro = (page: Page) =>
   page.evaluate(() => {
     const leido = window.registro;
-    window.registro = { titulos: [], anuncios: [] };
+    window.registro = { titulos: [], anuncios: [], vistos: [] };
     return leido;
   });
 
@@ -428,6 +445,232 @@ test("si la ficha falla, se anuncia cuando el reintento la abre", async ({
   await expect(page.locator(".estado-alerta")).toBeHidden();
   // Uno desde el clic, y no mientras se veía el error.
   await llegoAFicha(page, /\/\d+(\?|$)/);
+});
+
+test("si el título llega antes que el error, no se anuncia la ficha", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.fichaTarde = true;
+    window.fichaFalla = "tarde";
+  });
+  await abrir(page, OPORTUNIDADES.ruta);
+  await conTituloTarde(page, () => page.locator(".it-t a").first().click());
+  await fallo(page, "con el esqueleto");
+  await abrio(page);
+});
+
+/** Tablas de las cuatro vistas; sin ellas, el NOG todavía existe. */
+const TABLAS = ["bids", "awards", "items"];
+
+/** Lo que usan las pruebas de #127 para cortar y devolver la base. */
+async function conBase(
+  prueba: (base: {
+    cortar: () => Promise<unknown>;
+    volver: () => Promise<unknown>;
+    esperar: () => Promise<unknown>;
+    seguir: () => Promise<unknown>;
+  }) => Promise<void>,
+) {
+  const db = crearCliente(urlBase());
+  await db.connect();
+  const cambiar = (de: string, a: string) =>
+    db.query(
+      TABLAS.map(
+        (t) => `ALTER TABLE IF EXISTS ${t + de} RENAME TO ${t + a}`,
+      ).join(";"),
+    );
+  try {
+    await prueba({
+      cortar: () => cambiar("", "_cortada"),
+      volver: () => cambiar("_cortada", ""),
+      esperar: () =>
+        db.query("BEGIN; LOCK TABLE items IN ACCESS EXCLUSIVE MODE"),
+      seguir: () => db.query("COMMIT"),
+    });
+  } finally {
+    await db.query("ROLLBACK");
+    await cambiar("_cortada", "");
+    await db.end();
+  }
+}
+
+const elError = (page: Page) => page.locator(".estado-alerta");
+const reintentar = (page: Page) =>
+  page.getByRole("button", { name: "Reintentar" });
+
+/** Desde aquí, cada respuesta se entrega un segundo después. */
+const tardar = (page: Page) =>
+  page.evaluate(() => {
+    const pedir = window.fetch;
+    window.fetch = async (...args) => {
+      const respuesta = await pedir(...args);
+      await new Promise((listo) => setTimeout(listo, 1000));
+      return respuesta;
+    };
+  });
+
+/** Lo oído al ver el error: nada que suene a que la página abrió. */
+async function fallo(page: Page, paso: string, antes = false) {
+  await expect(elError(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  const { anuncios } = await leerRegistro(page);
+  expect(
+    anuncios.filter(
+      (a) =>
+        a !== "con error: Radar tardó en responder" &&
+        !(antes && a === OPORTUNIDADES.titulo),
+    ),
+    paso,
+  ).toEqual([]);
+}
+
+/** Abrió: se dijo su título una vez, y con la página ya a la vista. */
+async function abrio(page: Page) {
+  await expect(elError(page)).toBeHidden();
+  await expect(page.locator("h1")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.registro.anuncios.length))
+    .toBeGreaterThan(0);
+  // Margen para que se vea si hay otro.
+  await page.waitForTimeout(500);
+  const { anuncios, vistos } = await leerRegistro(page);
+  expect(anuncios, page.url()).toHaveLength(1);
+  expect(vistos[0]).not.toContain("sin h1");
+  // Next lee el h1 un poco antes de decirlo: pudo perder el punto final.
+  const sinPunto = (texto: string) => texto.replace(/\.$/, "");
+  expect(vistos[0]!.map(sinPunto)).toContain(sinPunto(anuncios[0]!));
+}
+
+for (const [nombre, de, clic] of [
+  ["un concurso", OPORTUNIDADES.ruta, ".it-t a"],
+  ["un proceso", ANALISIS.ruta, "table a.pn"],
+  ["Oportunidades", ANALISIS.ruta, 'header a[href="/oportunidades"]'],
+  ["un filtro de Oportunidades", OPORTUNIDADES.ruta, 'a[href*="vista=nuevas"]'],
+  ["un filtro de Análisis", ANALISIS.ruta, 'a[href*="pestana=unidad"]'],
+] as const) {
+  test(`si falla ${nombre}, el reintento solo se anuncia cuando abre`, async ({
+    page,
+  }) => {
+    await conBase(async ({ cortar, volver }) => {
+      await abrir(page, de);
+      await cortar();
+      await page.locator(clic).first().click();
+      await expect(elError(page)).toBeVisible();
+      await expect(reintentar(page)).toBeVisible();
+      // Oportunidades pudo decirse con el esqueleto, antes de que fallara.
+      await fallo(page, "primer fallo", nombre === "Oportunidades");
+
+      // Vuelve a fallar: el botón conserva el foco.
+      await reintentar(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(reintentar(page)).toBeHidden();
+      await fallo(page, "segundo fallo");
+      await expect(reintentar(page)).toBeFocused();
+
+      await volver();
+      await page.keyboard.press("Enter");
+      await abrio(page);
+    });
+  });
+
+  test(`si falla ${nombre} y el reintento automático lo abre, se anuncia`, async ({
+    page,
+  }) => {
+    await conBase(async ({ cortar, volver }) => {
+      await abrir(page, de);
+      await cortar();
+      await page.locator(clic).first().click();
+      await expect(elError(page)).toBeVisible();
+      await volver();
+      await page.waitForTimeout(400);
+      await leerRegistro(page);
+      await abrio(page);
+    });
+  });
+}
+
+for (const ruta of [...FICHAS, OPORTUNIDADES.ruta, ANALISIS.ruta]) {
+  test(`si falla la carga directa de ${ruta} y el reintento la abre, se anuncia`, async ({
+    page,
+  }) => {
+    await conBase(async ({ cortar, volver }) => {
+      await cortar();
+      await page.goto(ruta);
+      await fallo(page, "al cargar");
+      await volver();
+      await abrio(page);
+    });
+  });
+}
+
+test("si se sale con Atrás durante el reintento, el botón ya no toma el foco", async ({
+  page,
+}) => {
+  const fallar = () => {
+    window.fichaTarde = true;
+    window.fichaFalla = "tarde";
+  };
+  await page.addInitScript(fallar);
+  await abrir(page, OPORTUNIDADES.ruta);
+  await page.locator(".it-t a").first().click();
+  await expect(elError(page)).toBeVisible();
+  await page.evaluate(fallar);
+  await expect(reintentar(page)).toBeVisible();
+  await page.evaluate(fallar);
+  await reintentar(page).click();
+  await expect(page.locator(".sk-carga")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("h1")).toHaveText(OPORTUNIDADES.h1);
+  await page.waitForFunction(
+    () => window.filas.entregadas === window.filas.retrasadas,
+  );
+  await page.goForward();
+  // Falló hace menos de 30 s: sale el botón, y no se pulsó en esta visita.
+  await expect(reintentar(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.locator("body")).toBeFocused();
+});
+
+test("salir durante el reintento no anuncia la ficha que se dejó", async ({
+  page,
+}) => {
+  await conBase(async ({ cortar, volver, esperar, seguir }) => {
+    await abrir(page, OPORTUNIDADES.ruta);
+    await cortar();
+    await page.locator(".it-t a").first().click();
+    await expect(elError(page)).toBeVisible();
+    await volver();
+    await esperar();
+    await expect(page.locator(".sk-carga")).toBeVisible();
+    await leerRegistro(page);
+    await page.locator('footer a[href="/privacidad"]').click();
+    await expect(page).toHaveURL(/privacidad$/);
+    await seguir();
+    await expect(page.locator("h1")).toHaveText("Privacidad");
+    await page.waitForTimeout(800);
+    const { anuncios } = await leerRegistro(page);
+    expect(anuncios).toEqual([expect.stringMatching(/^Privacidad/)]);
+  });
+});
+
+test("si vuelve a fallar, «Reintentar» no quita el foco de otro control", async ({
+  page,
+}) => {
+  await conBase(async ({ cortar }) => {
+    await cortar();
+    await page.goto(OPORTUNIDADES.ruta);
+    await expect(reintentar(page)).toBeVisible();
+    // El primer fallo no se pulsó: el foco sigue donde estaba.
+    await expect(page.locator("body")).toBeFocused();
+    await tardar(page);
+    await reintentar(page).click();
+    await expect(reintentar(page)).toBeHidden();
+    const otro = page.locator('footer a[href="/privacidad"]');
+    await otro.focus();
+    await expect(reintentar(page)).toBeVisible();
+    await expect(reintentar(page)).not.toBeFocused();
+  });
 });
 
 /** Ya cargó, y no anunció nada desde el principio. */
