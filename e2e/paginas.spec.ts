@@ -206,3 +206,42 @@ for (const [nombre, ruta, enlace] of [
     await expect(page.getByRole("combobox", { name: "Orden" })).toBeFocused();
   });
 }
+
+for (const [vista, ruta, escrito] of [
+  ["Análisis", "/analisis?pestana=cercanas&por=20", ""],
+  ["Oportunidades", "/oportunidades?q=mejoramiento&por=20", ""],
+  ["Oportunidades, con texto sin enviar", "/oportunidades?por=20", "calle"],
+] as const) {
+  test(`${vista}: si al bajar «Por página» todo cabe, el foco pasa a la pestaña (#131)`, async ({
+    page,
+  }) => {
+    const porPagina = page.getByRole("combobox", { name: "Por página" });
+    const elegir = async (con: "teclado" | "ratón") => {
+      await page.goto(ruta);
+      await esperarHidratacion(page, ".pag button");
+      if (escrito !== "") {
+        await page.getByLabel("Producto, servicio o NOG").fill(escrito);
+      }
+      if (con === "teclado") {
+        await porPagina.press("1");
+        await porPagina.press("Enter");
+      } else {
+        await porPagina.click();
+        await page.getByRole("option", { name: "10", exact: true }).click();
+      }
+    };
+    for (const con of ["teclado", "ratón"] as const) {
+      await elegir(con);
+      await expect(page.locator(".pag")).toHaveCount(0);
+      await expect(pestanaActiva(page)).toBeFocused();
+    }
+    // Quien pasa a otro control mientras carga se queda en él.
+    await lento(page);
+    await elegir("teclado");
+    const otra = page.locator("nav.tabs a:not([aria-current])").first();
+    await otra.focus();
+    await expect(page.locator(".pag")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await expect(otra).toBeFocused();
+  });
+}
