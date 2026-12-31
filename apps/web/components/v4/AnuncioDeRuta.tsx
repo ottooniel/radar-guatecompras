@@ -61,6 +61,8 @@ export function AnuncioDeRuta() {
       // Sin pausa, borrar un texto y escribir otro igual no se nota. Y si el
       // título llegó con otro cambio de ruta, la limpieza alcanza a cancelarlo.
       pausa = window.setTimeout(() => {
+        // Se ve «Radar tardó en responder»: se dirá si el reintento la abre.
+        if (document.querySelector(".estado-alerta")) return;
         ahora.falta = false;
         parrafo.textContent = document.title;
       }, 150);
