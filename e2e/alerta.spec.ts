@@ -1042,6 +1042,12 @@ test("cancelar la alerta vuelve a la misma búsqueda o al mismo concurso", async
     await expect(page).toHaveURL(conBusqueda);
   }
   await page.goto("/oportunidades/32366973?q=mejoramiento&vista=todas");
+  // Al hidratar aparecen las pestañas y «Ver título completo», y el enlace se
+  // mueve: con las pestañas ya puestas, no vuelve a hacerlo.
+  await expect(
+    page.getByRole("tablist", { name: "Detalle del concurso" }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   await page
     .getByRole("link", { name: "Recibir concursos como este por correo" })
     .click();
