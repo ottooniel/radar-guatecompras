@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { conLoEscrito, EnlaceFiltro } from "./EnlaceFiltro";
 import { TAMANOS_UI, paginasDe } from "@/lib/pagina-ui";
-import { Anuncio, PasarFoco, Pendiente, useZonaOcupada } from "./Pendiente";
+import {
+  Anuncio,
+  Navegando,
+  PasarFoco,
+  Pendiente,
+  useZonaOcupada,
+} from "./Pendiente";
 import { SelectCustom } from "./SelectCustom";
 
 export function Paginacion({
@@ -54,6 +60,10 @@ export function Paginacion({
   }
   return (
     <nav className="pag" aria-label="Páginas">
+      {/* «Por página» se va con el paginador si todo cabe. */}
+      <Navegando value={pendiente}>
+        <PasarFoco />
+      </Navegando>
       <div className="pag-t">
         <span className="t-sm mut" id={`${zona}-por-l`}>
           Por página
