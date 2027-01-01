@@ -15,6 +15,29 @@ const hayError = () => document.querySelector(".estado-alerta") !== null;
 const tituloEnHead = () => document.querySelector("head > title");
 
 /**
+ * Quita el título de la carga directa si se salió antes de que React lo hiciera
+ * suyo: nadie más lo quita, y podía anunciarse después (#122). Si llegó por
+ * transmisión está en <body>, y puede llegar ya en otra página. El que es de
+ * React no se toca. Va a un fragmento para que, si React lo buscara, encuentre
+ * un padre. Se borra cuando Next traiga el arreglo de React (react/react#38159).
+ */
+function quitarHuerfanos(deLaCarga: Element | null) {
+  for (const titulo of [
+    deLaCarga,
+    ...Array.from(document.body.querySelectorAll("title")),
+  ]) {
+    if (
+      // Los de los SVG no son HTMLTitleElement.
+      titulo instanceof HTMLTitleElement &&
+      titulo.isConnected &&
+      !Object.keys(titulo).some((clave) => clave.startsWith("__reactFiber"))
+    ) {
+      document.createDocumentFragment().append(titulo);
+    }
+  }
+}
+
+/**
  * Next mira justo después, en la misma pasada: ve el título de antes y calla.
  * Si no, diría el de la página con el error en pantalla, como si abriera.
  */
@@ -55,15 +78,29 @@ export function AnuncioDeRuta() {
     visto: string;
     /** Cambió la página y nadie la ha dicho. */
     falta: boolean;
-    /** El título de la carga directa: puede quedarse al salir (#122). */
     deLaCarga: Element | null;
-    rutaDeLaCarga: string;
+    /** Ya no es la carga directa. */
+    salio: boolean;
   }>(null);
 
   useEffect(() => {
     const previo = antes.current;
     const conError = hayError();
-    if (previo && previo.ruta !== ruta && !conError) huboError = false;
+    const cambio = previo !== null && previo.ruta !== ruta;
+    if (cambio && !conError) huboError = false;
+    const salio = cambio || previo?.salio === true;
+    if (salio) quitarHuerfanos(previo!.deLaCarga);
+    if (cambio && !previo.salio && document.readyState === "loading") {
+      // La página que se dejó sigue llegando, y su título puede faltar.
+      const quitar = () => quitarHuerfanos(previo.deLaCarga);
+      const vigia = new MutationObserver(quitar);
+      vigia.observe(document.body, { childList: true, subtree: true });
+      const terminar = () => {
+        vigia.disconnect();
+        quitar();
+      };
+      document.addEventListener("DOMContentLoaded", terminar, { once: true });
+    }
     const abriendo = huboError && document.querySelector("h1") === null;
     if (previo && (conError || abriendo)) callarANext(previo.visto);
     const visto =
@@ -71,19 +108,12 @@ export function AnuncioDeRuta() {
     if (previo === null) {
       // Carga directa: esta página ya la dice el lector.
       const deLaCarga = tituloEnHead();
-      antes.current = {
-        ruta,
-        visto,
-        falta: false,
-        deLaCarga,
-        rutaDeLaCarga: ruta,
-      };
+      antes.current = { ruta, visto, falta: false, deLaCarga, salio };
       return;
     }
     const hablaNext = visto !== "" && visto !== previo.visto && !conError;
-    const falta =
-      (previo.falta || previo.ruta !== ruta || huboError) && !hablaNext;
-    const ahora = { ...previo, ruta, visto, falta };
+    const falta = (previo.falta || cambio || huboError) && !hablaNext;
+    const ahora = { ...previo, ruta, visto, falta, salio };
     antes.current = ahora;
     if (hablaNext) huboError = false;
     // El reintento vuelve a pasar por aquí.
@@ -94,10 +124,8 @@ export function AnuncioDeRuta() {
     const observador = new MutationObserver(alLlegar);
     function alLlegar() {
       const titulo = tituloEnHead();
-      if (titulo === null) return;
-      if (titulo === ahora.deLaCarga && ruta !== ahora.rutaDeLaCarga) return;
       // El título puede llegar con el esqueleto, y la página todavía fallar.
-      if (document.querySelector("h1") === null) return;
+      if (titulo === null || document.querySelector("h1") === null) return;
       observador.disconnect();
       // Sin pausa, borrar un texto y escribir otro igual no se nota. Y si el
       // título llegó con otro cambio de ruta, la limpieza alcanza a cancelarlo.

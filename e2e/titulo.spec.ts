@@ -21,6 +21,7 @@ declare global {
   interface Window {
     fichaTarde?: boolean;
     fichaFalla?: boolean | "tarde";
+    huerfano?: boolean;
     filas: { retrasadas: number; entregadas: number };
     registro: Registro;
   }
@@ -162,7 +163,7 @@ function retrasarTitulo() {
 async function abrir(page: Page, ruta: string) {
   await page.goto(ruta);
   await esperarHidratacion(page, ".tabs");
-  // Con un clic antes de esto, el <title> del servidor se quedaría (#122).
+  // Con un clic antes de esto se probaría otro caso: el de #122.
   await esperarHidratacion(page, "head > title");
   await page.locator("next-route-announcer").waitFor({ state: "attached" });
   await leerRegistro(page);
@@ -393,27 +394,97 @@ for (const fichaTarde of [false, true]) {
   });
 }
 
-test("si se queda el título de la lista (#122), se anuncia el de la ficha", async ({
+for (const [de, a] of [
+  ["/", OPORTUNIDADES],
+  ["/analisis", OPORTUNIDADES],
+  [FICHAS[0]!, { ...ANALISIS, ruta: "/analisis" }],
+  // Su título llega por transmisión y queda en <body>, no en <head>.
+  [FICHAS[1]!, OPORTUNIDADES],
+] as const) {
+  test(`salir de ${de} apenas carga no deja su título (#122)`, async ({
+    page,
+  }) => {
+    const errores: string[] = [];
+    page.on("pageerror", (error) => errores.push(error.message));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    // El clic, en cuanto el menú responde: React todavía no tiene el <title>.
+    await page.addInitScript((destino) => {
+      const clic = () => {
+        if (document.querySelector("next-route-announcer") === null) {
+          requestAnimationFrame(clic);
+          return;
+        }
+        const titulo = document.querySelector("title");
+        window.huerfano = !Object.keys(titulo ?? {}).some((clave) =>
+          clave.startsWith("__reactFiber"),
+        );
+        document
+          .querySelector<HTMLElement>(`header a[href="${destino}"]`)!
+          .click();
+      };
+      clic();
+    }, a.ruta);
+    await page.goto(de);
+    await page.waitForURL(`**${a.ruta}`);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    // Si React ya lo tenía, lo demás no probaría nada.
+    expect(await page.evaluate(() => window.huerfano)).toBe(true);
+    await expect(page.locator("h1")).toBeVisible();
+    await expect
+      .poll(async () => new Set(await titulos(page)))
+      .toEqual(new Set([a.titulo]));
+
+    // React sigue limpiando los suyos sin tropezar con el que se quitó.
+    await page.locator('footer a[href="/privacidad"]').click();
+    await expect(page.locator("h1")).toHaveText("Privacidad");
+    await expect
+      .poll(() => titulos(page))
+      .toEqual(["Privacidad - Radar Guatecompras"]);
+    await page.waitForTimeout(300);
+    const { anuncios } = await leerRegistro(page);
+    expect(anuncios.at(-1)).toMatch(/^Privacidad/);
+    await page.goBack();
+    await expect
+      .poll(async () => new Set(await titulos(page)))
+      .toEqual(new Set([a.titulo]));
+    expect(errores).toEqual([]);
+  });
+}
+
+test("si el título llega cuando ya se salió, tampoco se queda (#122)", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    window.fichaTarde = true;
-  });
-  await abrir(page, OPORTUNIDADES.ruta);
-  // Como al salir apenas carga: nadie quita el <title> que mandó el servidor.
-  await page.evaluate(() => {
-    const viejo = document.querySelector("head > title");
-    const quitar = document.head.removeChild.bind(document.head);
-    document.head.removeChild = <T extends Node>(nodo: T) =>
-      nodo === (viejo as Node | null) ? nodo : quitar(nodo);
-  });
-  await conTituloTarde(page, () => page.locator(".it-t a").first().click());
-  await expect(page.locator("h1")).toBeVisible();
-  await page.waitForTimeout(300);
-  expect(await titulos(page)).toContain(OPORTUNIDADES.titulo);
-  const { anuncios } = await leerRegistro(page);
-  expect(anuncios).toEqual([await page.title()]);
-  expect(anuncios).not.toContain(OPORTUNIDADES.titulo);
+  const [titulo, resto] = [crearCliente(urlBase()), crearCliente(urlBase())];
+  await Promise.all([titulo.connect(), resto.connect()]);
+  try {
+    // El título espera a la primera tabla; lo que falta de la ficha, a la otra.
+    await titulo.query("BEGIN; LOCK TABLE bids IN ACCESS EXCLUSIVE MODE");
+    await resto.query(
+      "BEGIN; LOCK TABLE compras_cercanas IN ACCESS EXCLUSIVE MODE",
+    );
+    await page.goto(FICHAS[1]!, { waitUntil: "commit" });
+    await page.locator("next-route-announcer").waitFor({ state: "attached" });
+    await page.locator('footer a[href="/privacidad"]').click();
+    await expect(page.locator("h1")).toHaveText("Privacidad");
+    const soloPrivacidad = async () =>
+      expect(await titulos(page)).toEqual(["Privacidad - Radar Guatecompras"]);
+
+    await titulo.query("COMMIT");
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => document.readyState)).toBe("loading");
+    await soloPrivacidad();
+
+    await resto.query("COMMIT");
+    await page.waitForLoadState("domcontentloaded");
+    await page.waitForTimeout(300);
+    await soloPrivacidad();
+    expect((await leerRegistro(page)).anuncios).toEqual([
+      expect.stringMatching(/^Privacidad/),
+    ]);
+  } finally {
+    await Promise.all([titulo.end(), resto.end()]);
+  }
 });
 
 test("salir de una ficha antes de que llegue su título no la anuncia", async ({
