@@ -541,6 +541,10 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* Pestañas antes de hidratar (PestanasPanel): todavía no responden. */
+.tabs[data-espera] {
+  display: none;
+}
 .tabs.segmentado {
   margin: 0;
   background: var(--surface);

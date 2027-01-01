@@ -164,6 +164,13 @@ test.describe("sin JS", () => {
     await page.goto(`/oportunidades/${NOG}`);
     for (const id of ["compras", "ofertas", "datos", "dias", "monto"])
       await expect(page.locator("#" + id)).toBeVisible();
+    await expect(page.locator("[role=tablist]:visible")).toHaveCount(0);
+    await expect(page.locator(".ttl-b")).toBeHidden();
+    expect(
+      await page
+        .locator("h1.ttl")
+        .evaluate((h1) => h1.scrollHeight <= h1.clientHeight + 1),
+    ).toBe(true);
     const trio = page.locator(".concurso");
     await expect(trio.locator(".lee")).toHaveText([
       "Todas: Q88,973. Punteada: límite de compra directa, Q90,000.",
