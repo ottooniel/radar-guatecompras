@@ -12,6 +12,10 @@ const titulo = Archivo({
   axes: ["wdth"],
   variable: "--fuente-titulo",
   display: "swap",
+  // El respaldo de next/font es uno solo, sin peso ni ancho: los titulares
+  // salían angostos y crecían al llegar la fuente. Los de aquí, en tokens.css.
+  adjustFontFallback: false,
+  fallback: ["Archivo-Arial", "Archivo-Roboto", "Archivo-Resto"],
 });
 
 const texto = Atkinson_Hyperlegible_Next({
@@ -20,9 +24,15 @@ const texto = Atkinson_Hyperlegible_Next({
   variable: "--fuente-texto",
   display: "swap",
   // next/font no trae métricas de respaldo para esta fuente: sin esto avisa
-  // en cada compilación y de todos modos no las genera.
+  // en cada compilación y de todos modos no las genera. Van en tokens.css.
   adjustFontFallback: false,
-  fallback: ["Verdana", "Arial", "sans-serif"],
+  fallback: [
+    "Atkinson-Arial",
+    "Atkinson-Roboto",
+    "Verdana",
+    "Arial",
+    "sans-serif",
+  ],
 });
 
 export const dynamic = "force-dynamic";

@@ -213,23 +213,132 @@ test("la banda dice lo mismo que Análisis sin filtros", async ({ page }) => {
   }
 });
 
-test("ni la gráfica ni las cifras mueven la página al llegar", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const w = window as unknown as { saltos: number };
-    w.saltos = 0;
-    new PerformanceObserver((lista) => {
-      for (const e of lista.getEntries()) {
-        w.saltos += (e as unknown as { value: number }).value;
-      }
-    }).observe({ type: "layout-shift", buffered: true });
+for (const { cuando, demora } of [
+  { cuando: "", demora: 0 },
+  { cuando: ", tampoco con las fuentes 600 ms tarde", demora: 600 },
+]) {
+  test(`ni la gráfica ni las cifras mueven la página al llegar${cuando}`, async ({
+    page,
+  }) => {
+    if (demora > 0) {
+      await page.route(/\.woff2/, async (ruta) => {
+        await new Promise((listo) => setTimeout(listo, demora));
+        await ruta.continue();
+      });
+    }
+    await page.addInitScript(() => {
+      const w = window as unknown as { saltos: number };
+      w.saltos = 0;
+      new PerformanceObserver((lista) => {
+        for (const e of lista.getEntries()) {
+          w.saltos += (e as unknown as { value: number }).value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await abrir(page);
+    // El salto de las fuentes llega con ellas; dos cuadros para que se registre.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((listo) =>
+        requestAnimationFrame(() => requestAnimationFrame(listo)),
+      );
+    });
+    const cargadas = await page.evaluate(() => {
+      const familias: string[] = [];
+      document.fonts.forEach((f) => {
+        if (f.status === "loaded") familias.push(f.family.replace(/"/g, ""));
+      });
+      return familias;
+    });
+    expect(cargadas).toEqual(
+      expect.arrayContaining(["Archivo", "Atkinson Hyperlegible Next"]),
+    );
+    // «Bueno» en Core Web Vitals es menos de 0.1.
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { saltos: number }).saltos,
+      ),
+    ).toBeLessThan(0.05);
   });
+}
+
+test("los respaldos con Arial ocupan lo mismo que las fuentes", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "no depende del ancho");
   await abrir(page);
-  // «Bueno» en Core Web Vitals es menos de 0.1.
-  expect(
-    await page.evaluate(() => (window as unknown as { saltos: number }).saltos),
-  ).toBeLessThan(0.05);
+  const razones = await page.evaluate(async () => {
+    const textos = (selector: string) =>
+      Array.from(document.querySelectorAll(selector), (n) => n.textContent)
+        .join(" ")
+        .replace(/\s+/g, " ");
+    const caja = document.createElement("span");
+    caja.style.cssText = "position:absolute;white-space:nowrap";
+    document.querySelector(".rg")!.append(caja);
+    const caras: FontFace[] = [];
+    document.fonts.forEach((cara) => caras.push(cara));
+    const salida: { cara: string; razon: number }[] = [];
+    for (const [fuente, respaldo, texto] of [
+      ["Atkinson Hyperlegible Next", "Atkinson-Arial", textos("main p")],
+      ["Archivo", "Archivo-Arial", textos("main :is(h1, h2, h3)")],
+    ] as const) {
+      caja.textContent = texto;
+      for (const { family, weight, stretch } of caras) {
+        if (family !== respaldo) continue;
+        const ancho = async (familia: string) => {
+          caja.style.font = `${weight} 16px "${familia}", monospace`;
+          caja.style.fontStretch = stretch;
+          // Medir pide la fuente; lista, se mide otra vez.
+          caja.getBoundingClientRect();
+          await document.fonts.ready;
+          return caja.getBoundingClientRect().width;
+        };
+        salida.push({
+          cara: `${respaldo} ${weight} ${stretch}`,
+          razon: (await ancho(respaldo)) / (await ancho(fuente)),
+        });
+      }
+    }
+    return salida;
+  });
+  expect(razones).toHaveLength(9);
+  for (const { cara, razon } of razones) {
+    expect(Math.abs(razon - 1), `${cara}: ${razon}`).toBeLessThan(0.02);
+  }
+});
+
+test("un carácter que la fuente no trae no cambia por los respaldos", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "390", "no depende del ancho");
+  await abrir(page);
+  const distintos = await page.evaluate(async () => {
+    const caja = document.createElement("span");
+    caja.style.cssText = "position:absolute;white-space:pre;font-size:100px";
+    document.querySelector(".rg")!.append(caja);
+    const cambian: string[] = [];
+    for (const [fuente, respaldo] of [
+      ["Atkinson Hyperlegible Next", "Atkinson-Arial"],
+      ["Archivo", "Archivo-Arial"],
+    ] as const) {
+      for (let codigo = 0x20; codigo <= 0xff; codigo += 1) {
+        caja.textContent = String.fromCharCode(codigo);
+        const ancho = async (familias: string) => {
+          caja.style.fontFamily = `${familias}, monospace`;
+          caja.getBoundingClientRect();
+          await document.fonts.ready;
+          return caja.getBoundingClientRect().width;
+        };
+        if (
+          (await ancho(`"${fuente}"`)) !==
+          (await ancho(`"${fuente}", ${respaldo}`))
+        )
+          cambian.push(`${fuente} U+${codigo.toString(16)}`);
+      }
+    }
+    return cambian;
+  });
+  expect(distintos).toEqual([]);
 });
 
 test("a 360 px las flechas dejan la pestaña activa completa en la fila", async ({
