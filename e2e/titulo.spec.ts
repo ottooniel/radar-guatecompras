@@ -15,6 +15,8 @@ interface Registro {
   anuncios: string[];
   /** El título y el h1 al decir cada anuncio: después el h1 puede cortarse. */
   vistos: string[][];
+  /** Los anuncios dichos sin un h1 a la vista. */
+  ocultos: string[];
 }
 
 declare global {
@@ -54,7 +56,7 @@ test.beforeEach(async ({ page }, info) => {
  * dicho con un error en pantalla queda marcado: no es el aviso de una página.
  */
 function apuntar(propia: string) {
-  window.registro = { titulos: [], anuncios: [], vistos: [] };
+  window.registro = { titulos: [], anuncios: [], vistos: [], ocultos: [] };
   const todo = { childList: true, subtree: true, characterData: true };
   const regiones = new Set<Node>();
   new MutationObserver(() => {
@@ -73,6 +75,9 @@ function apuntar(propia: string) {
             document.title,
             document.querySelector("h1")?.textContent ?? "sin h1",
           ]);
+          if (!document.querySelector("h1")?.checkVisibility()) {
+            window.registro.ocultos.push(region.textContent);
+          }
           window.registro.anuncios.push(
             (error ? "con error: " : "") + region.textContent,
           );
@@ -174,7 +179,7 @@ async function abrir(page: Page, ruta: string) {
 const leerRegistro = (page: Page) =>
   page.evaluate(() => {
     const leido = window.registro;
-    window.registro = { titulos: [], anuncios: [], vistos: [] };
+    window.registro = { titulos: [], anuncios: [], vistos: [], ocultos: [] };
     return leido;
   });
 
@@ -485,6 +490,66 @@ test("si el título llega cuando ya se salió, tampoco se queda (#122)", async (
   } finally {
     await Promise.all([titulo.end(), resto.end()]);
   }
+});
+
+/** Se dijo una vez, con el h1 a la vista, y lo que dice es el título. */
+async function dichaALaVista(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => window.registro.anuncios.length))
+    .toBeGreaterThan(0);
+  // Margen para que se vea si hay otro.
+  await page.waitForTimeout(500);
+  await expect(page.locator("h1")).toBeVisible();
+  const { anuncios, ocultos } = await leerRegistro(page);
+  expect(anuncios).toEqual([await page.title()]);
+  expect(ocultos).toEqual([]);
+}
+
+test("al volver con Atrás a una ficha que aún carga, se anuncia ya a la vista (#141)", async ({
+  page,
+}) => {
+  const db = crearCliente(urlBase());
+  await db.connect();
+  try {
+    await db.query("BEGIN; LOCK TABLE bids IN ACCESS EXCLUSIVE MODE");
+    await page.goto(FICHAS[1]!, { waitUntil: "commit" });
+    await expect(page.locator(".sk-carga")).toBeVisible();
+    await page.locator("next-route-announcer").waitFor({ state: "attached" });
+    await page.locator('footer a[href="/privacidad"]').click();
+    await expect(page.locator("h1")).toHaveText("Privacidad");
+    await page.waitForTimeout(300);
+    // La carga directa sigue abierta: no hay «load» que esperar.
+    await page.goBack({ waitUntil: "commit" });
+    await expect(page.locator(".sk-carga")).toBeVisible();
+    await leerRegistro(page);
+    await db.query("COMMIT");
+    await dichaALaVista(page);
+  } finally {
+    await db.end();
+  }
+});
+
+test("si la ficha se oculta en la pausa, se anuncia cuando vuelve a verse (#141)", async ({
+  page,
+}) => {
+  // Con esqueleto habla AnuncioDeRuta, y no Next.
+  await page.addInitScript(() => {
+    window.fichaTarde = true;
+  });
+  await abrir(page, OPORTUNIDADES.ruta);
+  await page.evaluate(() => {
+    const vigia = new MutationObserver(() => {
+      const h1 = document.querySelector<HTMLElement>(".concurso h1");
+      if (h1 === null || !document.querySelector("head > title")) return;
+      vigia.disconnect();
+      // Como React al ocultar lo que ya se veía: sin quitarlo.
+      setTimeout(() => (h1.style.display = "none"), 50);
+      setTimeout(() => (h1.style.display = ""), 600);
+    });
+    vigia.observe(document, { childList: true, subtree: true });
+  });
+  await page.locator(".it-t a").first().click();
+  await dichaALaVista(page);
 });
 
 test("salir de una ficha antes de que llegue su título no la anuncia", async ({

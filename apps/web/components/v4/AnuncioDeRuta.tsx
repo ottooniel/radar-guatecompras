@@ -13,6 +13,9 @@ export function anotarError() {
 
 const hayError = () => document.querySelector(".estado-alerta") !== null;
 const tituloEnHead = () => document.querySelector("head > title");
+/** El que llega por transmisión pasa antes por <body>, oculto (#141). */
+const h1ALaVista = () =>
+  (document.querySelector("h1")?.getClientRects().length ?? 0) > 0;
 
 /**
  * Quita el título de la carga directa si se salió antes de que React lo hiciera
@@ -123,21 +126,30 @@ export function AnuncioDeRuta() {
     let pausa: number | undefined;
     const observador = new MutationObserver(alLlegar);
     function alLlegar() {
-      const titulo = tituloEnHead();
       // El título puede llegar con el esqueleto, y la página todavía fallar.
-      if (titulo === null || document.querySelector("h1") === null) return;
+      if (tituloEnHead() === null || !h1ALaVista()) return;
       observador.disconnect();
       // Sin pausa, borrar un texto y escribir otro igual no se nota. Y si el
       // título llegó con otro cambio de ruta, la limpieza alcanza a cancelarlo.
       pausa = window.setTimeout(() => {
         // Se dirá si el reintento la abre.
         if (hayError()) return;
+        // La página pudo quitarse en la pausa: se espera a que vuelva.
+        if (tituloEnHead() === null || !h1ALaVista()) return observar();
         ahora.falta = false;
         huboError = false;
         parrafo.textContent = document.title;
       }, 150);
     }
-    observador.observe(document, { childList: true, subtree: true });
+    function observar() {
+      observador.observe(document, {
+        childList: true,
+        subtree: true,
+        // React oculta y vuelve a mostrar sin quitar nada.
+        attributeFilter: ["hidden", "style"],
+      });
+    }
+    observar();
     alLlegar();
     return () => {
       observador.disconnect();
