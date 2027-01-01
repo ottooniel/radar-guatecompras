@@ -12,7 +12,8 @@ import {
   leerTablero,
   type DatosTablero,
 } from "@/lib/tablero";
-import { Pregunta } from "./ExplorarCliente";
+import { EnlaceAResultados, Pregunta } from "./ExplorarCliente";
+import { PasarFoco } from "./Pendiente";
 import { PestanasPanel } from "./PestanasPanel";
 import { SelectCustom } from "./SelectCustom";
 
@@ -37,9 +38,9 @@ export function Tablero({ modalidad }: { modalidad: string | null }) {
             modalidad ? [["modalidad", modalidad]] : [["pestana", "procesos"]]
           }
         />
-        <Link className="lnk" href="/analisis?pestana=procesos">
+        <EnlaceAResultados className="lnk" href="/analisis?pestana=procesos">
           Ver todos los procesos
-        </Link>
+        </EnlaceAResultados>
       </div>
 
       <TableroAncla />
@@ -91,11 +92,16 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
     return (
       <p>
         No hay procesos con días en evaluación para esta modalidad.{" "}
-        <Link href={"/analisis?" + new URLSearchParams({ modalidad })}>
+        <EnlaceAResultados
+          href={"/analisis?" + new URLSearchParams({ modalidad })}
+        >
           Explorar esta modalidad
-        </Link>
+        </EnlaceAResultados>
         {" · "}
-        <Link href="/analisis">Ver el tablero completo</Link>
+        <Link href="/analisis">
+          Ver el tablero completo
+          <PasarFoco a="tablero" />
+        </Link>
       </p>
     );
   return (
@@ -142,7 +148,10 @@ async function Contenido({ modalidad }: { modalidad: string | null }) {
       ) : (
         <p role="alert">
           No pudimos cargar las cifras.{" "}
-          <Link href="/analisis">Volver a intentar sin filtros</Link>
+          <Link href="/analisis">
+            Volver a intentar sin filtros
+            <PasarFoco a="tablero" />
+          </Link>
         </p>
       )}
     </>
@@ -267,9 +276,12 @@ function Bloques({ d }: { d: DatosTablero }) {
                 backgroundSize: (100 * e.n) / d.entidades[0]!.n + "% 100%",
               }}
             >
-              <Link prefetch={false} href={filtrar("entidad", e.clave)}>
+              <EnlaceAResultados
+                prefetch={false}
+                href={filtrar("entidad", e.clave)}
+              >
                 {aNombre(e.nombre) || "NIT " + e.clave}
-              </Link>
+              </EnlaceAResultados>
               <b>{numero(e.n)}</b>
             </div>
           ))}
@@ -367,9 +379,9 @@ export function UnidadDelTablero({
       : unidadYEntidad(nombre, entidad);
   return (
     <div>
-      <Link prefetch={false} href={href}>
+      <EnlaceAResultados prefetch={false} href={href}>
         {arriba}
-      </Link>
+      </EnlaceAResultados>
       {abajo !== null && <small>{abajo}</small>}
     </div>
   );

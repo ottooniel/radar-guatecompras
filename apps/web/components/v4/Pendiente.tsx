@@ -1,7 +1,17 @@
 "use client";
 
 import { useLinkStatus } from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+/** Una navegación propia, con router.push: useLinkStatus no la ve. */
+export const Navegando = createContext(false);
 
 function ocupar(elemento: Element | null | undefined, activo: boolean) {
   if (!activo || !elemento) {
@@ -43,14 +53,19 @@ export function Pendiente({ zona }: { zona?: string }) {
   return zona === undefined ? <span ref={marca} hidden /> : null;
 }
 
+/** Está siempre arriba de la lista, en Oportunidades y en Análisis. */
+export const PESTANA_ACTIVA = 'nav.tabs [aria-current="page"]';
+
 /**
  * Dentro de un <Link> que desaparece al navegar, como una ficha o el último
- * «Siguiente →»: si se va con el foco puesto, lo pasa al elemento con id `a`;
- * sin esto caería en <body>. No lo toca si la persona ya está en otro control
+ * «Siguiente →»: si se va con el foco puesto, lo pasa al elemento con id `a` o,
+ * si no está, a la pestaña activa; sin esto caería en <body>. No lo toca si la persona ya está en otro control
  * ni con Atrás y Adelante, que no pulsan el enlace.
  */
-export function PasarFoco({ a }: { a: string }) {
-  const { pending } = useLinkStatus();
+export function PasarFoco({ a = "" }: { a?: string }) {
+  const delEnlace = useLinkStatus().pending;
+  const propia = useContext(Navegando);
+  const pending = delEnlace || propia;
   useLayoutEffect(() => {
     const enlace = document.activeElement;
     if (!pending || enlace === document.body) {
@@ -62,7 +77,10 @@ export function PasarFoco({ a }: { a: string }) {
       if (document.activeElement === enlace) {
         queueMicrotask(() => {
           if (document.activeElement === document.body) {
-            document.getElementById(a)?.focus({ preventScroll: true });
+            (
+              document.getElementById(a) ??
+              document.querySelector<HTMLElement>(PESTANA_ACTIVA)
+            )?.focus({ preventScroll: true });
           }
         });
       }

@@ -33,7 +33,7 @@ import { FiltrosRubroUnidad } from "./FiltrosRubroUnidad";
 import { Icono } from "./iconos";
 import { Orden } from "./Orden";
 import { Paginacion } from "./Paginacion";
-import { Pendiente } from "./Pendiente";
+import { PasarFoco, Pendiente } from "./Pendiente";
 import { Pestanas } from "./Pestanas";
 import { Sirve } from "./Sirve";
 
@@ -172,6 +172,7 @@ export function Bandeja({
         meses={pagina.meses}
         ahora={ahora}
         volver={consulta(propia)}
+        enGuardados={guardadas !== null}
         pie={
           alertas &&
           alerta &&
@@ -891,6 +892,7 @@ function AccionesVacio() {
       <div className="vacio-acc">
         <Link className="btn btn-pri" href="/oportunidades">
           Ver todos los concursos abiertos
+          <PasarFoco />
         </Link>
       </div>
       <p className="t-sm mut">Prueba con otra palabra:</p>
@@ -901,6 +903,7 @@ function AccionesVacio() {
             href={`/oportunidades?q=${encodeURIComponent(chip)}`}
           >
             {chip}
+            <PasarFoco />
           </Link>
         ))}
       </div>
