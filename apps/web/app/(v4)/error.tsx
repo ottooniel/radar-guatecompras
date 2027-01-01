@@ -2,14 +2,28 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { anotarError } from "@/components/v4/AnuncioDeRuta";
 import { MarcoV4 } from "@/components/v4/MarcoV4";
-import { almacenSesion, marcarReintento, planReintento } from "@/lib/reintento";
+import {
+  almacenSesion,
+  anotarPulsado,
+  marcarReintento,
+  planReintento,
+  sigueEnElBoton,
+} from "@/lib/reintento";
 import "../tokens.css";
 import "../v4.css";
 import "./estados.css";
 
 /** Antes del reintento automático: el primer 500 suele ser un arranque en frío. */
 const ESPERA_MS = 2_000;
+
+/** Si se pulsó «Reintentar» y volvió a fallar, el botón nuevo toma el foco. */
+function recuperarFoco(boton: HTMLButtonElement | null) {
+  if (boton !== null && sigueEnElBoton(urlActual())) {
+    boton.focus({ preventScroll: true });
+  }
+}
 
 /**
  * «Radar tardó en responder», en las dos vistas. Reintenta solo una vez por
@@ -40,6 +54,8 @@ export default function ErrorConsulta({ retry }: { retry: () => void }) {
     return () => clearTimeout(espera);
   }, [auto, retry]);
 
+  useEffect(anotarError, []);
+
   const reintentando = auto || pendiente;
   return (
     <MarcoV4
@@ -62,9 +78,13 @@ export default function ErrorConsulta({ retry }: { retry: () => void }) {
         {!reintentando && (
           <div className="estado-acts">
             <button
+              ref={recuperarFoco}
               type="button"
               className="btn btn-pri"
-              onClick={() => empezar(() => retry())}
+              onClick={() => {
+                anotarPulsado(urlActual());
+                empezar(() => retry());
+              }}
             >
               Reintentar
             </button>

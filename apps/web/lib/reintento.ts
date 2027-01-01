@@ -48,3 +48,22 @@ export function almacenSesion(): Almacen | null {
     return null;
   }
 }
+
+/** La URL donde se pulsó «Reintentar» y nada más ha tenido el foco desde ahí. */
+let pulsado: string | null = null;
+const olvidar = () => {
+  pulsado = null;
+};
+
+/** El botón se va al pulsarlo y el foco cae en <body>. */
+export function anotarPulsado(url: string): void {
+  pulsado = url;
+  document.addEventListener("focusin", olvidar, { once: true });
+  // Salir con Atrás no mueve el foco.
+  window.addEventListener("popstate", olvidar, { once: true });
+}
+
+/** Falla de nuevo la misma página y la persona no pasó a otro control. */
+export function sigueEnElBoton(url: string): boolean {
+  return pulsado === url && document.activeElement === document.body;
+}
