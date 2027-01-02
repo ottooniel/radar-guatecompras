@@ -29,11 +29,8 @@ import {
   conLoginRadarWeb,
   esPostgresLocal,
   exigirPostgresLocal,
+  migrarBaseDePrueba,
 } from "../../../test/radar-web";
-import {
-  aplicarMigraciones,
-  directorioMigracionesPorDefecto,
-} from "./migrar.js";
 import { crearCliente } from "./postgres.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -102,15 +99,9 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     await client.query(
       "DELETE FROM schema_migrations WHERE version = '0012_permisos.sql'",
     );
-    const segunda = await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    const segunda = await migrarBaseDePrueba(url);
     expect(segunda).toEqual(["0012_permisos.sql"]);
-    const tercera = await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    const tercera = await migrarBaseDePrueba(url);
     expect(tercera).toEqual([]);
   });
 
@@ -223,15 +214,9 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     await client.query(
       "DELETE FROM schema_migrations WHERE version = '0013_permisos_finos.sql'",
     );
-    const segunda = await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    const segunda = await migrarBaseDePrueba(url);
     expect(segunda).toEqual(["0013_permisos_finos.sql"]);
-    const tercera = await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    const tercera = await migrarBaseDePrueba(url);
     expect(tercera).toEqual([]);
   });
 
@@ -266,10 +251,7 @@ describe.skipIf(databaseUrl === undefined)("rol radar_web", () => {
     await client.query(
       "DELETE FROM schema_migrations WHERE version = '0013_permisos_finos.sql'",
     );
-    await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    await migrarBaseDePrueba(url);
 
     await conLoginRadarWeb(url, async (urlWeb) => {
       const web = crearCliente(urlWeb);

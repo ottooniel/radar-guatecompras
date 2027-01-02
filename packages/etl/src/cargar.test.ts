@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrarBaseDePrueba } from "../../../test/radar-web";
 import { aplanarOcds } from "./aplanar.js";
 import {
   actualizarBusqueda,
@@ -42,10 +43,7 @@ describe.skipIf(databaseUrl === undefined)("carga contra Postgres", () => {
       return;
     }
     url = await urlDePrueba(databaseUrl);
-    await aplicarMigraciones({
-      databaseUrl: url,
-      directorio: directorioMigracionesPorDefecto(),
-    });
+    await migrarBaseDePrueba(url);
     client = crearCliente(url);
     await client.connect();
     await client.query(`

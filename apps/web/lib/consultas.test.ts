@@ -1,6 +1,3 @@
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GET as buscarApi } from "../app/api/search/route";
@@ -14,6 +11,7 @@ import {
 import { cerrarPool, obtenerPool } from "./db";
 import { CACHE_PUBLICO } from "./http";
 import type { BusquedaValida } from "@radar-guatecompras/core/parametros";
+import { migrarBaseDePrueba } from "../../../test/radar-web";
 
 if (process.env.CI === "true" && (process.env.DATABASE_URL ?? "") === "") {
   throw new Error(
@@ -53,7 +51,7 @@ describe.skipIf(databaseUrl === undefined)(
         await client.query(
           "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;",
         );
-        await aplicarSql(client);
+        await migrarBaseDePrueba(url);
         await sembrar(client);
         const base = await client.query<{ nombre: string }>(
           "SELECT current_database() AS nombre",
@@ -302,18 +300,6 @@ async function urlDePrueba(origen: string): Promise<string> {
   const destino = new URL(origen);
   destino.pathname = "/radar_web_test";
   return destino.toString();
-}
-
-async function aplicarSql(client: Client): Promise<void> {
-  const directorio = fileURLToPath(
-    new URL("../../../packages/etl/migrations", import.meta.url),
-  );
-  const archivos = (await readdir(directorio))
-    .filter((nombre) => nombre.endsWith(".sql"))
-    .sort();
-  for (const archivo of archivos) {
-    await client.query(await readFile(join(directorio, archivo), "utf8"));
-  }
 }
 
 interface TenderSemilla {
