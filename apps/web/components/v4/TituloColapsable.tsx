@@ -53,9 +53,15 @@ export function TituloColapsable({ titulo }: { titulo: string }) {
         return;
       }
       const visible = h1.textContent;
-      h1.textContent = titulo;
+      // Escribir el mismo texto borraría lo que la persona tenga seleccionado.
+      const recortado = visible !== titulo;
+      if (recortado) {
+        h1.textContent = titulo;
+      }
       setCortado(h1.scrollHeight > h1.clientHeight + 1);
-      h1.textContent = visible;
+      if (recortado) {
+        h1.textContent = visible;
+      }
     };
     medir();
     const observador = new ResizeObserver(medir);
