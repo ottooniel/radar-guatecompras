@@ -362,11 +362,22 @@ test.describe("al abrir resultados con un enlace del tablero", () => {
     await calla(page);
   });
 
-  test("una navegación cancelada no habla después en otra página", async ({
-    page,
-  }) => {
-    await abrir(page);
-    await page.evaluate(() =>
+  const menu = (page: Page) =>
+    page.getByRole("button", { name: "Búsquedas guardadas" });
+  const guardada = (page: Page) =>
+    page.getByRole("link", { name: "Todo guardado" });
+  /** Va a todos los procesos sin un enlace que apunte la llegada. */
+  const empujar = (page: Page) =>
+    page.evaluate(() =>
+      (
+        window as unknown as {
+          next: { router: { push: (href: string) => void } };
+        }
+      ).next.router.push("/analisis?pestana=procesos"),
+    );
+  /** Deja guardada la búsqueda de todos los procesos. */
+  const guardar = (page: Page) =>
+    page.addInitScript(() =>
       localStorage.setItem(
         "radar:analisis:busquedas",
         JSON.stringify([
@@ -376,38 +387,245 @@ test.describe("al abrir resultados con un enlace del tablero", () => {
             guardada: "2026-11-24T12:00:00Z",
             corte: null,
           },
+          {
+            consulta: "q=compra",
+            titulo: "Compra",
+            guardada: "2026-11-24T12:00:00Z",
+            corte: null,
+          },
         ]),
       ),
     );
-    const encabezado = page.getByRole("banner");
-    // Con «Análisis» la dirección ni cambia; con «Oportunidades» se sale. Y al
-    // seguir de una vez, ese otro enlace tampoco llega a responder.
-    for (const [otra, deUnaVez] of [
-      ["Análisis", false],
-      ["Análisis", true],
-      ["Oportunidades", false],
-    ] as const) {
-      await page.goto("/analisis");
-      await esperarHidratacion(page, ".caja-q");
-      const soltar = await retener(page);
-      await verTodos(page).press("Enter");
-      await encabezado.getByRole("link", { name: otra }).click();
-      if (!deUnaVez) {
+
+  for (const [nombre, pulsar] of [
+    ["«Ver todos los procesos»", (page) => verTodos(page).press("Enter")],
+    [
+      "una búsqueda guardada",
+      async (page) => {
+        await menu(page).press("Enter");
+        await guardada(page).press("Enter");
+      },
+    ],
+  ] as [string, (page: Page) => Promise<void>][]) {
+    test(`${nombre}: una navegación cancelada no habla después en otra página`, async ({
+      page,
+    }) => {
+      await guardar(page);
+      const encabezado = page.getByRole("banner");
+      // Con «Análisis» la dirección ni cambia; con «Oportunidades» se sale. Y al
+      // seguir de una vez, ese otro enlace tampoco llega a responder.
+      for (const [otra, deUnaVez] of [
+        ["Análisis", false],
+        ["Análisis", true],
+        ["Oportunidades", false],
+      ] as const) {
+        await abrir(page);
+        const soltar = await retener(page);
+        await pulsar(page);
+        await encabezado.getByRole("link", { name: otra }).click();
+        if (!deUnaVez) {
+          soltar();
+        }
+        if (otra === "Oportunidades") {
+          await expect(page).toHaveURL(/oportunidades/);
+          await encabezado.getByRole("link", { name: "Análisis" }).click();
+        }
+        await expect(entidad(page)).toBeVisible();
+        await expect(page).toHaveURL(/\/analisis$/);
+        await empujar(page);
         soltar();
+        await calla(page);
+        await page.unrouteAll({ behavior: "wait" });
       }
-      if (otra === "Oportunidades") {
-        await expect(page).toHaveURL(/oportunidades/);
-        await encabezado.getByRole("link", { name: "Análisis" }).click();
-      }
-      await expect(entidad(page)).toBeVisible();
-      await expect(page).toHaveURL(/\/analisis$/);
-      // La misma dirección, pero con un enlace que no apunta nada.
-      await page.getByRole("button", { name: "Búsquedas guardadas" }).click();
-      await page.getByRole("link", { name: "Todo guardado" }).click();
-      soltar();
-      await calla(page);
-      await page.unrouteAll({ behavior: "wait" });
+    });
+  }
+
+  // ─── Búsquedas guardadas y enlace no válido (#137) ────────────────────────
+
+  const FICHA = "/analisis/proceso/29921414";
+  const NO_VALIDO = "/analisis?pagina=999";
+  const irA = async (page: Page, ruta: string) => {
+    await guardar(page);
+    await page.goto(ruta);
+    await esperarHidratacion(page, ".barra-an button");
+    await expect(page.locator(".tablero-carga")).toHaveCount(0);
+    await escuchar(page);
+    // El aviso del enlace no válido ya estaba en pantalla.
+    await page.evaluate(() => {
+      window.oido = [];
+    });
+  };
+
+  for (const [origen, ruta, ...antes] of [
+    ["el tablero", "/analisis"],
+    ["otra búsqueda", "/analisis?q=compra"],
+    ["un enlace no válido", NO_VALIDO],
+    // Ahí cambia la página, y Next dice su título.
+    ["una ficha", FICHA, "Next: Análisis - Radar Guatecompras"],
+  ]) {
+    for (const conRaton of [false, true]) {
+      test(`una búsqueda guardada, desde ${origen}${conRaton ? ", con el ratón" : ""}: dice una vez cuántos hay y el foco vuelve a su botón`, async ({
+        page,
+      }) => {
+        await irA(page, ruta!);
+        await menu(page).press("Enter");
+        await (conRaton
+          ? guardada(page).click()
+          : guardada(page).press("Enter"));
+        await expect(menu(page)).toBeFocused();
+        await expect(guardada(page)).toBeHidden();
+        await expect(aviso(page)).toHaveText("Hay 28 procesos.");
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.oido)).toEqual([
+          ...antes,
+          "Hay 28 procesos.",
+        ]);
+        await expect(menu(page)).toBeFocused();
+        await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+
+        if (ruta !== "/analisis?q=compra") {
+          await page.goBack();
+          await expect(masFiltro(page)).toHaveCount(0);
+          await page.goForward();
+          await calla(page);
+        }
+      });
     }
+  }
+
+  test("si al soltar el ratón la persona ya está en otro control, el foco se queda ahí", async ({
+    page,
+  }) => {
+    await irA(page, "/analisis");
+    await menu(page).press("Enter");
+    await guardada(page).hover();
+    await page.mouse.down();
+    await page.keyboard.press("Shift+Tab");
+    const otro = page.getByRole("link", { name: "Cómo se calcula" }).first();
+    await expect(otro).toBeFocused();
+    await page.mouse.up();
+    await expect(aviso(page)).toHaveText("Hay 28 procesos.");
+    await expect(otro).toBeFocused();
+  });
+
+  test("la búsqueda guardada que ya está abierta: no habla y el foco vuelve a su botón", async ({
+    page,
+  }) => {
+    await irA(page, "/analisis?pestana=procesos");
+    await menu(page).press("Enter");
+    await guardada(page).press("Enter");
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => window.oido)).toEqual([]);
+    await expect(menu(page)).toBeFocused();
+  });
+
+  test("pulsarla otra vez con el esqueleto a la vista no la calla", async ({
+    page,
+  }) => {
+    await irA(page, "/analisis");
+    const db = crearCliente(urlBase());
+    await db.connect();
+    try {
+      await db.query("BEGIN");
+      await db.query("LOCK TABLE tenders IN ACCESS EXCLUSIVE MODE");
+      for (let vez = 0; vez < 2; vez++) {
+        await menu(page).press("Enter");
+        await guardada(page).press("Enter");
+        await expect(page.locator(".sk-carga")).toBeVisible();
+      }
+    } finally {
+      await db.end();
+    }
+    await expect(aviso(page)).toHaveText("Hay 28 procesos.");
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.oido)).toEqual([
+      "Hay 28 procesos.",
+    ]);
+    await expect(menu(page)).toBeFocused();
+  });
+
+  test("una búsqueda guardada con Ctrl abre otra pestaña y no deja nada apuntado", async ({
+    page,
+    context,
+  }) => {
+    await irA(page, "/analisis");
+    await verTodos(page).press("Enter");
+    await expect(masFiltro(page)).toBeFocused();
+    await page.goBack();
+    await expect(entidad(page)).toBeVisible();
+    await menu(page).press("Enter");
+    const otra = context.waitForEvent("page");
+    await guardada(page).click({ modifiers: ["ControlOrMeta"] });
+    await (await otra).close();
+    await expect(menu(page)).toBeFocused();
+    await page.goForward();
+    await calla(page);
+  });
+
+  test("una guardada cancelada desde una ficha no habla después", async ({
+    page,
+  }) => {
+    await irA(page, "/analisis?q=compra");
+    await page.locator("table a.pn").first().press("Enter");
+    await expect(page.locator(".proc h1")).toBeVisible();
+    // La ficha conserva la búsqueda: lleva los parámetros de lo que se abre.
+    await expect(page).toHaveURL(/proceso\/\d+\?q=compra$/);
+    const soltar = await retener(page);
+    await menu(page).press("Enter");
+    await page
+      .getByRole("link", { name: "Compra", exact: true })
+      .press("Enter");
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: "Privacidad" })
+      .click();
+    soltar();
+    await expect(page).toHaveURL(/privacidad/);
+    await page.goBack();
+    await expect(page.locator(".proc h1")).toBeVisible();
+    await page.goBack();
+    await calla(page);
+  });
+
+  test("volver con Atrás a una ficha cancela el enlace del tablero", async ({
+    page,
+  }) => {
+    await irA(page, FICHA);
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: "Análisis" })
+      .click();
+    await expect(entidad(page)).toBeVisible();
+    const soltar = await retener(page);
+    await verTodos(page).press("Enter");
+    await page.goBack();
+    await expect(page.locator(".proc h1")).toBeVisible();
+    soltar();
+    await empujar(page);
+    await calla(page);
+  });
+
+  test("«Ver todos los procesos» de un enlace no válido: dice una vez cuántos hay y el foco pasa a «Filtro»", async ({
+    page,
+  }) => {
+    await irA(page, NO_VALIDO);
+    await verTodos(page).press("Enter");
+    await expect(aviso(page)).toHaveText("Hay 28 procesos.");
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.oido)).toEqual([
+      "Hay 28 procesos.",
+    ]);
+    await expect(masFiltro(page)).toBeFocused();
+
+    // Si la persona ya está en otro control, el foco se queda ahí.
+    await page.goBack();
+    await expect(verTodos(page)).toBeVisible();
+    const soltar = await retener(page);
+    await verTodos(page).press("Enter");
+    await menu(page).focus();
+    soltar();
+    await expect(aviso(page)).toHaveText("Hay 28 procesos.");
+    await expect(menu(page)).toBeFocused();
   });
 
   test("si se va con el esqueleto a la vista, al volver no habla", async ({

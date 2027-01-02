@@ -8,13 +8,16 @@ import {
   useState,
 } from "react";
 import { estadoAlmacen, useBusquedas } from "./busquedas-analisis";
+import { EnlaceAResultados } from "./ExplorarCliente";
 
 /**
  * Barra secundaria de Análisis: búsquedas guardadas y cómo se calcula.
  * El encabezado global queda igual en todo el sitio.
  */
 export function BarraAnalisis() {
-  const [abierto, setAbierto] = useState(false);
+  // null: todavía no se abre. Después solo se oculta: el enlace pulsado tiene
+  // que seguir ahí para saber si su navegación se canceló.
+  const [abierto, setAbierto] = useState<boolean | null>(null);
   const busquedas = useBusquedas();
   const menu = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement | null>(null);
@@ -40,6 +43,15 @@ export function BarraAnalisis() {
       document.removeEventListener("click", cerrar);
     };
   }, [abierto]);
+  // El enlace pulsado desaparece: sin esto, el foco caería en <body>. Si la
+  // persona ya está en otro control, se queda ahí.
+  const elegir = () => {
+    const foco = document.activeElement;
+    if (foco === document.body || menu.current?.contains(foco)) {
+      boton.current?.focus({ preventScroll: true });
+    }
+    setAbierto(false);
+  };
   const alternar = (evento: ClicReact<HTMLButtonElement>) => {
     boton.current = evento.currentTarget;
     setAbierto(!abierto);
@@ -49,7 +61,7 @@ export function BarraAnalisis() {
       <button
         type="button"
         className="lnk"
-        aria-expanded={abierto}
+        aria-expanded={abierto === true}
         aria-controls="menu-busquedas"
         onClick={alternar}
       >
@@ -58,10 +70,11 @@ export function BarraAnalisis() {
       <Link className="lnk" href="/analisis#calc">
         Cómo se calcula
       </Link>
-      {abierto && (
+      {abierto !== null && (
         <div
           className="pop pop-an"
           id="menu-busquedas"
+          hidden={!abierto}
           role="dialog"
           aria-label="Búsquedas guardadas"
           aria-describedby="nota-busquedas"
@@ -81,17 +94,17 @@ export function BarraAnalisis() {
               <ul>
                 {busquedas.map((b) => (
                   <li key={b.consulta}>
-                    <Link
+                    <EnlaceAResultados
                       className="it"
                       href={
                         b.consulta === ""
                           ? "/analisis?pestana=procesos"
                           : `/analisis?${b.consulta}`
                       }
-                      onClick={() => setAbierto(false)}
+                      onClick={elegir}
                     >
                       {b.titulo}
-                    </Link>
+                    </EnlaceAResultados>
                     <p className="mut3">
                       Guardada el {fechaGuardada(b.guardada)}
                       {b.corte === null ? "" : ` · datos al ${b.corte}`}
