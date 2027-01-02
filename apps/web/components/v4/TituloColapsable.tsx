@@ -60,7 +60,18 @@ export function TituloColapsable({ titulo }: { titulo: string }) {
     medir();
     const observador = new ResizeObserver(medir);
     observador.observe(h1);
-    return () => observador.disconnect();
+    // La fuente final puede sumar líneas sin cambiar la caja, ya cortada en 3, y
+    // el observador no avisa. Safari no dispara `loadingdone`: se usa `ready`.
+    let vigente = true;
+    void document.fonts.ready.then(() => {
+      if (vigente) {
+        medir();
+      }
+    });
+    return () => {
+      vigente = false;
+      observador.disconnect();
+    };
   }, [titulo]);
   return (
     <>

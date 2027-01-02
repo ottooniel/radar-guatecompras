@@ -413,6 +413,49 @@ test("«Ver título completo» abre y cierra un título largo", async ({
   expect((await h1.boundingBox())!.height).toBe(cerrado);
 });
 
+// Con la fuente de respaldo el título cabe en 3 líneas; con la final ocupa 4 y
+// la caja sigue igual (#146).
+for (const [caso, ruta, ancho, desde] of [
+  ["concurso", "/oportunidades/32366973", 567, null],
+  ["ficha de Análisis", "/analisis/proceso/32366973", 567, null],
+  [
+    "concurso, desde la bandeja",
+    "/oportunidades/32366973",
+    567,
+    "/oportunidades?q=mejoramiento&vista=todas",
+  ],
+] as const) {
+  test(`«Ver título completo» aparece si la fuente llega tarde: ${caso}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "390", "fija su propio ancho");
+    await page.setViewportSize({ width: ancho, height: 900 });
+    let soltar = () => {};
+    const detenidas = new Promise<void>((listo) => (soltar = listo));
+    await page.route(/\.woff2/, async (r) => {
+      await detenidas;
+      await r.continue();
+    });
+    await page.goto(desde ?? ruta, { waitUntil: "commit" });
+    if (desde) {
+      await esperarHidratacion(page);
+      await page.locator(`a[href^="${ruta}"]`).first().click();
+    }
+    await esperarHidratacion(page, "h1.ttl");
+    const h1 = page.locator("h1.ttl");
+    const seCorta = () =>
+      h1.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    const boton = page.getByRole("button", { name: "Ver título completo" });
+    await expect(boton).toHaveCount(0);
+    expect(await seCorta()).toBe(false);
+    soltar();
+    await expect.poll(seCorta).toBe(true);
+    await expect(boton).toBeVisible();
+    await boton.click();
+    expect(await seCorta()).toBe(false);
+  });
+}
+
 test("«Antes de ofertar»: no tapa el cierre ni queda bajo la barra", async ({
   page,
 }, info) => {
