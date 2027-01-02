@@ -5,12 +5,9 @@ import { fileURLToPath } from "node:url";
 import { aplanarOcds } from "../packages/etl/src/aplanar.js";
 import { cargarOcds } from "../packages/etl/src/cargar.js";
 import { guardarManifest } from "../packages/etl/src/manifest.js";
-import {
-  aplicarMigraciones,
-  directorioMigracionesPorDefecto,
-} from "../packages/etl/src/migrar.js";
 import { crearCliente } from "../packages/etl/src/postgres.js";
 import { directorioOcds, rutaManifest } from "../packages/etl/src/rutas.js";
+import { migrarBaseDePrueba } from "./radar-web.js";
 
 const FIXTURES = {
   "2026-11": { archivo: "2026-11-muestra.json", records: 200 },
@@ -43,10 +40,7 @@ export async function crearBaseConFixture(
   destino.pathname = `/${nombre}`;
   const url = destino.toString();
 
-  await aplicarMigraciones({
-    databaseUrl: url,
-    directorio: directorioMigracionesPorDefecto(),
-  });
+  await migrarBaseDePrueba(url);
   const raiz = await mkdtemp(join(tmpdir(), "radar-fixture-"));
   try {
     await aplanarOcds({
