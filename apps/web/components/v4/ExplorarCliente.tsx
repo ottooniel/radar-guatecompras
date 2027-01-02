@@ -1,7 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -34,10 +34,10 @@ import { SelectCustom } from "./SelectCustom";
 const MAS_FILTRO = "mas-filtro";
 
 /**
- * La búsqueda o el enlace que va del tablero a los resultados, donde toda la
- * página se monta de nuevo: los parámetros que abre y el id de lo que debe
- * tener el foco ("" si no lo tenía nada). En los resultados se anuncia, el foco
- * va ahí y queda en null.
+ * La búsqueda o el enlace que lleva a los resultados desde donde no se ven
+ * (tablero, ficha, enlace no válido) o desde las búsquedas guardadas: los
+ * parámetros que abre y el id de lo que debe tener el foco ("" si no lo tenía
+ * nada). En los resultados se anuncia, el foco va ahí y queda en null.
  */
 type Llegada = { destino: string; foco: string };
 let llegada: Llegada | null = null;
@@ -66,22 +66,31 @@ export function OlvidarLlegada() {
 }
 
 /**
- * Dentro del enlace pulsado: si deja de navegar y sigue ahí, se pulsó otra cosa.
- * Olvida solo la suya: una búsqueda posterior puede abrir lo mismo.
+ * Dentro del enlace pulsado: si deja de navegar y no llegó, se pulsó otra cosa.
+ * El de una búsqueda guardada sigue ahí también al llegar; la ruta cuenta porque
+ * una ficha puede llevar los mismos parámetros. Olvida solo la suya: una búsqueda
+ * posterior puede abrir lo mismo.
  */
 function OlvidarSiSeCancela({ suya }: { suya: RefObject<Llegada | null> }) {
   const { pending } = useLinkStatus();
+  const ruta = usePathname();
+  const search = useSearchParams().toString();
   useEffect(() => {
-    if (!pending && suya.current !== null && llegada === suya.current) {
+    if (
+      !pending &&
+      suya.current !== null &&
+      llegada === suya.current &&
+      (ruta !== "/analisis" || llegada.destino !== search)
+    ) {
       llegada = null;
     }
-  }, [pending, suya]);
+  }, [pending, ruta, search, suya]);
   return null;
 }
 
 /**
- * Un enlace del tablero a los resultados. `onNavigate` no corre al abrirlo en
- * otra pestaña.
+ * Un enlace a los resultados que apunta la llegada. `onNavigate` no corre al
+ * abrirlo en otra pestaña.
  */
 export function EnlaceAResultados({
   href,
@@ -96,7 +105,16 @@ export function EnlaceAResultados({
       {...resto}
       href={href}
       onNavigate={() => {
-        llegada = { destino: parametrosDe(href), foco: "" };
+        const destino = parametrosDe(href);
+        // La búsqueda guardada que ya está abierta no llega a ninguna parte. Si
+        // todavía carga, sigue valiendo lo que apuntó quien la abrió.
+        if (
+          location.pathname === "/analisis" &&
+          destino === parametrosDe(location.search)
+        ) {
+          return;
+        }
+        llegada = { destino, foco: "" };
         suya.current = llegada;
       }}
     >

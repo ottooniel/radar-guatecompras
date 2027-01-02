@@ -45,6 +45,7 @@ import {
   Acciones,
   AgregarFiltro,
   AvisoPestana,
+  EnlaceAResultados,
   EnlaceCsv,
   Histograma,
   Pregunta,
@@ -872,9 +873,13 @@ export function ExplorarInvalido({ error }: { error: string }) {
           <p className="strong">Ese enlace no es válido.</p>
           <p className="t-sm mut">{error}.</p>
           <p>
-            <Link className="lnk" href="/analisis?pestana=procesos">
+            <EnlaceAResultados
+              className="lnk"
+              href="/analisis?pestana=procesos"
+            >
               Ver todos los procesos
-            </Link>
+              <PasarFoco a="mas-filtro" />
+            </EnlaceAResultados>
           </p>
         </div>
       </section>
