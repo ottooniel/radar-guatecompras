@@ -120,37 +120,37 @@ export function PestanasPanel({
   }
   return (
     <>
-      {listo && (
-        <div
-          ref={fila}
-          role="tablist"
-          aria-label={nombre}
-          className={"tabs " + aspecto}
-        >
-          {paneles.map(({ id, rotulo }, i) => (
-            <button
-              key={id}
-              id={"tab-" + id}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={i === activo}
-              aria-controls={id}
-              tabIndex={i === activo ? 0 : -1}
-              onClick={() => activar(i)}
-              onKeyDown={(e) => {
-                const j = siguiente(e.key, i, paneles.length);
-                if (j !== null) {
-                  e.preventDefault();
-                  activar(j);
-                }
-              }}
-            >
-              {rotulo}
-            </button>
-          ))}
-        </div>
-      )}
+      <div
+        ref={fila}
+        role="tablist"
+        aria-label={nombre}
+        className={"tabs " + aspecto}
+        // Hasta hidratar no se ve (v4.css); una vista puede guardarle su lugar.
+        data-espera={listo ? undefined : ""}
+      >
+        {paneles.map(({ id, rotulo }, i) => (
+          <button
+            key={id}
+            id={"tab-" + id}
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={i === (activo ?? 0)}
+            aria-controls={id}
+            tabIndex={i === (activo ?? 0) ? 0 : -1}
+            onClick={() => activar(i)}
+            onKeyDown={(e) => {
+              const j = siguiente(e.key, i, paneles.length);
+              if (j !== null) {
+                e.preventDefault();
+                activar(j);
+              }
+            }}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
       {paneles.map(({ id, rotulo, contenido }, i) => (
         <section
           key={id}
