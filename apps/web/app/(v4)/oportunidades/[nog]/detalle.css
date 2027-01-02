@@ -368,6 +368,38 @@
   .detalle-paneles > section {
     padding: 22px 0;
   }
+  /* Antes de hidratar, PestanasPanel pinta todos los paneles con su título. Con
+     JavaScript queda solo el que se va a abrir (el del ancla o el primero) y
+     las pestañas guardan su lugar sin verse. */
+  @media (scripting: enabled) {
+    .tabs[data-espera] {
+      display: flex;
+      visibility: hidden;
+    }
+    :is(.esp, .detalle-paneles) > section:not([role]) > h2:first-child,
+    .esp > section:not([role]) ~ section:not([role]),
+    .detalle-paneles:not(:has(:target))
+      > section:not([role])
+      ~ section:not([role]),
+    .detalle-paneles:has(:target)
+      > section:not([role], :target, :has(:target)) {
+      display: none;
+    }
+    /* El ancla deja a la vista la fila de pestañas, como al hidratar. */
+    .detalle-paneles > section:not([role]) {
+      scroll-margin-top: var(--fila, 44px);
+    }
+    @container (max-width: 428px) {
+      .detalle-paneles {
+        --fila: 55.375px; /* Los rótulos ocupan dos líneas. */
+      }
+    }
+    @container (min-width: 1000px) {
+      .detalle-paneles {
+        --fila: calc(20svh + 44px);
+      }
+    }
+  }
   .pares {
     margin-block: 20px;
   }

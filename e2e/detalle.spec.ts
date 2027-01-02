@@ -523,6 +523,54 @@ for (const id of ["compras", "ofertas", "datos"]) {
   });
 }
 
+for (const [caso, ruta] of [
+  ["título largo", "32366973"],
+  ["título corto", "32445172"],
+  ["compras parecidas", "32146396"],
+  ["ancla a otra pestaña", "32146396#datos"],
+]) {
+  test(`el enlace de avisos no se mueve al hidratar: ${caso}`, async ({
+    page,
+  }) => {
+    const errores: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errores.push(m.text());
+    });
+    // Con los JS detenidos se ve lo primero que pinta el navegador.
+    let soltar = () => {};
+    const detenidos = new Promise<void>((listo) => (soltar = listo));
+    await page.route(/\/_next\/.*\.js/, async (r) => {
+      await detenidos;
+      await r.continue();
+    });
+    await page.goto(`/oportunidades/${ruta}`, { waitUntil: "commit" });
+    const enlace = page.getByRole("link", {
+      name: "Recibir concursos como este por correo",
+    });
+    await expect(enlace).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    if (!ruta!.includes("#")) await enlace.scrollIntoViewIfNeeded();
+    const pestanas = page.getByRole("tablist", {
+      name: "Detalle del concurso",
+    });
+    await expect(pestanas).toHaveCount(0);
+    const lugar = () =>
+      enlace.evaluate((a) => {
+        const { y } = a.getBoundingClientRect();
+        return { pantalla: Math.round(y), pagina: Math.round(y + scrollY) };
+      });
+    const antes = await lugar();
+    soltar();
+    await expect(pestanas).toBeVisible();
+    await esperarHidratacion(page, "h1.ttl");
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 100))),
+    );
+    expect(await lugar()).toEqual(antes);
+    expect(errores.filter((e) => /hydrat|script tag/i.test(e))).toEqual([]);
+  });
+}
+
 test("regresar a la dirección sin ancla abre la primera pestaña", async ({
   page,
 }) => {

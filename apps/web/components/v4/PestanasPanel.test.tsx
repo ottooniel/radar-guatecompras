@@ -21,7 +21,9 @@ it("sin JavaScript muestra todos los paneles con título", () => {
   );
   for (const id of ["uno", "dos"])
     expect(html).toContain("<h2>" + id + "</h2><p>" + id + "</p>");
-  expect(html).not.toMatch(/hidden|tablist/);
+  expect(html).not.toContain("hidden");
+  // v4.css no la muestra hasta hidratar: sin JavaScript no respondería.
+  expect(html).toMatch(/role="tablist"[^>]* data-espera=""/);
 });
 it("recorre las pestañas y respeta Tab", () => {
   expect(siguiente("ArrowLeft", 0, 3)).toBe(2);
